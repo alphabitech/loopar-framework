@@ -1,7 +1,7 @@
 
 'use strict';
 
-import { BaseDocument, loopar, getRequest } from 'loopar';
+import { BaseDocument, loopar, getRequest, PermissionManager, SCOPE } from 'loopar';
 import mime from "mime-types";
 import fs from "fs";
 import path from 'pathe';
@@ -207,13 +207,19 @@ export default class FileManager extends BaseDocument {
       this.name = uploadName;
     }
 
+    // Who uploads it: the file is theirs (`uploaded_by` in the mirror). A
+    // user whose files are scoped 'own' lists and opens only those.
+    const uploader = loopar.auth.user() || null;
+
     // Collision check: same name + same app = reuse the existing asset
     // (mirrors are per-app because `getAssetPath` is app-scoped). If the
     // mirror exists, rehydrate from it and return before any driver call;
     // re-uploads under the same name are a no-op (content-based
-    // replacement is a future task).
+    // replacement is a future task). Only the same uploader's file is
+    // reused: somebody else's "photo.jpg" goes through the driver, which
+    // keeps it apart unless the bytes are the same.
     const existing = this.isPrivate ? null : this.#readMirror(uploadName);
-    if (existing) {
+    if (existing && (existing.uploaded_by ?? null) === uploader) {
       this.name = uploadName;
       this.__DOCUMENT_NAME__ = uploadName;
       this.size = existing.size;
@@ -310,6 +316,7 @@ export default class FileManager extends BaseDocument {
     this.route = uploadName;
 
     // No DB write — the mirror sidecar is the asset's source of truth.
+    this.uploaded_by = uploader;
     await this.#writeMirror({ src: result.src, previewSrc, bytes: result.bytes });
     return this;
   }
@@ -329,6 +336,13 @@ export default class FileManager extends BaseDocument {
     await fs.promises.mkdir(dir, { recursive: true });
 
     const mirrorPath = path.join(dir, `${this.name}.meta.json`);
+    // The same bytes stored again (another user, same file): it stays the
+    // first uploader's.
+    let uploadedBy = this.uploaded_by ?? null;
+    try {
+      const previous = JSON.parse(fs.readFileSync(mirrorPath, 'utf8'));
+      if (previous?.uploaded_by) uploadedBy = previous.uploaded_by;
+    } catch { /* first write */ }
     const data = {
       version: 1,
       name: this.name,
@@ -343,6 +357,7 @@ export default class FileManager extends BaseDocument {
       app: this.app || null,
       visibility: this.visible || 'public',
       ...(this.#owner ? { owner: this.#owner } : {}),
+      uploaded_by: uploadedBy,
       updated_at: new Date().toISOString(),
     };
 
@@ -446,6 +461,7 @@ export default class FileManager extends BaseDocument {
                   // src/previewSrc let getMappedFiles render the preview directly.
                   src: meta.src,
                   previewSrc: meta.previewSrc,
+                  uploaded_by: meta.uploaded_by ?? null,
                 });
               } catch {}
               
@@ -456,12 +472,19 @@ export default class FileManager extends BaseDocument {
             if (stat.isDirectory()) return;
             if (rows.findIndex(r => r.name === file) !== -1) return;
 
+            // Its mirror, when it has one, says who uploaded it.
+            let uploadedBy = null;
+            if (binarySet.has(file) && diskFiles.includes(`${file}.meta.json`)) {
+              try { uploadedBy = JSON.parse(fs.readFileSync(`${fullPath}.meta.json`, 'utf8'))?.uploaded_by ?? null; } catch {}
+            }
+
             rows.push({
               name: file,
               created_at: stat.birthtime,
               extention: file.split('.').pop(),
               size: stat.size,
-              app: app
+              app: app,
+              uploaded_by: uploadedBy,
             });
           });
         }
@@ -528,6 +551,11 @@ export default class FileManager extends BaseDocument {
     return false;
   }
 
+  /** Who uploaded this file (its mirror), or null: an app's asset, or older than the field. */
+  uploadedBy() {
+    return this.#readMirror()?.uploaded_by ?? null;
+  }
+
   /**
    * Read a mirror from disk (own name by default; `save()` passes one
    * for its collision check). Returns parsed metadata or null.
@@ -564,7 +592,13 @@ export default class FileManager extends BaseDocument {
     };
 
     const listFields = this.getFieldListNames();
-    const allRows = await this.loadDiskFiles([]);
+    // Scope 'own': only the files the user uploaded (apps' assets and older
+    // files have no uploader: they are listed to 'all' only).
+    const user = loopar.auth.user();
+    const ownOnly = user !== 'Administrator'
+      && PermissionManager.scope(this.__ENTITY__.name, 'list', user) === SCOPE.OWN;
+    const allRows = (await this.loadDiskFiles([]))
+      .filter(row => !ownOnly || (row.uploaded_by && row.uploaded_by === user));
     
     const nameFilter = (this.name || "").toLowerCase();
     const extFilter = (this.extention || "").toLowerCase();

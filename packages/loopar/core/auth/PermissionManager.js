@@ -70,6 +70,12 @@ class PermissionManagerClass {
   #publicByTenant = new Map();
   // tenant -> string[]
   #allActionsByTenant = new Map();
+  // tenant -> Set(permKey) of restricted actions (see #restricted)
+  #restrictedByTenant = new Map();
+  // tenant -> Map(roleName -> { disabled, includes: string[] })
+  #roleGraphByTenant = new Map();
+  // tenant -> { refs, links: Map(docKey -> Set(entity)) }
+  #linkMapByTenant = new Map();
 
   /** Tenant namespace for the current request (falls back to core outside one). */
   #tenant() {
@@ -97,8 +103,30 @@ class PermissionManagerClass {
     return s;
   }
 
+  /**
+   * Restricted actions: the ones a controller lists in `static
+   * restrictedActions` (e.g. writing off an invoice). No wildcard covers them
+   * — neither "*" on the document nor its module or app — only `*:*` or a
+   * grant that names the action. So a role made of wildcards never reaches
+   * them by accident; the app's Manager convention names them (Installer).
+   */
+  #restricted() {
+    const t = this.#tenant();
+    let s = this.#restrictedByTenant.get(t);
+    if (!s) { s = new Set(); this.#restrictedByTenant.set(t, s); }
+    return s;
+  }
+
+  isRestricted(document, action) {
+    return this.#restricted().has(this.#buildKey(document, action));
+  }
+
   #buildKey(document, action) {
-    return `${document.toLowerCase().replaceAll(" ", "")}:${action.toLowerCase()}`;
+    let doc = String(document).toLowerCase().replaceAll(" ", "");
+    // Module names are spelled as folders ("point-of-sale") or as records
+    // ("Point of Sale"): one key for both.
+    if (doc.startsWith("module:")) doc = doc.replace(/[-_]/g, "");
+    return `${doc}:${String(action).toLowerCase()}`;
   }
 
   /**
@@ -114,6 +142,45 @@ class PermissionManagerClass {
     if (!app) return [];
     const doc = `${PermissionManagerClass.APP_PREFIX}${app}`;
     return [this.#buildKey(doc, '*'), this.#buildKey(doc, action)];
+  }
+
+  /**
+   * Module-level grants: `document = "Module:<module>"` covers every document
+   * of that module and of its submodules, like `App:<app>` does for an app.
+   * A module's roles (Installer `moduleRoles`) are made of them.
+   */
+  static MODULE_PREFIX = 'Module:';
+
+  /** Modules a document belongs to: its own and, for a submodule, the parent's. */
+  modulesOf(document) {
+    const module = loopar.getRef(document)?.__MODULE__;
+    if (!module) return [];
+    const parent = this.#parentModuleOf(module);
+    return parent ? [module, parent] : [module];
+  }
+
+  // deskMenu -> Map(submodule -> parent module); rebuilt when the menu is.
+  #parentsCache = { menu: null, parents: new Map() };
+
+  #parentModuleOf(module) {
+    const menu = loopar.deskMenu || [];
+    if (this.#parentsCache.menu !== menu) {
+      const parents = new Map();
+      for (const app of menu) {
+        for (const m of (app.modules || [])) {
+          for (const s of (m.submodules || [])) parents.set(String(s?.link ?? s).toLowerCase(), m.link);
+        }
+      }
+      this.#parentsCache = { menu, parents };
+    }
+    return this.#parentsCache.parents.get(String(module).toLowerCase()) ?? null;
+  }
+
+  #moduleKeys(document, action) {
+    return this.modulesOf(document).flatMap(m => {
+      const doc = `${PermissionManagerClass.MODULE_PREFIX}${m}`;
+      return [this.#buildKey(doc, '*'), this.#buildKey(doc, action)];
+    });
   }
 
   #registerHooks() {
@@ -146,6 +213,15 @@ class PermissionManagerClass {
       }
     });
 
+    // A role's includes (child rows) and its disabled flag are saved with the
+    // role: the graph changes, so every holder of the role — directly or
+    // through a role that includes it — is read again.
+    // ORM hooks run after the commit without being awaited; the Role model
+    // also calls roleChanged() from its own afterSave/delete, awaited.
+    const onRoleChange = async ({doc}) => { if (doc?.name) await this.roleChanged(doc.name); };
+    loopar.hook("Role", "afterSave", onRoleChange);
+    loopar.hook("Role", "afterDelete", onRoleChange);
+
     loopar.hook("Module", "afterSave", async () => { this.#allActionsByTenant.delete(this.#tenant()); });
     loopar.hook("Module", "afterDelete", async () => { this.#allActionsByTenant.delete(this.#tenant()); });
   }
@@ -176,12 +252,15 @@ class PermissionManagerClass {
     const grants = this.#store().get(username);
     if (!grants) return null;
 
+    if (this.#restricted().has(key)) return widest(grants.get('*:*'), grants.get(key)) ?? null;
+
     let result = null;
     for (const k of [
       '*:*',
       this.#buildKey(document, '*'),
       this.#buildKey('*', action),
       ...this.#appKeys(document, action),
+      ...this.#moduleKeys(document, action),
       key,
     ]) {
       const s = grants.get(k);
@@ -223,6 +302,202 @@ class PermissionManagerClass {
     await this.#reloadRole(roleName);
   }
 
+  /* ------------------------------------------------------- role includes */
+
+  /**
+   * Roles and what each includes: Role → Role Include (child rows). A role
+   * holds its own grants plus those of every role it includes, transitively.
+   * Cached per tenant; Role saves/deletes drop it (#registerHooks).
+   */
+  async #roleGraph() {
+    const t = this.#tenant();
+    const cached = this.#roleGraphByTenant.get(t);
+    if (cached) return cached;
+
+    const graph = new Map();
+    const roles = await loopar.db.getAll('Role', ['id', 'name', 'disabled']);
+    const byId = new Map();
+    for (const r of roles) {
+      graph.set(r.name, { disabled: loopar.utils.trueValue(r.disabled), includes: [] });
+      byId.set(String(r.id), r.name);
+    }
+    // The child table doesn't exist until loopar is updated: no includes yet.
+    const rows = loopar.getRef('Role Include')
+      ? await loopar.db.getAll('Role Include', ['parent_id', 'role'], { parent_document: 'Role' }).catch(() => [])
+      : [];
+    for (const { parent_id, role } of rows) {
+      const parent = byId.get(String(parent_id));
+      if (parent && role && role !== parent) graph.get(parent)?.includes.push(role);
+    }
+    this.#roleGraphByTenant.set(t, graph);
+    return graph;
+  }
+
+  /**
+   * Every role reached from `names` through includes, the roles themselves
+   * first. A disabled role grants nothing, so neither do the roles it
+   * includes through it (they may still come in through another path).
+   * Cycles are cut by the visited set.
+   */
+  expandRoles(names, graph) {
+    const out = [];
+    const seen = new Set();
+    const queue = [...names];
+    while (queue.length) {
+      const name = queue.shift();
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const node = graph.get(name);
+      if (!node || node.disabled) continue;
+      out.push(name);
+      queue.push(...node.includes);
+    }
+    return out;
+  }
+
+  /** The role itself and every role that includes it, directly or not. */
+  rolesIncluding(name, graph) {
+    const out = new Set([name]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const [role, node] of graph) {
+        if (out.has(role)) continue;
+        if (node.includes.some(r => out.has(r))) { out.add(role); grew = true; }
+      }
+    }
+    return out;
+  }
+
+  /**
+   * A role was saved or deleted: its includes or its disabled flag may have
+   * changed. The graph is read again and every holder of the role — directly
+   * or through a role that includes it, before or after the change — too.
+   */
+  async roleChanged(roleName) {
+    // While installing, tables may not exist yet; the build that ends every
+    // install boots the manager again (fresh graph, every user reloaded).
+    if (loopar.installing) { this.#roleGraphByTenant.delete(this.#tenant()); return; }
+    const holders = this.rolesIncluding(roleName, await this.#roleGraph());
+    this.#roleGraphByTenant.delete(this.#tenant());
+    for (const r of this.rolesIncluding(roleName, await this.#roleGraph())) holders.add(r);
+    await this.#reloadRoles(holders);
+  }
+
+  /** Role graph for callers outside (Role validation, the permission manager). */
+  async roleGraph() {
+    return await this.#roleGraph();
+  }
+
+  /**
+   * Include path from `role` down to `target` (["Flooring Manager",
+   * "Billing Manager"]), or null. For "via" labels in the permission manager.
+   */
+  includePath(role, target, graph) {
+    const prev = new Map([[role, null]]);
+    const queue = [role];
+    while (queue.length) {
+      const name = queue.shift();
+      if (name === target) {
+        const path = [];
+        for (let n = name; n !== null; n = prev.get(n)) path.unshift(n);
+        return path;
+      }
+      const node = graph.get(name);
+      if (!node || node.disabled) continue;
+      for (const r of node.includes) if (!prev.has(r)) { prev.set(r, name); queue.push(r); }
+    }
+    return null;
+  }
+
+  /* ---------------------------------------------------------- link reads */
+
+  /**
+   * Entities each document links to through its connection fields,
+   * including the ones of its child tables (form_table rows).
+   */
+  #linkMap() {
+    const t = this.#tenant();
+    const refs = loopar.getRefs() ?? {};
+    const cached = this.#linkMapByTenant.get(t);
+    if (cached && cached.refs === refs) return cached.links;
+
+    const direct = (ref) => {
+      const out = { links: new Set(), children: new Set() };
+      for (const meta of Object.values(ref?.__FIELD_META__ ?? {})) {
+        if (!meta?.options) continue;
+        if (meta.element === 'connection') out.links.add(meta.options);
+        else if (meta.element === 'form_table') out.children.add(meta.options);
+      }
+      return out;
+    };
+
+    const links = new Map();
+    for (const ref of Object.values(refs)) {
+      if (ref.is_child) continue;
+      const found = new Set();
+      const seen = new Set();
+      const queue = [ref];
+      while (queue.length) {
+        const r = queue.shift();
+        if (!r || seen.has(r.__NAME__)) continue;
+        seen.add(r.__NAME__);
+        const { links: l, children } = direct(r);
+        l.forEach(e => found.add(e));
+        children.forEach(c => queue.push(loopar.getRef(c)));
+      }
+      found.delete(ref.__NAME__);
+      if (found.size) links.set(this.#buildKey(ref.__NAME__, '').slice(0, -1), found);
+    }
+    this.#linkMapByTenant.set(t, { refs, links });
+    return links;
+  }
+
+  /** Documents a grant key reaches: one entity, a whole module or a whole app. */
+  #documentsOfKey(docKey) {
+    const refs = Object.values(loopar.getRefs() ?? {}).filter(r => !r.is_child);
+    const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s_-]/g, '');
+    if (docKey.startsWith('app:')) {
+      const app = docKey.slice(4);
+      return refs.filter(r => String(r.__APP__ ?? '').toLowerCase().replaceAll(' ', '') === app).map(r => r.__NAME__);
+    }
+    if (docKey.startsWith('module:')) {
+      const module = docKey.slice(7);
+      return refs.filter(r => this.modulesOf(r.__NAME__).some(m => norm(m) === module)).map(r => r.__NAME__);
+    }
+    const ref = loopar.getRef(docKey);
+    return ref && !ref.is_child ? [ref.__NAME__] : [];
+  }
+
+  static LINK_SOURCE_ACTIONS = new Set(['*', 'view', 'list', 'create', 'update']);
+
+  /**
+   * Link reads (like Frappe's "Select"): whoever may see or write a
+   * document may also search the documents it links to, so its connection
+   * fields can be filled — `<linked>:search`, nothing else (opening the
+   * linked record still needs its own grant). Not from portal grants: a
+   * portal user only ever reaches its own subjects' records.
+   * Returns Map(linked entity -> Set(source documents)).
+   */
+  linkReads(grants) {
+    const links = this.#linkMap();
+    const out = new Map();
+    for (const [key, scope] of grants) {
+      if (scope === SCOPE.PORTAL) continue;
+      const i = key.lastIndexOf(':');
+      const docKey = key.slice(0, i);
+      const action = key.slice(i + 1);
+      if (docKey === '*' || !PermissionManagerClass.LINK_SOURCE_ACTIONS.has(action)) continue;
+      for (const doc of this.#documentsOfKey(docKey)) {
+        for (const target of links.get(this.#buildKey(doc, '').slice(0, -1)) ?? []) {
+          if (!out.has(target)) out.set(target, new Set());
+          out.get(target).add(doc);
+        }
+      }
+    }
+    return out;
+  }
+
   /** Submodules of a module, as listed in the built desk menu. */
   submodulesOf(moduleName) {
     for (const app of (loopar.deskMenu || [])) {
@@ -262,7 +537,7 @@ class PermissionManagerClass {
     if (username === 'Administrator') return;
 
     const userRoles = await loopar.db.getAll('User Role', ['role'], { user: username });
-    const roleNames = userRoles.map(r => r.role);
+    const roleNames = this.expandRoles(userRoles.map(r => r.role), await this.#roleGraph());
 
     const rolePerms = roleNames.length > 0
       ? await loopar.db.getAll(
@@ -298,13 +573,26 @@ class PermissionManagerClass {
       merged.set(key, widest(merged.get(key), scope));
     }
 
+    for (const target of this.linkReads(merged).keys()) {
+      const key = this.#buildKey(target, 'search');
+      if (!deniedSet.has(key)) merged.set(key, SCOPE.ALL);
+    }
+
     this.#store().set(username, merged);
     this.#denied().set(username, deniedSet);
   }
 
   async #reloadRole(roleName) {
-    const users = await loopar.db.getAll('User Role', ['user'], { role: roleName });
-    await Promise.all(users.map(async ({ user }) => {
+    await this.#reloadRoles(this.rolesIncluding(roleName, await this.#roleGraph()));
+  }
+
+  /** Read again every holder of these roles. */
+  async #reloadRoles(roleNames) {
+    const names = [...roleNames];
+    if (!names.length) return;
+    const rows = await loopar.db.getAll('User Role', ['user'], { role: { [Op.in]: names } });
+    const users = [...new Set(rows.map(r => r.user))];
+    await Promise.all(users.map(async (user) => {
       await this.#reload(user);
       this.#emitUpdate(user);
     }));
@@ -328,7 +616,9 @@ class PermissionManagerClass {
 
   async boot() {
     this.#registerHooks();
+    this.#roleGraphByTenant.delete(this.#tenant());
     await this.loadPublicActions();
+    await this.loadRestrictedActions();
     await this.refreshAllActions();
 
     const users = await loopar.db.getAll('User', ['name'], { disabled: 0 });
@@ -340,6 +630,20 @@ class PermissionManagerClass {
     this.#publicByTenant.set(this.#tenant(), new Set(
       raw.map(({ document, action }) => this.#buildKey(document, action))
     ));
+  }
+
+  async loadRestrictedActions() {
+    const raw = await ActionScanner.getRestrictedActions();
+    this.#restrictedByTenant.set(this.#tenant(), new Set(
+      raw.map(({ document, action }) => this.#buildKey(document, action))
+    ));
+  }
+
+  /** Restricted actions of a document (Installer names them for the app's Manager). */
+  async restrictedActionsOf(documents) {
+    const wanted = new Set(documents.map(d => this.#buildKey(d, '').slice(0, -1)));
+    return (await ActionScanner.getRestrictedActions())
+      .filter(({ document }) => wanted.has(this.#buildKey(document, '').slice(0, -1)));
   }
 
   async refreshAllActions() {
@@ -367,12 +671,11 @@ class PermissionManagerClass {
   #expandAppGrants(grants) {
     const out = new Map(grants);
     for (const [k, s] of grants) {
-      const m = /^app:([^:]+):(.+)$/.exec(k);
+      const m = /^(app|module):([^:]+):(.+)$/.exec(k);
       if (!m) continue;
-      const [, appKey, action] = m;
-      for (const ref of Object.values(loopar.getRefs() ?? {})) {
-        if (String(ref.__APP__ ?? '').toLowerCase().replaceAll(' ', '') !== appKey) continue;
-        const key = this.#buildKey(ref.__NAME__, action);
+      const [, , , action] = m;
+      for (const doc of this.#documentsOfKey(k.slice(0, k.lastIndexOf(':')))) {
+        const key = this.#buildKey(doc, action);
         out.set(key, widest(out.get(key), s));
       }
     }
@@ -394,6 +697,8 @@ class PermissionManagerClass {
       private: isAdmin ? null : [...grants.keys()],
       // Source-locked writes are denied for every user, the Administrator included.
       denied:  [...(isAdmin ? [] : [...(this.#denied().get(username) ?? [])]), ...sourceLockedKeys()],
+      // Keys only `*:*` or their own grant reach (the client mirrors scope()).
+      restricted: compactKeys(this.#restricted()),
       scopes,
     };
   }

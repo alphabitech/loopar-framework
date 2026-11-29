@@ -4,14 +4,19 @@ import { Modal } from "@dialog";
 import { useState } from "react";
 import { Loader2Icon } from "lucide-react";
 
+/** Workspaces whose documents are full pages (forms, lists, desk pages). */
+const DOCUMENT_WORKSPACES = new Set(["desk", "portal"]);
+
 export function ModalWorkspace(props){
-  const {openNav, ActiveView, onClose: onModalClose} = useWorkspace();
+  const {openNav, ActiveView, onClose: onModalClose, workspace} = useWorkspace();
   const menuData = props.menuData || [];
   const [open, setOpen] = useState(true)
 
   return (
     <BaseWorkspace menuData={menuData}>
-      <Modal open={open} onClose={onModalClose ?? (() => setOpen(false))} size={props.size || "md"} buttons={[]}>
+      {/* A desk/portal document (a record's form, a page) gets nearly the
+          whole screen; small flows (sign in, a confirmation) keep a dialog's size. */}
+      <Modal open={open} onClose={onModalClose ?? (() => setOpen(false))} size={props.size || (DOCUMENT_WORKSPACES.has(workspace) ? "xl" : "md")} buttons={[]}>
         <div className="space-y-4 p-2">
           {ActiveView?.length ? ActiveView : (
             <div className="flex items-center justify-center py-16">

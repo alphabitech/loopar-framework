@@ -1,11 +1,47 @@
 
 'use strict';
 
-import {BaseDocument, loopar, deleteRecords} from 'loopar';
+import {BaseDocument, loopar, deleteRecords, PermissionManager} from 'loopar';
+
+const rowsOf = (v) => {
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'string' && loopar.utils.isJSON(v)) {
+        const parsed = JSON.parse(v);
+        return Array.isArray(parsed) ? parsed : [];
+    }
+    return [];
+};
 
 export default class Role extends BaseDocument {
     constructor(props){
         super(props);
+    }
+
+    /**
+     * Included roles (Role Include rows): each one once, never the role
+     * itself, and never a role that already includes this one (a cycle would
+     * make both hold each other's grants for no reason anyone wrote down).
+     */
+    async beforeSave() {
+        const rows = rowsOf(await this.includes);
+        const seen = new Set();
+        const graph = await PermissionManager.roleGraph();
+        for (const row of rows) {
+            const role = row?.role;
+            if (!role) continue;
+            if (role === this.name) loopar.throw(`Role "${this.name}" cannot include itself.`);
+            if (seen.has(role)) loopar.throw(`Role "${role}" is included twice.`);
+            seen.add(role);
+            if (!graph.has(role)) loopar.throw(`Role "${role}" does not exist.`);
+            if (PermissionManager.includePath(role, this.name, graph)) {
+                loopar.throw(`Role "${role}" already includes "${this.name}": including it back would make a cycle.`);
+            }
+        }
+    }
+
+    /** Holders of this role, and of the roles that include it, are read again. */
+    async afterSave() {
+        await PermissionManager.roleChanged(this.name);
     }
 
     /**
@@ -24,6 +60,6 @@ export default class Role extends BaseDocument {
         return await loopar.db.withTransaction(async () => {
             await deleteRecords('Permission', { relation: 'Role', relation_name: this.name }, { sofDelete: args[0]?.sofDelete });
             return await super.delete(...args);
-        });
+        }).finally(() => PermissionManager.roleChanged(this.name));
     }
 }

@@ -15,6 +15,9 @@
  *                     read (what its list already shows): `list`.
  *   bulkUpdate,       a bulk action is its single action on each selected
  *   bulkTransition    record: the same grant, the same scope per record.
+ *   history           a record's history (its changes and comments) is part
+ *                     of reading it: whoever may `view` the record, narrowed
+ *                     the same way ('own' / 'portal' scope).
  *
  * An aliased action is never granted on its own, so it is not offered in the
  * permission manager.
@@ -30,6 +33,7 @@ export const PERMISSION_ALIASES = Object.freeze({
   report: 'list',
   bulkupdate: 'update',
   bulktransition: 'transition',
+  history: 'view',
 });
 
 /** The action whose grant authorizes `action`. */

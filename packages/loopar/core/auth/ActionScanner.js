@@ -68,6 +68,25 @@ export class ActionScanner {
     return ActionScanner.getAllActions(true);
   }
 
+  /**
+   * Actions each controller lists in `static restrictedActions`: no wildcard
+   * grant covers them, only `*:*` or a grant naming them (PermissionManager).
+   */
+  static async getRestrictedActions() {
+    const out = [];
+    await Promise.all(Object.values(loopar.getRefs() ?? {}).map(async (ref) => {
+      try {
+        const ControllerClass = await fileManage.importClass(
+          loopar.makePath(ref.__ROOT__, `${ref.__NAME__}Controller.js`)
+        );
+        for (const action of ControllerClass?.restrictedActions ?? []) {
+          out.push({ document: ref.__NAME__, app: ref.__APP__, action: String(action) });
+        }
+      } catch { /* no controller */ }
+    }));
+    return out;
+  }
+
   /** App that owns `documentName` (refs are keyed by normalized entity key). */
   static getApp(documentName) {
     const ref = loopar.getRef(documentName);

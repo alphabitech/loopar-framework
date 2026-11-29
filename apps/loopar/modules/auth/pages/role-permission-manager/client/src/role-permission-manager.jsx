@@ -97,6 +97,10 @@ export function RolePermissionManager({ manager = "general", role: initialRole, 
       allRoles={subjects?.roles ?? []}
       userRoles={userRoles}
       onToggleUserRole={toggleUserRole}
+      onSelectRole={fixed ? undefined : (name) => setSelected({ type: "role", name })}
+      // A role or user edited in its modal (includes, roles, description…): read both again.
+      // Not when embedded in the Role/User form: that form is the editor.
+      onEdited={fixed ? undefined : () => { loadSubjects(); setRefreshKey(v => v + 1); }}
       overrides={overrides}
       onClearOverrides={clearOverrides}
       onResetRole={resetRole}
@@ -135,8 +139,7 @@ export function RolePermissionManager({ manager = "general", role: initialRole, 
         loading={!subjects}
         selected={selected}
         onSelect={setSelected}
-        onCreateRole={() => loopar.navigate("/desk/Role/create")}
-        onCreateUser={() => loopar.navigate("/desk/User/create")}
+        onCreated={(type, name) => { loadSubjects(); if (typeof name === "string" && name) setSelected({ type, name }); }}
       />
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
         {header}

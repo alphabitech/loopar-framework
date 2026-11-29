@@ -18,6 +18,19 @@ const countRecords = async (ref) => {
   }
 };
 
+/**
+ * Whether the user sees a document's card in a module page: one it may view
+ * or list. Child entities (form_table rows) are only ever opened through
+ * their parent, so their card is a developer's thing: the Administrator's,
+ * while the app source can be edited (not under the production lock).
+ */
+const showsCard = (name, user) => {
+  const ref = loopar.getRef(name);
+  // Editing an entity is refused to everyone under the lock (source-lock.js).
+  if (ref?.is_child) return user === 'Administrator' && PermissionManager.can("Entity", "update", user);
+  return PermissionManager.can(name, "view", user) || PermissionManager.can(name, "list", user);
+};
+
 /** Upper bound of documents listed at once in a module with submodules. */
 const GROUPED_PAGE_SIZE = 500;
 
@@ -38,10 +51,15 @@ export default class ModuleController extends BaseController {
     const grouped = submodules.length > 0;
     const inModule = grouped ? { module: { [Op.in]: [moduleName, ...submodules.map(m => m.name)] } } : { module: moduleName };
 
-    // Types present in the module, with how many documents of each (the tabs' counters).
+    // Types present in the module, with how many documents of each the user
+    // sees (the tabs' counters): a tab whose documents are all hidden by
+    // permissions doesn't show.
+    const user = loopar.auth.user();
     const types = (await Promise.all(
       getTypes().map(async t => {
-        const count = await loopar.db.count(t.name, inModule);
+        if (!(await loopar.db.count(t.name, inModule))) return null;
+        const names = await loopar.db.getAll(t.name, ["name"], inModule);
+        const count = names.filter(r => showsCard(r.name, user)).length;
         return count > 0 ? { ...t, count } : null;
       })
     )).filter(Boolean);
@@ -67,9 +85,7 @@ export default class ModuleController extends BaseController {
       : {};
 
     const before = list.rows.length;
-    list.rows = await Promise.all(list.rows.filter(row => {
-      return PermissionManager.can(row.name, "view") || PermissionManager.can(row.name, "list")
-    }).map(async row => {
+    list.rows = await Promise.all(list.rows.filter(row => showsCard(row.name, user)).map(async row => {
       const ref = loopar.getRef(row.name);
       return {
         ...row,

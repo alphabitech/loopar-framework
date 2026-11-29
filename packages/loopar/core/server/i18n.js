@@ -237,10 +237,15 @@ function readCookie(req, name) {
 }
 
 /**
- * Language of a request that doesn't carry it in the URL (desk, auth,
- * portal, RPC): the page's language header (RPC), then the user's own
- * choice (cookie written at sign-in), then the browser's language when
- * there is a dictionary for it, then English.
+ * Language of a request that doesn't carry it in the URL (desk, portal,
+ * auth, RPC). Order:
+ *  - RPC from an open page: its X-Loopar-Language header, so messages come
+ *    back in the language the user is looking at (that page's language was
+ *    itself resolved by the rules below).
+ *  - Signed in: the user's language (User.language), set on the request by
+ *    resolveUserLanguage() on every page load; empty → browser → English.
+ *  - Guest (login, password recovery): the last language used in this
+ *    browser (cookie) → browser → English.
  */
 export function resolveRequestLanguage(req) {
   if (!req) return DEFAULT_LANGUAGE;
@@ -268,6 +273,35 @@ export function setLanguageCookie(language) {
   }
   const req = getRequest();
   if (req) req.__LANGUAGE__ = code || browserLanguage(req) || DEFAULT_LANGUAGE;
+}
+
+/**
+ * Page loads of a signed-in user: the language is the user's own choice
+ * (User.language), then the browser's, then English — read from the record,
+ * never from the cookie. The cookie is only kept in step with it so RPCs
+ * without a page header and the login page after sign-out speak the same
+ * language. No session → nothing here (resolveRequestLanguage: cookie →
+ * browser → English).
+ */
+export async function resolveUserLanguage() {
+  const req = getRequest();
+  if (!req || !loopar.__installed__) return;
+  let name = null;
+  try { name = loopar.auth?.user?.(); } catch { name = null; }
+  if (!name) return;
+
+  let row = null;
+  try {
+    row = await loopar.db.query("User").where({ name }).select("language").first();
+  } catch (e) {
+    return; // no language column yet (pending update): resolve as a guest
+  }
+  if (!row) return;
+
+  const stored = normalizeLanguage(row.language) || null;
+  const current = normalizeLanguage(readCookie(req, LANGUAGE_COOKIE)) || null;
+  if (stored !== current) setLanguageCookie(stored || "");
+  req.__LANGUAGE__ = stored || browserLanguage(req) || DEFAULT_LANGUAGE;
 }
 
 /** What the page needs before hydration: language + its dictionary. */

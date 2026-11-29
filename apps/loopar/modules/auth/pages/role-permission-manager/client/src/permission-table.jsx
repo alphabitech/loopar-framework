@@ -45,6 +45,9 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
       inherited: data?.inherited ?? {},
       denied: data?.denied ?? [],
       scopes: data?.scopes ?? {},
+      modules: data?.modules ?? {},
+      restricted: data?.restricted ?? [],
+      linkReads: data?.linkReads ?? {},
     };
     startRoleTransition(() => {
       setResolved(next);
@@ -161,8 +164,13 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
   const viaLabel = (cell) => {
     if (cell.kind === 'wildcard') return `via ${cell.via}`;
     if (cell.kind === 'role') return `via ${cell.via.join(', ')}`;
+    if (cell.kind === 'link') return `search only: linked from ${cell.via.join(', ')}`;
     return null;
   };
+  // Cells this subject can't change from here: a link read follows the
+  // linking documents' grants; in a role, a grant of a role it includes
+  // belongs to that role (edit it there, or drop the include).
+  const lockedCell = (cell) => cell?.kind === 'link' || (mode === 'Role' && cell?.kind === 'role');
 
   if (loading) return (
     <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
@@ -334,11 +342,13 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
                     const isInherited = checked && !isDirect;
                     const isDenied = cell?.kind === 'deny';
                     const canScope = isDirect;
+                    const restrictedNote = cell?.restricted ? " · restricted: only a grant naming it (or *:*) gives it" : "";
                     const title = !has ? undefined
                       : isDenied ? "Denied for this user"
-                      : isDirect ? `Direct grant${cell.scope && cell.scope !== 'all' ? ` · ${SCOPE_LABEL[cell.scope]}` : ""}`
-                      : isInherited ? `${viaLabel(cell)}${cell.scope && cell.scope !== 'all' ? ` · ${SCOPE_LABEL[cell.scope]}` : ""}`
-                      : "Not granted";
+                      : isDirect ? `Direct grant${cell.scope && cell.scope !== 'all' ? ` · ${SCOPE_LABEL[cell.scope]}` : ""}${restrictedNote}`
+                      : isInherited ? `${viaLabel(cell)}${cell.scope && cell.scope !== 'all' ? ` · ${SCOPE_LABEL[cell.scope]}` : ""}${restrictedNote}`
+                      : `Not granted${restrictedNote}`;
+                    const locked = lockedCell(cell);
 
                     return (
                       <div key={action} className="flex items-center justify-center py-0.5">
@@ -352,7 +362,7 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
                                 scope={cell?.scope}
                                 title={title}
                                 na={!has}
-                                onClick={() => has && handleToggle(doc, action, isDenied ? true : !checked)}
+                                onClick={() => has && !locked && handleToggle(doc, action, isDenied ? true : !checked)}
                               />
                               {canScope && (
                                 <ScopePill scope={cell.scope} visible={false}
@@ -396,7 +406,7 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
       {/* Legend */}
       <div className="flex items-center gap-4 px-4 py-2 border-t border-border bg-secondary/60 text-[11px] text-muted-foreground flex-shrink-0 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
         <span className="flex items-center gap-1.5"><Checkbox checked /> {__("direct")}</span>
-        <span className="flex items-center gap-1.5"><Checkbox inherited /> {__("inherited (App:x · *:x · role)")}</span>
+        <span className="flex items-center gap-1.5"><Checkbox inherited /> {__("inherited (App:x · Module:x · *:x · role · link)")}</span>
         <span className="flex items-center gap-1.5"><Checkbox checked scope="own" /> {__("own records")}</span>
         <span className="flex items-center gap-1.5"><Checkbox inherited scope="own" /> {__("inherited · own")}</span>
         <span className="flex items-center gap-1.5"><Checkbox checked scope="portal" /> {__("portal records")}</span>

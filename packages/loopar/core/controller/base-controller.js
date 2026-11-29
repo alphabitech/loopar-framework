@@ -1,7 +1,7 @@
 'use strict'
 
 import { loopar, DOC_STATUS, coerceDocStatus } from "loopar";
-import { PermissionManager } from "../auth/PermissionManager.js";
+import { PermissionManager, SCOPE } from "../auth/PermissionManager.js";
 import CoreController from './core-controller.js';
 import { workspaceServesWebPages } from '../global/router-utils.js';
 import { printPayload } from '../document/print-format.js';
@@ -713,6 +713,19 @@ export default class BaseController extends CoreController {
 
     const documentName = q.documentName ? String(q.documentName).trim() : null;
     if (!documentName) return { rows: [], pagination: {} };
+
+    // `history` is granted with `view` (auth/permission-aliases.js), narrowed
+    // like it: the record comes in the query, not as `name`, so the
+    // ownership / portal check the authorization does for `name` is done here.
+    // (Not when another owner anchors the feed: its controller checked.)
+    if (!documentHistory) {
+      const scope = this.ownerScope();
+      const user = loopar.auth.user();
+      const allowed = scope === SCOPE.OWN ? await this.isOwner(documentName, user)
+        : scope === SCOPE.PORTAL ? await this.isPortalRecord(documentName, user)
+        : true;
+      if (allowed === false) loopar.throw({ code: 403, message: 'You do not have permission over this record' });
+    }
 
     const ref = loopar.getRef?.(this.document) || {};
     return await this.fetchFeed(documentName, {

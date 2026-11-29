@@ -2,6 +2,7 @@
 'use strict';
 
 import { useDocument } from "@loopar/document";
+import { useNamedFormValues } from "@form-context";
 import { FormLayout } from "@loopar/form";
 import { loopar } from "loopar";
 import fileManager from "@global/file-manager.js";
@@ -11,13 +12,19 @@ import { Input } from "@cn/components/ui/input";
 import { __ } from "loopar";
 
 const UserInfo = ({user}) => {
-  const profile_picture = fileManager.getImage({image: user.profile_picture}, "image")
+  // The picture as it is in the form right now: a new one shows here as soon
+  // as it is chosen, and stays after saving (the record snapshot is not reloaded).
+  const { ctrl } = useDocument();
+  // The picture lives in the "updateInfo" form (its own provider, beside this card).
+  const live = useNamedFormValues(ctrl, "updateInfo");
+  const picture = live && "profile_picture" in live ? live.profile_picture : user.profile_picture;
+  const profile_picture = fileManager.getImage({image: picture}, "image")
 
   return (
     <div className="flex flex-col items-center gap-3 pb-5 border-b border-border/40 mb-4 p-4">
       <div className="relative size-[150px] rounded-full bg-purple-200 flex items-center justify-center text-2xl font-medium text-purple-800">
         {loopar.utils.avatarLetter(user.name)} 
-        <img src={profile_picture} className="absolute w-full h-full"/>
+        {profile_picture && <img src={profile_picture} className="absolute w-full h-full"/>}
         {/* <div className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-background border border-border/60 flex items-center justify-center cursor-pointer">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>

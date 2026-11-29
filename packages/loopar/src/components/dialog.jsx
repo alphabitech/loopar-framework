@@ -84,6 +84,9 @@ const MetaDialog = (props) => {
     sm: "md:min-w-[45%] lg:min-w-[40%] xl:min-w-[35%]",
     md: "md:min-w-[60%] lg:min-w-[50%] xl:min-w-[45%]",
     lg: "md:min-w-[75%] lg:min-w-[70%] xl:min-w-[60%]",
+    // A desk document hosted in a modal (ModalWorkspace): nearly the whole
+    // screen, so a form keeps the layout it has on its own page.
+    xl: "md:min-w-[90%] lg:min-w-[85%] xl:min-w-[80%]",
     full: "min-w-[100%] min-h-[100%] max-w-[100%] max-h-[100%]",
   };
 
@@ -206,7 +209,7 @@ const MetaDialog = (props) => {
             </DialogTitle>
           </DialogHeader>
           {/* asChild: a <div>, not Radix's <p> — the content holds blocks (paragraphs, lists, forms). */}
-          <DialogDescription asChild className={`overflow-auto max-h-[80vh] ${props.size == 'full' ? 'h-[100vh]' : ''}`}>
+          <DialogDescription asChild className={`overflow-auto ${props.size == 'xl' ? 'max-h-[85vh]' : 'max-h-[80vh]'} ${props.size == 'full' ? 'h-[100vh]' : ''}`}>
             <div>
             {
               contentType === "text" ? (

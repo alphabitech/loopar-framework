@@ -37,6 +37,10 @@ async function getActions() {
 
 const lc = v => String(v ?? '').toLowerCase();
 const appOf = document => ActionScanner.getApp(document);
+const moduleKey = m => lc(m).replace(/[\s_-]/g, '');
+/** Is `document` (e.g. "Module:billing") the module grant of one of `modules`? */
+const isModuleDoc = (document, modules) =>
+  lc(document).startsWith('module:') && modules.some(m => moduleKey(m) === moduleKey(String(document).slice('module:'.length)));
 
 /**
  * Every grant key that would cover (document, action), widest first:
@@ -53,6 +57,10 @@ function coveringSpecs(document, action) {
     specs.push({ document: `App:${app}`, action: '*' });
     specs.push({ document: `App:${app}`, action });
   }
+  for (const m of PermissionManager.modulesOf(document)) {
+    specs.push({ document: `Module:${m}`, action: '*' });
+    specs.push({ document: `Module:${m}`, action });
+  }
   specs.push({ document, action: '*' });
   specs.push({ document, action });
   return specs;
@@ -66,8 +74,9 @@ async function coveringRows(relation, names, document, action) {
     ['name', 'relation_name', 'document', 'action', 'scope'],
     { relation, relation_name: nameFilter, deny: { [Op.or]: [null, 0] } }
   );
-  const wanted = coveringSpecs(document, action).map(sp => `${lc(sp.document)}:${lc(sp.action)}`);
-  return rows.filter(r => wanted.includes(`${lc(r.document)}:${lc(r.action)}`));
+  const key = (d, a) => (lc(d).startsWith('module:') ? `module:${moduleKey(String(d).slice(7))}` : lc(d)) + `:${lc(a)}`;
+  const wanted = coveringSpecs(document, action).map(sp => key(sp.document, sp.action));
+  return rows.filter(r => wanted.includes(key(r.document, r.action)));
 }
 
 /**
@@ -76,6 +85,9 @@ async function coveringRows(relation, names, document, action) {
  * wildcard is replaced by finer grants that leave this cell out.
  *   *:action        → App:<otherApp>:action for every other app
  *                     + Doc:action for the other documents of this app
+ *   Module:<m>:*    → Doc:* for the other documents of the module
+ *                     + Doc:<a> for this document's other actions
+ *   Module:<m>:action → Doc:action for the other documents of the module
  *   App:<app>:*     → Doc:* for the other documents of the app
  *                     + Doc:<a> for this document's other actions
  *   App:<app>:action→ Doc:action for the other documents of the app
@@ -122,6 +134,20 @@ async function uncoverCell(mode, entity, document, action) {
     } else if (d === lc(`App:${app}`)) {               // App:app:action
       for (const c of catalog) {
         if (c.app === app && c.document !== document && lc(c.action) === a) await add(c.document, c.action, scope);
+      }
+    } else if (isModuleDoc(row.document, PermissionManager.modulesOf(document))) {
+      const m = String(row.document).slice('module:'.length);
+      const inModule = c => !lc(c.document).startsWith('module:') && PermissionManager.modulesOf(c.document).some(x => moduleKey(x) === moduleKey(m));
+      if (a === '*') {                                 // Module:m:*
+        const docs = [...new Set(catalog.filter(inModule).map(c => c.document))];
+        for (const other of docs) if (other !== document) await add(other, '*', scope);
+        for (const c of catalog) {
+          if (c.document === document && lc(c.action) !== lc(action)) await add(document, c.action, scope);
+        }
+      } else {                                         // Module:m:action
+        for (const c of catalog) {
+          if (inModule(c) && c.document !== document && lc(c.action) === a) await add(c.document, c.action, scope);
+        }
       }
     } else if (a === '*') {                            // Doc:*
       for (const c of catalog) {
@@ -530,6 +556,10 @@ export default class RolePermissionManagerController extends PageController {
     for (const g of grants) grantCount[g.relation_name] = (grantCount[g.relation_name] ?? 0) + 1;
     for (const ur of userRoles) userCount[ur.role] = (userCount[ur.role] ?? 0) + 1;
 
+    const graph = await PermissionManager.roleGraph();
+    const includedBy = {};
+    for (const [name, node] of graph) for (const inc of node.includes) (includedBy[inc] ??= []).push(name);
+
     const BASE = new Set(["System Manager", "Desk User", "Web User"]);
     const out = roles.map(r => ({
       name: r.name,
@@ -542,6 +572,8 @@ export default class RolePermissionManagerController extends PageController {
         : (Number(r.is_system_role) === 1 && r.app ? r.app : "custom"),
       grants: grantCount[r.name] ?? 0,
       users: userCount[r.name] ?? 0,
+      includes: graph.get(r.name)?.includes ?? [],
+      includedBy: includedBy[r.name] ?? [],
     }));
 
     return {
@@ -583,12 +615,18 @@ export default class RolePermissionManagerController extends PageController {
   /**
    * Everything the grid needs to paint one subject, keyed by
    * `document:action(lowercase)` exactly as stored (wildcards included —
-   * the client expands `*`, `App:<app>` and `Doc:*`):
-   *   direct    – keys granted to the subject itself
-   *   inherited – { key: [role, ...] } keys the user gets from roles (User mode only)
-   *   denied    – keys the user explicitly denies (User mode only)
-   *   scopes    – { key: 'own' | 'portal' } for narrowed grants
-   *   assigned  – flat union (kept for existing consumers)
+   * the client expands `*`, `App:<app>`, `Module:<module>` and `Doc:*`):
+   *   direct     – keys granted to the subject itself
+   *   inherited  – { key: [source, ...] } keys that come from roles: the
+   *                user's roles, or the roles a role includes. A source is
+   *                the include path ("Flooring Manager → Projects Manager").
+   *   denied     – keys the user explicitly denies (User mode only)
+   *   scopes     – { key: 'own' | 'portal' } for narrowed grants
+   *   modules    – { document: [module, parent module] } for `Module:` keys
+   *   restricted – keys no wildcard reaches (only `*:*` or the key itself)
+   *   linkReads  – { 'Doc:search': [documents linking to Doc] } searches
+   *                granted because the subject may see a linking document
+   *   assigned   – flat union (kept for existing consumers)
    */
   async actionGetResolvedPermissions() {
     const { role = "core", user } = this.query ?? {};
@@ -602,32 +640,83 @@ export default class RolePermissionManagerController extends PageController {
       }
       return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== SCOPE.ALL));
     };
+    const allow = { [Op.or]: [null, 0] };
+    const graph = await PermissionManager.roleGraph();
 
+    // Roles behind the subject (the role's includes, or the user's roles and
+    // theirs), each with the path that brings it in.
+    const sourcesOf = (roots, { self = null } = {}) => {
+      const paths = new Map();
+      for (const root of roots) {
+        for (const name of PermissionManager.expandRoles([root], graph)) {
+          if (name === self || paths.has(name)) continue;
+          paths.set(name, (PermissionManager.includePath(root, name, graph) ?? [name]).join(' → '));
+        }
+      }
+      return paths;
+    };
+
+    const inheritedFrom = async (paths) => {
+      const names = [...paths.keys()];
+      const rows = names.length
+        ? await loopar.db.getAll('Permission', F, { relation: 'Role', relation_name: { [Op.in]: names }, deny: allow })
+        : [];
+      const inherited = {};
+      for (const r of rows) {
+        const k = permKey(r.document, r.action);
+        const label = paths.get(r.relation_name) ?? r.relation_name;
+        (inherited[k] ??= []).includes(label) || inherited[k].push(label);
+      }
+      return { rows, inherited };
+    };
+
+    let direct, inherited, denied = [], scopeRows;
     if (!user) {
-      const rows = await loopar.db.getAll('Permission', F, { relation: 'Role', relation_name: role, deny: { [Op.or]: [null, 0] } });
-      const direct = [...new Set(rows.map(r => permKey(r.document, r.action)))];
-      return { assigned: direct, direct, inherited: {}, denied: [], scopes: scopesOf(rows) };
+      const own = await loopar.db.getAll('Permission', F, { relation: 'Role', relation_name: role, deny: allow });
+      const from = await inheritedFrom(sourcesOf([role], { self: role }));
+      direct = [...new Set(own.map(r => permKey(r.document, r.action)))];
+      inherited = from.inherited;
+      scopeRows = [...own, ...from.rows];
+    } else {
+      const userRoles = (await loopar.db.getAll('User Role', ['role'], { user })).map(r => r.role);
+      const from = await inheritedFrom(sourcesOf(userRoles));
+      const userPerms = await loopar.db.getAll('Permission', F, { relation: 'User', relation_name: user, deny: allow });
+      const userDenies = await loopar.db.getAll('Permission', ['document', 'action'], { relation: 'User', relation_name: user, deny: 1 });
+      denied = [...new Set(userDenies.map(r => permKey(r.document, r.action)))];
+      direct = [...new Set(userPerms.map(r => permKey(r.document, r.action)))];
+      inherited = from.inherited;
+      scopeRows = [...from.rows, ...userPerms];
     }
 
-    const userRoles = (await loopar.db.getAll('User Role', ['role'], { user })).map(r => r.role);
-    const rolePerms = userRoles.length
-      ? await loopar.db.getAll('Permission', F, { relation: 'Role', relation_name: { [Op.in]: userRoles }, deny: { [Op.or]: [null, 0] } })
-      : [];
-    const userPerms = await loopar.db.getAll('Permission', F, { relation: 'User', relation_name: user, deny: { [Op.or]: [null, 0] } });
-    const userDenies = await loopar.db.getAll('Permission', ['document', 'action'], { relation: 'User', relation_name: user, deny: 1 });
-
-    const denied = [...new Set(userDenies.map(r => permKey(r.document, r.action)))];
-    const inherited = {};
-    for (const r of rolePerms) {
-      const k = permKey(r.document, r.action);
-      (inherited[k] ??= []).includes(r.relation_name) || inherited[k].push(r.relation_name);
-    }
-    const direct = [...new Set(userPerms.map(r => permKey(r.document, r.action)))];
-
-    const scopes = scopesOf([...rolePerms, ...userPerms]);
-
+    const scopes = scopesOf(scopeRows);
     const assigned = [...new Set([...Object.keys(inherited), ...direct])].filter(k => !denied.includes(k));
-    return { assigned, direct, inherited, denied, scopes };
+
+    // Same keys PermissionManager stores: lower case, no spaces.
+    const norm = k => {
+      const key = String(k).toLowerCase().replaceAll(' ', '');
+      return key.startsWith('module:') ? key.replace(/[-_]/g, '') : key;
+    };
+    const grantMap = new Map();
+    for (const k of assigned) {
+      const scope = scopes[k] ?? SCOPE.ALL;
+      grantMap.set(norm(k), scope);
+    }
+    const linkReads = {};
+    for (const [target, sources] of PermissionManager.linkReads(grantMap)) {
+      if (denied.includes(permKey(target, 'search'))) continue;
+      linkReads[permKey(target, 'search')] = [...sources];
+    }
+
+    const modules = {};
+    for (const ref of Object.values(loopar.getRefs() ?? {})) {
+      if (ref.is_child) continue;
+      const m = PermissionManager.modulesOf(ref.__NAME__);
+      if (m.length) modules[ref.__NAME__] = m;
+    }
+    const restricted = [];
+    for (const { document, action } of await ActionScanner.getRestrictedActions()) restricted.push(permKey(document, action));
+
+    return { assigned, direct, inherited, denied, scopes, modules, restricted, linkReads };
   }
 
   async actionGetOwnPermissions(){

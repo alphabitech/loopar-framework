@@ -10,6 +10,7 @@ import { buildFormData } from "@@tools/build-form-data";
 import { useCaptcha, CaptchaSlot } from "./captcha-widget";
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.js";
+import { publishFormValues } from "@form-context";
 
 function MetaForm(props) {
   const formRef = useRef(null);
@@ -104,6 +105,9 @@ function MetaForm(props) {
       __DATA__={data}
       className="w-full"
       formRef={formRef}
+      // The rest of the document reads this form's live values by its key
+      // (useNamedFormValues), e.g. a preview next to it.
+      onChange={(values) => publishFormValues(docCtx?.ctrl, action || props.data?.name, values)}
     >
       <div className={cn("w-full", !plain && "border")}>
         <div className={cn(!plain && "p-4")}>

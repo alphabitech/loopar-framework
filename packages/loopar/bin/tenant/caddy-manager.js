@@ -376,15 +376,19 @@ export default class CaddyManager {
   async _ensurePfctlRedirect(targetPort) {
     try {
       const { stdout } = await execAsync(sudo() + ' pfctl -s nat 2>/dev/null');
-      if (stdout.includes(`-> 127.0.0.1 port ${targetPort}`)) {
-        console.log(`✅ :80 → :${targetPort} redirect already active (pfctl)`);
+      // Both families must be present: browsers resolve *.localhost to ::1
+      // first, so an IPv4-only rule lets anything bound on [::]:80 (OrbStack/
+      // Docker port forwards, a VM's nginx) answer instead of Loopar.
+      if (stdout.includes(`-> 127.0.0.1 port ${targetPort}`) && stdout.includes(`-> ::1 port ${targetPort}`)) {
+        console.log(`✅ :80 → :${targetPort} redirect already active (pfctl, IPv4+IPv6)`);
         return;
       }
     } catch (_) {}
 
     const ruleFile = path.join(os.tmpdir(), 'loopar-pf.conf');
     fs.writeFileSync(ruleFile,
-      `rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port ${targetPort}\n`
+      `rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port ${targetPort}\n` +
+      `rdr pass on lo0 inet6 proto tcp from any to ::1 port 80 -> ::1 port ${targetPort}\n`
     );
 
     await execAsync(`${sudo()} pfctl -ef ${ruleFile}`);

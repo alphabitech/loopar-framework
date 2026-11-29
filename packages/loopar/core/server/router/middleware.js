@@ -17,7 +17,7 @@ import { redisEnabled, createRedisClient } from '../../redis/redis-client.js';
 import { debugCollector } from '../../debug/collector.js';
 import { parse as parseUrl } from 'node:url';
 import { normalizeLanguage } from '../../global/i18n.js';
-import { siteLanguages, siteDefaultLanguage } from '../i18n.js';
+import { siteLanguages, siteDefaultLanguage, resolveUserLanguage } from '../i18n.js';
 import { learnInternalNetwork, clientIp, isControlPlaneTenant } from '../../global/internal-networks.js';
 import { PermissionManager } from '../../auth/PermissionManager.js';
 import { systemPolicy } from '../../global/system-policy.js';
@@ -217,6 +217,10 @@ export class Middleware {
       });
       Controller.dictUrl = req._parsedUrl;
       Controller.workspace = req.__WORKSPACE_NAME__;
+
+      // Desk / portal / auth pages of a signed-in user render in the user's
+      // language (User.language): resolved before anything translates.
+      if (req.__WORKSPACE_NAME__ !== "web") await resolveUserLanguage();
 
       req.__APP__ = Controller;
       req.__WORKSPACE__ = await Controller.getWorkspace();

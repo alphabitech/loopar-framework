@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { loopar } from "loopar";
 import { useWorkspace } from "@workspace/workspace-provider";
+import { award } from "@context/auth-context";
 import { useCaptcha, CaptchaSlot } from "./captcha-widget";
 import {
   Plus, Pencil, Trash2, RotateCcw, MessageSquare,
@@ -272,8 +273,13 @@ export default function DocumentHistory({
   const isWeb = workspace === "web";
 
   const commentsOnly = enableComments && !enableHistory;
-  const canComment = enableComments;
-  const effCanModerate = (canModerate ?? enableHistory) && !isWeb;
+  // The desk feed is read with the record (`history` is granted with `view`,
+  // auth/permission-aliases.js); writing and moderating need their own grants.
+  // Websites serve the public comments to anyone.
+  const deskFeed = !isWeb && !historyApi && !commentApi;
+  const canRead = !deskFeed || award(document, "view");
+  const canComment = enableComments && (!deskFeed || award(document, "addComment"));
+  const effCanModerate = (canModerate ?? enableHistory) && !isWeb && (!deskFeed || award(document, "moderate"));
   const showGuestFields = enableComments && !loggedIn && !requireLogin;
   const showSignIn = enableComments && !loggedIn && requireLogin;
   const effGuestIdentity = guestIdentity ?? showGuestFields;
@@ -295,6 +301,8 @@ export default function DocumentHistory({
   const [moderatingName, setModeratingName] = useState(null);
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [activeKey, setActiveKey] = useState(null);
+  // The server refused the feed (the record isn't the user's): no panel.
+  const [forbidden, setForbidden] = useState(false);
 
   // RPC straight to the entity's controller (actionHistory /
   // publicActionComments on BaseController). `query` carries the page.
@@ -314,6 +322,7 @@ export default function DocumentHistory({
       setRows(Array.isArray(res?.rows) ? res.rows : []);
       setPagination(res?.pagination || {});
     } catch (e) {
+      if (Number(e?.code || e?.status) === 403) { setForbidden(true); return; }
       console.error("DocumentHistory load error:", e);
       setError(e?.message || "Could not load.");
       setRows([]);
@@ -336,6 +345,7 @@ export default function DocumentHistory({
       });
       setPagination(res?.pagination || {});
     } catch (e) {
+      if (Number(e?.code || e?.status) === 403) { setForbidden(true); return; }
       console.error("DocumentHistory load error:", e);
       setError(e?.message || "Could not load.");
     } finally {
@@ -424,6 +434,9 @@ export default function DocumentHistory({
     activeKey, setActiveKey, onModerate, moderatingName,
     composerProps: { submit, submitting, guestIdentity: effGuestIdentity, loggedInName: loggedIn ? user.name : null },
   };
+
+  // Nothing to show to whoever may not read the record's history.
+  if (!canRead || forbidden) return null;
 
   return (
     <div className={`rounded-lg border border-border bg-card ${className}`}>

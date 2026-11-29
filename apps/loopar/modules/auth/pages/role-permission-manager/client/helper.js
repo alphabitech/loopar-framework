@@ -33,14 +33,27 @@ export const widestScope = (a, b) => (!a ? b : !b ? a : SCOPE_RANK[a] >= SCOPE_R
 export const nextScope = s => SCOPES[(SCOPES.indexOf(scopeOf(s)) + 1) % SCOPES.length];
 export const SCOPE_LABEL = { all: 'all records', own: 'own records', portal: "portal records" };
 
+/** Module grant keys are spelled like folders or like records: one form. */
+const moduleNorm = m => lc(m).replace(/[\s_-]/g, '');
+const normKey = k => {
+  const l = lc(k);
+  if (!l.startsWith('module:')) return l;
+  const i = l.lastIndexOf(':');
+  return `module:${moduleNorm(l.slice(7, i))}${l.slice(i)}`;
+};
+
 /**
- * Keys that would cover (document, action) for a document of `app`, most
- * specific first. Mirrors PermissionManager.scope() on the server.
+ * Keys that would cover (document, action) for a document of `app` in
+ * `modules` (its module and parent module), most specific first. A
+ * restricted action is only covered by its own key or `*:*`. Mirrors
+ * PermissionManager.scope() on the server.
  */
-export function coveringKeys(app, document, action) {
+export function coveringKeys(app, document, action, modules = [], restricted = false) {
+  if (restricted) return [permKey(document, action), '*:*'];
   return [
     permKey(document, action),
     `${document}:*`,
+    ...modules.flatMap(m => [permKey(`Module:${m}`, action), `Module:${m}:*`]),
     permKey(`App:${app}`, action),
     `App:${app}:*`,
     permKey('*', action),
@@ -50,35 +63,56 @@ export function coveringKeys(app, document, action) {
 
 /**
  * Resolve one cell against what the server returned for the subject.
- *   resolved = { direct: [keys], inherited: {key: [roles]}, denied: [keys], scopes: {key: 'own'|'portal'} }
- * Returns { granted, kind: 'deny'|'direct'|'wildcard'|'role'|'none', via, scope, key }
- *   via   – the covering key (wildcard) or the role names (role) that provide it
+ *   resolved = { direct: [keys], inherited: {key: [sources]}, denied: [keys],
+ *                scopes: {key: 'own'|'portal'}, modules: {doc: [modules]},
+ *                restricted: [keys], linkReads: {key: [linking docs]} }
+ * Returns { granted, kind: 'deny'|'direct'|'wildcard'|'role'|'link'|'none', via, scope, key, restricted }
+ *   via   – the covering key (wildcard), the role paths (role) or the
+ *           documents that link here (link) that provide it
  *   scope – 'all' | 'own' | 'portal': the widest of every provider of the cell
  *           ('portal' over 'own'), like PermissionManager.scope()
  */
 export function resolveCell(resolved, app, document, action) {
   const key = permKey(document, action);
-  const direct = new Set((resolved?.direct ?? []).map(lc));
-  const denied = new Set((resolved?.denied ?? []).map(lc));
-  const inherited = {};
-  for (const [k, roles] of Object.entries(resolved?.inherited ?? {})) inherited[lc(k)] = roles;
-  const scopes = {};
-  for (const [k, v] of Object.entries(resolved?.scopes ?? {})) scopes[lc(k)] = v;
+  const index = indexOf(resolved);
+  const { direct, denied, inherited, scopes, restricted } = index;
+  const isRestricted = restricted.has(lc(key));
 
-  if (denied.has(lc(key))) return { granted: false, kind: 'deny', via: null, scope: null, key };
+  if (denied.has(lc(key))) return { granted: false, kind: 'deny', via: null, scope: null, key, restricted: isRestricted };
 
-  const keys = coveringKeys(app, document, action);
+  const keys = coveringKeys(app, document, action, resolved?.modules?.[document] ?? [], isRestricted).map(normKey);
   let hit = null;
-  for (const k of keys) {
-    const l = lc(k);
-    if (direct.has(l)) { hit = { kind: l === lc(key) ? 'direct' : 'wildcard', via: k, l }; break; }
+  for (const l of keys) {
+    if (direct.has(l)) { hit = { kind: l === lc(key) ? 'direct' : 'wildcard', via: l, l }; break; }
     if (inherited[l]) { hit = { kind: 'role', via: inherited[l], l }; break; }
   }
-  if (!hit) return { granted: false, kind: 'none', via: null, scope: null, key };
+  if (!hit) {
+    const linking = index.linkReads[lc(key)];
+    if (linking) return { granted: true, kind: 'link', via: linking, scope: 'all', key, restricted: isRestricted };
+    return { granted: false, kind: 'none', via: null, scope: null, key, restricted: isRestricted };
+  }
 
-  const providers = keys.map(lc).filter(l => direct.has(l) || inherited[l]);
+  const providers = keys.filter(l => direct.has(l) || inherited[l]);
   const scope = providers.map(l => scopeOf(scopes[l])).reduce(widestScope, null);
-  return { granted: true, kind: hit.kind, via: hit.via, scope, key, coveringKey: hit.l };
+  return { granted: true, kind: hit.kind, via: hit.via, scope, key, coveringKey: hit.l, restricted: isRestricted };
+}
+
+// The lookup sets of one payload, built once per payload (a grid resolves
+// thousands of cells against the same one).
+const indexes = new WeakMap();
+function indexOf(resolved) {
+  if (resolved && indexes.has(resolved)) return indexes.get(resolved);
+  const byKey = obj => Object.fromEntries(Object.entries(obj ?? {}).map(([k, v]) => [normKey(k), v]));
+  const index = {
+    direct: new Set((resolved?.direct ?? []).map(normKey)),
+    denied: new Set((resolved?.denied ?? []).map(lc)),
+    inherited: byKey(resolved?.inherited),
+    scopes: byKey(resolved?.scopes),
+    restricted: new Set((resolved?.restricted ?? []).map(lc)),
+    linkReads: byKey(resolved?.linkReads),
+  };
+  if (resolved) indexes.set(resolved, index);
+  return index;
 }
 
 /** permissions map {app: {doc: {action: bool}}} built from a resolved payload. */

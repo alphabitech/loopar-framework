@@ -2,6 +2,7 @@ import loopar from "loopar";
 import { scrollMemory } from "@@tools/router/scroll-memory";
 import DocumentHistory from "../../components/document-history.jsx";
 import { createFieldStore } from "./field-store";
+import { award } from "@context/auth-context";
 
 /**
  * Controller of an entry (plain JS, no React): structure lookup, field store,
@@ -119,6 +120,9 @@ export class DocumentController {
 
     // A new record has no history or comments yet.
     if (!documentType || !documentName || (!isPage && this.Document?.isNew)) return null;
+    // Read with the record (`history` is granted with `view`): no panel for
+    // whoever may not read it (e.g. a form opened only to fill it in).
+    if (!award(documentType, "view")) return null;
 
     return (
       <section className={panel ? "w-full" : "mt-10 pt-6 border-t border-border w-full max-w-3xl"}>

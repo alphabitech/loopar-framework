@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Search, Plus, ChevronDown } from "lucide-react";
 import { avatarColor } from "../helper";
 import { __ } from "loopar";
+import { Link } from "@link";
 
 /**
  * Left rail: every subject the manager can edit — roles grouped by
@@ -12,8 +13,9 @@ import { __ } from "loopar";
  *
  *   subjects = { roles: [{name, app, description, group, grants, users, disabled}], users: [{name, email, roles}] }
  *   selected = { type: 'role'|'user', name }
+ *   onCreated(type, name) – a role or user was created from the rail's "+" (a modal)
  */
-export function SubjectRail({ subjects, selected, onSelect, onCreateRole, onCreateUser, loading }) {
+export function SubjectRail({ subjects, selected, onSelect, onCreated, loading }) {
   const [q, setQ] = useState("");
   const [collapsed, setCollapsed] = useState({});
 
@@ -62,17 +64,20 @@ export function SubjectRail({ subjects, selected, onSelect, onCreateRole, onCrea
     );
   };
 
-  const Section = ({ id, label, action, children }) => (
+  // "+": the create form of `type`, in a modal; the new subject is selected once saved.
+  const Section = ({ id, label, create, children }) => (
     <div className="mt-2">
       <div className="flex items-center justify-between px-3 pt-2 pb-1">
         <button onClick={() => toggle(id)} className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
           <ChevronDown size={11} className={`transition-transform ${collapsed[id] ? "-rotate-90" : ""}`} />
           {label}
         </button>
-        {action && (
-          <button onClick={action} title={__("New")} className="text-muted-foreground hover:text-primary">
+        {create && (
+          <Link to={`/desk/${create}/create`} inModal bare title={__("New")}
+            onSaved={(name) => onCreated?.(create === "Role" ? "role" : "user", name)}
+            className="text-muted-foreground hover:text-primary">
             <Plus size={12} />
-          </button>
+          </Link>
         )}
       </div>
       {!collapsed[id] && <div className="px-1.5 flex flex-col gap-0.5">{children}</div>}
@@ -100,7 +105,7 @@ export function SubjectRail({ subjects, selected, onSelect, onCreateRole, onCrea
         )}
 
         {groups.roleGroups.map(g => (
-          <Section key={g.id} id={g.id} label={g.label} action={g.id === "custom" ? onCreateRole : null}>
+          <Section key={g.id} id={g.id} label={g.label} create={g.id === "custom" ? "Role" : null}>
             {g.items.map(r => (
               <Item key={r.name} type="role" name={r.name} count={r.grants}
                 color={avatarColor(r.app || r.name)} muted={r.disabled} />
@@ -108,12 +113,12 @@ export function SubjectRail({ subjects, selected, onSelect, onCreateRole, onCrea
           </Section>
         ))}
         {!loading && !groups.roleGroups.some(g => g.id === "custom") && (
-          <Section id="custom" label={__("Custom")} action={onCreateRole}>
+          <Section id="custom" label={__("Custom")} create="Role">
             <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">{__("No custom roles yet")}</div>
           </Section>
         )}
 
-        <Section id="users" label={__("Users")} action={onCreateUser}>
+        <Section id="users" label={__("Users")} create="User">
           {groups.users.map(u => (
             <Item key={u.name} type="user" name={u.name} sub={u.email} color="#0ea5e9" />
           ))}

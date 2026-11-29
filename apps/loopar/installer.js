@@ -37,8 +37,13 @@ export default class Installer extends CoreInstaller {
     },
     {
       name: "Desk User",
-      description: "Can enter the desk and manage their own profile. Data access comes from application roles.",
-      grants: [{ document: "Profile", action: "*" }],
+      description: "Can enter the desk and manage their own profile and the files they upload. Data access comes from application roles.",
+      grants: [
+        { document: "Profile", action: "*" },
+        // Their own files (File Manager `uploaded_by`): the "Server" source of
+        // a file field lists them, and they may open, upload and delete them.
+        ...["list", "view", "search", "upload", "delete"].map((action) => ({ document: "File Manager", action, scope: "own" })),
+      ],
     },
     {
       name: "Web User",

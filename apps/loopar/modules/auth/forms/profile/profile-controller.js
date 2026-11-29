@@ -30,6 +30,16 @@ export default class ProfileController extends PageController {
     return await super.render(user)
   }
 
+  /**
+   * /desk/Profile/update — the link of the user menu. Always the whole
+   * document: the base `update` answers a repeated visit (`preloaded`, meta
+   * cached on the client) with `document.values()`, i.e. Profile's own empty
+   * fields, not the user's record read by Profile.rawValues().
+   */
+  async actionUpdate() {
+    return await this.actionView();
+  }
+
   /** Protected changes (email) apply to the logged user's own record. */
   async protectedChangeTarget() {
     return await loopar.newDocument("Profile");

@@ -4,7 +4,7 @@
  * the form, and must not pull react-hook-form + zod into chunks that never
  * mount a FormProvider. Only type imports from react-hook-form here.
  */
-import { createContext, useContext } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import type { UseFormReturn, FieldValues } from "react-hook-form";
 
 /** Reference to the document / screen context that receives submit. */
@@ -37,4 +37,46 @@ export function useFormContext(): LooparBaseFormContext {
     );
   }
   return ctx;
+}
+
+/* ------------------------------------------------------------------------ *
+ * Forms inside a document (the `form` element: a page's contact form, the
+ * profile's "updateInfo"): each has its own provider, so the rest of the
+ * document can't read it through the context. They publish their live values
+ * on the document's controller, under their key (action or name), and any
+ * component of the same document reads them with `useNamedFormValues`.
+ * A store per controller: a keystroke re-renders only the readers of that form.
+ * ------------------------------------------------------------------------ */
+type NamedForms = { values: Map<string, FieldValues | undefined>; listeners: Set<() => void> };
+const namedForms = new WeakMap<object, NamedForms>();
+
+function namedFormsOf(owner: object): NamedForms {
+  let store = namedForms.get(owner);
+  if (!store) {
+    store = { values: new Map(), listeners: new Set() };
+    namedForms.set(owner, store);
+  }
+  return store;
+}
+
+/** A form element publishes its live values under `key` on `owner` (the document's controller). */
+export function publishFormValues(owner: object | null | undefined, key: string | null | undefined, values: FieldValues | undefined) {
+  if (!owner || !key) return;
+  const store = namedFormsOf(owner);
+  store.values.set(key, values);
+  store.listeners.forEach((listener) => listener());
+}
+
+/** Live values of the form `key` of the document `owner`, or `undefined` until it mounts. */
+export function useNamedFormValues(owner: object | null | undefined, key: string): FieldValues | undefined {
+  const store = owner ? namedFormsOf(owner) : null;
+  return useSyncExternalStore(
+    (listener) => {
+      if (!store) return () => {};
+      store.listeners.add(listener);
+      return () => { store.listeners.delete(listener); };
+    },
+    () => store?.values.get(key),
+    () => undefined,
+  );
 }

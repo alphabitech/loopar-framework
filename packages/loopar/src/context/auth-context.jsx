@@ -6,6 +6,8 @@ import loopar, { useRealtime } from "loopar";
 let _permSet = null;
 let _publicSet = new Set();
 let _deniedSet = new Set();
+// Restricted actions: only `*:*` or their own key grant them, no wildcard.
+let _restrictedSet = new Set();
 // permKey -> 'own' | 'portal' for grants narrowed to the user's own records
 // or to their portal subjects' records (a granted key absent here is 'all').
 // Mirrors PermissionManager.scope().
@@ -25,10 +27,11 @@ function expandKeys(groups) {
   return keys;
 }
 
-function initSets({ private: priv, public: pub, denied = [], scopes = {} } = {}) {
+function initSets({ private: priv, public: pub, denied = [], restricted = [], scopes = {} } = {}) {
   _permSet = priv === null ? null : new Set(priv ?? []);
   _publicSet = expandKeys(pub);
   _deniedSet = new Set(denied);
+  _restrictedSet = expandKeys(restricted);
   _scopes = scopes ?? {};
 }
 
@@ -51,8 +54,9 @@ function permissionScope(document, action) {
   if (_deniedSet.has(key)) return null;
   if (_permSet === null) return 'all';          // Administrator
 
+  const candidates = _restrictedSet.has(key) ? ['*:*', key] : ['*:*', `${doc}:*`, `*:${act}`, key];
   let result = null;
-  for (const k of ['*:*', `${doc}:*`, `*:${act}`, key]) {
+  for (const k of candidates) {
     if (!_permSet.has(k)) continue;
     const s = ['own', 'portal'].includes(_scopes[k]) ? _scopes[k] : 'all';
     if (s === 'all') return 'all';

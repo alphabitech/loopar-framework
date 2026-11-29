@@ -238,7 +238,7 @@ test("the update moves sites, agreements, the MSA, the templates and the company
     // The MSA signed outside the agreement stays signed, so the next contract goes without it.
     const master = await q()("Contract").where({ customer: oldCustomer, title: "Master Services Agreement" }).first();
     assert.deepEqual([master.status, master.signature_request, master.template], ["Active", "SR-MSA", "PWL MSA"]);
-    const { pendingBaseTemplates } = await erp("crm", "contracts.js");
+    const { pendingBaseTemplates } = await erp("contracts", "contracts.js");
     assert.deepEqual(await pendingBaseTemplates(oldCustomer), []);
     for (const c of ["msa_signed_at", "msa_signature"]) assert.equal(await has("Staffing Client", c), false, `${c} dropped`);
 

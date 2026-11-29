@@ -9,6 +9,7 @@ import { validateFile } from "@@file/defaults";
 import { isEqual } from 'es-toolkit/predicate';
 import { useDesigner } from "@context/designer-context";
 import { __ } from "@global/i18n";
+import { award } from "@context/auth-context";
 
 const origins = [
   { name: "Local", icon: MonitorUpIcon, color: "bg-secondary" },
@@ -268,6 +269,10 @@ export const FileDrop = (props) => {
             <div className={`flex ${!hasFiles ? "flex-row" : "flex-col"} gap-2`}>
               {(origins).map(origin => {
                 if (!hasFiles && origin.name === "Trash") return null;
+                // The server's file library lists every file of the workspace:
+                // only for whoever may list it (File Manager). Uploading from
+                // the computer or the web stays open to anyone editing the field.
+                if (origin.name === "Server" && !award("File Manager", "list")) return null;
                 const refOrigin = props.origins;
                 if (refOrigin && refOrigin.length > 0 && !refOrigin.includes(origin.name)) return null;
 

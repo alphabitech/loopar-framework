@@ -19,9 +19,19 @@ after(async () => { await t?.teardown(); });
 
 const roles = () => loopar.db.getAll("Role", ["name"], { app: "erp" }).then((r) => r.map((x) => x.name).sort());
 
+// Declared roles plus one Manager/User pair per module ("HR" and "POS" are
+// labels: the declared "HR Manager" and "POS User" replace their convention role).
+const ERP_ROLES = [
+  "Accounting Manager", "Accounting User", "Billing Manager", "Billing User",
+  "CRM Manager", "CRM User", "Contracts Manager", "Contracts User",
+  "ERP Manager", "ERP User", "HR Manager", "HR User", "POS Manager", "POS User",
+  "Projects Manager", "Projects User", "Purchasing Manager", "Purchasing User",
+  "Stock Manager", "Stock User",
+];
+
 test("no role differs from a declared one only in case", async () => {
   await t.run(async () => {
-    assert.deepEqual(await roles(), ["ERP Manager", "ERP User", "HR Manager", "POS User"]);
+    assert.deepEqual(await roles(), ERP_ROLES);
   });
 });
 
@@ -33,7 +43,7 @@ test("an older install's duplicate is retired; its users keep their access under
 
     await new Installer({ app_name: "erp" }).seedRoles();
 
-    assert.deepEqual(await roles(), ["ERP Manager", "ERP User", "HR Manager", "POS User"]);
+    assert.deepEqual(await roles(), ERP_ROLES);
     assert.equal((await loopar.db.getAll("Permission", ["name"], { relation: "Role", relation_name: "Erp Manager" })).length, 0, "no grant left on it");
     assert.deepEqual((await loopar.db.getAll("User Role", ["role"], { user: "Administrator", role: "ERP Manager" })).length, 1);
   });

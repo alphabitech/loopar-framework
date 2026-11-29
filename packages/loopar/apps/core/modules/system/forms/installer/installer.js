@@ -7,7 +7,7 @@ import { dropForeignKeys, syncForeignKeys } from "../../../../../../core/documen
 // Progress for a background job (App Manager); no-ops outside one.
 import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../../core/jobs/jobs.js";
 import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.js";
-import { normalizeScope } from "../../../../../../core/auth/PermissionManager.js";
+import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.js";
 import { recordInstall, forgetInstall } from "./app-source.js";
 import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents } from "./template.js";
 
@@ -70,9 +70,29 @@ export default class Installer extends BaseDocument {
    *
    * Grant: { document, action, scope = 'all' | 'own' | 'portal', deny = 0 }.
    * `document` may be an entity, '*', 'App:<app>' (every document of the
-   * app, including ones added later) or 'Module:<module>' (sidebar).
+   * app, including ones added later) or 'Module:<module>' (every document of
+   * the module and its submodules).
+   *
+   * `includes: ['<Role>', …]`: roles whose grants this role also holds
+   * (transitively). They must be roles of this app, of an app it requires
+   * (directly or not) or of loopar — e.g. a role of an app built on the erp
+   * includes the erp's module roles ("Billing Manager") instead of copying
+   * their grants.
    */
   static roles = [];
+
+  /**
+   * Module roles — every module of the app gets two roles:
+   *   "<Module> Manager": every action on the module's documents
+   *                       (`Module:<module>:*`) except restricted ones;
+   *   "<Module> User":    reads the module, writes only its own records.
+   * They are the pieces other roles include. `true` = every module; an
+   * object adds per-module options on top of that:
+   *   { hr: { label: 'HR' }, sales: false }
+   * The label defaults to the module's description ("Billing"). A declared
+   * role with the same name replaces the convention one, as for app roles.
+   */
+  static moduleRoles = false;
 
   /**
    * Convention — every app gets two roles without declaring anything:
@@ -96,8 +116,56 @@ export default class Installer extends BaseDocument {
    */
   static portalDocuments = [];
 
+  /** Modules this app ships (installer.json), with their description. */
+  async #appModules() {
+    let data = {};
+    try { data = await fileManage.getConfigFile('installer', loopar.makePath('apps', this.app_name), {}); } catch { /* no installer.json */ }
+    return Object.entries(data?.documents ?? {})
+      .filter(([k, v]) => k.startsWith('Module:') && v && (!v.app_name || loopar.utils.compare(v.app_name, this.app_name)))
+      .map(([k, v]) => ({ name: v.name || k.slice('Module:'.length), description: v.description || '' }));
+  }
+
+  async moduleRoles() {
+    const config = this.constructor.moduleRoles;
+    if (!config) return [];
+    const options = config === true ? {} : config;
+    const roles = [];
+    for (const module of await this.#appModules()) {
+      const opts = options[module.name];
+      if (opts === false) continue;
+      const label = opts?.label || module.description || loopar.utils.Capitalize(String(module.name).replace(/[-_]+/g, ' '));
+      const doc = `Module:${module.name}`;
+      roles.push(
+        {
+          name: `${label} Manager`,
+          description: `Every action on the documents of the ${label} module, except restricted ones (write-offs, settings…).`,
+          is_system_role: 1,
+          grants: [{ document: doc, action: "*" }],
+        },
+        {
+          name: `${label} User`,
+          description: `Reads the ${label} module; creates and edits only its own records.`,
+          is_system_role: 1,
+          grants: [
+            { document: doc, action: "view",   scope: "all" },
+            { document: doc, action: "list",   scope: "all" },
+            { document: doc, action: "search", scope: "all" },
+            { document: doc, action: "*",      scope: "own" },
+          ],
+        },
+      );
+    }
+    return roles;
+  }
+
+  /** Name of the app's convention Manager role ("Flooring Manager"). */
+  appManagerRole() {
+    return `${loopar.utils.Capitalize(String(this.app_name).replace(/[-_]+/g, ' '))} Manager`;
+  }
+
   async defaultRoles() {
-    if (this.constructor.defaultRoles === false) return [];
+    const modules = await this.moduleRoles();
+    if (this.constructor.defaultRoles === false) return modules;
     const label = loopar.utils.Capitalize(String(this.app_name).replace(/[-_]+/g, ' '));
     const app = `App:${this.app_name}`;
     const portalDocuments = this.constructor.portalDocuments || [];
@@ -108,6 +176,7 @@ export default class Installer extends BaseDocument {
       grants: portalDocuments.flatMap(document => ["view", "list", "search"].map(action => ({ document, action, scope: "portal" }))),
     }] : [];
     return [
+      ...modules,
       ...portal,
       {
         name: `${label} Manager`,
@@ -140,7 +209,74 @@ export default class Installer extends BaseDocument {
     const key = (name) => String(name).trim().toLowerCase();
     for (const r of await this.defaultRoles()) byName.set(key(r.name), r);
     for (const r of (Array.isArray(declared) ? declared : [])) if (r?.name) byName.set(key(r.name), r);
+
+    // Restricted actions (controller `restrictedActions`) are reached by no
+    // wildcard: the app's Manager — convention or declared — names them.
+    const manager = byName.get(key(this.appManagerRole()));
+    if (manager && manager.restricted !== false && this.constructor.defaultRoles !== false) {
+      const docs = Object.values(loopar.getRefs() ?? {})
+        .filter(r => loopar.utils.compare(r.__APP__, this.app_name))
+        .map(r => r.__NAME__);
+      const named = new Set((manager.grants ?? []).map(g => `${g.document}:${g.action}`.toLowerCase()));
+      const extra = (await PermissionManager.restrictedActionsOf(docs))
+        .filter(({ document, action }) => !named.has(`${document}:${action}`.toLowerCase()))
+        .map(({ document, action }) => ({ document, action }));
+      if (extra.length) byName.set(key(manager.name), { ...manager, grants: [...(manager.grants ?? []), ...extra] });
+    }
     return [...byName.values()];
+  }
+
+  /**
+   * Apps whose roles this app's roles may include: itself, loopar and every
+   * app it requires, directly or through others.
+   */
+  #includableApps() {
+    const apps = new Set([this.app_name, 'loopar']);
+    const queue = [this.app_name];
+    while (queue.length) {
+      const app = queue.shift();
+      for (const r of parseRequires(readAppHeader(app)?.requires)) {
+        if (!apps.has(r)) { apps.add(r); queue.push(r); }
+      }
+    }
+    return apps;
+  }
+
+  /**
+   * Included roles of each declared role: missing rows are added (an
+   * admin's later additions stay, like grants). `exact` makes the role's
+   * includes exactly the declared ones (resetRole).
+   */
+  async #seedIncludes(roles, { exact = false } = {}) {
+    const withIncludes = roles.filter(r => r?.name && (exact || r.includes?.length));
+    if (!withIncludes.length || !loopar.getRef('Role Include')) return;
+
+    const includable = this.#includableApps();
+    const owners = new Map((await loopar.db.getAll('Role', ['name', 'app'])).map(r => [r.name, r.app]));
+    for (const role of withIncludes) {
+      const declared = [...new Set(role.includes ?? [])];
+      for (const name of declared) {
+        if (!owners.has(name)) loopar.throw(`Role "${role.name}" includes "${name}", which doesn't exist: install the app that defines it first.`);
+        const owner = owners.get(name);
+        if (owner && ![...includable].some(a => loopar.utils.compare(a, owner))) {
+          loopar.throw(`Role "${role.name}" includes "${name}" of the app "${owner}", which ${this.app_name} doesn't require.`);
+        }
+      }
+
+      const doc = await loopar.getDocument('Role', role.name);
+      const rows = (await doc.includes) ?? [];
+      const current = (Array.isArray(rows) ? rows : loopar.utils.JSONparse(rows, [])).filter(r => r?.role);
+      const have = new Set(current.map(r => r.role));
+      const missing = declared.filter(n => !have.has(n));
+      const next = exact ? declared.map(n => ({ role: n })) : [...current, ...missing.map(n => ({ role: n }))];
+      if (!exact && !missing.length) continue;
+      if (exact && current.length === declared.length && current.every((r, i) => r.role === declared[i])) continue;
+
+      console.log([`[installer] role includes`, role.name, `→ ${next.map(r => r.role).join(', ') || '(none)'}`]);
+      doc.includes = next;
+      // forceChildren: child rows are skipped while installing otherwise.
+      await doc.save({ validate: false, forceChildren: true });
+    }
   }
 
   /**
@@ -183,6 +319,7 @@ export default class Installer extends BaseDocument {
     const rows = await loopar.db.getList("Permission", ["name"], { relation: "Role", relation_name: roleName }, { all: true, includeDeleted: true });
     for (const { name } of rows) await loopar.db.deleteRow("Permission", name, { force: true });
     await this.seedRoles([def]);
+    await this.#seedIncludes([def], { exact: true });
     return def;
   }
 
@@ -232,6 +369,9 @@ export default class Installer extends BaseDocument {
         });
       }
     }
+
+    // After every role exists: a role may include another one of this app.
+    await this.#seedIncludes(roles);
   }
 
   async getDocumentData(document, root) {

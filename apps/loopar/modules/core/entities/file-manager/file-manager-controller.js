@@ -1,11 +1,35 @@
 
 'use strict';
 
-import { BaseController, loopar } from 'loopar';
+import { BaseController, loopar, SCOPE } from 'loopar';
 
+/**
+ * Files have no table: who uploaded one lives in its mirror (`uploaded_by`).
+ * With scope 'own' a user lists (model getList), opens, replaces and deletes
+ * only the files it uploaded.
+ */
 export default class FileManagerController extends BaseController {
   constructor(props) {
     super(props);
+  }
+
+  /** No row to read the owner from: the file's mirror says who uploaded it. */
+  async isOwner(name, user = loopar.auth.user()) {
+    if (!name) return null;
+    const file = await loopar.newDocument("File Manager");
+    file.name = name;
+    file.app = this.app;
+    if (!file.loadFile()) return null;
+    const uploader = file.uploadedBy();
+    return !!uploader && uploader === user;
+  }
+
+  /** Refuse a file that isn't the user's when its grant is scoped 'own'. */
+  async #assertOwnFile(name) {
+    if (this.ownerScope() !== SCOPE.OWN) return;
+    if (await this.isOwner(name) === false) {
+      loopar.throw({ code: 403, message: 'You do not have permission over this file' });
+    }
   }
 
   async actionUpload() {
@@ -38,6 +62,7 @@ export default class FileManagerController extends BaseController {
       document.type = file.type;
       document.extention = file.originalname.split('.').pop();
     }else{
+      await this.#assertOwnFile(this.name);
       document.name = this.name;
       document.app = this.app;
       document.visible = "public";
@@ -65,6 +90,7 @@ export default class FileManagerController extends BaseController {
   }
 
   async actionDelete() {
+    await this.#assertOwnFile(this.file_name);
     const fileManager = await loopar.newDocument("File Manager");
 
     fileManager.name = this.file_name;
@@ -80,6 +106,7 @@ export default class FileManagerController extends BaseController {
       return loopar.throw("File name is required");
     }
 
+    await this.#assertOwnFile(this.name);
     const fileManager = await loopar.newDocument("File Manager");
     fileManager.name = this.name;
     fileManager.app = this.app;
