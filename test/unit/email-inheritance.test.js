@@ -154,3 +154,21 @@ test("queue: the site is captured when queued and used when the queue sends it",
     assert.equal(usedApp, null);
   }
 });
+
+test("two control planes: the sender's own control plane is the server", async () => {
+  const s = new EmailService();
+  s.tenantRecord = () => record({ mail: { senders: { "client.com": sender("noreply@client.com", { source: "cloud" }) } } });
+  s.getSettings = async () => ({ from_name: "X" });
+  s.accountFor = async () => null;
+  s.decrypt = () => "p";
+  const asked = [];
+  s.controlPlaneTransport = async (source) => { asked.push(source); return { host: source === "cloud" ? "smtp.migadu.com" : "smtp.gmail.com" }; };
+  const r = await s.resolve(null);
+  assert.deepEqual(asked, ["cloud"]);
+  assert.equal(r.host, "smtp.migadu.com");
+});
+
+test("mail block keeps the sender's control plane", () => {
+  const m = normalizeMail({ senders: { "a.com": { user: "n@a.com", password: "p", source: "cloud" } } });
+  assert.equal(m.senders["a.com"].source, "cloud");
+});

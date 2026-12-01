@@ -40,8 +40,8 @@ export class EmailService {
   /** Pooled transporter per sender account (the default one is `transporter`). */
   transporters = new Map();
   templateCache = new Map();
-  /** { version, base } — the control plane's server, as last read. */
-  inherited = null;
+  /** control plane → { version, base }: its server, as last read. */
+  inherited = new Map();
   /** domain → pool key of its inherited transporter (closed when the sender rotates). */
   inheritedKeys = new Map();
   isProcessing = false;
@@ -103,29 +103,34 @@ export class EmailService {
   }
 
   /**
-   * Server settings of the control plane (no login), or null when this is
-   * the control plane, there is none, or it has no server configured.
+   * Server settings (no login) of a control plane: `source` (the one that ran
+   * Email Connect for the domain) when given and still a control plane, else
+   * the first one. Null when this workspace is a control plane itself, there
+   * is none, or it has no server configured.
    */
-  async controlPlaneTransport() {
-    if (this.inherited?.version === inheritedVersion) return this.inherited.base;
+  async controlPlaneTransport(source = null) {
+    const self = loopar.tenantId;
+    if (tenant.isControlPlane(self)) return null;
+    const planes = tenant.controlPlaneTenants().filter((n) => n !== self);
+    const cp = source && planes.includes(source) ? source : planes[0];
+    if (!cp) return null;
+
+    const known = this.inherited.get(cp);
+    if (known?.version === inheritedVersion) return known.base;
     const version = inheritedVersion;
     let base = null;
-    const self = loopar.tenantId;
-    const cp = tenant.isControlPlane(self) ? null : tenant.controlPlaneTenants().find((n) => n !== self);
-    if (cp) {
-      try {
-        await getOrCreateTenantInstance(cp);
-        // Read inside the control plane's context, and copy only plain values.
-        base = await requestContext.run({ tenant: { name: cp } }, async () => {
-          const s = await loopar.getDocument('Email Settings');
-          return Object.fromEntries(TRANSPORT_FIELDS.map((f) => [f, s[f]]));
-        });
-      } catch (e) {
-        console.warn(`[Email] could not read the control plane's Email Settings (${cp}):`, e?.message || e);
-      }
+    try {
+      await getOrCreateTenantInstance(cp);
+      // Read inside the control plane's context, and copy only plain values.
+      base = await requestContext.run({ tenant: { name: cp } }, async () => {
+        const s = await loopar.getDocument('Email Settings');
+        return Object.fromEntries(TRANSPORT_FIELDS.map((f) => [f, s[f]]));
+      });
+    } catch (e) {
+      console.warn(`[Email] could not read the control plane's Email Settings (${cp}):`, e?.message || e);
     }
-    this.inherited = { version, base: hasHost(base) ? base : null };
-    return this.inherited.base;
+    this.inherited.set(cp, { version, base: hasHost(base) ? base : null });
+    return this.inherited.get(cp).base;
   }
 
   /** Settings inherited from the control plane for the domain of `app`, or null. */
@@ -134,7 +139,7 @@ export class EmailService {
     const domain = this.domainFor(app, record);
     const sender = domain && record?.mail?.senders?.[domain];
     if (!sender) return null;
-    const base = await this.controlPlaneTransport();
+    const base = await this.controlPlaneTransport(sender.source);
     if (!base) return null;
 
     let password;
@@ -738,7 +743,7 @@ export class EmailService {
     this.transporter = null;
     for (const t of this.transporters.values()) t?.close?.();
     this.transporters.clear();
-    this.inherited = null;
+    this.inherited.clear();
     this.inheritedKeys.clear();
     this.settings = null;
     this.accounts = null;

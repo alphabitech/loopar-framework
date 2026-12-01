@@ -107,7 +107,7 @@ function normalize(name, c = {}) {
     // Data integrity: "strict" (default) or "warn" — see core/global/integrity-mode.js.
     integrity: normalizeIntegrity(c.integrity),
     // Outgoing mail inherited from the control plane (core/email.js):
-    // { notifyTo, senders: { <domain>: { user, password (encrypted), replyTo, connectedAt } } }.
+    // { notifyTo, senders: { <domain>: { user, password (encrypted), replyTo, connectedAt, source } } }.
     // Written by the control plane (Tenant Manager, Email Connect); the tenant never edits it.
     mail: normalizeMail(c.mail),
   };
@@ -124,6 +124,8 @@ export function normalizeMail(mail) {
       password: String(s.password),
       replyTo: String(s.replyTo || '').trim().toLowerCase(),
       connectedAt: s.connectedAt || null,
+      // The control plane that ran Email Connect: its Email Settings is the server.
+      source: String(s.source || '').trim() || null,
     };
   }
   return { notifyTo: String(m.notifyTo || '').trim().toLowerCase(), senders };
