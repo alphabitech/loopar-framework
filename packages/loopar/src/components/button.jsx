@@ -145,14 +145,25 @@ export default function MetaButton(props){
   // merged into data by Meta): a disabled button neither looks nor acts clickable.
   const disabled = loopar.utils.trueValue(data.disabled);
 
+  /**
+   * View handlers first, then controller methods (`(ctrl)` and `this` both
+   * work). With neither, a form sends the action to the server as is
+   * (`action<Name>` of the entity's controller), so a button that only runs
+   * server code needs no client code. `data.confirm` asks first, whichever runs.
+   */
   const performAction = () => {
-    if (disabled) return;
-    if (data.action && docRef) {
-      // View handlers first, controller methods as fallback; `(ctrl)` and `this` both work.
-      const handler = handlers?.[data.action] ?? docRef[data.action];
-      if (typeof handler !== "function") loopar.throw("Action not Defined", `Action ${data.action} not found in model`);
-      handler.call(docRef, docRef);
+    if (disabled || !data.action || !docRef) return;
+    const handler = handlers?.[data.action] ?? docRef[data.action];
+    let run;
+    if (typeof handler === "function") {
+      run = () => handler.call(docRef, docRef);
+    } else if (typeof docRef.send === "function") {
+      run = () => docRef.send({ action: data.action, notRequireChanges: true }, null, () => {});
+    } else {
+      return loopar.throw("Action not Defined", `Action ${data.action} not found in model`);
     }
+    const question = String(data.confirm || "").trim();
+    question ? loopar.confirm(question, run) : run();
   };
 
   const handleClick = (e) => {
@@ -198,7 +209,14 @@ MetaButton.metaFields =()=>{
         element: INPUT,
         data: {
           description:
-            "You can define action like save, print..., button will be call action function in your model",
+            "Action to run: a handler of the view or a method of the form's controller (save, print...). Otherwise the form sends it to the server (action<Name> of the entity's controller).",
+        },
+      },
+      confirm: {
+        element: TEXTAREA,
+        data: {
+          description:
+            "Question asked before running the action (e.g. for actions that change or delete data). Empty: runs at once.",
         },
       },
       variant: {

@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "7.9.3"
+    "version": "7.9.4"
   },
   "documents": {
     "Entity:Module": {
@@ -11,6 +11,7 @@
       "name": "core",
       "description": "Core",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "icon": "Settings",
       "in_sidebar": 1
     },
@@ -20,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "7.8.0",
+      "version": "7.9.4",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -52,6 +53,7 @@
       "name": "analytics",
       "description": "Analytics",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "icon": "ChartNetwork",
       "in_sidebar": 1
     },
@@ -71,7 +73,7 @@
       "name": "developer",
       "description": "Developer",
       "app_name": "loopar",
-      "parent_module": "",
+      "app_description": "Loopar",
       "icon": "CodeXml",
       "in_sidebar": 1
     },
@@ -88,7 +90,7 @@
       "name": "auth",
       "description": "Auth",
       "app_name": "loopar",
-      "parent_module": "",
+      "app_description": "Loopar",
       "icon": "UserLock",
       "in_sidebar": 1
     },
@@ -111,6 +113,7 @@
       "name": "Web",
       "description": "Web",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "icon": "Globe",
       "in_sidebar": 1
     },
@@ -133,6 +136,7 @@
       "name": "mail",
       "description": "Mail",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "icon": "Mail",
       "in_sidebar": 1
     },
@@ -154,9 +158,6 @@
       "doc_structure": "[{\"node\":\"8vrzca25h\",\"element\":\"markdown\",\"data\":{\"name\":\"markdown2_el54950954298\",\"id\":\"markdown33_el826184082557\",\"label\":\"Markdown3\",\"value\":\"<section class=\\\"container py-5\\\">\\n  <div class=\\\"container mx-auto max-w-screen-xl\\\">\\n    <div class=\\\"flex flex-wrap items-center\\\">\\n      <div class=\\\"w-full md:w-1/2 order-2 md:order-1\\\">\\n        <img class=\\\"w-full md:float-right md:ml-5 mb-4 md:mb-0\\\" src=\\\"/assets/public/images/ilustration1.svg\\\" />\\n      </div>\\n\\n      <div class=\\\"w-full md:w-1/2 order-1 md:order-2 text-center md:text-left\\\">\\n        <div class=\\\"md:pl-6 xl:pl-12\\\">\\n          <h1 class=\\\"text-4xl md:text-5xl font-bold mb-4\\\">Thank you for installing Loopar Framework!</h1>\\n\\n          <p class=\\\"text-lg text-gray-600 mb-5\\\">\\n            The most dynamic, agile and extensible framework that seeks to change the course of web application development.\\n          </p>\\n\\n          <a href=\\\"/Doc\\\" class=\\\"bg-gray-900 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 focus:ring-offset-gray-50 text-white font-semibold h-12 px-6 rounded-lg flex items-center justify-center sm:w-auto dark:bg-sky-500 dark:highlight-white/20 dark:hover:bg-sky-400\\\" target=\\\"_blank\\\">\\n            Documentation\\n          </a>\\n        </div>\\n      </div>\\n    </div>\\n  </div>\\n</section>\"}}]",
       "seo": ""
     },
-    "Entity:App Manager": {
-      "__root__": "/apps/loopar/modules/developer/entities/app-manager"
-    },
     "Page Builder:Role Permission Manager": {
       "__root__": "/apps/loopar/modules/auth/pages/role-permission-manager"
     },
@@ -172,13 +173,11 @@
     "Page Builder:Document Signing": {
       "__root__": "/apps/loopar/modules/web/pages/document-signing"
     },
-    "Page Builder:Portal Home": {
-      "__root__": "/apps/loopar/modules/web/pages/portal-home"
-    },
     "Module:debug": {
       "name": "debug",
       "description": "Debug",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "icon": "Bug",
       "in_sidebar": 1
     },
@@ -189,6 +188,7 @@
       "name": "backup",
       "description": "Backup",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "icon": "DatabaseBackup",
       "in_sidebar": 1
     },
@@ -197,6 +197,9 @@
     },
     "Page Builder:Translator": {
       "__root__": "/apps/loopar/modules/core/pages/translator"
+    },
+    "Page Builder:Portal Home": {
+      "__root__": "/apps/loopar/modules/web/pages/portal-home"
     },
     "Builder:View Builder": {
       "__root__": "/apps/loopar/modules/developer/builders/view-builder"
@@ -229,7 +232,7 @@
       "name": "Integrations",
       "description": "Integrations",
       "app_name": "loopar",
-      "parent_module": "",
+      "app_description": "Loopar",
       "icon": "Component",
       "in_sidebar": 1
     },
@@ -242,9 +245,11 @@
       "is_virtual": 0,
       "read_only": 0,
       "include_in_installer": 0,
+      "installer_insert_only": 0,
       "is_child": 0,
       "is_builder": 0,
       "enable_history": 0,
+      "is_submittable": 0,
       "enable_comments": 0,
       "require_login_to_comment": 0,
       "doc_structure": "[{\"node\":\"7iq9afq3w\",\"element\":\"row\",\"data\":{\"name\":\"name_and_status_container\",\"layout\":\"[50,50]\"}},{\"node\":\"x0ag1upbs\",\"element\":\"input\",\"data\":{\"label\":\"Name\",\"name\":\"name\",\"type\":\"text\",\"required\":1,\"unique\":1,\"in_list_view\":1,\"searchable\":1,\"id\":\"input47_el54262823476\",\"write_policy\":\"create_only\"}},{\"node\":\"6sokjjljd\",\"element\":\"row\",\"data\":{\"name\":\"row1_el1235782781905\",\"id\":\"row1_el1235782781905\",\"layout\":\"[50,50]\"},\"elements\":[{\"node\":\"b10oi8rtu\",\"element\":\"col\",\"data\":{\"name\":\"col1_el103951524304\",\"id\":\"col1_el103951524304\"},\"elements\":[{\"node\":\"l69i164to\",\"element\":\"input\",\"data\":{\"label\":\"Model\",\"name\":\"model\",\"required\":1,\"id\":\"input7_el339620323513\"}},{\"node\":\"input8_el271692020431\",\"element\":\"input\",\"data\":{\"label\":\"Temperature\",\"name\":\"temperature\",\"id\":\"input67_el907633427538\",\"format\":\"Decimal\"}},{\"node\":\"input74_el380453343697\",\"element\":\"input\",\"data\":{\"label\":\"Frequency Penalty\",\"name\":\"frequency_penalty\",\"id\":\"input77_el416936397874\",\"format\":\"Decimal\"}}]},{\"node\":\"hw4494qg9\",\"element\":\"col\",\"data\":{\"name\":\"col2_el337400563646\",\"id\":\"col2_el337400563646\"},\"elements\":[{\"node\":\"4kswjynzs\",\"element\":\"password\",\"data\":{\"label\":\"API Key\",\"name\":\"api_key\",\"required\":1,\"id\":\"password2_el570684723857\"}},{\"node\":\"input68_el346471084955\",\"element\":\"input\",\"data\":{\"label\":\"Top P\",\"name\":\"top_p\",\"id\":\"input73_el49991725458\",\"format\":\"Decimal\"}},{\"node\":\"input78_el706064142824\",\"element\":\"input\",\"data\":{\"label\":\"Presence Penalty\",\"name\":\"presence_penalty\",\"id\":\"input81_el526129249971\",\"format\":\"Decimal\"}}]}]}]",
@@ -263,6 +268,7 @@
       "name": "settings",
       "description": "Settings",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "parent_module": "core",
       "icon": "Settings2",
       "in_sidebar": 0
@@ -306,9 +312,6 @@
     "Entity:Contact Message": {
       "__root__": "/apps/loopar/modules/mail/entities/contact-message"
     },
-    "Entity:Role Include": {
-      "__root__": "/apps/loopar/modules/auth/entities/role-include"
-    },
     "Entity:Role": {
       "__root__": "/apps/loopar/modules/auth/entities/role"
     },
@@ -317,21 +320,27 @@
       "app": "loopar",
       "is_system_role": 1,
       "disabled": 0,
-      "description": "Full access to every document and action (like Administrator, but a regular user)."
+      "description": "Full access to every document and action (like Administrator, but a regular user).",
+      "includes": []
+    },
+    "Entity:Role Include": {
+      "__root__": "/apps/loopar/modules/auth/entities/role-include"
     },
     "Role:Desk User": {
       "name": "Desk User",
       "app": "loopar",
       "is_system_role": 1,
       "disabled": 0,
-      "description": "Read-only desk access: can list and view every document."
+      "description": "Read-only desk access: can list and view every document.",
+      "includes": []
     },
     "Role:Web User": {
       "name": "Web User",
       "app": "loopar",
       "is_system_role": 1,
       "disabled": 0,
-      "description": "Portal / website account. Apps grant their own documents here, usually with scope 'own'."
+      "description": "Portal / website account. Apps grant their own documents here, usually with scope 'own'.",
+      "includes": []
     },
     "Entity:Permission": {
       "__root__": "/apps/loopar/modules/auth/entities/permission"
@@ -363,6 +372,18 @@
     "Entity:Service Category": {
       "__root__": "/apps/loopar/modules/web/entities/service-category"
     },
+    "Module:stripe": {
+      "name": "stripe",
+      "description": "Stripe",
+      "app_name": "loopar",
+      "app_description": "Loopar",
+      "parent_module": "Integrations",
+      "icon": "CreditCard",
+      "in_sidebar": 0
+    },
+    "Entity:Stripe Account": {
+      "__root__": "/apps/loopar/modules/stripe/entities/stripe-account"
+    },
     "Entity:Oauth Settings": {
       "__root__": "/apps/loopar/modules/auth/entities/oauth-settings"
     },
@@ -375,9 +396,6 @@
     "Entity:Turnstile": {
       "__root__": "/apps/loopar/modules/integrations/entities/turnstile"
     },
-    "Entity:Maps": {
-      "__root__": "/apps/loopar/modules/integrations/entities/maps"
-    },
     "Entity:Altcha": {
       "__root__": "/apps/loopar/modules/integrations/entities/altcha"
     },
@@ -387,17 +405,27 @@
     "Entity:AI": {
       "__root__": "/apps/loopar/modules/integrations/entities/ai"
     },
-    "Entity:Naming Series": {
-      "__root__": "/apps/loopar/modules/core/entities/naming-series"
-    },
     "Entity:Letterhead": {
       "__root__": "/apps/loopar/modules/core/entities/letterhead"
+    },
+    "Letterhead:Clearwell Cleaning": {
+      "name": "Clearwell Cleaning",
+      "tagline": "Residential & Commercial Cleaning — Riverton",
+      "is_default": 1
+    },
+    "Letterhead:Oakline Floors": {
+      "name": "Oakline Floors",
+      "tagline": "Hardwood Installation & Refinishing — Riverton",
+      "is_default": 0
     },
     "Entity:Post": {
       "__root__": "/apps/loopar/modules/web/entities/post"
     },
     "Entity:Git Account": {
       "__root__": "/apps/loopar/modules/developer/entities/git-account"
+    },
+    "Entity:Naming Series": {
+      "__root__": "/apps/loopar/modules/core/entities/naming-series"
     },
     "Entity:Workflow State": {
       "__root__": "/apps/loopar/modules/core/entities/workflow-state"
@@ -443,6 +471,31 @@
       "timespan": "365",
       "description": "Subscriptions created per month, last 12 months."
     },
+    "Dashboard Chart:Gym Collected Last 30 Days": {
+      "name": "Gym Collected Last 30 Days",
+      "entity": "Payment",
+      "chart_type": "bar",
+      "label": "Collected",
+      "aggregate": "sum",
+      "value_field": "amount",
+      "filter": "{\"status\": \"Posted\"}",
+      "group_by": "time",
+      "x_field": "payment_date",
+      "time_grain": "day",
+      "timespan": "30",
+      "description": "Money received per day (desk, portal and point of sale), last 30 days."
+    },
+    "Dashboard Chart:Gym Members by Status": {
+      "name": "Gym Members by Status",
+      "entity": "Gym Member",
+      "chart_type": "donut",
+      "label": "Members",
+      "aggregate": "count",
+      "group_by": "field",
+      "x_field": "status",
+      "timespan": "0",
+      "description": "Every member grouped by status."
+    },
     "Entity:Dashboard Item": {
       "__root__": "/apps/loopar/modules/core/entities/dashboard-item"
     },
@@ -470,30 +523,14 @@
     "Entity:Entity Directory": {
       "__root__": "/apps/loopar/modules/developer/entities/entity-directory"
     },
-    "Module:stripe": {
-      "name": "stripe",
-      "description": "Stripe",
-      "app_name": "loopar",
-      "parent_module": "Integrations",
-      "icon": "CreditCard",
-      "in_sidebar": 0
-    },
-    "Entity:Stripe Account": {
-      "__root__": "/apps/loopar/modules/stripe/entities/stripe-account"
-    },
     "Entity:List View Setting": {
       "__root__": "/apps/loopar/modules/core/entities/list-view-setting"
-    },
-    "Entity:Desk Pin": {
-      "__root__": "/apps/loopar/modules/core/entities/desk-pin"
-    },
-    "Entity:Notification": {
-      "__root__": "/apps/loopar/modules/core/entities/notification"
     },
     "Module:calendar": {
       "name": "calendar",
       "description": "calendar",
       "app_name": "loopar",
+      "app_description": "Loopar",
       "in_sidebar": 1
     },
     "Entity:Calendar": {
@@ -504,6 +541,18 @@
     },
     "Entity:Saved View": {
       "__root__": "/apps/loopar/modules/core/entities/saved-view"
+    },
+    "Entity:Desk Pin": {
+      "__root__": "/apps/loopar/modules/core/entities/desk-pin"
+    },
+    "Entity:Notification": {
+      "__root__": "/apps/loopar/modules/core/entities/notification"
+    },
+    "Entity:Maps": {
+      "__root__": "/apps/loopar/modules/integrations/entities/maps"
+    },
+    "Entity:App Manager": {
+      "__root__": "/apps/loopar/modules/developer/entities/app-manager"
     }
   },
   "postInstaller": {
@@ -534,6 +583,9 @@
     "Entity:Contact Message": "link",
     "Entity:Role": "link",
     "Entity:Role Include": "link",
+    "Role:System Manager": "link",
+    "Role:Desk User": "link",
+    "Role:Web User": "link",
     "Entity:Permission": "link",
     "Entity:User Role": "link",
     "Entity:Review": "link",
@@ -544,23 +596,21 @@
     "Entity:Cloudinary": "link",
     "Entity:Project Category": "link",
     "Entity:Service Category": "link",
+    "Entity:Stripe Account": "link",
     "Entity:Oauth Settings": "link",
     "Entity:Comment Manage": "link",
     "Entity:Comment": "link",
     "Entity:Turnstile": "link",
-    "Entity:Maps": "link",
     "Entity:Altcha": "link",
     "Entity:Form Submission": "link",
     "Entity:AI": "link",
-    "Entity:Naming Series": "link",
     "Entity:Letterhead": "link",
     "Entity:Post": "link",
     "Entity:Git Account": "link",
+    "Entity:Naming Series": "link",
     "Entity:Workflow State": "link",
     "Entity:Workflow Transition": "link",
     "Entity:Workflow": "link",
-    "Entity:Resources": "link",
-    "Entity:Module": "link",
     "Entity:Scheduled Job": "link",
     "Entity:Signature Request": "link",
     "Entity:User Directory": "link",
@@ -574,13 +624,16 @@
     "Entity:Company": "link",
     "Entity:Email Account": "link",
     "Entity:Entity Directory": "link",
-    "Entity:Stripe Account": "link",
     "Entity:List View Setting": "link",
-    "Entity:Desk Pin": "link",
-    "Entity:Notification": "link",
     "Entity:Calendar": "link",
     "Entity:Event": "link",
-    "Entity:Page View": "link",
-    "Entity:Saved View": "link"
+    "Entity:Saved View": "link",
+    "Entity:Desk Pin": "link",
+    "Entity:Notification": "link",
+    "Entity:Maps": "link",
+    "Entity:App Manager": "link",
+    "Entity:Resources": "link",
+    "Entity:Module": "link",
+    "Entity:Page View": "link"
   }
 }
