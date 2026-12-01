@@ -22,6 +22,17 @@ export default class EmailSettingsController extends BaseController {
       return await this.success('Connection successful');
     }
 
+    /** "Use inherited mail": clears the own server so the control plane's is used. */
+    async actionUseInheritedMail(){
+      const doc = await loopar.getDocument('Email Settings');
+      await doc.useInheritedMail();
+      const inherited = await loopar.mail.resolve();
+      return await this.success(inherited?.inherited
+        ? `This workspace now sends as ${inherited.from_email} through the control plane.`
+        : "Own server removed. No inherited sender yet: run Email Connect on this domain's Mail Domain (control plane).",
+        { refresh: 'soft' });
+    }
+
     /** Sends a real message to the notification address using the form's values. */
     async actionSendTestEmail(){
       const data = this.query;

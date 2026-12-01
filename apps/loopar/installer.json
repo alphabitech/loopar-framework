@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "7.9.2"
+    "version": "7.9.3"
   },
   "documents": {
     "Entity:Module": {

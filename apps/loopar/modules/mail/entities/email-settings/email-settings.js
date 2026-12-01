@@ -9,6 +9,37 @@ export default class EmailSettings extends BaseDocument {
         super(props);
     }
 
+    /**
+     * Own server or inherited mail: with an SMTP Host this workspace sends by
+     * itself, so the server and sender are required. Without one it sends
+     * through the control plane (Email Connect) and nothing here is needed.
+     */
+    async validate(options) {
+      this.host = String(this.host || '').trim();
+      if (this.host) {
+        const missing = [['port', 'Port'], ['from_name', 'Sender Name'], ['from_email', 'Sender Email']]
+          .filter(([f]) => !String(this[f] ?? '').trim()).map(([, label]) => label);
+        if (missing.length) {
+          loopar.throw({ code: 400, title: 'Email Settings', message: `With an SMTP Host set, ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} required. Leave the host empty to use the inherited mail.` });
+        }
+      }
+      return await super.validate(options);
+    }
+
+    /**
+     * Drops this workspace's own server, login and sender email: it then sends
+     * with the mail inherited from the control plane. The sender name and the
+     * notification email stay (the inherited mail uses them too).
+     */
+    async useInheritedMail() {
+      Object.assign(this, {
+        host: '', port: '', encryption: '', secure: 0,
+        auth_enabled: 0, user: '', password: '',
+        from_email: '',
+      });
+      await this.save();
+    }
+
     async testConnection() {
       //const { emailService } = await import('loopar/core/email.js');
       loopar.mail.reset();

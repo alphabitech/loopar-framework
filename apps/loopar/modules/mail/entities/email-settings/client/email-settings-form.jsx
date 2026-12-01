@@ -17,6 +17,12 @@ export default function EmailSettingsForm() {
     sendTestEmail: () => {
       send({ action: "sendTestEmail", notRequireChanges: true, query: getFormValues() }, null, () => {});
     },
+    /** "Use inherited mail": drop the own server and send through the control plane. */
+    useInheritedMail: () => {
+      loopar.confirm("Remove this workspace's own SMTP server, login and sender email? It will send with the mail inherited from the control plane. The sender name and notification email stay.", () => {
+        send({ action: "useInheritedMail", notRequireChanges: true }, null, () => {});
+      });
+    },
   });
 
   return <FormLayout />;
