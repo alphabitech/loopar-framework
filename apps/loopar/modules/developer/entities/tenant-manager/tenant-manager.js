@@ -18,6 +18,21 @@ import { connectionFromInstallData } from "loopar";
 import { testServerConnection } from "db-env";
 
 
+/**
+ * Mail fields of the form: the notification address (editable) and which
+ * domains send with credentials from Email Connect (read only). Sender
+ * passwords never leave config.json.
+ */
+function mailFields(app) {
+  const senders = Object.entries(app?.mail?.senders || {});
+  return {
+    notification_email: app?.mail?.notifyTo || '',
+    email_senders: senders.length
+      ? senders.map(([domain, s]) => `${domain} → ${s.user}${s.connectedAt ? ` (connected ${s.connectedAt})` : ''}`).join('\n')
+      : 'Not connected — run Email Connect on the Mail Domain (control app).',
+  };
+}
+
 export default class TenantManager extends BaseDocument {
   constructor(props) {
     super(props);
@@ -37,6 +52,7 @@ export default class TenantManager extends BaseDocument {
           user_limit: app?.limits?.users || '',
           sites: Object.entries(app?.sites || {}).map(([d, a]) => `${d} = ${a}`).join('\n'),
           redirects: Object.entries(app?.redirects || {}).map(([p, to]) => `${p} = ${to}`).join('\n'),
+          ...mailFields(app),
           ...Object.fromEntries(Object.entries(this.__DATA__ || {}).filter(([, v]) => v != null)),
         };
         this.__IS_NEW__ = false;
@@ -98,9 +114,10 @@ export default class TenantManager extends BaseDocument {
 
   async __data__() {
     // Never hand tenant secrets to the form; saveTenant keeps them when absent.
-    const { jwtSecret, secretKey, installToken, sites, redirects, controlPlane, templateHost, limits, ...data } = tenant.getTenantData(this.name);
+    const { jwtSecret, secretKey, installToken, sites, redirects, controlPlane, templateHost, limits, mail, ...data } = tenant.getTenantData(this.name);
     return {
       ...data,
+      ...mailFields({ mail }),
       user_limit: limits?.users || '',
       control_plane: controlPlane ? 1 : 0,
       template_host: templateHost ? 1 : 0,
@@ -178,6 +195,10 @@ export default class TenantManager extends BaseDocument {
 
   async validate() {
     this.#validateControlPlane();
+    this.notification_email = String(this.notification_email || '').trim().toLowerCase();
+    if (this.notification_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.notification_email)) {
+      return loopar.throw(`Invalid notification email "${this.notification_email}".`);
+    }
     if (this.__IS_NEW__ && !tenantOps.isTenantName(this.name)) {
       return loopar.throw(`Invalid tenant name "${this.name}". Use letters, numbers, "-" and "_".`);
     }

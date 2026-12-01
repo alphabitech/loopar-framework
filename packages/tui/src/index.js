@@ -76,6 +76,20 @@ async function main() {
   process.on("SIGINT", () => quit());
   process.on("SIGTERM", () => quit());
 
+  // However the process ends, the terminal comes back usable: mouse tracking
+  // left on prints every scroll in the shell as escape codes ("65;11;12M…").
+  const restoreTerminal = () => {
+    try { exitScreen(); process.stdin.setRawMode?.(false); } catch (_) { /* stdout gone */ }
+  };
+  process.on("exit", restoreTerminal);
+  const crash = (err) => {
+    restoreTerminal();
+    console.error("\nloopar-tui stopped on an unexpected error (the core keeps running):\n", err?.stack || err);
+    process.exit(1);
+  };
+  process.on("uncaughtException", crash);
+  process.on("unhandledRejection", crash);
+
   state.message = "loading tenants...";
   await loadRows(false);
   render();

@@ -22,8 +22,6 @@ const MAX_LINES = 2000;
 const POLL_MS = 700;
 
 let pollTimer = null;
-let bus = null;
-let busConnected = false;
 let renderQueued = false;
 let lastSig = "";
 
@@ -47,8 +45,18 @@ function scheduleRender() {
   }, 80);
 }
 
+// A process's log paths only change when pm2 recreates it: ask once, F5 asks again.
+const pathsCache = new Map();
+
 async function describePaths(name) {
   if (NO_PM2) return null;
+  if (pathsCache.has(name)) return pathsCache.get(name);
+  const found = await describePathsNow(name);
+  if (found) pathsCache.set(name, found);
+  return found;
+}
+
+async function describePathsNow(name) {
   try {
     return await silenced(() => withPm2(() => new Promise((res) =>
       pm2.describe(name, (err, desc) => {
@@ -134,29 +142,37 @@ function onPacket(kind, packet) {
 }
 
 /**
- * The live stream gets its OWN pm2 client: the rest of the TUI talks to pm2
- * through withPm2(), which disconnects the shared client after every call —
- * the status refresh every few seconds used to cut the bus and the panel's
- * logs stopped being live.
+ * The live stream: ONE pm2 bus for the whole session, opened the first time a
+ * log view needs it and kept. Every view (the Logs tab, a tenant's panel)
+ * reads from it — onPacket() hands each line to whatever view is open — so
+ * moving through the tenants only changes the filter, never reconnects.
+ *
+ * It has its own pm2 client: withPm2() disconnects the shared one after every
+ * call, which used to cut the stream. A failed connection is retried on the
+ * next view that opens (until then the views poll the log files).
  */
-let busClient = null;
+let busReady = null; // Promise<boolean> while connecting / once connected
 
-function startBus() {
+function ensureBus() {
   if (NO_PM2) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    busClient = new pm2.custom({ pm2_home: process.env.PM2_HOME });
-    busClient.connect((err) => {
-      if (err) return resolve(false);
-      busConnected = true;
-      busClient.launchBus((err2, b) => {
-        if (err2 || !b) return resolve(false);
-        bus = b;
+  busReady ??= new Promise((resolve) => {
+    const client = new pm2.custom({ pm2_home: process.env.PM2_HOME });
+    const fail = () => {
+      try { client.disconnect(); } catch (_) { /* never connected */ }
+      busReady = null; // the next view tries again
+      resolve(false);
+    };
+    client.connect((err) => {
+      if (err) return fail();
+      client.launchBus((err2, bus) => {
+        if (err2 || !bus) return fail();
         bus.on("log:out", (p) => onPacket("out", p));
         bus.on("log:err", (p) => onPacket("err", p));
         resolve(true);
       });
     });
   });
+  return busReady;
 }
 
 function pollFallback() {
@@ -213,7 +229,7 @@ export async function openLogs(name = null, { tenant = null, embedded = false } 
   }
   render();
 
-  L.live = await startBus();
+  L.live = await ensureBus();
   if (state.logs !== L) return;
   if (L.live) {
     L.lines.push(meta("── live ──"));
@@ -227,9 +243,7 @@ export async function openLogs(name = null, { tenant = null, embedded = false } 
 export function closeLogs() {
   const wasEmbedded = !!state.logs?.embedded;
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-  if (bus) { try { bus.close(); } catch (_) { /* already gone */ } bus = null; }
-  if (busConnected) { try { busClient?.disconnect(); } catch (_) { /* already gone */ } busConnected = false; }
-  busClient = null;
+  // The pm2 bus stays open for the next view (see ensureBus).
   lastSig = "";
   state.logs = null;
   if (!wasEmbedded) state.view = "tenants";
@@ -237,6 +251,7 @@ export function closeLogs() {
 
 /** F5 — re-resolve paths and rebuild history (restarts the live stream). */
 export function reloadLogs() {
+  pathsCache.clear();
   const L = state.logs;
   if (L) openLogs(L.name || null, { tenant: L.tenant, embedded: L.embedded });
 }

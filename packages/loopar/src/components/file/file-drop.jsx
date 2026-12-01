@@ -249,7 +249,7 @@ export const FileDrop = (props) => {
         type="file"
         className="hidden"
         onChange={(e) => setFile(e.target.files)}
-        multiple={data.multiple}
+        multiple={!!data.multiple}
         accept={accept}
         ref={inputRef}
       />
@@ -300,7 +300,7 @@ export const FileDrop = (props) => {
               <FilePreview
                 key={file.name}
                 file={file}
-                onDelete={() => {
+                onDelete={designerMode ? null : () => {
                   touched.current = true;
                   setFiles(files.filter((f) => f.name !== file.name));
                 }}
@@ -312,10 +312,11 @@ export const FileDrop = (props) => {
           <FileBrowser
             hasTitle={false}
             onClose={() => setBrowsing(false)}
-            onSelect={(file) => {
-              setFile(file);
-              if(!data.multiple) setBrowsing(false);
+            onSelect={(picked) => {
+              setFile(picked);
+              setBrowsing(false);
             }}
+            multiple={!!data.multiple}
             accept={accept}
             height={512}
             inModal={props.inModal}

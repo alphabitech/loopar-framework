@@ -1,7 +1,8 @@
 
 'use strict';
 
-import {BaseDocument, loopar} from 'loopar';
+import {BaseDocument, loopar, tenant} from 'loopar';
+import { bumpInheritedEmail } from 'loopar/core/email.js';
 
 export default class EmailSettings extends BaseDocument {
     constructor(props){
@@ -16,5 +17,7 @@ export default class EmailSettings extends BaseDocument {
   
     async afterSave() {
       loopar.mail.reset();
+      // Workspaces under this control plane send through this server: they re-read it.
+      if (tenant.isControlPlane(loopar.tenantId)) bumpInheritedEmail();
     }
 }

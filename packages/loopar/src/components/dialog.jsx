@@ -87,7 +87,8 @@ const MetaDialog = (props) => {
     // A desk document hosted in a modal (ModalWorkspace): nearly the whole
     // screen, so a form keeps the layout it has on its own page.
     xl: "md:min-w-[90%] lg:min-w-[85%] xl:min-w-[80%]",
-    full: "min-w-[100%] min-h-[100%] max-w-[100%] max-h-[100%]",
+    // The whole screen, with a definite height: its body fills what the title leaves.
+    full: "min-w-[100%] max-w-[100%] h-[100dvh] max-h-[100dvh]",
   };
 
   const content = props.children || props.content || props.message;
@@ -209,13 +210,13 @@ const MetaDialog = (props) => {
             </DialogTitle>
           </DialogHeader>
           {/* asChild: a <div>, not Radix's <p> — the content holds blocks (paragraphs, lists, forms). */}
-          <DialogDescription asChild className={`overflow-auto ${props.size == 'xl' ? 'max-h-[85vh]' : 'max-h-[80vh]'} ${props.size == 'full' ? 'h-[100vh]' : ''}`}>
+          <DialogDescription asChild className={`overflow-auto ${props.size == 'full' ? 'flex min-h-0 flex-1 flex-col' : props.size == 'xl' ? 'max-h-[85vh]' : 'max-h-[80vh]'}`}>
             <div>
             {
               contentType === "text" ? (
                 renderTextContent(content)
               ) : (
-                <div className="h-full">{content}</div>
+                <div className={props.size == 'full' ? "flex min-h-0 flex-1 flex-col" : "h-full"}>{content}</div>
               )
             }
             {/* Only dialogs with a type carry its sign; untyped ones (progress, forms) stay plain. */}

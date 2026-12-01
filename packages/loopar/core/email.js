@@ -1,15 +1,35 @@
 import nodemailer from 'nodemailer';
-import { loopar } from './loopar.js';
+import { loopar, getOrCreateTenantInstance } from './loopar.js';
 import { shouldRunJobs } from './config/core-config.js';
+import { tenant } from '../bin/tenant/tenant-builder.js';
+import { requestContext } from './server/router/request-context.js';
+import { getCompany } from './global/company.js';
 import { Op } from 'db-env';
 
 const isOn = (v) => [1, '1', true, 'true'].includes(v);
+const hasHost = (s) => !!String(s?.host || '').trim();
+
+/** Server fields a workspace takes from the control plane's Email Settings (never its login). */
+const TRANSPORT_FIELDS = ['host', 'port', 'encryption', 'secure', 'timeout', 'max_connections', 'rate_limit', 'debug'];
 
 /**
- * Sending goes through Email Settings, except on a multi-site tenant's
- * website domain with an enabled Email Account for its web app: then that
- * account is the sender (and its SMTP login), so each site mails as itself.
- * An account without its own host borrows Email Settings' server.
+ * Version of the control plane's Email Settings. Its save bumps it, so every
+ * workspace drops the copy it inherited (the core runs one process).
+ */
+let inheritedVersion = 0;
+export const bumpInheritedEmail = () => { inheritedVersion++; };
+
+/**
+ * Who sends, in this order:
+ *   1. The enabled Email Account of the request's web app (multi-site: each
+ *      site mails as itself). Without its own host it borrows the server of
+ *      Email Settings — or the control plane's, when Email Settings has none.
+ *   2. The workspace's own Email Settings, when it has a server.
+ *   3. Inherited: the control plane's server (its Email Settings) with the
+ *      domain's sender from Email Connect (sites/<tenant>/config.json →
+ *      mail.senders[<domain>], encrypted with this workspace's key).
+ * The notification address of the workspace's record (Tenant Manager) wins
+ * over every other one; inherited mail falls back to the domain's mailbox.
  */
 export class EmailService {
   transporter = null;
@@ -20,6 +40,10 @@ export class EmailService {
   /** Pooled transporter per sender account (the default one is `transporter`). */
   transporters = new Map();
   templateCache = new Map();
+  /** { version, base } — the control plane's server, as last read. */
+  inherited = null;
+  /** domain → pool key of its inherited transporter (closed when the sender rotates). */
+  inheritedKeys = new Map();
   isProcessing = false;
   processorInterval = null;
 
@@ -56,9 +80,103 @@ export class EmailService {
     return this.accountDocs.get(name);
   }
 
+  /** A new Email Queue record (history and queued mail). */
+  newQueueEntry() {
+    return loopar.newDocument('Email Queue');
+  }
+
+  /** Reads a credential encrypted with this workspace's key. */
+  decrypt(value) {
+    return loopar.decryptSecret(value);
+  }
+
+  /** This workspace's record (sites/<tenant>/config.json), or null. */
+  tenantRecord() {
+    return tenant.readTenant(loopar.tenantId);
+  }
+
+  /** The domain a web app is served on: its website entry, else the workspace's main domain. */
+  domainFor(app, record = this.tenantRecord()) {
+    if (!record) return null;
+    const site = app && Object.entries(record.sites || {}).find(([, a]) => a === app)?.[0];
+    return site || record.domain || null;
+  }
+
+  /**
+   * Server settings of the control plane (no login), or null when this is
+   * the control plane, there is none, or it has no server configured.
+   */
+  async controlPlaneTransport() {
+    if (this.inherited?.version === inheritedVersion) return this.inherited.base;
+    const version = inheritedVersion;
+    let base = null;
+    const self = loopar.tenantId;
+    const cp = tenant.isControlPlane(self) ? null : tenant.controlPlaneTenants().find((n) => n !== self);
+    if (cp) {
+      try {
+        await getOrCreateTenantInstance(cp);
+        // Read inside the control plane's context, and copy only plain values.
+        base = await requestContext.run({ tenant: { name: cp } }, async () => {
+          const s = await loopar.getDocument('Email Settings');
+          return Object.fromEntries(TRANSPORT_FIELDS.map((f) => [f, s[f]]));
+        });
+      } catch (e) {
+        console.warn(`[Email] could not read the control plane's Email Settings (${cp}):`, e?.message || e);
+      }
+    }
+    this.inherited = { version, base: hasHost(base) ? base : null };
+    return this.inherited.base;
+  }
+
+  /** Settings inherited from the control plane for the domain of `app`, or null. */
+  async inheritedSettings(app) {
+    const record = this.tenantRecord();
+    const domain = this.domainFor(app, record);
+    const sender = domain && record?.mail?.senders?.[domain];
+    if (!sender) return null;
+    const base = await this.controlPlaneTransport();
+    if (!base) return null;
+
+    let password;
+    try {
+      password = this.decrypt(sender.password);
+    } catch (e) {
+      console.warn(`[Email] the sender of ${domain} can't be read (run Email Connect again):`, e?.message || e);
+      return null;
+    }
+
+    const own = await this.getSettings();
+    const company = String(own?.from_name || '').trim() ? null : await getCompany().catch(() => null);
+    const key = `inherited:${domain}:${sender.user}:${sender.connectedAt || ''}`;
+    const previous = this.inheritedKeys.get(domain);
+    if (previous && previous !== key) {
+      this.transporters.get(previous)?.close?.();
+      this.transporters.delete(previous);
+    }
+    this.inheritedKeys.set(domain, key);
+
+    return {
+      ...base,
+      auth_enabled: 1,
+      user: sender.user,
+      password,
+      from_name: String(own?.from_name || '').trim() || String(company?.company_name || '').trim() || domain,
+      from_email: sender.user,
+      reply_to: sender.replyTo || '',
+      notification_email: record.mail?.notifyTo || sender.replyTo || `info@${domain}`,
+      account: key,
+      inherited: true,
+    };
+  }
+
   /** Plain settings for an account: its sender and login over Email Settings' server and limits. */
   async mergeAccount(account) {
-    const base = await this.getSettings();
+    const own = await this.getSettings();
+    // No server of its own: the account logs in to the control plane's.
+    const cp = hasHost(own) ? null : await this.controlPlaneTransport();
+    const base = cp
+      ? { ...cp, from_name: own?.from_name, from_email: own?.from_email, notification_email: own?.notification_email }
+      : own;
     const ownHost = String(account.host || '').trim();
     const secure = ownHost ? (isOn(account.secure) ? 1 : 0) : base.secure;
     return {
@@ -86,11 +204,16 @@ export class EmailService {
    */
   async resolve(app = loopar.requestSite) {
     const account = await this.accountFor(app);
-    return account ? this.mergeAccount(account) : this.getSettings();
+    if (account) return this.mergeAccount(account);
+    const own = await this.getSettings();
+    if (hasHost(own)) return own;
+    return (await this.inheritedSettings(app)) || own;
   }
 
   /** Where contact forms of `app` (default: this request's site) are delivered. */
   async notificationEmail(app = loopar.requestSite) {
+    const override = this.tenantRecord()?.mail?.notifyTo;
+    if (override) return override;
     const s = await this.resolve(app);
     return s.notification_email || s.from_email || '';
   }
@@ -167,15 +290,15 @@ export class EmailService {
   /**
    * Sends one email immediately (no queue).
    */
-  async send({ to, subject, html, text, attachments = [], cc, bcc, replyTo, app, record = true }) {
+  async send({ to, subject, html, text, attachments = [], cc, bcc, replyTo, app = loopar.requestSite, record = true }) {
     if (!record) return await this.deliver({ to, subject, html, text, attachments, cc, bcc, replyTo, app });
 
     try {
       const result = await this.deliver({ to, subject, html, text, attachments, cc, bcc, replyTo, app });
-      await this.recordDirect({ to, subject, cc, bcc, messageId: result.messageId });
+      await this.recordDirect({ to, subject, cc, bcc, app, messageId: result.messageId });
       return result;
     } catch (error) {
-      await this.recordDirect({ to, subject, cc, bcc, error: error.message });
+      await this.recordDirect({ to, subject, cc, bcc, app, error: error.message });
       throw error;
     }
   }
@@ -185,15 +308,16 @@ export class EmailService {
    * the server took it. The body is NOT kept — direct mail carries one-use
    * sign-in and recovery links. Never fails the send it describes.
    */
-  async recordDirect({ to, subject, cc, bcc, messageId = '', error = null }) {
+  async recordDirect({ to, subject, cc, bcc, app = null, messageId = '', error = null }) {
     try {
-      const entry = await loopar.newDocument('Email Queue');
+      const entry = await this.newQueueEntry();
       const now = new Date().toISOString();
       entry.name = this.generateQueueId();
       entry.to = Array.isArray(to) ? to.join(', ') : to;
       entry.subject = subject || '';
       entry.cc = cc || '';
       entry.bcc = bcc || '';
+      entry.web_app = app || '';
       entry.priority = 'Normal';
       entry.status = error ? 'Failed' : 'Sent';
       entry.attempts = 1;
@@ -268,7 +392,10 @@ export class EmailService {
     bcc,
     priority = 'Normal',
     scheduledAt = null,
-    maxAttempts = 3
+    maxAttempts = 3,
+    // The site whose domain sends it: captured now, because the queue is
+    // processed later, outside the request that knew which site it was.
+    app = loopar.requestSite,
   }) {
     try {
       let finalSubject = subject;
@@ -280,7 +407,7 @@ export class EmailService {
         finalHtml = this.parseTemplate(tpl.body, variables);
       }
 
-      const queueEntry = await loopar.newDocument('Email Queue');
+      const queueEntry = await this.newQueueEntry();
       
       queueEntry.name = this.generateQueueId();
       queueEntry.to = Array.isArray(to) ? to.join(', ') : to;
@@ -291,6 +418,7 @@ export class EmailService {
       queueEntry.attachments = attachments.length ? JSON.stringify(attachments) : '';
       queueEntry.cc = cc || '';
       queueEntry.bcc = bcc || '';
+      queueEntry.web_app = app || '';
       queueEntry.priority = priority;
       queueEntry.status = 'Pending';
       queueEntry.attempts = 0;
@@ -371,6 +499,8 @@ export class EmailService {
         cc: item.cc || undefined,
         bcc: item.bcc || undefined,
         attachments,
+        // Empty = the workspace's main domain (never the site of whatever request runs the queue).
+        app: item.web_app || null,
         record: false // the queue item is already the history
       });
 
@@ -606,7 +736,10 @@ export class EmailService {
 
   reset() {
     this.transporter = null;
+    for (const t of this.transporters.values()) t?.close?.();
     this.transporters.clear();
+    this.inherited = null;
+    this.inheritedKeys.clear();
     this.settings = null;
     this.accounts = null;
     this.accountDocs.clear();

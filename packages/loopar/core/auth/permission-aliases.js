@@ -18,6 +18,12 @@
  *   history           a record's history (its changes and comments) is part
  *                     of reading it: whoever may `view` the record, narrowed
  *                     the same way ('own' / 'portal' scope).
+ *   browse            the File Manager explorer reads its library: `list`.
+ *   checkNames        which of the files about to be uploaded already exist: `upload`.
+ *   newFolder,        organizing the File Manager library (virtual folders,
+ *   renameFolder,     moving files between them) is writing to it: `upload`;
+ *   moveFiles         removing a folder: `delete`.
+ *   deleteFolder
  *
  * An aliased action is never granted on its own, so it is not offered in the
  * permission manager.
@@ -34,6 +40,12 @@ export const PERMISSION_ALIASES = Object.freeze({
   bulkupdate: 'update',
   bulktransition: 'transition',
   history: 'view',
+  browse: 'list',
+  newfolder: 'upload',
+  checknames: 'upload',
+  renamefolder: 'upload',
+  movefiles: 'upload',
+  deletefolder: 'delete',
 });
 
 /** The action whose grant authorizes `action`. */

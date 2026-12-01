@@ -135,6 +135,48 @@ export default class HTTP {
   }
 
   /**
+   * fetch(), or — when the caller follows the upload (`onUploadProgress`) —
+   * an XMLHttpRequest, the only browser API that reports how much of the
+   * body was sent. It answers with the Response shape the code below reads.
+   */
+  #transport(url, init, options) {
+    if (typeof options.onUploadProgress !== 'function' || typeof XMLHttpRequest === 'undefined') {
+      return fetch(url, init);
+    }
+
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(init.method || 'POST', url);
+      xhr.withCredentials = true;
+      for (const [name, value] of Object.entries(init.headers || {})) xhr.setRequestHeader(name, value);
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) options.onUploadProgress(e.loaded / e.total, e);
+      };
+      xhr.onload = () => {
+        const finalUrl = xhr.responseURL || url;
+        const pathOf = (u) => new URL(u, window.location.href).pathname;
+        resolve({
+          ok: xhr.status >= 200 && xhr.status < 300,
+          status: xhr.status,
+          statusText: xhr.statusText,
+          redirected: !!xhr.responseURL && pathOf(xhr.responseURL) !== pathOf(url),
+          url: finalUrl,
+          headers: { get: (name) => xhr.getResponseHeader(name) },
+          json: async () => JSON.parse(xhr.responseText),
+        });
+      };
+      xhr.onerror = () => reject({ status: 0, code: 0, title: 'Network error', message: 'The connection was lost while uploading.' });
+      xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
+      if (init.signal) {
+        if (init.signal.aborted) return xhr.abort();
+        init.signal.addEventListener('abort', () => xhr.abort(), { once: true });
+      }
+      xhr.send(init.body ?? null);
+    });
+  }
+
+  /**
    * Executes a request — the transport's single entry point (Router's
    * `call` and `fetchDocument` are built on top of it). Resolves with the
    * parsed controller response.
@@ -156,6 +198,9 @@ export default class HTTP {
    *   `success` receives the full response (redirect included) so the caller
    *   can act on it. Used by saves inside a modal mini-workspace, where the
    *   global navigate would move the BASE page, not the modal.
+   * @param {Function} [options.onUploadProgress] - `(fraction, event)` while
+   *   the body is sent (uploads); the request then goes over XMLHttpRequest.
+   * @param {AbortSignal} [options.signal] - Cancels the request.
    * @param {boolean}  [options.notifyError=true] - Pass `false` when the
    *   caller renders the error itself (e.g. the navigation fetch shows the
    *   error view) to avoid a duplicate toast.
@@ -186,7 +231,7 @@ export default class HTTP {
     };
 
     try {
-      const fetchPromise = fetch(url, fetchOptions)
+      const fetchPromise = this.#transport(url, fetchOptions, options)
         .then(async response => {
           this.#ui.build(response.headers.get('X-Loopar-Build'));
           // fetch() follows 3xx silently. The server never redirects the AJAX

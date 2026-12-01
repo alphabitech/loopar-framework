@@ -5,6 +5,7 @@ import path from 'pathe';
 import { loopar } from 'loopar';
 import { StorageDriver } from './storage-driver.js';
 import { assertSafeUpload, fetchPublicUrl } from './upload-guard.js';
+import { optimizeImage } from './image-optimize.js';
 
 /**
  * LocalDriver — persists assets on the local filesystem.
@@ -19,6 +20,9 @@ import { assertSafeUpload, fetchPublicUrl } from './upload-guard.js';
  * importable on hosts where Sharp can't compile. Thumbnail failures are
  * non-fatal: the upload still succeeds.
  */
+/** Thumbnails fit in a square of this side (2x the explorer's tiles). */
+const THUMBNAIL_SIZE = 400;
+
 export class LocalDriver extends StorageDriver {
   #sharp = null;
   #sharpLoadAttempted = false;
@@ -119,7 +123,11 @@ export class LocalDriver extends StorageDriver {
           fs.mkdirSync(thumbDir, { recursive: true });
           const thumbPath = path.join(thumbDir, storedName);
           if (!fs.existsSync(thumbPath)) {
-            await sharp(buffer).resize(200, 200).toFile(thumbPath);
+            // The whole image, fitted (not cropped), sharp on high-density screens.
+            await sharp(buffer, { failOn: 'none' })
+              .rotate()
+              .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: 'inside', withoutEnlargement: true })
+              .toFile(thumbPath);
           }
         } catch (err) {
           console.warn('[LocalDriver] thumbnail generation failed:', err?.message || err);
@@ -158,7 +166,7 @@ export class LocalDriver extends StorageDriver {
       originalName = `import_${Date.now()}`;
     }
 
-    const result = await this.upload({ buffer, originalName, app, visibility, contentType });
+    const result = await this.upload({ buffer: await optimizeImage(buffer, originalName), originalName, app, visibility, contentType });
     return { ...result, originalName };
   }
 

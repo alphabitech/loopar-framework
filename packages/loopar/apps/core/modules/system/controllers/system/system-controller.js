@@ -7,7 +7,7 @@ import { isPrivateIp } from "../../../../../../core/global/storage/upload-guard.
 import { testServerConnection } from "db-env";
 import { connectionFromInstallData } from "../../../../../../core/global/install-connection.js";
 import { installSiteFromTemplate, defaultSiteName } from "../../forms/installer/template.js";
-import { startJob, getJob, publicJob } from '../../../../../../core/jobs/jobs.js';
+import { startJob, getJob, publicJob, listJobs } from '../../../../../../core/jobs/jobs.js';
 
 /**
  * Sign-in after the install wizard. The browser that submitted the install
@@ -21,6 +21,8 @@ import { startJob, getJob, publicJob } from '../../../../../../core/jobs/jobs.js
 const LOGIN_CLAIMS = new Map();
 const CLAIM_TTL_MS = 5 * 60 * 1000;
 const NONCE_RE = /^[a-f0-9]{64}$/;
+// Wait before retrying a failed automatic update (see #autoUpdateJob).
+const AUTO_UPDATE_RETRY_MS = 5 * 60 * 1000;
 const hashNonce = (nonce) => crypto.createHash('sha256').update(String(nonce)).digest('hex');
 
 /**
@@ -356,8 +358,12 @@ export default class SystemController extends BaseController {
   }
 
   async publicActionUpdate() {
-    const appName = this.getAppName();
-    if (appName) {
+    // Only a mutation starts the update. getAppName() always resolves (it
+    // defaults to "loopar"), so branching on it ran the update on every GET
+    // of the Update page — the page then got `{ job }` instead of its view.
+    const method = String(this.method || '').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD') {
+      const appName = this.getAppName();
       const model = await this.getInstallerModel();
       model.app_name ??= this.getAppName();
 
@@ -369,11 +375,60 @@ export default class SystemController extends BaseController {
       });
       return { job };
     } else {
+      // The update is mandatory for the workspace to work, so nobody is
+      // asked: the first page load that lands here starts it, every visitor
+      // sees "updating" and follows the same job until it ends.
       const model = await loopar.newDocument("Update", this.data)
       const response = await model.__meta__();
+      response.running_job = await this.#autoUpdateJob();
 
       return await this.render(response);
     }
+  }
+
+  /**
+   * The automatic update of a workspace that needs one. Concurrency: the
+   * `app-lifecycle` key lets one install/update run per tenant, so every
+   * request that arrives meanwhile (or an App Manager install already in
+   * progress) gets the running job instead of starting another.
+   * A failed run is not retried on every page load: the next attempt waits
+   * AUTO_UPDATE_RETRY_MS. A run that "completed" while the workspace still
+   * needs an update reads as failed, so the page doesn't bounce to the desk
+   * and back here forever.
+   */
+  async #autoUpdateJob() {
+    const setupJobs = listJobs().filter((j) => j.kind === 'setup' && j.key === 'app-lifecycle');
+    // What any visitor may see of a job: no log, no error detail.
+    const visible = (job) => {
+      const { log, logSize, errorLink, ...rest } = job;
+      return { ...rest, error: job.error ? 'The update could not be completed.' : null };
+    };
+
+    const running = setupJobs.find((j) => ['queued', 'running'].includes(j.state));
+    if (running) return visible(publicJob(running, { withLog: false }));
+
+    const last = setupJobs.find((j) => j.meta?.auto);
+    if (last && Date.now() - (last.finishedAt || 0) < AUTO_UPDATE_RETRY_MS) {
+      if (last.state === 'completed') {
+        console.warn(`[setup] ${loopar.tenantId} still requires an update after job ${last.id} completed`);
+      }
+      return visible({ ...publicJob(last, { withLog: false }), state: 'failed', error: true });
+    }
+
+    const model = await this.getInstallerModel('loopar', {});
+    model.app_name ??= 'loopar';
+    const job = startJob({
+      kind: 'setup',
+      title: 'Update loopar',
+      key: 'app-lifecycle',
+      meta: { auto: true },
+      run: async () => {
+        await model.install(true);
+        return { redirect: '/desk' };
+      },
+    });
+    console.log(`[setup] automatic update of ${loopar.tenantId} ${job.alreadyRunning ? 'already running' : 'started'} (job ${job.id})`);
+    return visible(job);
   }
 
   /** A setup job (install/update): where the browser goes when it ends travels in its result. */
@@ -438,6 +493,12 @@ export default class SystemController extends BaseController {
       loopar.throw({ code: 404, title: 'Job', message: 'This job is no longer available (it may have ended before a restart).' });
     }
     const withLog = !['0', 'false'].includes(String(this.query?.log ?? '1'));
+    // The automatic update's id is handed to every visitor of the workspace:
+    // its log and error details are for the Administrator only.
+    if (job.meta?.auto && loopar.auth.user() !== 'Administrator') {
+      const { error, errorLink, ...rest } = publicJob(job, { withLog: false });
+      return { job: { ...rest, error: error ? 'The update could not be completed.' : null } };
+    }
     return { job: publicJob(job, { withLog }) };
   }
 

@@ -140,10 +140,14 @@ export class FormController extends DocumentController {
       base: this.Document?.data?.__version__ ?? null,
     };
 
+    // Files going up with the record: the screen lock shows their progress.
+    const sendsFiles = [...body.values()].some((value) => value instanceof Blob && value.size > 0);
+
     const request = loopar.call(targetDocument, action, {
       body,
       query: { ...this.queryParams, ...query },
       freeze: true,
+      ...(sendsFiles && { onUploadProgress: (fraction, e) => loopar.emit("freeze-progress", { loaded: e.loaded, total: e.total }) }),
       ...(options.followRedirect === false && { followRedirect: false }),
       success: (r) => {
         if (this.#form && !options.notRequireChanges) this.#form.reset(this.#form.getValues(), { keepValues: true });

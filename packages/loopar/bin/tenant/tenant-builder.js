@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import { existsSync, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import path from 'pathe';
 import crypto from 'node:crypto';
+import { deriveSecretKey, encryptSecret } from '../../core/global/secrets.js';
 
 const SITES_DIR = path.join(process.cwd(), 'sites');
 
@@ -105,7 +106,45 @@ function normalize(name, c = {}) {
     limits: normalizeLimits(c.limits),
     // Data integrity: "strict" (default) or "warn" — see core/global/integrity-mode.js.
     integrity: normalizeIntegrity(c.integrity),
+    // Outgoing mail inherited from the control plane (core/email.js):
+    // { notifyTo, senders: { <domain>: { user, password (encrypted), replyTo, connectedAt } } }.
+    // Written by the control plane (Tenant Manager, Email Connect); the tenant never edits it.
+    mail: normalizeMail(c.mail),
   };
+}
+
+/** { notifyTo, senders } with only usable sender entries (an address and a password). */
+export function normalizeMail(mail) {
+  const m = mail && typeof mail === 'object' ? mail : {};
+  const senders = {};
+  for (const [domain, s] of Object.entries(m.senders && typeof m.senders === 'object' ? m.senders : {})) {
+    if (!s || typeof s !== 'object' || !s.user || !s.password) continue;
+    senders[String(domain).trim().toLowerCase()] = {
+      user: String(s.user).trim().toLowerCase(),
+      password: String(s.password),
+      replyTo: String(s.replyTo || '').trim().toLowerCase(),
+      connectedAt: s.connectedAt || null,
+    };
+  }
+  return { notifyTo: String(m.notifyTo || '').trim().toLowerCase(), senders };
+}
+
+/**
+ * Merges a mail patch over the stored block: `notifyTo` replaces when sent
+ * (empty clears it); each sender replaces its own domain, `null` removes it.
+ */
+function mergeMail(current, patch) {
+  if (!patch) return current;
+  const senders = { ...(current?.senders || {}) };
+  for (const [domain, s] of Object.entries(patch.senders || {})) {
+    const key = String(domain).trim().toLowerCase();
+    if (s === null) delete senders[key];
+    else senders[key] = s;
+  }
+  return normalizeMail({
+    notifyTo: 'notifyTo' in patch ? patch.notifyTo : current?.notifyTo,
+    senders,
+  });
 }
 
 /**
@@ -265,6 +304,10 @@ function translatePatch(data) {
   const ra = data.restoredAt ?? data.RESTORED_AT;
   if (ra !== undefined) out.restoredAt = ra;
   if (data.integrity !== undefined) out.integrity = normalizeIntegrity(data.integrity);
+  const mail = data.mail && typeof data.mail === 'object' ? { ...data.mail } : null;
+  const notify = data.notification_email ?? data.notifyTo;
+  if (notify !== undefined) (out.mail = mail || {}).notifyTo = String(notify || '');
+  else if (mail) out.mail = mail;
 
   const cloud = {};
   const ce = data.customerEmail ?? data.CUSTOMER_EMAIL;
@@ -316,6 +359,7 @@ export async function saveTenant(data = {}) {
     // doesn't trigger a spurious re-init.
     restoredAt: patch.restoredAt ?? current.restoredAt ?? null,
     cloud: { ...(current.cloud || {}), ...(patch.cloud || {}) },
+    mail: mergeMail(current.mail, patch.mail),
   };
   if (!isNew) assertDomainLimit(current, next);
   if (!next.controlPlane) delete next.controlPlane;
@@ -328,6 +372,9 @@ export async function saveTenant(data = {}) {
   if (next.integrity !== 'warn') delete next.integrity;   // strict is the default
   if (!next.installToken) delete next.installToken;   // empty → scrubbed
   if (!next.restoredAt) delete next.restoredAt;
+  if (!next.mail.notifyTo) delete next.mail.notifyTo;
+  if (!Object.keys(next.mail.senders).length) delete next.mail.senders;
+  if (!Object.keys(next.mail).length) delete next.mail;
   // Drop empty cloud fields, then the object if nothing's left.
   if (next.cloud) {
     for (const k of Object.keys(next.cloud)) {
@@ -360,6 +407,17 @@ export async function ensureSecretKey(name) {
   const secret = crypto.randomBytes(32).toString('hex');
   await saveTenant({ NAME: name, SECRET_KEY: secret });
   return secret;
+}
+
+/**
+ * Encrypts a value with ANOTHER tenant's field-secret key, so that tenant's
+ * `loopar.decryptSecret()` reads it (same derivation as Loopar#resolveSecretKey).
+ * Used by the control plane to hand a tenant credentials it never shows.
+ */
+export async function encryptForTenant(name, plain) {
+  const master = process.env.LOOPAR_SECRET_KEY;
+  const key = master ? deriveSecretKey(master, name) : deriveSecretKey(await ensureSecretKey(name));
+  return encryptSecret(plain, key);
 }
 
 export function tenantUrl(name, override = {}) {
@@ -444,6 +502,7 @@ export const tenant = {
   saveTenant,
   ensureJwtSecret,
   ensureSecretKey,
+  encryptForTenant,
   ensureInstallToken,
   tenantUrl,
   installUrl,

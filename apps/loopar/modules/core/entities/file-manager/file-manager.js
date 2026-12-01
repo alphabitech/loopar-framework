@@ -1,17 +1,23 @@
 
 'use strict';
 
-import { BaseDocument, loopar, getRequest, PermissionManager, SCOPE } from 'loopar';
+import { BaseDocument, loopar, getRequest, PermissionManager, SCOPE, sourceLockEnabled, optimizeImage } from 'loopar';
 import mime from "mime-types";
 import fs from "fs";
 import path from 'pathe';
 import crypto from 'crypto';
+import { FolderIndex, normalizeFolder, baseOf, joinFolder, parentOf, within } from './file-folders.js';
+
+const PAGE_SIZE = 60;
+const SORTS = new Set(['name', 'size', 'date']);
+const byName = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 
 export default class FileManager extends BaseDocument {
   #reqUploadFile = null;
   #remoteImport = null;
   #route = null;
   #owner = null;
+  #folder = '';
   constructor(props) {
     super(props);
   }
@@ -31,6 +37,15 @@ export default class FileManager extends BaseDocument {
 
   get owner() {
     return this.#owner;
+  }
+
+  /** Virtual folder the file is uploaded into (see file-folders.js). */
+  set folder(folder) {
+    this.#folder = normalizeFolder(folder);
+  }
+
+  get folder() {
+    return this.#folder;
   }
 
   get isPrivate() {
@@ -236,6 +251,7 @@ export default class FileManager extends BaseDocument {
         previewSrc: existing.previewSrc,
       }]);
       this.route = uploadName;
+      await this.#placeInFolder();
       return this;
     }
 
@@ -260,6 +276,8 @@ export default class FileManager extends BaseDocument {
       // out a public URL, and the private handler checks access per request.
       const driver = this.isPrivate ? loopar.storage.for('local') : loopar.storage.active;
       driverName = driver.name;
+      // Upright, without metadata (GPS) and within size — whatever the driver.
+      if (file) file.buffer = await optimizeImage(file.buffer, uploadName);
       result = file
         ? await driver.upload({
             buffer: file.buffer,
@@ -318,7 +336,20 @@ export default class FileManager extends BaseDocument {
     // No DB write — the mirror sidecar is the asset's source of truth.
     this.uploaded_by = uploader;
     await this.#writeMirror({ src: result.src, previewSrc, bytes: result.bytes });
+    await this.#placeInFolder();
     return this;
+  }
+
+  /** Files of the public library go into the folder they were uploaded to. */
+  async #placeInFolder() {
+    if (this.isPrivate || !this.#folder) return;
+    const index = this.folderIndex();
+    index.assign(this.name, this.#folder);
+    await index.save();
+  }
+
+  folderIndex(app = this.app) {
+    return new FolderIndex({ app: app || null, visibility: this.visible || 'public' });
   }
 
   /**
@@ -408,101 +439,228 @@ export default class FileManager extends BaseDocument {
 
     // Drop the mirror so the read path stops resolving this asset.
     await this.#deleteMirror();
-  }
 
-  async loadDiskFiles(rows = []) {
-    // Installed apps only — same source `getAssetRoots()` uses, so the
-    // listing matches what the server can actually serve (a non-installed
-    // app's assets would 404).
-    const apps = Object.keys(loopar.installedApps || {});
-
-    const loadFiles = (source = "uploads", app) => {
-      // Accept relative (`apps/x/uploads`) and absolute (tenant) sources —
-      // joining an absolute path onto pathRoot used to produce a bogus
-      // path that hid the whole tenant subtree.
-      const sourcePath = path.isAbsolute(source)
-        ? source
-        : path.join(loopar.pathRoot, source);
-
-
-      if (fs.existsSync(sourcePath)) {
-        const filesPath = path.join(sourcePath, this.visible || "public");
-        if (fs.existsSync(filesPath)) {
-          const diskFiles = fs.readdirSync(filesPath);
-
-          // Binaries in this dir, to detect mirrors with an adjacent binary.
-          const binarySet = new Set(diskFiles.filter(f => !f.endsWith('.meta.json')));
-
-          diskFiles.forEach(file => {
-            const fullPath = path.join(filesPath, file);
-
-            // Mirrors are listed only when there's no adjacent binary
-            // (remote-driver assets); otherwise the binary branch below
-            // handles the file.
-            if (file.endsWith('.meta.json')) {
-              const baseName = file.slice(0, -'.meta.json'.length);
-              
-              if (binarySet.has(baseName)) return;
-              if (rows.findIndex(r => r.name === baseName) !== -1) return;
-
-              try {
-                const raw = fs.readFileSync(fullPath, 'utf8');
-                const meta = JSON.parse(raw);
-                rows.push({
-                  name: baseName,
-                  created_at: meta.updated_at ? new Date(meta.updated_at) : null,
-                  extention: meta.extention || baseName.split('.').pop(),
-                  size: meta.size,
-                  type: meta.type,
-                  app: app,
-                  storage_driver: meta.storage_driver,
-                  external_id: meta.external_id,
-                  external_url: meta.external_url,
-                  // src/previewSrc let getMappedFiles render the preview directly.
-                  src: meta.src,
-                  previewSrc: meta.previewSrc,
-                  uploaded_by: meta.uploaded_by ?? null,
-                });
-              } catch {}
-              
-              return;
-            }
-
-            const stat = fs.statSync(fullPath);
-            if (stat.isDirectory()) return;
-            if (rows.findIndex(r => r.name === file) !== -1) return;
-
-            // Its mirror, when it has one, says who uploaded it.
-            let uploadedBy = null;
-            if (binarySet.has(file) && diskFiles.includes(`${file}.meta.json`)) {
-              try { uploadedBy = JSON.parse(fs.readFileSync(`${fullPath}.meta.json`, 'utf8'))?.uploaded_by ?? null; } catch {}
-            }
-
-            rows.push({
-              name: file,
-              created_at: stat.birthtime,
-              extention: file.split('.').pop(),
-              size: stat.size,
-              app: app,
-              uploaded_by: uploadedBy,
-            });
-          });
-        }
+    if (!this.isPrivate) {
+      const index = this.folderIndex();
+      if (index.files[this.name]) {
+        index.forget(this.name);
+        await index.save();
       }
     }
+  }
 
-    if (this.app) {
-      loadFiles(`apps/${this.app}/uploads`, this.app);
-    } else {
-      for (const app of apps) {
-        loadFiles(`apps/${app}/uploads`, app);
+  /** The files of one storage root: the tenant's (`app` empty) or an app's. */
+  readRoot(app = null) {
+    const visibility = this.visible || 'public';
+    const dir = loopar.getAssetPath({ app: app || null, visibility });
+    if (!fs.existsSync(dir)) return [];
+
+    const entries = fs.readdirSync(dir);
+    // Binaries in this dir, to tell mirrors with an adjacent binary apart.
+    const binaries = new Set(entries.filter((f) => !f.endsWith('.meta.json') && !f.endsWith('.tmp')));
+    const readMirror = (file) => {
+      try { return JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')); } catch { return null; }
+    };
+    const rows = [];
+
+    for (const file of entries) {
+      if (file.endsWith('.tmp')) continue;
+
+      // A mirror alone is a remote-driver asset; a mirror beside its binary
+      // only adds who uploaded it (read below).
+      if (file.endsWith('.meta.json')) {
+        const name = file.slice(0, -'.meta.json'.length);
+        if (binaries.has(name)) continue;
+        const meta = readMirror(file);
+        if (!meta) continue;
+        rows.push({
+          name,
+          created_at: meta.updated_at ? new Date(meta.updated_at) : null,
+          extention: meta.extention || name.split('.').pop(),
+          size: meta.size ?? null,
+          type: meta.type,
+          app: app || null,
+          storage_driver: meta.storage_driver,
+          external_id: meta.external_id,
+          external_url: meta.external_url,
+          // src/previewSrc let the client render the preview directly.
+          src: meta.src,
+          previewSrc: meta.previewSrc,
+          uploaded_by: meta.uploaded_by ?? null,
+        });
+        continue;
       }
 
-      loadFiles("uploads");
-      loadFiles(path.join(loopar.tenantPath, "uploads"));
+      let stat;
+      try { stat = fs.statSync(path.join(dir, file)); } catch { continue; }
+      if (stat.isDirectory()) continue;
+
+      const meta = entries.includes(`${file}.meta.json`) ? readMirror(`${file}.meta.json`) : null;
+      const type = this.getFileType({ name: file });
+      const src = `/assets/${visibility}/${file}`;
+      // The preview: its thumbnail when one was generated (uploads), else the
+      // file itself (apps' assets, svg) — never a URL that answers 404.
+      const thumbnail = type === 'image' && fs.existsSync(path.join(dir, 'thumbnails', file));
+      rows.push({
+        name: file,
+        created_at: stat.birthtime,
+        extention: file.split('.').pop(),
+        size: stat.size,
+        type,
+        app: app || null,
+        src,
+        previewSrc: thumbnail ? `/assets/${visibility}/thumbnails/${file}` : src,
+        uploaded_by: meta?.uploaded_by ?? null,
+      });
     }
 
     return rows;
+  }
+
+  /** The libraries a user can browse: the workspace's and each installed app's. */
+  drives() {
+    const apps = Object.keys(loopar.installedApps || {}).sort(byName);
+    return [
+      { app: null, writable: true },
+      ...apps.map((app) => ({ app, writable: !sourceLockEnabled() })),
+    ];
+  }
+
+  /** A drive by app name ('' / null = the workspace). Throws when unknown. */
+  drive(app) {
+    const drive = this.drives().find((d) => (d.app || '') === (app || ''));
+    if (!drive) loopar.throw({ code: 404, message: `Unknown file library: ${app}` });
+    return drive;
+  }
+
+  /** Scope 'own': only the files the user uploaded (apps' assets have no uploader). */
+  #ownOnly() {
+    const user = loopar.auth.user();
+    return user !== 'Administrator'
+      && PermissionManager.scope(this.__ENTITY__.name, 'list', user) === SCOPE.OWN;
+  }
+
+  /** The files of `app`'s library the user may see, each with its folder. */
+  libraryFiles(app = null, index = this.folderIndex(app)) {
+    const user = loopar.auth.user();
+    const ownOnly = this.#ownOnly();
+    return this.readRoot(app)
+      .filter((row) => !ownOnly || (row.uploaded_by && row.uploaded_by === user))
+      .map((row) => ({ ...row, folder: index.folderOf(row.name) }));
+  }
+
+  /**
+   * One screen of the explorer: the folders and files of `folder` in the
+   * `app` library (the workspace's when empty). With `search`, everything
+   * below `folder` whose name matches, at any depth.
+   */
+  async browse({ app = null, folder = '', search = '', sort = 'name', order = 'asc', page = 1, pageSize = PAGE_SIZE } = {}) {
+    app = app || null;
+    const drive = this.drive(app);
+    this.app = app;
+    const index = this.folderIndex(app);
+
+    let current = '';
+    try { current = normalizeFolder(folder); } catch { current = ''; }
+    if (!index.has(current)) current = '';
+
+    sort = SORTS.has(sort) ? sort : 'name';
+    order = order === 'desc' ? 'desc' : 'asc';
+    const term = String(search || '').trim().toLowerCase();
+
+    const files = this.libraryFiles(app, index);
+
+    // Items inside each folder (subfolders + files), for the folder tiles.
+    const counts = {};
+    for (const f of index.all()) {
+      const parent = parentOf(f);
+      if (parent) counts[parent] = (counts[parent] || 0) + 1;
+    }
+    for (const row of files) if (row.folder) counts[row.folder] = (counts[row.folder] || 0) + 1;
+
+    const folderRows = (term
+      ? index.all().filter((f) => f !== current && within(f, current) && baseOf(f).toLowerCase().includes(term))
+      : index.children(current)
+    ).map((f) => ({ name: baseOf(f), path: f, parent: parentOf(f), items: counts[f] || 0 }));
+
+    const fileRows = term
+      ? files.filter((row) => within(row.folder, current) && row.name.toLowerCase().includes(term))
+      : files.filter((row) => row.folder === current);
+
+    const time = (row) => (row.created_at ? new Date(row.created_at).getTime() : 0);
+    const compare = {
+      name: (a, b) => byName(a.name, b.name),
+      size: (a, b) => (a.size ?? -1) - (b.size ?? -1) || byName(a.name, b.name),
+      date: (a, b) => time(a) - time(b) || byName(a.name, b.name),
+    }[sort];
+    const direction = order === 'desc' ? -1 : 1;
+    fileRows.sort((a, b) => direction * compare(a, b));
+    // Folders always come first, by name (in the order asked when sorting by name).
+    folderRows.sort((a, b) => (sort === 'name' ? direction : 1) * byName(a.path, b.path));
+
+    const items = [...folderRows.map((f) => ({ kind: 'folder', ...f })), ...fileRows.map((f) => ({ kind: 'file', ...f }))];
+    pageSize = Math.min(Math.max(parseInt(pageSize) || PAGE_SIZE, 1), 500);
+    const totalRecords = items.length;
+    const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+    page = Math.min(Math.max(parseInt(page) || 1, 1), totalPages);
+    const slice = items.slice((page - 1) * pageSize, page * pageSize);
+
+    return {
+      drive: app,
+      drives: this.drives(),
+      writable: drive.writable,
+      folder: current,
+      path: current ? current.split('/') : [],
+      search: term ? String(search).trim() : '',
+      sort,
+      order,
+      folders: slice.filter((i) => i.kind === 'folder').map(({ kind, ...f }) => f),
+      files: slice.filter((i) => i.kind === 'file').map(({ kind, ...f }) => f),
+      tree: index.all(),
+      pagination: { page, pageSize, totalPages, totalRecords },
+    };
+  }
+
+  /** Moves files of this library (`this.app`) into `folder`. */
+  async moveFiles(names = [], folder = '') {
+    const target = normalizeFolder(folder);
+    const index = this.folderIndex();
+    if (!index.has(target)) loopar.throw('Folder not found');
+    const existing = new Set(this.readRoot(this.app).map((row) => row.name));
+    for (const name of names) {
+      if (!existing.has(name)) loopar.throw({ code: 404, message: `File [${name}] not found` });
+      index.assign(name, target);
+    }
+    await index.save();
+    return target;
+  }
+
+  async createFolder(parent = '', name = '') {
+    const index = this.folderIndex();
+    const base = normalizeFolder(name);
+    if (!base || base.includes('/')) loopar.throw('Invalid folder name');
+    const target = joinFolder(normalizeFolder(parent), base);
+    if (!index.has(parentOf(target))) loopar.throw('Folder not found');
+    index.create(target);
+    await index.save();
+    return target;
+  }
+
+  async renameFolder(folder = '', name = '') {
+    const index = this.folderIndex();
+    const from = normalizeFolder(folder);
+    const base = normalizeFolder(name);
+    if (!base || base.includes('/')) loopar.throw('Invalid folder name');
+    const to = joinFolder(parentOf(from), base);
+    index.rename(from, to);
+    await index.save();
+    return to;
+  }
+
+  async deleteFolder(folder = '') {
+    const index = this.folderIndex();
+    index.remove(normalizeFolder(folder), this.readRoot(this.app).map((row) => row.name));
+    await index.save();
   }
 
   loadFile(file) {
@@ -575,54 +733,13 @@ export default class FileManager extends BaseDocument {
     }
   }
 
-  async getList({ fields = null, filters = {}, q = null, rowsOnly = false } = {}) {
-    q ??= {};
-    q.visible = this.visible || "public";
-    const workspace = loopar.workspace;
-
-    const explicitPage = parseInt(this.page);
-    const pagination = {
-      page: explicitPage > 0 ? explicitPage : loopar.getPage(this.__ENTITY__.name),
-      pageSize: parseInt(this.pageSize || 10),
-      totalPages: 1,
-      totalRecords: 0,
-      sortBy: "id",
-      sortOrder: "asc",
-      __ENTITY__: this.__ENTITY__.name
-    };
-
-    const listFields = this.getFieldListNames();
-    // Scope 'own': only the files the user uploaded (apps' assets and older
-    // files have no uploader: they are listed to 'all' only).
-    const user = loopar.auth.user();
-    const ownOnly = user !== 'Administrator'
-      && PermissionManager.scope(this.__ENTITY__.name, 'list', user) === SCOPE.OWN;
-    const allRows = (await this.loadDiskFiles([]))
-      .filter(row => !ownOnly || (row.uploaded_by && row.uploaded_by === user));
-    
-    const nameFilter = (this.name || "").toLowerCase();
-    const extFilter = (this.extention || "").toLowerCase();
-    const filtered = allRows.filter(row =>
-      (row.name || "").toLowerCase().includes(nameFilter) &&
-      (row.extention || "").toLowerCase().includes(extFilter)
-    );
-
-    pagination.totalRecords = filtered.length;
-    pagination.totalPages = Math.max(1, Math.ceil(filtered.length / pagination.pageSize));
-
-    if (pagination.page > pagination.totalPages) pagination.page = pagination.totalPages;
-
-    const startIndex = (pagination.page - 1) * pagination.pageSize;
-    const rows = filtered.slice(startIndex, startIndex + pagination.pageSize);
-
-    const selfPagination = JSON.parse(JSON.stringify(pagination));
-
-    return Object.assign((rowsOnly ? {} : await this.__meta__()), {
-      labels: this.getFieldListLabels(),
-      fields: listFields,
-      rows: rows,
-      pagination: selfPagination,
-      q
+  /** The list of a File Manager is its explorer (see `browse`). */
+  async getList({ rowsOnly = false, ...location } = {}) {
+    const explorer = await this.browse(location);
+    return Object.assign(rowsOnly ? {} : await this.__meta__(), {
+      rows: explorer.files,
+      pagination: { ...explorer.pagination, __ENTITY__: this.__ENTITY__.name },
+      explorer,
     });
   }
 

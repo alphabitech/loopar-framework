@@ -447,16 +447,21 @@ function renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall }) {
 }
 
 let pendingLogs = null;
+let pendingTimer = null;
+const LOGS_SETTLE_MS = 250;
 
 /** Open (or re-point) the embedded log stream at `tenant` — once, after this frame. */
 function wantTenantLogs(tenant) {
   if (pendingLogs === tenant) return;
   pendingLogs = tenant;
-  setImmediate(() => {
+  // Only once the cursor rests on the tenant: scrolling through the sidebar
+  // must not read every tenant's log file on the way.
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(() => {
     pendingLogs = null;
     const still = state.view === "tenants" && state.panelTab === "logs" && state.rows[state.selected]?.name === tenant;
     if (still && !(state.logs?.embedded && state.logs.tenant === tenant)) openLogs(CORE_PROCESS_NAME, { tenant, embedded: true });
-  });
+  }, LOGS_SETTLE_MS);
 }
 
 /** The tenant's own log lines (the core's logs filtered by its "[tenant]" stamp). */
