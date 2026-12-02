@@ -33,7 +33,7 @@ import { makeDestination } from './destinations/index.js';
 
 export const BACKUP_FORMAT = 'loopar-backup';
 export const BACKUP_VERSION = 1;
-export const BACKUP_KINDS = ['manual', 'scheduled', 'pre-update', 'pre-restore', 'pre-migrate', 'uploaded'];
+export const BACKUP_KINDS = ['manual', 'scheduled', 'pre-update', 'pre-restore', 'pre-migrate', 'pre-clear', 'uploaded'];
 const NAME_RE = /^([\w.-]+?)__(\d{8}T\d{6}Z)__([a-z-]+)\.tar\.gz(\.enc)?$/;
 const EXCLUDED_DIRS = new Set(['database', 'sessions']);
 
@@ -193,7 +193,7 @@ export async function madeHere(root, tenant, archive) {
  * Back up a tenant.
  * @param {object} o
  * @param {string} o.tenant
- * @param {string} [o.kind='manual']    manual | scheduled | pre-update | pre-restore
+ * @param {string} [o.kind='manual']    manual | scheduled | pre-update | pre-restore | pre-migrate | pre-clear
  * @param {object} [o.settings]         Backup Settings (read from the tenant when omitted)
  * @param {boolean} [o.upload=true]     copy to the remote destination
  * @param {boolean} [o.prune=true]      apply retention afterwards

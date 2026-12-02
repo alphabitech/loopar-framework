@@ -8,7 +8,7 @@ export interface TextareaProps
 const Textarea = ({ className, ...props }: TextareaProps) => (
   <textarea
     className={cn(
-      "lpflex lpmin-h-[80px] lpw-full lprounded-md lpborder lpborder-input lpbg-background lppx-3 lppy-2 lptext-sm lpring-offset-background placeholder:lptext-muted-foreground focus-visible:lpoutline-none focus-visible:lpring-2 focus-visible:lpring-ring focus-visible:lpring-offset-2 disabled:lpcursor-not-allowed disabled:lpopacity-50",
+      "flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}

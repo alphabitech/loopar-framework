@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import {FormLabel, invalidClass} from "./input/index.js";
 import { Input as FormInput } from "@cn/components/ui/input";
 import loopar from "loopar";
@@ -18,7 +18,7 @@ const inputAttributes = (props) => Object.fromEntries(
 );
 
 export default function Input(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const type = props.type || inputType[(data?.format || "data").toLowerCase()] || "text";
   const _type = type == "number" ? {
     type: type,
@@ -30,7 +30,8 @@ export default function Input(props) {
   const attributtes = ["readonly", "hidden", "disabled"];
   const _props = Object.entries(parsedData).reduce((acc, [key, value]) => {
     if (attributtes.includes(key)) {
-      loopar.utils.trueValue(value) && loopar.utils.binaryValue(value) == 1 && (acc[key] = true);
+      // React spells the DOM attribute `readOnly`; the metadata key is `readonly`.
+      loopar.utils.trueValue(value) && loopar.utils.binaryValue(value) == 1 && (acc[key === "readonly" ? "readOnly" : key] = true);
     }
 
     return acc;

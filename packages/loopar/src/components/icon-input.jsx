@@ -1,4 +1,4 @@
-import BaseInput from "./input/base-input.jsx";
+import BaseInput, { useBaseInput } from "./input/base-input.jsx";
 import Connection from "@connection";
 import { DynamicIcon } from "@icon";
 import { __ } from "@global/i18n";
@@ -6,7 +6,7 @@ import { __ } from "@global/i18n";
 export { DynamicIcon };
 
 export default function IconInput(props) {
-  const { renderInput, data = { label: "Icon", name: "icon", value: "" } } = BaseInput(props);
+  const { renderInput, data = { label: "Icon", name: "icon", value: "" } } = useBaseInput(props);
 
   return renderInput(field => {
     return (

@@ -2,7 +2,7 @@ import { Button } from "@cn/components/ui/button";
 import { CheckCircle, Palette, Droplet, Building2 } from "lucide-react";
 import { themes } from "@global/themes";
 import { titleize } from "inflection";
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import { useState, useEffect, useMemo } from "react";
 import { previewDarkBackground, generateThemeCSS, isNeutralTheme, normalizeBrand, themeBaseColor, CUSTOM_THEME, COMPANY_THEME } from "@global/theme-generator";
 import {loopar} from "loopar";
@@ -427,7 +427,7 @@ export function ThemeSelector({ value, onChange }) {
 }
 
 export default function ThemeCustomizer(props) {
-  const { renderInput } = BaseInput(props);
+  const { renderInput } = useBaseInput(props);
 
   function applyThemeCSS(themeConfig) {
     // The Company brand previews as the custom palette it resolves to.

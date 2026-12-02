@@ -29,11 +29,79 @@ function MfaNotice({ name, enabled }) {
   );
 }
 
+/**
+ * An account created without a password waits for its owner to choose one
+ * (the emailed invitation). From here: email it again, or copy the link to
+ * hand it over another way (e.g. no outgoing email configured yet). Either
+ * makes the previous link stop working.
+ */
+function InvitationNotice({ name, email, status }) {
+  const [busy, setBusy] = useState(false);
+  if (status !== 'Invited') return null;
+
+  const call = (action) => loopar.call('User', action, { query: { name }, followRedirect: false });
+
+  const resend = () => {
+    setBusy(true);
+    call('resendInvitation').catch(() => {}).finally(() => setBusy(false));
+  };
+
+  const copyLink = () => {
+    setBusy(true);
+    call('invitationLink')
+      .then((r) => {
+        const url = r?.invitation_url;
+        if (!url) return;
+        navigator.clipboard?.writeText(url)
+          .then(() => loopar.notify({ type: 'success', message: __('Invitation link copied. It works once and expires in 72 hours.') }))
+          .catch(() => loopar.dialog?.({ title: __('Invitation link'), message: url }));
+      })
+      .catch(() => {})
+      .finally(() => setBusy(false));
+  };
+
+  // While nobody has used the account, a mistyped user name can still be
+  // corrected (User.rename): roles and grants follow it, and a new
+  // invitation replaces the old one.
+  const changeName = () => loopar.prompt({
+    title: __('Change user name'),
+    label: __('New user name for "{0}"', [name]),
+    placeholder: name,
+    validate: (value) => {
+      if (!value || !value.trim()) loopar.throw(__('The new user name is required'));
+      return true;
+    },
+    ok: async (value) => {
+      const r = await loopar.call('User', 'changeName', {
+        query: { name }, body: { new_name: value.trim() }, followRedirect: false,
+      });
+      const to = r?.renamed?.to;
+      if (to) loopar.navigate(`/desk/User/update?name=${encodeURIComponent(to)}`);
+    },
+  });
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-4 py-3 m-4 text-sm">
+      <span>
+        {__('Invitation pending')}: {email
+          ? <>{__('we emailed')} <strong>{email}</strong> {__('a link to choose a password. The account can\'t sign in until then.')}</>
+          : __('the account has no password yet.')}
+      </span>
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={changeName}>{__('Change user name')}</Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={copyLink}>{__('Copy link')}</Button>
+        <Button type="button" size="sm" disabled={busy || !email} onClick={resend}>{__('Resend invitation')}</Button>
+      </div>
+    </div>
+  );
+}
+
 export default function UserForm() {
   const { Document } = useDocument();
 
   return (
     <>
+      <InvitationNotice name={Document.name} email={Document?.data?.email} status={Document?.data?.account_status} />
       <MfaNotice name={Document.name} enabled={Document?.data?.mfa_enabled} />
       <FormLayout
         slots={{

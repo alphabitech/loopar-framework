@@ -143,10 +143,10 @@ export default class AuthController extends BaseController {
 
   async publicActionRecoveryPassword() {
     return await this.#makeAction('Reset Password', async () => {
-      const { token, new_password } = this.body;
+      const { token, new_password, confirm_password } = this.body;
 
       try {
-        await resetPassword(token, new_password);
+        await resetPassword(token, new_password, confirm_password);
         return this.success('Password reset successful.');
       } catch (e) {
         return this.error(e.message);
@@ -156,13 +156,14 @@ export default class AuthController extends BaseController {
 
   async publicActionValidateResetToken() {
     const { token } = this.query;
-    const { valid, reason } = await validatePasswordResetToken(token);
+    const { valid, reason, purpose } = await validatePasswordResetToken(token);
 
     if (!valid) {
       return { valid: false, reason }
     }
 
-    return  {valid: true }
+    // `invitation`: a new account choosing its first password (the form says so).
+    return { valid: true, purpose }
   }
 
   /**

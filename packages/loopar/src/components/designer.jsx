@@ -1,5 +1,5 @@
 import { useMemo, useCallback } from "react";
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import { Designer } from "./designer/base-designer";
 import { useDesigner } from "@context/designer-context";
 import { utils } from "@global";
@@ -27,7 +27,7 @@ function DesignerField({ field, node, data, designerMode }) {
 }
 
 export default function MetaDesigner(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const { designerMode } = useDesigner();
   const node = props.node || data.key;
 

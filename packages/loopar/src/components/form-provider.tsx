@@ -180,7 +180,12 @@ const buildFormFields = (
     const { data } = el;
     const name = data?.name;
 
-    if (typeof name === "string" && name && fieldIsWritable(el) && !isHiddenField(el)) {
+    if (typeof name === "string" && name && fieldIsWritable(el) && isHiddenField(el)) {
+      // Not shown, nothing to validate, but its value is part of the form
+      // (e.g. the reset token of the password form): the schema strips keys
+      // it doesn't know, so it is declared as is.
+      if (el.element !== FORM_TABLE && !FILE_ELEMENTS.has(el.element)) acc[name] = z.any().optional();
+    } else if (typeof name === "string" && name && fieldIsWritable(el)) {
       if (el.element === FORM_TABLE) {
         // FORM_TABLE is handled outside the zod schema.
       } else if (FILE_ELEMENTS.has(el.element)) {

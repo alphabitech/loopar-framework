@@ -179,6 +179,27 @@ export async function adminSetEmail(userName, newEmail) {
   doc.confirm_password = doc.protectedPassword;
   await doc.save();
 
+  // An invitation not accepted yet went to the old address (often a typo):
+  // that link must not let its reader take the account. A fresh one goes to
+  // the new address (it replaces the old one, which stops working), and the
+  // old address isn't told anything — it never was the user's.
+  if (doc.invited) {
+    let sent = true;
+    try {
+      await doc.sendInvitation();
+    } catch (err) {
+      sent = false;
+      // Still revoke the old link, even if this one can't be emailed.
+      await loopar.db.updateRow('User', userName, { reset_password_token: null });
+      console.warn('[auth/email-change] invitation to the new address not sent:', err?.message);
+    }
+    return {
+      message: sent
+        ? `Email updated to ${email}. A new invitation was sent there; the previous link no longer works.`
+        : `Email updated to ${email}. The previous invitation link no longer works; the new one couldn't be emailed — copy it from the user's form.`,
+    };
+  }
+
   if (previous && previous.toLowerCase() !== email) {
     try {
       await sendEmailChangedNotice({ to: previous, user: { name: userName }, newEmail: email, pending: false });

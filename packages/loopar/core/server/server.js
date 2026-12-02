@@ -33,6 +33,10 @@ const MAINTENANCE_NOTICES = {
     code: 'MAINTENANCE', title: 'Maintenance', heading: 'Moving to a new database…',
     message: 'This site is moving to a new database. Try again in a moment.',
   },
+  clear: {
+    code: 'MAINTENANCE', title: 'Maintenance', heading: 'Clearing data…',
+    message: 'This site is clearing its data. Try again in a moment.',
+  },
 };
 
 const server = new express();

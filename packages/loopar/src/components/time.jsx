@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import { parseDate, isValidDate } from "@global/date-utils";
 import loopar from "loopar";
 
@@ -31,7 +31,7 @@ const toHHmm = (val) => {
 };
 
 export default function TimePicker(props) {
-  const { renderInput, data={} } = BaseInput(props);
+  const { renderInput, data={} } = useBaseInput(props);
 
   return renderInput(field => {
     const initialHour = toHHmm(field.value);

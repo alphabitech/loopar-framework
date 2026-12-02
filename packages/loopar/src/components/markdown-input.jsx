@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import Markdown from "@markdown";
 import {
   FormControl,
@@ -7,7 +7,7 @@ import {
 } from "@cn/components/ui/form";
 
 export default function MarkdownInput(props){
-  const {renderInput, data} = BaseInput(props);
+  const {renderInput, data} = useBaseInput(props);
 
   return renderInput((field) => {
     return (

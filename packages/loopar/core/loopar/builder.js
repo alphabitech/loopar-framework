@@ -31,6 +31,7 @@ import { shouldRunJobs } from "../config/core-config.js";
 import { tenant } from "../../bin/tenant/tenant-builder.js";
 import { pickWebApp } from '../global/web-app-pick.js';
 import { syncForeignKeys } from '../document/foreign-keys.js';
+import { DATA_KINDS } from '../document/clear-data.js';
 
 export class Builder {
   /**
@@ -177,6 +178,10 @@ export class Builder {
         // Records written only by the app's own flows (webhooks, jobs,
         // actions): the desk never creates or edits them by hand.
         read_only: this.utils.trueToBinary(doc.read_only),
+        // What its records are, for Clear data (core/document/clear-data.js):
+        // "config" | "master" | "transaction", or null (never cleared).
+        data_kind: DATA_KINDS.includes(doc.data_kind) ? doc.data_kind : null,
+        naming_series: doc.naming_series || null,
         is_audited: auditable ? 1 : 0,
         // Draft → Submitted → Cancelled lifecycle (core/document/document-lifecycle.js).
         is_submittable: auditable && this.utils.trueValue(doc.is_submittable) ? 1 : 0,

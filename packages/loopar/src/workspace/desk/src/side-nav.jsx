@@ -3,7 +3,7 @@
 import { SideNavItem } from "./side-nav-item";
 import { useWorkspace } from "@workspace/workspace-provider";
 import { ChevronLeftIcon, HouseIcon, LayoutDashboardIcon, LayoutGridIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { usePersist } from "@services/persist-state";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
@@ -70,10 +70,31 @@ export function AppIcon({ app, className }) {
 }
 
 /** Rail: icon + short label under it (Teams/Discord pattern), full description on hover. */
+/**
+ * Keeps the active entry of a scrollable list (rail, compact module list) in
+ * view: the list scrolls on its own (wheel, focus) and that offset survives
+ * navigation, so the active app could stay half hidden under the top edge.
+ * Only the list's own scrollTop moves — never the window.
+ */
+function useActiveInView(dep) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const box = ref.current;
+    const active = box?.querySelector('[aria-current="page"]');
+    if (!box || !active) return;
+    const top = active.offsetTop; // the box is `relative`: its offsetParent
+    const bottom = top + active.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = Math.max(0, top - 8);
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 8;
+  }, [dep]);
+  return ref;
+}
+
 function AppRail({ apps, activeApp }) {
+  const listRef = useActiveInView(activeApp?.name);
   return (
     <nav aria-label={__("Apps")} className="flex w-[72px] shrink-0 flex-col items-center border-r border-border/60">
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto pb-3 lg:pt-2">
+      <div ref={listRef} className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-contain pb-3 lg:pt-2">
       <LogoMark />
       {apps.map(app => {
         const active = app.name === activeApp?.name;
@@ -297,7 +318,9 @@ export function SideNav({ items = [] }) {
   return (
     <div
       // lg: below the top bar (which spans the full width); phones: a full-height drawer over it.
-      className={`fixed inset-0 z-50 overflow-hidden duration-100 ease-in bg-popover/90 lg:top-header-height lg:z-30 lg:bg-transparent border-r ${openNav ? '!w-sidebar-width lg:!w-sidebar-width' : 'w-0 lg:!w-collapse-sidebar-width'}`}
+      // overflow-clip, not hidden: a hidden box is still a scroll container that
+      // focus()/scrollIntoView can scroll, with no scrollbar to bring it back.
+      className={`fixed inset-0 z-50 overflow-clip duration-100 ease-in bg-popover/90 lg:top-header-height lg:z-30 lg:bg-transparent border-r ${openNav ? '!w-sidebar-width lg:!w-sidebar-width' : 'w-0 lg:!w-collapse-sidebar-width'}`}
     >
       <div
         className={`fixed inset-0 backdrop-blur-sm ${!openNav && "hidden"} lg:hidden`}

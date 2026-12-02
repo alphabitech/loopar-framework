@@ -176,7 +176,7 @@ export function WorkspaceProvider({
     metaCacheRef.current = {};
     for (const doc of Object.values(props.Documents || {})) {
       const instance = doc?.Document?.instance;
-      if (instance && doc.key) metaCacheRef.current[instance] = { key: doc.key, Document: doc.Document };
+      if (instance && doc.key) metaCacheRef.current[instance] = { key: doc.key, name: doc.Document?.name, Document: doc.Document };
     }
   }
   const lastFetchedPath = useRef(null);
@@ -329,11 +329,18 @@ export function WorkspaceProvider({
     let __META__ = {};
 
     if (cache[r.instance]) {
-      __META__ = cache[r.instance];
-      __META__.Document = { ...cache[r.instance].Document, ...r }
+      const cached = cache[r.instance];
+      cached.Document = { ...cached.Document, ...r };
+      // The meta is cached per view (path), the slot is per record: another
+      // record of the same form (User A → User B, a renamed record) gets its
+      // own slot, so its form mounts with its values instead of keeping the
+      // previous record's. The same record (refresh, list paging) keeps it.
+      const key = r.name == null || r.name === cached.name ? cached.key : `${cached.key}:${r.name}`;
+      __META__ = { ...cached, key };
     } else {
       __META__ = {
         key: r.key,
+        name: r.name,
         Document: r,
       }
       cache[r.instance] = __META__

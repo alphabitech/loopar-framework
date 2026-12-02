@@ -24,8 +24,9 @@ export function stripEphemeralDocStructure(fields) {
       for (const key of EPHEMERAL_DATA_KEYS) {
         delete field.data[key];
       }
+      // A Server gallery's images are its first page, read at render time.
       if (field.element === GALLERY && field.data.source === "Server") {
-        //delete field.data.images;
+        delete field.data.images;
       }
     }
     if (Array.isArray(field?.elements)) {
@@ -175,10 +176,14 @@ export const parseDocStructure = async (
       }
 
       if(field.element == GALLERY && field.data.source == "Server"){
-        const m = await loopar.newDocument("File Manager", {app});
-        m.pageSize = parseInt(field.data.page_size || 10);
-        const list = await m.getList();
-        field.data.images = list;
+        // First page of its images; the client asks for the next ones (publicActionLoadGalery).
+        const files = await loopar.newDocument("File Manager");
+        field.data.images = await files.galleryPage({
+          app: field.data.library === "workspace" ? null : app,
+          folder: field.data.folder || "",
+          page: 1,
+          pageSize: parseInt(field.data.page_size || 10),
+        });
       }
 
       if (field.elements) {

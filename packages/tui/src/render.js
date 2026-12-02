@@ -212,7 +212,7 @@ function pushGlobalActions(lines, { width, y1, y2, fromCol, titleRow }) {
 // ─── Tenants: sidebar + panel ────────────────────────────────────────────────
 //
 //   sidebar (tenants)  │ heading: NAME · status · URL            (the tenant)
-//                      │ [Start] [Stop] [Open] [Control plane] [Reset] [Destroy]
+//                      │ [Start] [Stop] [Open] [Control plane] [Clear data] [Reset] [Destroy]
 //                      │ ─────────────────────────────────────────
 //                      │ BACKUPS · n · where        [+ Backup] [↺ Restore] [× Delete]
 //                      │ tree of backups                          (its children)
@@ -369,6 +369,7 @@ function renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall }) {
         ? { label: ` ■ S${U}t${UO}op `, color: "yellow", action: "stop" }
         : { label: ` ▶ ${U}S${UO}tart `, color: "green", action: "start" },
       { label: ` ◆ Control ${U}p${UO}lane `, color: "magenta", action: "control-plane" },
+      { label: ` ⌫ Cle${U}a${UO}r data `, color: "yellow", action: "clear" },
       { label: ` ⟲ R${U}e${UO}set `, color: "yellow", action: "reset" },
       { label: ` × ${U}D${UO}estroy `, color: "red", action: "destroy" },
     ],
@@ -733,7 +734,7 @@ function renderTests(lines, width, height) {
 
 // ─── Backups (shared formatting) ─────────────────────────────────────────────
 
-const KIND_COLOR = { scheduled: A.cyan, manual: MAGENTA, "pre-update": A.yellow, "pre-restore": A.yellow, uploaded: A.gray };
+const KIND_COLOR = { scheduled: A.cyan, manual: MAGENTA, "pre-update": A.yellow, "pre-restore": A.yellow, "pre-migrate": A.yellow, "pre-clear": A.yellow, uploaded: A.gray };
 const fmtBytes = (n) => (n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
 const fmtWhen = (d) => {
   const x = new Date(d);
@@ -818,10 +819,27 @@ function modalSpec() {
       title: state.confirm.title || "Confirm", border: A.yellow,
       body: state.confirm.question,
       buttons: [
-        { label: ` ✓ ${U}Y${UO}es `, color: "green", action: "confirm-yes" },
-        { label: ` ✗ ${U}N${UO}o `, color: "red", action: "confirm-no" },
+        { label: state.confirm.yesLabel || ` ✓ ${U}Y${UO}es `, color: state.confirm.yesColor || "green", action: "confirm-yes" },
+        { label: state.confirm.noLabel || ` ✗ ${U}N${UO}o `, color: state.confirm.noColor || "red", action: "confirm-no" },
       ],
-      hint: "Y / Enter yes · N no · Esc cancel",
+      hint: state.confirm.hint || "Y / Enter yes · N no · Esc cancel",
+    };
+  }
+  if (state.mode === "destroy" && state.danger === "clear") {
+    const target = state.rows[state.selected]?.name || "";
+    const matches = state.input.trim() === target.toLowerCase();
+    return {
+      title: "⚠ Clear data", border: A.red,
+      body: state.clearMasters
+        ? `Deletes ${target}'s transactions AND master data (customers, suppliers, items, employees), with their history. Configuration, users and apps stay. A backup is taken first.`
+        : `Deletes ${target}'s transactions (quotes, invoices, payments, projects…), with their history. Master data, configuration, users and apps stay. A backup is taken first.`,
+      inputLabel: `Type ${A.reset}${A.bold}${target}${A.reset}${A.dim} to confirm`,
+      input: state.input,
+      buttons: [
+        { label: " ⌫ Clear ", color: matches ? "red" : "gray", action: "modal-submit" },
+        { label: " Cancel ", color: "gray", action: "modal-cancel" },
+      ],
+      hint: "Enter confirm · Esc cancel",
     };
   }
   if (state.mode === "destroy") {

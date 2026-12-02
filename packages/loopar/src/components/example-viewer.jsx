@@ -1,6 +1,6 @@
 import { withRoot } from "./base/with-root.jsx";
 import { useState, useCallback, useRef, useEffect } from "react";
-import { ComponentDefaults } from "./base/ComponentDefaults";
+import { useComponentDefaults } from "./base/ComponentDefaults";
 import { Code, Copy, Check } from "lucide-react";
 import loopar from "loopar";
 import { useDesigner, DesignerContext } from "@context/designer-context";
@@ -135,7 +135,7 @@ function CodePreview({ code }) {
 }
 
 function ExampleViewer(props) {
-  const { set, data } = ComponentDefaults(props);
+  const { set, data } = useComponentDefaults(props);
   const [copied, setCopied] = useState(false);
   const [liveValue, setLiveValue] = useState(data.value || "");
   const { designing } = useDesigner();

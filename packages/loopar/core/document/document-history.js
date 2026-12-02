@@ -144,4 +144,13 @@ export function setupDocumentHistory(_boot, KnexORM) {
   };
 }
 
+/**
+ * Logs an event that didn't go through the ORM's write events (e.g. a
+ * record rename, core/document/record-rename.js). Same row shape as theirs.
+ */
+export async function recordHistory(document, name, action, extras = {}) {
+  if (!isTrackable(loopar, document)) return;
+  await writeHistory(loopar, buildHistoryRow(loopar, { document, doc: { name }, action, extras }));
+}
+
 export { ACTIONS };

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
 import { Star } from "lucide-react";
 import { FormControl, FormDescription, FormLabel } from "@cn/components/ui/form";
@@ -8,7 +8,7 @@ import { __ } from "@global/i18n";
 
 /** Star rating (1..max, stored as an integer); keyboard friendly radios. */
 export default function MetaRating(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const max = Math.min(10, Math.max(3, parseInt(data.max, 10) || 5));
   const disabled = loopar.utils.trueValue(data.disabled);
   const [hover, setHover] = useState(0);

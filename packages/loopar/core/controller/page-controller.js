@@ -134,15 +134,20 @@ export default class PageController extends SingleConrtroller {
     return this.success("Vote registered.");
   }
 
+  /**
+   * Next page of a Server gallery: images of the page's app library (or the
+   * workspace's, `library: "workspace"`) in its folder.
+   */
   async publicActionLoadGalery(){
     const ref = loopar.getRef(this.document);
+    const files = await loopar.newDocument("File Manager");
 
-    const m = await loopar.newDocument("File Manager", {app: ref.__APP__});
-    m.pageSize = clampInt(this.data.pageSize, 10, 1, 50);
-    m.page = clampInt(this.data.page, 1, 1, 100000);
-    const files = await m.getList();
-
-    return { rows: files.rows, pagination: files.pagination };
+    return await files.galleryPage({
+      app: this.data.library === "workspace" ? null : ref.__APP__,
+      folder: this.data.folder || "",
+      page: clampInt(this.data.page, 1, 1, 100000),
+      pageSize: clampInt(this.data.pageSize, 10, 1, 50),
+    });
   }
 
   async publicActionAddComment() {

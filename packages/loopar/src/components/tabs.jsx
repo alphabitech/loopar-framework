@@ -12,7 +12,7 @@ import { getNodeKey } from "@global/prune-doc-structure";
 import React from "react";
 import { rootProps } from "./base/root-props.js";
 import { cn } from "@cn/lib/utils";
-import { ComponentDefaults } from "./base/ComponentDefaults.jsx";
+import { useComponentDefaults } from "./base/ComponentDefaults.jsx";
 
 const TabContent = ({element, parent, onDrop}) => {
   if(element.type === "dynamic.component"){
@@ -173,7 +173,7 @@ function TabFn(props){
 }
 
 export default function MetaTabs(props){
-  const {data, node, setElements} = ComponentDefaults(props);
+  const {data, node, setElements} = useComponentDefaults(props);
   const key = useId();
   
   const elementsDict=useMemo(()=>{

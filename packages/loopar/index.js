@@ -74,6 +74,7 @@ export { SCOPE, normalizeScope } from "./core/auth/PermissionManager.js";
 export { sourceLockEnabled } from "./core/config/core-config.js";
 export { optimizeImage } from "./core/global/storage/image-optimize.js";
 export { deleteRecords, withoutReferenceChecks, connectedDocuments } from "./core/document/referential-integrity.js";
+export { renameRecord } from "./core/document/record-rename.js";
 export { integrityMode, INTEGRITY } from "./core/global/integrity-mode.js";
 export { LIFECYCLE, isSubmittable, lifecycleStatus, withLifecycle, submitDocument, cancelDocument, amendDocument, copyDocument, versionName, syncLifecycleStatus } from "./core/document/document-lifecycle.js";
 export { syncForeignKeys, dropForeignKeys } from "./core/document/foreign-keys.js";

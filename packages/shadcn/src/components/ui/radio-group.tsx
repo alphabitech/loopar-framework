@@ -8,7 +8,7 @@ import { cn } from "@cn/lib/utils"
 const RadioGroup = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Root>) => {
   return (
     <RadioGroupPrimitive.Root
-      className={cn("lpgrid lpgap-2", className)}
+      className={cn("grid gap-2", className)}
       {...props}
     />
   )
@@ -19,13 +19,13 @@ const RadioGroupItem = ({ className, ...props }: React.ComponentPropsWithoutRef<
   return (
     <RadioGroupPrimitive.Item
       className={cn(
-        "lpaspect-square lph-4 lpw-4 lprounded-full lpborder lpborder-primary lptext-primary lpring-offset-background focus:lpoutline-none focus-visible:lpring-2 focus-visible:lpring-ring focus-visible:lpring-offset-2 disabled:lpcursor-not-allowed disabled:lpopacity-50",
+        "aspect-square h-4 w-4 rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator className="lpflex lpitems-center lpjustify-center">
-        <Circle className="lph-2.5 lpw-2.5 lpfill-current lptext-current" />
+      <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
+        <Circle className="h-2.5 w-2.5 fill-current text-current" />
       </RadioGroupPrimitive.Indicator>
     </RadioGroupPrimitive.Item>
   )

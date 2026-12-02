@@ -187,7 +187,7 @@ async function prepare(db, fk) {
   return null;
 }
 
-async function createForeignKey(db, fk) {
+export async function createForeignKey(db, fk) {
   await db.qx().schema.alterTable(fk.table, (t) => {
     t.foreign(fk.column, fk.name).references(fk.refColumn).inTable(fk.refTable).onDelete('RESTRICT').onUpdate('RESTRICT');
   });

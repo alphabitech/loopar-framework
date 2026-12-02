@@ -1,4 +1,4 @@
-import { ComponentDefaults } from "./ComponentDefaults";
+import { useComponentDefaults } from "./ComponentDefaults";
 import {Droppable} from "@droppable";
 import {useDesigner} from "@context/designer-context";
 import { useEffect, useId, createContext, useContext} from "react";
@@ -11,7 +11,7 @@ const PreassembledContext = createContext({
 export const usePreassembledContext = () => useContext(PreassembledContext);
 
 export const PreassembledContextProvider = (props) => {
-  const { setElements } = ComponentDefaults(props);
+  const { setElements } = useComponentDefaults(props);
   const { designerMode } = useDesigner();
   
   const data = props.data || {};

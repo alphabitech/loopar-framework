@@ -669,6 +669,7 @@ export class Middleware {
       return;
     }
 
+    if (response.headers) res.set(response.headers);
     res.status(response.status || 200)
       .set('Content-Type', response.contentType || 'text/html')
       .set('Cache-Control', 'no-cache')

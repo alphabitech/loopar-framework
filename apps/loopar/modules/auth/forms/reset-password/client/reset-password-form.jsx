@@ -17,7 +17,7 @@ const TokenError = ({ type }) => {
       <SystemHeader
         title={isExpired ? __("This link has expired") : __("We couldn't verify this link")}
         description={isExpired
-          ? __("Password reset links expire after 30 minutes. Request a new one and use it right away.")
+          ? __("Password reset links expire after 30 minutes, invitations after 72 hours. Request a new link, or ask whoever invited you to send the invitation again.")
           : __("It may have been used already or be incomplete. Request a new one to recover your account.")}
       />
       <Link
@@ -42,6 +42,7 @@ const TokenError = ({ type }) => {
 
 const ResetPassword = ({ children }) => {
   const [status, setStatus] = useState("loading"); // loading | valid | expired | invalid
+  const [purpose, setPurpose] = useState(null); // password-reset | invitation
   const {navigate} = useWorkspace()
 
   useEffect(() => {
@@ -55,6 +56,7 @@ const ResetPassword = ({ children }) => {
 
       const res = await loopar.call("Auth", "validateResetToken", { query: { token } });
 
+      setPurpose(res.purpose || null);
       setStatus(res.valid ? "valid" : res.reason);
     };
 
@@ -65,7 +67,7 @@ const ResetPassword = ({ children }) => {
   if (status === "expired") return <TokenError type="expired" />;
   if (status === "invalid") return <TokenError type="invalid" />;
 
-  return children;
+  return typeof children === "function" ? children({ purpose }) : children;
 };
 
 /**
@@ -83,11 +85,18 @@ export default function ResetPasswordForm() {
 
   return (
     <ResetPassword>
-      <SystemHeader
-        title={__("Choose a new password")}
-        description={__("Enter it twice to confirm. You'll use it to sign in from now on.")}
-      />
-      <BareLayout />
+      {({ purpose }) => (
+        <>
+          {/* An invitation: a new account choosing its first password. */}
+          <SystemHeader
+            title={purpose === "invitation" ? __("Welcome! Choose your password") : __("Choose a new password")}
+            description={purpose === "invitation"
+              ? __("Your account is ready. Enter a password twice; you'll use it with your user name to sign in.")
+              : __("Enter it twice to confirm. You'll use it to sign in from now on.")}
+          />
+          <BareLayout />
+        </>
+      )}
     </ResetPassword>
   );
 }

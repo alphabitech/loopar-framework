@@ -10,13 +10,13 @@
  * PM2_HOME = <root>/.pm2) can send these — the same trust as a shell on the
  * server, so no further auth is asked.
  *
- * Request  (pm2 sendDataToProcessId): { topic: 'loopar:backup', data: { id, op, tenant, file?, passphrase? } }
+ * Request  (pm2 sendDataToProcessId): { topic: 'loopar:backup', data: { id, op, tenant, file?, passphrase?, masters? } }
  * Reply    (process.send → pm2 bus):  { type: 'process:msg', data: { topic: 'loopar:backup:reply', id, ok, job?, error? } }
  *          (pm2 forwards only `data` to the bus, so the topic travels inside it)
- * ops: restore → starts the job; job → the tenant's current/last job (poll until finishedAt).
+ * ops: restore / clear → start the job; job → the tenant's current/last job (poll until finishedAt).
  */
 
-import { startRestoreJob, backupJob } from './core-ops.js';
+import { startRestoreJob, startClearJob, backupJob } from './core-ops.js';
 import { readSettingsBare } from './settings.js';
 
 export const BACKUP_IPC_TOPIC = 'loopar:backup';
@@ -28,7 +28,7 @@ export function installBackupIpc() {
   installed = true;
   process.on('message', async (packet) => {
     if (packet?.topic !== BACKUP_IPC_TOPIC) return;
-    const { id, op, tenant, file, passphrase } = packet.data || {};
+    const { id, op, tenant, file, passphrase, masters } = packet.data || {};
     const reply = (data) => {
       try { process.send({ type: 'process:msg', data: { topic: `${BACKUP_IPC_TOPIC}:reply`, id, ...data } }); }
       catch { /* the requester went away */ }
@@ -38,6 +38,10 @@ export function installBackupIpc() {
       if (op === 'restore') {
         const settings = await readSettingsBare(process.cwd(), tenant);
         const job = startRestoreJob({ tenant, file, passphrase: passphrase || undefined, settings });
+        return reply({ ok: true, job: { ...job } });
+      }
+      if (op === 'clear') {
+        const job = startClearJob({ tenant, masters: masters === true });
         return reply({ ok: true, job: { ...job } });
       }
       if (op === 'job') {

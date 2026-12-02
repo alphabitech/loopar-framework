@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
 import { FormControl, FormDescription, FormLabel } from "@cn/components/ui/form";
 
@@ -9,7 +9,7 @@ const num = (v, fallback) => {
 
 /** Numeric slider (native range input) with the current value beside it. */
 export default function MetaRange(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const min = num(data.min, 0);
   const max = num(data.max, 100);
   const step = num(data.step, 1);

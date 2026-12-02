@@ -25,6 +25,7 @@ const KIND = {
   "pre-update": { label: "Before update", tone: "warning" },
   "pre-restore": { label: "Before restore", tone: "warning" },
   "pre-migrate": { label: "Before migration", tone: "warning" },
+  "pre-clear": { label: "Before clear data", tone: "warning" },
   uploaded: { label: "Uploaded", tone: "muted" },
 };
 

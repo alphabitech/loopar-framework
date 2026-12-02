@@ -31,7 +31,10 @@ const inputReducer = (state, action) => {
   }
 };
 
-const BaseInput = (props) => {
+// Hook: every component that builds on a form field calls it (its name must
+// start with `use` so the React Compiler and the hooks linter treat it as one —
+// a plain name let the compiler memoize the call and skip its hooks on re-render).
+export const useBaseInput = (props) => {
   const { 
     element, 
     data: propData, 
@@ -225,7 +228,11 @@ const BaseInput = (props) => {
           if (fieldRef.current !== field) {
             fieldRef.current = field;
           }
-          const combinedOnChange = useCallback((e) => {
+          // A plain function, not a hook: this render callback runs inline in
+          // FormField under the designer and inside the form's Controller
+          // otherwise — a hook here changes FormField's hook count when the
+          // mode flips ("Rendered fewer hooks than expected").
+          const combinedOnChange = (e) => {
             if (isDisabled || state.isUpdating) return;
             
             const newValue = extractValue(e);
@@ -237,7 +244,7 @@ const BaseInput = (props) => {
             }
             
             handleInputChange(e);
-          }, [field.onChange, isDisabled]);
+          };
 
           const elementName = typeof element === "string" ? element : element?.element;
           // write_policy "protected": shown read-only, changed only through the
@@ -317,6 +324,9 @@ const BaseInput = (props) => {
     data: state.data 
   };
 };
+
+// Component form, for `<BaseInput render={(field, data) => ...} />`.
+const BaseInput = (props) => useBaseInput(props);
 
 BaseInput.metaFields = () => {
   return [[

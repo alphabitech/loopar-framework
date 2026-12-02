@@ -1,6 +1,6 @@
 import BaseText from "@base-text";
 import { useDesigner } from "@context/designer-context";
-import { ComponentDefaults } from "./base/ComponentDefaults.jsx";
+import { useComponentDefaults } from "./base/ComponentDefaults.jsx";
 import { cn } from "@cn/lib/utils";
 import { rootProps } from "./base/root-props.js";
 
@@ -28,7 +28,7 @@ export function Paragraph({ className, style, size, align, editable, onEdit, chi
 
 export default function MetaParagraph(props) {
   const { designerMode, designing } = useDesigner();
-  const { set, data } = ComponentDefaults(props);
+  const { set, data } = useComponentDefaults(props);
   const { getText } = BaseText(props);
   const editing = designerMode && designing;
 

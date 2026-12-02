@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import Icon from "@icon";
-import { ChevronDownIcon, ChevronUpIcon, FileCogIcon, LayoutDashboardIcon, LayoutGridIcon, ListIcon } from "lucide-react";
+import { BrushIcon, ChevronDownIcon, ChevronUpIcon, FileCogIcon, LayoutDashboardIcon, LayoutGridIcon, ListIcon } from "lucide-react";
 import { useWorkspace } from "@workspace/workspace-provider";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
@@ -57,14 +57,32 @@ function DocLink({ doc, designing }) {
   const body = (
     <>
       <KindIcon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
-      <span className="min-w-0 flex-1 truncate">{__(doc.name)}</span>
+      <span className={cn("min-w-0 flex-1 truncate", doc.edit && !designing && "pr-7")}>{__(doc.name)}</span>
     </>
   );
   const cls = "group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground";
 
-  return designing
-    ? <div className={cls}>{body}</div>
-    : <Link award={false} bare to={doc.link} className={cn(cls, "transition-colors hover:bg-secondary/60 hover:text-foreground")}>{body}</Link>;
+  if (designing) return <div className={cls}>{body}</div>;
+
+  const open = <Link award={false} bare to={doc.link} className={cn(cls, "transition-colors hover:bg-secondary/60 hover:text-foreground")}>{body}</Link>;
+  if (!doc.edit) return open;
+
+  // Its definition, for whoever may edit it (the server sends `edit` only then).
+  return (
+    <div className="group/doc relative">
+      {open}
+      <Link
+        award={false}
+        bare
+        to={doc.edit}
+        title={__("Edit definition")}
+        aria-label={__("Edit definition")}
+        className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/doc:opacity-100 focus-visible:opacity-100"
+      >
+        <BrushIcon className="h-4 w-4" />
+      </Link>
+    </div>
+  );
 }
 
 function ModuleCard({ module, designing, limit }) {

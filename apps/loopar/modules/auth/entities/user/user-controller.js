@@ -8,7 +8,7 @@ const ADMIN_READ_ACTIONS = new Set(['view', 'list', 'search', 'print', 'history'
 
 export default class UserController extends BaseController {
   static freeActions=["profile"]
-  static postOnlyActions = ["resetMfa"]
+  static postOnlyActions = ["resetMfa", "resendInvitation", "invitationLink", "changeName"]
   constructor(props) {
     super(props);
   }
@@ -66,6 +66,53 @@ export default class UserController extends BaseController {
     if (!this.name) loopar.throw('User is required.');
     await resetMfa(this.name);
     return this.success(`Two-factor authentication was reset for ${this.name}`);
+  }
+
+  /**
+   * POST User/resendInvitation?name=<user> — emails a fresh invitation to an
+   * account that hasn't chosen its password yet (the previous link stops
+   * working). Granted with `update` on User (auth/permission-aliases.js).
+   */
+  async actionResendInvitation() {
+    if (!this.name) loopar.throw('User is required.');
+    const user = await loopar.getDocument("User", this.name);
+    try {
+      await user.sendInvitation();
+    } catch (e) {
+      loopar.throw({ code: 422, message: `The invitation could not be emailed (${e.message}). Copy the invitation link and send it yourself.` });
+    }
+    return this.success(`Invitation sent to ${user.email}`);
+  }
+
+  /**
+   * POST User/invitationLink?name=<user> — a fresh invitation link for the
+   * admin to hand over by other means (no outgoing email yet). The previous
+   * link stops working. The answer carries no `message` (http.jsx would
+   * keep only that).
+   */
+  async actionInvitationLink() {
+    if (!this.name) loopar.throw('User is required.');
+    const user = await loopar.getDocument("User", this.name);
+    return { invitation_url: await user.invitationLink(), notify: false };
+  }
+
+  /**
+   * POST User/changeName?name=<user> body { new_name } — corrects the user
+   * name of an account whose invitation is still pending (User.rename).
+   * Granted with `update` on User (auth/permission-aliases.js). The answer
+   * carries no `message` (http.jsx would keep only that).
+   */
+  async actionChangeName() {
+    if (!this.name) loopar.throw('User is required.');
+    const newName = this.body?.new_name ?? this.data?.new_name;
+    const user = await loopar.getDocument("User", this.name);
+    const renamed = await user.rename(newName);
+    return {
+      renamed,
+      notify: renamed.invited
+        ? `User renamed to ${renamed.to}. A new invitation was emailed to ${user.email}.`
+        : `User renamed to ${renamed.to}. Copy the new invitation link to send it.`,
+    };
   }
 
   async actionGetRoles(){

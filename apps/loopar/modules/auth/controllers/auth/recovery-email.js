@@ -88,6 +88,36 @@ export async function sendPasswordResetEmail(user, rawToken) {
   });
 }
 
+/** Where an invitation link lands: the password form, told it is an invitation. */
+export function invitationUrl(rawToken) {
+  return `${origin()}/auth/recoveryPassword?token=${rawToken}`;
+}
+
+/**
+ * Invitation of an account created without a password (User form): the
+ * person chooses their own password through the link, then signs in.
+ */
+export async function sendInvitationEmail(user, rawToken, { invitedBy = null, hours = 72 } = {}) {
+  const url = invitationUrl(rawToken);
+  const who = invitedBy ? `${escapeHtml(invitedBy)} invited you` : 'You were invited';
+  await deliverEmail({
+    to: user.email,
+    subject: 'You are invited — choose your password',
+    html: `
+      <p>Hi ${escapeHtml(user.first_name || user.name)},</p>
+      <p>${who} to ${escapeHtml(origin().replace(/^https?:\/\//, ''))}. Your user name is <strong>${escapeHtml(user.name)}</strong>.</p>
+      <p>
+        <a href="${escapeHtml(url)}" style="background:#1D9E75;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none">
+          Choose your password
+        </a>
+      </p>
+      <p>This link expires in <strong>${hours} hours</strong> and works once.</p>
+      <p>If you weren't expecting it, you can ignore this email.</p>
+      <small>Or copy this link: ${escapeHtml(url)}</small>
+    `,
+  });
+}
+
 export async function sendUsernameReminderEmail(user) {
   await deliverEmail({
     to: user.email,

@@ -1,6 +1,6 @@
 import { Droppable } from "@droppable";
 import { LayoutSelector, gridLayouts, parseLayout, sameLayout } from "./row/LayoutSelector";
-import { ComponentDefaults, DEFAULTS, colPadding } from "./base/ComponentDefaults";
+import { useComponentDefaults, DEFAULTS, colPadding } from "./base/ComponentDefaults";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { cn } from "@cn/lib/utils";
 import { RowContextProvider } from "./row/RowContext";
@@ -35,7 +35,7 @@ const newCol = (rowKey, index) => ({
 });
 
 export default function Row(props) {
-  const { setElements, set } = ComponentDefaults(props);
+  const { setElements, set } = useComponentDefaults(props);
   const data = props.data || {};
   const cols = props.elements || [];
   const { webApp = {} } = useWorkspace();

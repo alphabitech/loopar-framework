@@ -15,10 +15,13 @@ export default class Login extends BaseDocument {
   async verifyCredentials() {
     const user = await loopar.auth.getUser(this.user_name);
   
-    const storedHash = user?.password ?? await loopar.hash('dummy');
+    // An account without a password (an invitation not accepted yet) never
+    // signs in with one; the dummy hash keeps the timing the same.
+    const hasPassword = !!user?.password;
+    const storedHash = hasPassword ? user.password : await loopar.hash('dummy');
     const isValidPassword = await loopar.verifyHash(this.password, storedHash);
   
-    if (user && isValidPassword && !(user.disabled && user.name !== 'Administrator') &&
+    if (user && hasPassword && isValidPassword && !(user.disabled && user.name !== 'Administrator') &&
       (this.user_name === user.name || this.user_name === user.email)
     ) {
       return user;

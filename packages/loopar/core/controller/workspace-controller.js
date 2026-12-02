@@ -44,7 +44,11 @@ const KIND_ACTION = { page: 'view', single: 'update', list: 'list' };
 function deskDestination(ref, can, websiteApps) {
   const kind = deskKind(ref, websiteApps);
   if (!kind || !can(ref.__NAME__, KIND_ACTION[kind])) return null;
-  return { name: ref.__NAME__, kind, link: `/desk/${ref.__NAME__}/${KIND_ACTION[kind]}` };
+  // Its definition (Entity, Page Builder…), for whoever may edit it — nobody
+  // under the production source lock (PermissionManager.can refuses it).
+  const builder = ref.__ENTITY__ || 'Entity';
+  const edit = can(builder, 'update') ? `/desk/${builder}/update?name=${encodeURIComponent(ref.__NAME__)}` : null;
+  return { name: ref.__NAME__, kind, link: `/desk/${ref.__NAME__}/${KIND_ACTION[kind]}`, edit };
 }
 
 const relevanceCache = new WeakMap();
@@ -219,6 +223,11 @@ export default class WorkspaceController extends AuthController {
       }
     }
 
+    // HTTP status/headers a document asks for (e.g. 503 + Retry-After on the
+    // maintenance page). Server-only: never serialized into the page.
+    const http = __META__.Document?.http || null;
+    if (__META__.Document) delete __META__.Document.http;
+
     const url = this.req.originalUrl;
     const isProduction = shouldServeProduction();
     let HTML;
@@ -347,9 +356,9 @@ export default class WorkspaceController extends AuthController {
     `);
 
     return {
-      status: 200,
+      status: http?.status || 200,
       body: html,
-      headers: { 'Content-Type': 'text/html' }
+      headers: { ...(http?.headers || {}), 'Content-Type': 'text/html' }
     }
   }
 

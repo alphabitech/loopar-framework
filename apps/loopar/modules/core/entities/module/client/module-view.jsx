@@ -18,9 +18,13 @@ export default function ModuleView() {
   const current = new URLSearchParams(search).get("type") || Document?.__TYPE__;
   const currentType = types.find((t) => t.name === current);
 
+  // The module of the page (`/desk/<Module>`) goes along, so the new document starts in it.
+  const moduleName = Document?.__MODULE__?.name;
+  const moduleQuery = moduleName ? `?module=${encodeURIComponent(moduleName)}` : "";
+
   // "New" creates a document of the active tab's type (the list itself is presented as "Module").
   const actions = currentType ? {
-    new: { label: `${__("New")} ${__(currentType.singular)}`, icon: PlusIcon, primary: true, to: `/desk/${currentType.name}/create` },
+    new: { label: `${__("New")} ${__(currentType.singular)}`, icon: PlusIcon, primary: true, to: `/desk/${currentType.name}/create${moduleQuery}` },
   } : {};
 
   // One tab per document type present in the module, with its count: the header's third row.

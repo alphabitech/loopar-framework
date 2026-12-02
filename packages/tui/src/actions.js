@@ -14,7 +14,8 @@ import { silenced, quit } from "./term.js";
 import { state, NO_PM2 } from "./state.js";
 import { render } from "./render.js";
 import { openLogs } from "./logs.js";
-import { forgetBackups } from "./backups.js";
+import { forgetBackups, reloadBackups } from "./backups.js";
+import { clearInCore } from "./core-ipc.js";
 import { working, allowedWhileWorking } from "./working.js";
 import { notice, errText } from "./notice.js";
 
@@ -222,6 +223,36 @@ export async function run(action) {
     return render();
   }
 
+  // Clear data: empties the tenant's transactions (and master data, when
+  // asked) in the running core; configuration, users and apps stay. Two
+  // questions: what to clear, then the tenant's name.
+  if (action === "clear") {
+    if (!sel) return;
+    try { tenantOps.assertDisposable(sel.name); }
+    catch (err) { notice(errText(err).replace("reset or destroyed", "cleared"), "warn", `Clear data · ${sel.name}`); return render(); }
+    if (state.coreStatus !== "online") {
+      notice("Clear data runs in the server. Start it (c) and try again.", "warn", `Clear data · ${sel.name}`);
+      return render();
+    }
+    const askName = (masters) => {
+      state.mode = "destroy"; state.danger = "clear"; state.clearMasters = masters;
+      state.input = ""; state.message = "";
+      render();
+    };
+    state.mode = "confirm";
+    state.confirm = {
+      title: `Clear data · ${sel.name}`,
+      question: `Deletes the transactions of "${sel.name}" (quotes, invoices, payments, projects…) and keeps its configuration, users and apps. Delete its master data too (customers, suppliers, items, employees)?`,
+      yesLabel: " Transactions only ",
+      noLabel: " + Master data ",
+      noColor: "yellow",
+      hint: "Y / Enter transactions only · N master data too · Esc cancel",
+      onYes: () => askName(false),
+      onNo: () => askName(true),
+    };
+    return render();
+  }
+
   if (action === "logs-all") return openLogs(null);
 
   // Grant/revoke the control plane (Tenant Manager access + reset/destroy
@@ -409,9 +440,47 @@ async function createTenant(data, startAfter) {
   render();
 }
 
+/** Clear data, after its name check: the core does it; a notice sums it up. */
+async function clearTenant(target, masters) {
+  const title = `Clear data · ${target}`;
+  try {
+    const r = await working(`Clearing ${target}`, async (step) => {
+      step("Asking the server to clear it");
+      return await silenced(() => clearInCore({ tenant: target, masters, onStep: step }));
+    });
+    const sum = (o) => Object.values(o || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+    const removed = Object.entries(r.entities || {}).filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1]).map(([e, n]) => `${e} ${n}`);
+    const lines = [
+      `${sum(r.entities)} record(s) deleted${removed.length ? `: ${removed.slice(0, 8).join(", ")}${removed.length > 8 ? ", …" : ""}` : ""}.`,
+      `${sum(r.children)} child row(s), ${sum(r.attached)} history/comment/request record(s).`,
+    ];
+    const unlinked = sum(r.unlinked);
+    if (unlinked) lines.push(`${unlinked} link(s) of records that stay were emptied (${Object.keys(r.unlinked).join(", ")}).`);
+    if (r.series?.length) lines.push(`Numbering restarts for ${r.series.join(", ")}.`);
+    if (r.snapshot) lines.push(`The previous state is in Backups: ${r.snapshot}.`);
+    for (const w of r.warnings || []) lines.push(`⚠ ${w}`);
+    notice(lines.join(" "), r.warnings?.length ? "warn" : "ok", title);
+  } catch (err) {
+    notice(errText(err), "error", title);
+  }
+  await loadRows();
+  await reloadBackups({ keepMessage: true });
+  render();
+}
+
 export async function submitModal() {
   const name = state.input.trim();
   const target = state.rows[state.selected]?.name;
+  if (state.danger === "clear") {
+    const masters = !!state.clearMasters;
+    state.mode = "list"; state.danger = null; state.clearMasters = false;
+    if (name !== String(target || "").toLowerCase()) {
+      notice(`The name did not match "${target}": nothing was cleared.`, "warn", "Clear data cancelled");
+      return render();
+    }
+    return clearTenant(target, masters);
+  }
   const action = state.danger === "reset" ? "reset" : "destroy";
   state.mode = "list"; state.danger = null;
   if (name !== String(target || "").toLowerCase()) {

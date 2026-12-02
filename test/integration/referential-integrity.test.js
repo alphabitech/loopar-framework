@@ -82,3 +82,24 @@ test("delete: allowed once nothing points to the record; withoutReferenceChecks 
     assert.equal(await loopar.db.count("AI Provider", "P3"), 0);
   });
 });
+
+test("renameRecord: the row keeps its id and every connection follows the new name", async () => {
+  const { renameRecord } = await import("../../packages/loopar/core/document/record-rename.js");
+  await t.run(async () => {
+    await loopar.db.insertRow("AI Provider", { name: "R1" });
+    await loopar.db.insertRow("AI Model", { name: "RM1", ai_provider: "R1" });
+    await loopar.db.insertRow("AI", { ai_model: "RM1" }, true);
+    const { id } = await loopar.db.qx()("AI Provider").where({ name: "R1" }).first("id");
+
+    await rejects(() => renameRecord("AI Provider", "R1", "P1"), /already exists/);
+    const report = await renameRecord("AI Provider", "R1", "R2");
+    assert.equal(report.references["AI Model.ai_provider"], 1);
+    assert.equal((await loopar.db.qx()("AI Provider").where({ name: "R2" }).first("id")).id, id);
+    assert.equal(await loopar.db.getValue("AI Model", "ai_provider", "RM1"), "R2");
+
+    await renameRecord("AI Model", "RM1", "RM2");
+    const single = await loopar.db.qx()("Document Single Values").where({ document: "AI", field: "ai_model" }).first("value");
+    assert.equal(single.value, "RM2");
+    await rejects(() => loopar.db.deleteRow("AI Model", "RM2"), /connected to:.*AI/s);
+  });
+});

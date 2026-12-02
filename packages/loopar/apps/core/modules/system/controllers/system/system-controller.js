@@ -381,6 +381,9 @@ export default class SystemController extends BaseController {
       const model = await loopar.newDocument("Update", this.data)
       const response = await model.__meta__();
       response.running_job = await this.#autoUpdateJob();
+      // Temporary maintenance, not a page: search engines keep the site
+      // indexed and come back later, browsers and proxies don't cache it.
+      response.http = { status: 503, headers: { 'Retry-After': '30' } };
 
       return await this.render(response);
     }

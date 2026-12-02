@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
 import { format } from 'date-fns';
 import { parseDate, isValidDate } from "@global/date-utils";
@@ -22,7 +22,7 @@ import { CalendarIcon } from "lucide-react";
 import { __ } from "@global/i18n";
 
 export default function DatePicker(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
 
   return renderInput(field => {
     const parsed = field.value ? parseDate(field.value) : null;

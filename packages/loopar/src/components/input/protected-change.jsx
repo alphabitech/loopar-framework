@@ -3,6 +3,7 @@ import loopar from "loopar";
 import { __ } from "@global/i18n";
 import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";
+import { useWorkspace } from "@workspace/workspace-provider";
 
 /**
  * Verified change of a `protected` field (write_policy, see
@@ -33,6 +34,13 @@ function ProtectedChangeForm({ dialogId, entity, name, field, label, element, on
   const [error, setError] = useState(null);
   const popupWatch = useRef(null);
   const messageHandler = useRef(null);
+  // The password asked is always the signed-in user's (a step-up of whoever
+  // makes the change), also when an admin changes another person's account:
+  // say so, or it reads as that person's password.
+  const { user } = useWorkspace() || {};
+  // Dialogs may render outside the workspace: the session's user name then.
+  const me = user?.name ?? (typeof window !== "undefined" ? window.__user__ : null);
+  const ownAccount = entity === "Profile" || !name || name === me;
 
   // Password always; the linked OAuth provider too (accounts created with
   // Google/GitHub never had a password of their own).
@@ -178,7 +186,7 @@ function ProtectedChangeForm({ dialogId, entity, name, field, label, element, on
 
       {via === "password" && !needCode && (
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">{__("Your current password")}</span>
+          <span className="font-medium">{ownAccount ? __("Your current password") : __("Your own password (the one you sign in with)")}</span>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
       )}
@@ -214,8 +222,12 @@ function ProtectedChangeForm({ dialogId, entity, name, field, label, element, on
 
       <p className="text-xs text-muted-foreground">
         {field === "email"
-          ? __("For your own account, a confirmation link is sent to the new address; the email changes when you open it.")
-          : __("For your security we ask you to confirm your identity before changing this field.")}
+          ? (ownAccount
+            ? __("A confirmation link is sent to the new address; the email changes when you open it.")
+            : __("You are changing another person's account: confirm it is you with your own password. The email changes right away; if the account is still invited, the invitation goes to the new address and the previous link stops working."))
+          : (ownAccount
+            ? __("For your security we ask you to confirm your identity before changing this field.")
+            : __("You are changing another person's account: confirm it is you with your own password."))}
       </p>
 
       <div className="flex justify-end gap-2">

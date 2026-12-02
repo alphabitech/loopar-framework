@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { ComponentDefaults } from "./base/ComponentDefaults";
+import { useComponentDefaults } from "./base/ComponentDefaults";
 import { loopar } from "loopar";
 import { cn } from "@cn/lib/utils";
 import * as preloadedIcons from "@app/auto/preloaded-icons";
@@ -49,7 +49,7 @@ export const DynamicIcon = ({ icon, className, useBrandColor = false, brandColor
 
 const MetaIcon = (props) => {
   const newProps = loopar.utils.renderizableProps(props);
-  const { getSize } = ComponentDefaults(props);
+  const { getSize } = useComponentDefaults(props);
   const data = props.data || {};
   const iconName = data?.icon || 'HelpCircle';
   const rounded = data?.rounded ? "rounded-full" : "rounded-md";

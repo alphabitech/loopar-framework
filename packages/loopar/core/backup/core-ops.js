@@ -16,6 +16,7 @@ import { createBackup, restoreBackup, listLocalBackups } from './engine.js';
 import { readSettingsBare } from './settings.js';
 import { migrateDatabase, MIGRATION_TARGETS } from '../db-migration/migrate.js';
 import { fileSource } from '../db-migration/portable.js';
+import { clearData, checkClear } from '../document/clear-data.js';
 
 const maintenance = new Map(); // tenant → why it is closed ('restore' | 'migrate')
 const jobs = new Map(); // tenant → { id, type, step, startedAt, finishedAt, ok, error, result }
@@ -151,6 +152,42 @@ export function startMigrationJob({ root = process.cwd(), tenant, target, test =
         tenantRegistry.invalidate();
       }
       return { ...result, snapshot };
+    } finally {
+      maintenance.delete(tenant);
+    }
+  });
+}
+
+/**
+ * Clear data (Tenant Manager): empties the tenant's transactions — and its
+ * master data with `masters` — keeping configuration, users and apps
+ * (core/document/clear-data.js). What would block it is checked first; then
+ * a pre-clear snapshot is taken (the way back), the tenant answers
+ * "maintenance" while records go, and it re-initializes on its next request.
+ */
+export function startClearJob({ root = process.cwd(), tenant, masters = false }) {
+  return startJob(tenant, 'clear', async (onStep) => {
+    const inst = await getOrCreateTenantInstance(tenant);
+    // See startMigrationJob: an unstamped instance would be unplugged by the tenant's next request.
+    if (inst && inst.__restoredAt === undefined) inst.__restoredAt = tenantRegistry.get(tenant)?.restoredAt ?? null;
+    const inTenant = (fn) => requestContext.run({ tenant: { name: tenant } }, fn);
+
+    onStep('Checking what stays and what goes');
+    await inTenant(() => checkClear({ masters }));
+
+    onStep('Backing up first');
+    const settings = await readSettingsBare(root, tenant);
+    const format = settings.db_format === 'loopar' ? 'loopar' : 'auto';
+    const note = masters ? 'before clearing transactions and master data' : 'before clearing transactions';
+    const snapshot = (await createBackup({ root, tenant, kind: 'pre-clear', settings, upload: false, note, format })).file;
+
+    maintenance.set(tenant, 'clear');
+    await new Promise((r) => setTimeout(r, DRAIN_MS));
+    try {
+      const report = await inTenant(() => clearData({ masters, onStep }));
+      // Caches (permissions, hooks, the instance) re-initialize on the emptied data.
+      await unplugTenant(tenant);
+      return { ...report, snapshot };
     } finally {
       maintenance.delete(tenant);
     }

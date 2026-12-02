@@ -84,14 +84,14 @@ export default function MetaGalery(props) {
     if (!entity) return { rows: [], pg: null };
 
     const res = await loopar.call(entity, "loadGalery", {
-      body: { page: p, pageSize: parseInt(data.page_size) || 10 },
+      body: { page: p, pageSize: parseInt(data.page_size) || 10, library: data.library || "app", folder: data.folder || "" },
       freeze: false,
     });
 
     const rows = Array.isArray(res) ? res : (res?.rows || []);
     const pg = Array.isArray(res) ? null : res?.pagination;
     return { rows, pg };
-  }, [designerMode, Document]);
+  }, [designerMode, Document, data.page_size, data.library, data.folder]);
 
   const loadMore = useCallback(async () => {
     if (loadingRef.current || lastPage >= totalPages) return;
@@ -204,8 +204,26 @@ MetaGalery.metaFields = () => {
         source: {
           element: SELECT,
           data: {
-            label: "Origen",
-            options: ["Local", "Server"]
+            label: "Source",
+            options: ["Local", "Server"],
+            description: "Local: the images chosen below. Server: every image of a File Manager folder, loaded page by page.",
+          }
+        },
+        library: {
+          element: SELECT,
+          data: {
+            label: "Library",
+            options: "app:This app's files\nworkspace:Workspace files",
+            default_value: "app",
+            description: "Server source: the File Manager library the images come from.",
+          }
+        },
+        folder: {
+          element: INPUT,
+          data: {
+            label: "Folder",
+            placeholder: "Brand/2026",
+            description: "Server source: the folder of the library (as shown in the File Manager breadcrumb). Empty: its root.",
           }
         },
         images: {

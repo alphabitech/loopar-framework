@@ -49,6 +49,23 @@ function resolve(pattern, date = new Date()) {
   return { prefix, suffix, width };
 }
 
+/**
+ * RegExp matching the counter keys `pattern` keeps in Naming Series
+ * (`prefix#suffix`, date parts as any date), or null for no/invalid pattern.
+ * Clear data uses it to restart a series.
+ */
+export function seriesKeyPattern(pattern) {
+  if (!pattern || namingSeriesError(pattern)) return null;
+  const escape = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let prefix = "", suffix = "", counter = false;
+  for (const part of String(pattern).split(".")) {
+    if (/^#+$/.test(part)) { counter = true; continue; }
+    const re = DATE_PARTS[part] ? `\\d{${part.length}}` : escape(part);
+    counter ? (suffix += re) : (prefix += re);
+  }
+  return new RegExp(`^${prefix}#${suffix}$`);
+}
+
 // Serializes counter updates per tenant + series key. This is enough while
 // the core runs as a single process (see the deploy notes: instances:1);
 // a clustered deploy needs a DB-level lock here instead.

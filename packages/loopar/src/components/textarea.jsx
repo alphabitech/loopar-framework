@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import {
   FormControl,
   FormDescription,
@@ -7,7 +7,7 @@ import {
 import { Textarea } from "@cn/components/ui/textarea"
 
 export default function TextArea(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
 
   return renderInput((field) => {
     const { isInvalid, ...inputProps } = field;

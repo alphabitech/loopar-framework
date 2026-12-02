@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import { FormLabel } from "./input/index.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import loopar from "loopar";
@@ -17,7 +17,7 @@ import { formFieldPicker } from "./base/entity-pickers.js";
  * With `parent`, only the group whose value matches the parent field shows.
  */
 export default function MetaSelect(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const formValues = useFormValues() ?? {};
   const multiple = loopar.utils.trueValue(data.multiple);
   const max = parseInt(data.max_items, 10) || 0;

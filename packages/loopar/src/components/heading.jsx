@@ -1,5 +1,5 @@
 import BaseText from "@base-text";
-import { ComponentDefaults } from "./base/ComponentDefaults";
+import { useComponentDefaults } from "./base/ComponentDefaults";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { rootProps } from "./base/root-props.js";
@@ -25,7 +25,7 @@ const LEVEL_SIZE = { h1: "display", h2: "5xl", h3: "4xl", h4: "3xl", h5: "2xl", 
 export default function Heading(props) {
   const { designing } = useDesigner();
   const { getText } = BaseText({ ...props, defaultText: "Heading" });
-  const { data, getTextAlign } = ComponentDefaults(props);
+  const { data, getTextAlign } = useComponentDefaults(props);
 
   const Tag = LEVELS.includes(data.level) ? data.level : "h2";
   const size = SIZES[data.size] || SIZES[LEVEL_SIZE[Tag]];

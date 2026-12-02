@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
 import { format } from 'date-fns';
 import { parseDate, isValidDate } from "@global/date-utils";
@@ -24,7 +24,7 @@ import { Tabs as BaseTabs, TabsContent, TabsList, TabsTrigger } from "@cn/compon
 import { __ } from "@global/i18n";
 
 export default function DateTime(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
 
   return renderInput(field => {
     const parsed = field.value ? parseDate(field.value) : null;

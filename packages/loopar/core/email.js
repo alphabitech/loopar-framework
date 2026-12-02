@@ -168,7 +168,8 @@ export class EmailService {
       from_name: String(own?.from_name || '').trim() || String(company?.company_name || '').trim() || domain,
       from_email: sender.user,
       reply_to: sender.replyTo || '',
-      notification_email: record.mail?.notifyTo || sender.replyTo || `info@${domain}`,
+      // Workspace record (operator) → this workspace's Email Settings → the domain's mailbox.
+      notification_email: record.mail?.notifyTo || String(own?.notification_email || '').trim() || sender.replyTo || `info@${domain}`,
       account: key,
       inherited: true,
     };
@@ -719,6 +720,8 @@ export class EmailService {
       const result = await transporter.sendMail({
         from: `"${settings.from_name || 'Loopar'}" <${settings.from_email}>`,
         to,
+        // Same Reply-To as real mail (inherited: the domain's mailbox, info@).
+        replyTo: settings.reply_to || undefined,
         subject: 'Loopar test email',
         text: `This is a test email sent from ${settings.from_email} through ${settings.host}. If you are reading it, outgoing mail works.`,
       });

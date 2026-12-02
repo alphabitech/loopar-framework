@@ -6,10 +6,10 @@ import { cn } from "@cn/lib/utils"
 
 const ScrollArea = ({ className, children, ...props }: React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>) => (
   <ScrollAreaPrimitive.Root
-    className={cn("lprelative lpoverflow-hidden", className)}
+    className={cn("relative overflow-hidden", className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="lph-full lpw-full lprounded-[inherit]">
+    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
@@ -24,16 +24,16 @@ const ScrollBar = (
   <ScrollAreaPrimitive.ScrollAreaScrollbar
     orientation={orientation}
     className={cn(
-      "lpflex lptouch-none lpselect-none lptransition-colors",
+      "flex touch-none select-none transition-colors",
       orientation === "vertical" &&
-      "lph-full lpw-2.5 lpborder-l lpborder-l-transparent lpp-[1px]",
+      "h-full w-2.5 border-l border-l-transparent p-[1px]",
       orientation === "horizontal" &&
-      "lph-2.5 lpflex-col lpborder-t lpborder-t-transparent lpp-[1px]",
+      "h-2.5 flex-col border-t border-t-transparent p-[1px]",
       className
     )}
     {...props}
   >
-    <ScrollAreaPrimitive.ScrollAreaThumb className="lprelative lpflex-1 lprounded-full lpbg-gray-200 dark:lpbg-gray-800" />
+    <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-gray-200 dark:bg-gray-800" />
   </ScrollAreaPrimitive.ScrollAreaScrollbar>
 )
 ScrollBar.displayName = ScrollAreaPrimitive.ScrollAreaScrollbar.displayName

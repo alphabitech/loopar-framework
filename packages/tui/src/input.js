@@ -378,6 +378,7 @@ function handleKey(ch, seq) {
     case "c": return run("core");
     case "n": return run("new");
     case "d": return run("destroy");
+    case "a": return run("clear");
     case "e": return run("reset");
     case "p": return run("control-plane");
     case "\r": return run("refresh");

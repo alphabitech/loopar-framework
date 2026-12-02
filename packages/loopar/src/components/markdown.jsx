@@ -33,7 +33,7 @@ import {
   usePublisher,
 } from '@mdxeditor/editor';
 
-import { ComponentDefaults } from "./base/ComponentDefaults";
+import { useComponentDefaults } from "./base/ComponentDefaults";
 import '@mdxeditor/editor/style.css';
 import './markdown/mdx-theme.css';
 import { useCallback, useState, useEffect } from 'react';
@@ -187,7 +187,7 @@ function ViewModeSync({ externalMode }) {
 }
 
 export default function MDXEditorWithTabs(props) {
-  const { set, data } = ComponentDefaults(props);
+  const { set, data } = useComponentDefaults(props);
   const { designing, designerMode } = useDesigner();
   const [isMounted, setIsMounted] = useState(false);
   

@@ -733,6 +733,36 @@ export default class FileManager extends BaseDocument {
     }
   }
 
+  /**
+   * One page of the images of a library folder, for a Gallery with source
+   * "Server": `app` the library (null = the workspace's), `folder` the
+   * virtual folder ('' = its root, an unknown one = its root). Rows carry
+   * only what a picture needs — this answers public page requests.
+   */
+  async galleryPage({ app = null, folder = '', page = 1, pageSize = 10 } = {}) {
+    app = app || null;
+    this.drive(app);
+    const index = this.folderIndex(app);
+    let current = '';
+    try { current = normalizeFolder(folder); } catch { current = ''; }
+    if (!index.has(current)) current = '';
+
+    const images = this.readRoot(app)
+      .filter((row) => row.type === 'image' && index.folderOf(row.name) === current)
+      .sort((a, b) => byName(a.name, b.name));
+
+    pageSize = Math.min(Math.max(parseInt(pageSize) || 10, 1), 50);
+    const totalRecords = images.length;
+    const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+    page = Math.min(Math.max(parseInt(page) || 1, 1), totalPages);
+
+    return {
+      rows: images.slice((page - 1) * pageSize, page * pageSize)
+        .map(({ name, src, previewSrc, type, size }) => ({ name, src, previewSrc, type, size })),
+      pagination: { page, pageSize, totalPages, totalRecords },
+    };
+  }
+
   /** The list of a File Manager is its explorer (see `browse`). */
   async getList({ rowsOnly = false, ...location } = {}) {
     const explorer = await this.browse(location);

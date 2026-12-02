@@ -3,7 +3,7 @@ import fileManager from "@@file/file-manager";
 import {useDesigner} from "@context/designer-context";
 import { getNodeKey } from "@global/prune-doc-structure";
 
-export function ComponentDefaults(props) {
+export function useComponentDefaults(props) {
   const data = props.data || {};
   const {node} = props;
   const {updateElement, updateElements, designerMode, updatingFromEditor} = useDesigner();

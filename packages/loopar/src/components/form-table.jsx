@@ -1,5 +1,5 @@
 import loopar from "loopar";
-import BaseInput from "@base-input"
+import BaseInput, { useBaseInput } from "@base-input";
 import {MetaComponent} from "@meta-component";
 import { isEqual } from "es-toolkit/predicate";
 import { cloneDeep } from "es-toolkit/object";
@@ -573,7 +573,7 @@ const FormTableMiddleware = memo(function FormTableMiddleware(props) {
 });
 
 export default function FormTableInput(props) {
-  const { renderInput } = BaseInput(props);
+  const { renderInput } = useBaseInput(props);
   const meta = useMemo(() => props.__META__, [props.__META__]);
   // The document this table belongs to: MetaRender does not hand docRef to
   // components, and the rows resolve their formula references through it.

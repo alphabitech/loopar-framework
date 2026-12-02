@@ -5,7 +5,7 @@ import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";
 import { BaseFormContext } from "./form-context";
-import { ComponentDefaults } from "./base/ComponentDefaults";
+import { useComponentDefaults } from "./base/ComponentDefaults";
 import { rootProps } from "./base/root-props.js";
 import { MapView, useMapsConfig } from "./maps";
 import { geoFields, addressText, coordinatesOf, roundCoordinate } from "@global/geo";
@@ -64,7 +64,7 @@ export default function MapElement(props) {
   const data = props.data || {};
   const { designing, designerMode } = useDesigner();
   const inDesigner = !!(designing || designerMode);
-  const { set } = ComponentDefaults(props);
+  const { set } = useComponentDefaults(props);
   const config = useMapsConfig();
   const form = useContext(BaseFormContext);
   const [locating, setLocating] = useState(false);

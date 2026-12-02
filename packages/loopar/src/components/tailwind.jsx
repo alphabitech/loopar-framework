@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import {
   FormControl,
   FormDescription,
@@ -13,7 +13,7 @@ import { __ } from "@global/i18n";
 const TAILWIND_CDN = "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4";
 
 export default function Tailwind(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const [scriptStatus, setScriptStatus] = useState("idle");
   const loadAttempted = useRef(false);
 

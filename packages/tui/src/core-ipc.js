@@ -50,17 +50,31 @@ export async function askCore(op, data = {}, { timeoutMs = 8000 } = {}) {
   }
 }
 
-/** Start a restore in the core and follow its job until it finishes. */
-export async function restoreInCore({ tenant, file, passphrase, onStep = () => {} }) {
-  await askCore("restore", { tenant, file, passphrase });
+/** Follow the tenant's job in the core until it finishes → its result. */
+async function followJob(tenant, what, onStep) {
   for (;;) {
     await new Promise((r) => setTimeout(r, 600));
     const { job } = await askCore("job", { tenant });
-    if (!job) throw new Error("the server lost track of the restore");
+    if (!job) throw new Error(`the server lost track of the ${what}`);
     onStep(job.step);
     if (job.finishedAt) {
-      if (!job.ok) throw new Error(job.error || "restore failed");
+      if (!job.ok) throw new Error(job.error || `${what} failed`);
       return job.result || {};
     }
   }
+}
+
+/** Start a restore in the core and follow its job until it finishes. */
+export async function restoreInCore({ tenant, file, passphrase, onStep = () => {} }) {
+  await askCore("restore", { tenant, file, passphrase });
+  return await followJob(tenant, "restore", onStep);
+}
+
+/**
+ * Clear data in the core (transactions; master data too with `masters`) and
+ * follow its job → its report (core/document/clear-data.js + snapshot).
+ */
+export async function clearInCore({ tenant, masters = false, onStep = () => {} }) {
+  await askCore("clear", { tenant, masters: masters === true });
+  return await followJob(tenant, "clear data", onStep);
 }

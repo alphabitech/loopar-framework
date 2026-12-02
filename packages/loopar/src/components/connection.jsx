@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import { FormLabel } from "./input/index.js";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import loopar from "loopar";
@@ -34,7 +34,7 @@ const titleOf = (row, titleFields) => {
  *  - multiple: several records (JSON list), as chips or checkboxes.
  */
 export default function MetaConnection(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const { award } = useWorkspace();
   const { Document: ownerDocument } = useDocument();
   const sourceEntity = ownerDocument?.Entity?.name;

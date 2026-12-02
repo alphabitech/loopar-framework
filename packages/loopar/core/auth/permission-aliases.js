@@ -18,6 +18,8 @@
  *   history           a record's history (its changes and comments) is part
  *                     of reading it: whoever may `view` the record, narrowed
  *                     the same way ('own' / 'portal' scope).
+ *   resendInvitation, an account's invitation (User): whoever may edit the
+ *   invitationLink    user may invite it again or hand over its link.
  *   browse            the File Manager explorer reads its library: `list`.
  *   checkNames        which of the files about to be uploaded already exist: `upload`.
  *   newFolder,        organizing the File Manager library (virtual folders,
@@ -46,6 +48,9 @@ export const PERMISSION_ALIASES = Object.freeze({
   renamefolder: 'upload',
   movefiles: 'upload',
   deletefolder: 'delete',
+  resendinvitation: 'update',
+  invitationlink: 'update',
+  changename: 'update',
 });
 
 /** The action whose grant authorizes `action`. */

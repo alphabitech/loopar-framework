@@ -1,4 +1,4 @@
-import BaseInput from "@base-input";
+import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
 import { RadioGroup, RadioGroupItem } from "@cn/components/ui/radio-group";
 import { Checkbox } from "@cn/components/ui/checkbox";
@@ -22,7 +22,7 @@ const parseOptions = (options) => String(options ?? "")
  * checkboxes (a JSON list of values). Options: one per line, value:Label.
  */
 export default function MetaRadioGroup(props) {
-  const { renderInput, data } = BaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
   const options = parseOptions(data.options);
   const multiple = loopar.utils.trueValue(data.multiple);
   const horizontal = data.layout === "horizontal";

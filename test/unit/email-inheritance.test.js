@@ -172,3 +172,9 @@ test("mail block keeps the sender's control plane", () => {
   const m = normalizeMail({ senders: { "a.com": { user: "n@a.com", password: "p", source: "cloud" } } });
   assert.equal(m.senders["a.com"].source, "cloud");
 });
+
+test("inherited notification: record, then own Email Settings, then the domain's mailbox", async () => {
+  const own = { from_name: "X", notification_email: "office@client.com" };
+  assert.equal(await service({ record: record(), own }).notificationEmail(null), "office@client.com");
+  assert.equal(await service({ record: record(), own: { from_name: "X" } }).notificationEmail(null), "info@client.com");
+});

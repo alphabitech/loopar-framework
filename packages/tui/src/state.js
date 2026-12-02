@@ -11,7 +11,8 @@ export const state = {
   scroll: 0,
   view: "tenants", // tenants | logs | tests (full-screen tabs; backups live in the tenants panel)
   mode: "list", // list | create (wizard) | destroy | confirm
-  danger: null, // "destroy" | "reset" while the name-confirm modal is open
+  danger: null, // "destroy" | "reset" | "clear" while the name-confirm modal is open
+  clearMasters: false, // Clear data: master data goes too (chosen before the name check)
   input: "",
   wizard: null, // { title, steps: [{ key, label, value, validate, default, mask }], idx, onDone }
   confirm: null, // { question, onYes, onNo? }

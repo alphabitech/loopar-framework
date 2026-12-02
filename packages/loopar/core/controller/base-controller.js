@@ -97,6 +97,22 @@ export default class BaseController extends CoreController {
     field.value = input.slice(0, 255);
   }
 
+  /**
+   * "New" from a page that already knows the context (a module page creating
+   * an Entity, say): `create?<connection field>=<record>` starts the record
+   * linked to it. Only connection fields, empty and writable by the user.
+   */
+  #prefillConnections(document) {
+    for (const [name, raw] of Object.entries(this.query || {})) {
+      const field = document.fields?.[name];
+      const input = String(raw ?? '').trim();
+      if (!field || field.element !== 'connection' || !input || field.value) continue;
+      if (![undefined, null, '', 'editable'].includes(field.write_policy)) continue;
+      if (loopar.utils.trueValue(field.readonly) || isComputedField(field)) continue;
+      field.value = input.slice(0, 255);
+    }
+  }
+
   #prefill(document, text) {
     const fieldName = String(document.titleFields?.() || 'name').split(',').map(f => f.trim()).find(Boolean);
     const field = fieldName && document.fields?.[fieldName];
@@ -115,6 +131,7 @@ export default class BaseController extends CoreController {
     if (!this.hasData() && this.query?.prefill) this.#prefill(document, String(this.query.prefill));
     if (!this.hasData()) this.#prefillDates(document);
     if (!this.hasData()) this.#prefillParent(document);
+    if (!this.hasData()) this.#prefillConnections(document);
 
     if (document.__ENTITY__.is_single) {
       return loopar.throw({
