@@ -2,9 +2,12 @@ import BaseCarousel from "./carousel/base-carousel.jsx";
 import Preassembled from "@preassembled";
 import fileManager from "@@file/file-manager";
 import {loopar} from "loopar"
-import {useState, useCallback, useRef, useMemo, useEffect, useLayoutEffect} from "react"
+import {useState, useCallback, useRef, useMemo, useEffect, useLayoutEffect, lazy, Suspense} from "react"
 import { useDesigner } from "@context/designer-context";
 import { useDocument } from "@loopar/document";
+
+// Designer only: kept out of the bundle of the pages that show a gallery.
+const FolderPickerField = lazy(() => import("@@file/folder-picker").then((m) => ({ default: m.FolderPickerField })));
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -215,7 +218,8 @@ MetaGalery.metaFields = () => {
             label: "Library",
             options: "app:This app's files\nworkspace:Workspace files",
             default_value: "app",
-            description: "Server source: the File Manager library the images come from.",
+            description: "The File Manager library the images come from.",
+            display_on: "source == Server",
           }
         },
         folder: {
@@ -223,9 +227,15 @@ MetaGalery.metaFields = () => {
           data: {
             label: "Folder",
             placeholder: "Brand/2026",
-            description: "Server source: the folder of the library (as shown in the File Manager breadcrumb). Empty: its root.",
+            description: "The folder of the library whose images the gallery shows (as in the File Manager breadcrumb). Empty: its root.",
+            display_on: "source == Server",
           }
         },
+        folder_picker: (
+          <Suspense fallback={null}>
+            <FolderPickerField field="folder" libraryField="library" when={(values) => values.source === "Server"} />
+          </Suspense>
+        ),
         images: {
           element: IMAGE_INPUT,
           data: {
@@ -234,6 +244,7 @@ MetaGalery.metaFields = () => {
               "Upload or link multiple images at once. When set, these drive the gallery (slides, grid and lightbox) instead of adding slides one by one.",
             multiple: true,
             accept: "image/*",
+            display_on: "source != Server",
           },
         },
       },

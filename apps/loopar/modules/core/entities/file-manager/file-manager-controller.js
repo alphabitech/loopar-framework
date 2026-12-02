@@ -22,11 +22,16 @@ export default class FileManagerController extends BaseController {
     return { ...(this.query || {}), ...(this.body || {}) };
   }
 
-  /** Where the explorer is: library (app), folder, search, sort and page. */
-  #location() {
+  /**
+   * Where the explorer is: library (app), folder, search, sort and page.
+   * `module` names the library by a module (its app): pickers inside the
+   * designer of a page know the page's module, not its app.
+   */
+  async #location() {
     const p = this.#params();
+    const app = p.app || (p.module ? await loopar.db.getValue("Module", "app_name", String(p.module)) : null);
     return {
-      app: p.app || null,
+      app: app || null,
       folder: p.folder || '',
       search: p.search || '',
       sort: p.sort || 'name',
@@ -80,13 +85,13 @@ export default class FileManagerController extends BaseController {
 
   async actionList() {
     const document = await loopar.newDocument("File Manager");
-    return await this.render(await document.getList(this.#location()));
+    return await this.render(await document.getList(await this.#location()));
   }
 
   /** The explorer's data without a page render (navigation inside a picker). */
   async actionBrowse() {
     const document = await loopar.newDocument("File Manager");
-    return { status: 200, success: true, explorer: await document.browse(this.#location()) };
+    return { status: 200, success: true, explorer: await document.browse(await this.#location()) };
   }
 
   /**

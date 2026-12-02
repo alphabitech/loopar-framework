@@ -189,10 +189,21 @@ class PermissionManagerClass {
       this.#emitUpdate(doc.user);
     });
 
+    // Read the holder again, as after a save: dropping the cached entry alone
+    // left them with no grants at all (checks are sync and only read the
+    // cache) until the server restarted.
     loopar.hook("User Role", "afterDelete", async ({doc}) => {
-      this.#store().delete(doc.user);
-      this.#denied().delete(doc.user);
-      this.#emitUpdate(doc.user);
+      const user = doc?.user ?? (doc?.name != null
+        ? (await loopar.db.qx()('User Role').where({ name: doc.name }).first('user'))?.user
+        : null);
+      if (user) {
+        await this.#reload(user);
+        this.#emitUpdate(user);
+      } else {
+        // Holder unknown (the row is gone): read every cached user again.
+        await Promise.all([...this.#store().keys()].map((name) => this.#reload(name)));
+        this.#emitUpdate(null);
+      }
     });
 
     loopar.hook("Permission", "afterSave", async ({doc}) => {
@@ -290,6 +301,106 @@ class PermissionManagerClass {
     const key = this.#buildKey(document, action);
     if (this.#denied().get(username)?.has(key)) return false;
     return !!this.#store().get(username)?.get(key);
+  }
+
+  /* ----------------------------------------------------- grant ceiling */
+
+  /** Loads a user's grants when they aren't cached yet (no update broadcast). */
+  async ensureLoaded(username) {
+    if (!username || username === 'Administrator') return;
+    if (!this.#store().has(username)) await this.#reload(username);
+  }
+
+  /** A user's grants as stored (wildcards unexpanded): [{ key, scope }]. */
+  grantsOf(username) {
+    return [...(this.#store().get(username) ?? new Map())].map(([key, scope]) => ({ key, scope }));
+  }
+
+  /** The grants a role gives, with the roles it includes: [{ document, action, scope }]. */
+  async roleGrants(role) {
+    const graph = await this.#roleGraph();
+    const names = this.expandRoles([role], graph);
+    if (!names.length) return [];
+    return await loopar.db.getAll('Permission', ['document', 'action', 'scope'],
+      { relation: 'Role', relation_name: { [Op.in]: names }, deny: { [Op.or]: [null, 0] } });
+  }
+
+  /** App and parent module of a module, from the desk menu. */
+  #moduleOwners(module) {
+    const k = String(module).toLowerCase().replace(/[\s_-]/g, '');
+    const norm = (v) => String(v?.link ?? v ?? '').toLowerCase().replace(/[\s_-]/g, '');
+    for (const app of loopar.deskMenu || []) {
+      for (const m of app.modules || []) {
+        if (norm(m) === k) return { app: app.name, parent: null };
+        if ((m.submodules || []).some(s => norm(s) === k)) return { app: app.name, parent: m.link };
+      }
+    }
+    return { app: null, parent: null };
+  }
+
+  /** Is the key `doc:action` (stored form) inside the range of `document`:`action`? */
+  #keyWithin(key, document, action) {
+    const i = key.lastIndexOf(':');
+    const kDoc = key.slice(0, i), kAct = key.slice(i + 1);
+    const act = String(action).toLowerCase();
+    if (act !== '*' && kAct !== '*' && kAct !== act) return false;
+    const doc = String(document);
+    if (doc === '*') return true;
+    const target = this.#buildKey(doc, 'x').slice(0, -2);
+    if (kDoc === target) return true;
+    if (/^(app|module):/.test(kDoc)) return false;
+    const m = /^(app|module):(.+)$/i.exec(doc);
+    if (!m) return false;
+    if (m[1].toLowerCase() === 'app') return String(ActionScanner.getApp(kDoc) ?? '').toLowerCase() === m[2].toLowerCase();
+    const want = m[2].toLowerCase().replace(/[\s_-]/g, '');
+    return this.modulesOf(kDoc).some(x => String(x).toLowerCase().replace(/[\s_-]/g, '') === want);
+  }
+
+  /**
+   * Does `username` hold (document, action) at least at `scope`? What a
+   * grant ceiling compares (auth/grant-guard.js): nobody gives more than
+   * they have. A concrete key is resolved like any permission check
+   * (wildcards, roles, denies, restricted actions); a wildcard
+   * (`*`, `App:x`, `Module:x`, action `*`) only by an equal or wider
+   * wildcard, with no deny inside its range — it also reaches documents
+   * added later. Keys nobody can use (read-only writes, locked source) are
+   * no privilege.
+   */
+  covers(username, document, action, scope = SCOPE.ALL) {
+    if (username === 'Administrator') return true;
+    const grants = this.#store().get(username);
+    if (!grants) return false;
+    const need = SCOPE_RANK[normalizeScope(scope)];
+    const enough = (s) => !!s && SCOPE_RANK[s] >= need;
+    const doc = String(document), act = String(action);
+    const lower = doc.toLowerCase();
+    const wildDoc = doc === '*' || lower.startsWith('app:') || lower.startsWith('module:');
+
+    if (!wildDoc && act !== '*') {
+      if (isReadOnlyWrite(doc, act) || isSourceLockedAction(doc, act)) return true;
+      return enough(this.scope(doc, act, username, { includePublic: false }));
+    }
+
+    const keys = ['*:*'];
+    if (act !== '*') keys.push(this.#buildKey('*', act));
+    if (doc !== '*') {
+      keys.push(this.#buildKey(doc, '*'));
+      if (act !== '*') keys.push(this.#buildKey(doc, act));
+      const mod = /^module:(.+)$/i.exec(doc);
+      if (mod) {
+        const { app, parent } = this.#moduleOwners(mod[1]);
+        if (app) keys.push(this.#buildKey(`App:${app}`, '*'), ...(act !== '*' ? [this.#buildKey(`App:${app}`, act)] : []));
+        if (parent) keys.push(this.#buildKey(`Module:${parent}`, '*'), ...(act !== '*' ? [this.#buildKey(`Module:${parent}`, act)] : []));
+      } else if (!wildDoc) {
+        keys.push(...this.#appKeys(doc, '*'), ...this.#moduleKeys(doc, '*'));
+      }
+    }
+    if (!keys.some(k => enough(grants.get(k)))) return false;
+
+    for (const k of this.#denied().get(username) ?? []) {
+      if (this.#keyWithin(k, doc, act)) return false;
+    }
+    return true;
   }
 
   /** Public re-read from DB (for code paths that bypass the ORM hooks). */

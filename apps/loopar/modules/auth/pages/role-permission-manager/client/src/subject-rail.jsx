@@ -15,7 +15,7 @@ import { Link } from "@link";
  *   selected = { type: 'role'|'user', name }
  *   onCreated(type, name) – a role or user was created from the rail's "+" (a modal)
  */
-export function SubjectRail({ subjects, selected, onSelect, onCreated, loading }) {
+export function SubjectRail({ subjects, selected, onSelect, onCreated, loading, canCreate = {} }) {
   const [q, setQ] = useState("");
   const [collapsed, setCollapsed] = useState({});
 
@@ -72,7 +72,7 @@ export function SubjectRail({ subjects, selected, onSelect, onCreated, loading }
           <ChevronDown size={11} className={`transition-transform ${collapsed[id] ? "-rotate-90" : ""}`} />
           {label}
         </button>
-        {create && (
+        {create && canCreate[create] !== false && (
           <Link to={`/desk/${create}/create`} inModal bare title={__("New")}
             onSaved={(name) => onCreated?.(create === "Role" ? "role" : "user", name)}
             className="text-muted-foreground hover:text-primary">

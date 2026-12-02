@@ -2,7 +2,7 @@
 
 import { assertUserLimit } from 'loopar/core/auth/tenant-limits.js';
 import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy.js';
-import { BaseDocument, loopar, Op, setLanguageCookie, deleteRecords, renameRecord, PermissionManager } from "loopar";
+import { BaseDocument, loopar, Op, setLanguageCookie, deleteRecords, renameRecord, PermissionManager, assertUserReach } from "loopar";
 import { requestEmailChange, adminSetEmail } from "../../controllers/auth/email-change.js";
 import { generateInvitationToken, INVITATION_TTL_HOURS } from "../../controllers/auth/recovery.js";
 import { sendInvitationEmail, invitationUrl } from "../../controllers/auth/recovery-email.js";
@@ -62,6 +62,10 @@ export default class User extends BaseDocument {
     if (this.disabled && this.name == loopar.auth.authUser()?.name) {
       loopar.throw('You cannot disable your own account.');
     }
+
+    // An account with permissions beyond the editor's is out of their reach
+    // (auth/grant-guard.js): they could take it over, or lock it out.
+    if (!this.__IS_NEW__) await assertUserReach(this.name);
 
     await super.validate();
     await this.validateUserName();
@@ -217,7 +221,7 @@ export default class User extends BaseDocument {
     await loopar.db.updateRow('User', to, { reset_password_token: null });
 
     PermissionManager.invalidate(from);
-    PermissionManager.invalidate(to);
+    await PermissionManager.reload(to);
 
     this.name = to;
     let invited = false;
@@ -233,6 +237,8 @@ export default class User extends BaseDocument {
       loopar.throw('The "Administrator" user cannot be deleted.');
       return;
     }
+
+    await assertUserReach(this.name);
 
     // A pending invitation goes away freely. An account that was used is
     // part of the audit trail: it is disabled, not deleted.

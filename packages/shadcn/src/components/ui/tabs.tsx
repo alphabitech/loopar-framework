@@ -22,7 +22,9 @@ const TabsTrigger = ({ className, ...props }: React.ComponentPropsWithoutRef<typ
     className={cn(
       "inline-flex items-center justify-center whitespace-nowrap px-4  min-h-[44px]",
       "ring-offset-background transition-all",
-      "focus-visible:outline-none focus-visible:ring-2",
+      // Inset ring: the tab list scrolls horizontally (overflow hidden), which
+      // clipped an outer ring into an odd open-top frame around the focused tab.
+      "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
       "disabled:pointer-events-none disabled:opacity-50",
       "data-[state=active]:border-b-2 data-[state=active]:border-b-primary data-[state=active]:text-primary data-[state=active]:shadow-sm",
       className

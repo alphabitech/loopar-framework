@@ -1,6 +1,7 @@
 'use strict';
 
-import { PageController, loopar, BaseController, PermissionManager, ActionScanner, Op, SCOPE, normalizeScope } from 'loopar';
+import { PageController, loopar, BaseController, PermissionManager, ActionScanner, Op, SCOPE, normalizeScope, grantActor, userWithinReach, roleWithinReach } from 'loopar';
+import WorkspaceController from 'loopar/core/controller/workspace-controller.js';
 
 const SCOPE_RANK = { [SCOPE.OWN]: 1, [SCOPE.PORTAL]: 2, [SCOPE.ALL]: 3 };
 /** Widest of two scopes, like PermissionManager ('portal' over 'own'). */
@@ -33,6 +34,19 @@ async function getActions() {
     ...base,
     ...models.map(m => ({ document: `Module:${m.name}`, app: m.app_name, action: "view" }))
   ];
+}
+
+/**
+ * The catalog the signed-in user may hand out: what they hold themselves
+ * (auth/grant-guard.js). The rest isn't shown at all — not even as a
+ * disabled cell: someone who can't give it needn't know it exists.
+ */
+async function grantableActions() {
+  const all = await getActions();
+  const actor = grantActor();
+  if (!actor) return all;
+  await PermissionManager.ensureLoaded(actor);
+  return all.filter(c => PermissionManager.covers(actor, c.document, c.action));
 }
 
 const lc = v => String(v ?? '').toLowerCase();
@@ -164,6 +178,29 @@ async function uncoverCell(mode, entity, document, action) {
 
 export default class RolePermissionManagerController extends PageController {
   static freeActions=["getOwnPermissions"]
+
+  /**
+   * Changes go through #mutate: one transaction (a refused row halfway —
+   * auth/grant-guard.js — leaves nothing half done), and what a ROLE gives
+   * is edited only by who may edit roles (`update` on Role): a role reaches
+   * everyone who holds it.
+   */
+  async #mutate(mode, fn) {
+    const actor = grantActor();
+    if (actor && mode === 'Role' && !PermissionManager.can('Role', 'update', actor)) {
+      loopar.throw({ code: 403, title: 'Not allowed', message: "You can't change what a role grants." });
+    }
+    return await loopar.db.withTransaction(fn);
+  }
+
+  async actionToggle() { return this.#mutate(this.body?.mode ?? 'Role', () => this.#toggle()); }
+  async actionToggleAll() { return this.#mutate(this.body?.mode ?? 'Role', () => this.#toggleAll()); }
+  async actionToggleCol() { return this.#mutate(this.body?.mode ?? 'Role', () => this.#toggleCol()); }
+  async actionSetScope() { return this.#mutate(this.body?.mode ?? 'Role', () => this.#setScope()); }
+  async actionToggleApp() { return this.#mutate(this.body?.mode ?? 'Role', () => this.#toggleApp()); }
+  async actionResetRole() { return this.#mutate('Role', () => this.#resetRole()); }
+  async actionClearOverrides() { return this.#mutate('User', () => this.#clearOverrides()); }
+  async actionToggleUserRole() { return this.#mutate('User', () => this.#toggleUserRole()); }
   async actionView() {
     const { role="core", user, preloaded } = this.query;
 
@@ -247,11 +284,17 @@ export default class RolePermissionManagerController extends PageController {
 
   async actionGetEntities(){
     const {mode} = this.query;
-    return await loopar.db.getAll(mode, ["name"]);
+    const actor = grantActor();
+    const ownUsers = actor && mode === 'User' && PermissionManager.scope('User', 'list', actor) === SCOPE.OWN;
+    const rows = await loopar.db.getAll(mode, ["name"], ownUsers ? { __created_by__: actor } : null);
+    if (!actor || (mode !== 'Role' && mode !== 'User')) return rows;
+    const reach = mode === 'Role' ? roleWithinReach : userWithinReach;
+    const ok = await Promise.all(rows.map(r => r.name !== actor && reach(actor, r.name)));
+    return rows.filter((_, i) => ok[i]);
   }
 
   async actionGetAllPerms() {
-    const allPerms = await getActions();
+    const allPerms = await grantableActions();
 
     const grouped = {};
     for (const { document, action, app } of allPerms) {
@@ -261,10 +304,26 @@ export default class RolePermissionManagerController extends PageController {
       grouped[appKey][document].push(action);
     }
 
-    return { grouped, commonActions: getCommonActions() };
+    // What a signed-in user below *:* may give at app level (the "Whole app"
+    // row) and on a whole document (its "All" button): null = everything.
+    const actor = grantActor();
+    let appGrants = null, wholeDocs = null;
+    if (actor) {
+      appGrants = {};
+      for (const app of Object.keys(grouped)) {
+        appGrants[app] = ['*', ...getCommonActions()].filter(a => PermissionManager.covers(actor, `App:${app}`, a));
+      }
+      wholeDocs = [...new Set(allPerms.map(c => c.document))].filter(d => PermissionManager.covers(actor, d, '*'));
+    }
+
+    // What the signed-in user may do with roles and users from this page.
+    const can = (doc, action) => !actor || PermissionManager.can(doc, action, actor);
+    const abilities = { editRoles: can('Role', 'update'), createRoles: can('Role', 'create'), createUsers: can('User', 'create') };
+
+    return { grouped, commonActions: getCommonActions(), appGrants, wholeDocs, abilities };
   }
 
-  async actionToggle() {
+  async #toggle() {
     const { mode = "Role", entity, document, action, assign } = this.body || {};
 
     if (!entity || !document || !action) {
@@ -338,7 +397,7 @@ export default class RolePermissionManagerController extends PageController {
     );
   }
 
-  async actionToggleAll() {
+  async #toggleAll() {
     const { mode = "Role", entity, document, assign } = this.body || {};
     if (!entity || !document) return this.error(`${mode} and document are required`);
   
@@ -391,11 +450,11 @@ export default class RolePermissionManagerController extends PageController {
     });
   }
   
-  async actionToggleCol() {
+  async #toggleCol() {
     const { mode = "Role", entity, app, action, assign } = this.body || {};
     if (!entity || !action) loopar.throw('entity and action are required');
   
-    let perms = await getActions();
+    let perms = await grantableActions();
     perms = app
       ? perms.filter(p => p.app === app && p.action === action)
       : perms.filter(p => p.action === action);
@@ -448,7 +507,7 @@ export default class RolePermissionManagerController extends PageController {
    * The cell may be covered by a wildcard grant; in that case the wildcard
    * row is the one that changes (and the response says which).
    */
-  async actionSetScope() {
+  async #setScope() {
     const { mode = "Role", entity, document, action, scope = "all" } = this.body || {};
     if (!entity || !document || !action) loopar.throw(`${mode}, document and action are required`);
     const value = normalizeScope(scope);
@@ -486,7 +545,7 @@ export default class RolePermissionManagerController extends PageController {
    * its roles provide. The fix for a user that accumulated denies while
    * experimenting in the grid.
    */
-  async actionClearOverrides() {
+  async #clearOverrides() {
     const { user } = this.body || {};
     if (!user) loopar.throw('user is required');
     const rows = await loopar.db.getAll('Permission', ['name'], { relation: 'User', relation_name: user });
@@ -500,7 +559,7 @@ export default class RolePermissionManagerController extends PageController {
    * roles` of apps/<app>/installer.js). Custom roles have no definition and
    * are refused. Users assigned to the role are untouched.
    */
-  async actionResetRole() {
+  async #resetRole() {
     const { role } = this.body || {};
     if (!role) loopar.throw('role is required');
 
@@ -520,7 +579,7 @@ export default class RolePermissionManagerController extends PageController {
     return await loopar.db.getAll("User Role", ["role"], { user });
   }
 
-  async actionToggleUserRole() {
+  async #toggleUserRole() {
     const { user, role, assign } = this.body || {};
     if (!user || !role) loopar.throw('user and role are required');
 
@@ -550,7 +609,7 @@ export default class RolePermissionManagerController extends PageController {
     const roles = await loopar.db.getAll("Role", ["name", "app", "description", "is_system_role", "disabled"]);
     const grants = await loopar.db.getAll("Permission", ["relation_name"], { relation: "Role" });
     const userRoles = await loopar.db.getAll("User Role", ["user", "role"]);
-    const users = await loopar.db.getAll("User", ["name", "email", "user_type", "disabled"], { disabled: 0 });
+    const users = await loopar.db.getAll("User", ["name", "email", "user_type", "disabled", "__created_by__"], { disabled: 0 });
 
     const grantCount = {}, userCount = {};
     for (const g of grants) grantCount[g.relation_name] = (grantCount[g.relation_name] ?? 0) + 1;
@@ -576,9 +635,25 @@ export default class RolePermissionManagerController extends PageController {
       includedBy: includedBy[r.name] ?? [],
     }));
 
+    // Only who the signed-in user may manage: roles and users within their
+    // reach (auth/grant-guard.js), never themselves.
+    const actor = grantActor();
+    let roleList = out, userList = users.filter(u => u.name !== "Administrator");
+    if (actor) {
+      const roleOk = await Promise.all(out.map(r => roleWithinReach(actor, r.name)));
+      roleList = out.filter((_, i) => roleOk[i]);
+      // Scope 'own' on User: only the accounts this user created.
+      const own = PermissionManager.scope("User", "list", actor) === SCOPE.OWN;
+      if (own) userList = userList.filter(u => u.__created_by__ === actor);
+      const userOk = await Promise.all(userList.map(u => u.name !== actor && userWithinReach(actor, u.name)));
+      userList = userList.filter((_, i) => userOk[i]);
+      const visible = new Set(roleList.map(r => r.name));
+      roleList = roleList.map(r => ({ ...r, includes: r.includes.filter(n => visible.has(n)), includedBy: r.includedBy.filter(n => visible.has(n)) }));
+    }
+
     return {
-      roles: out,
-      users: users.filter(u => u.name !== "Administrator").map(u => ({
+      roles: roleList,
+      users: userList.map(u => ({
         name: u.name, email: u.email || "", type: u.user_type || "System",
         roles: userRoles.filter(ur => ur.user === u.name).map(ur => ur.role),
       })),
@@ -589,7 +664,7 @@ export default class RolePermissionManagerController extends PageController {
    * App-level grant (`App:<app>` document): the "whole app" row of the grid.
    * action '*' or a single action; assign creates/removes that one row.
    */
-  async actionToggleApp() {
+  async #toggleApp() {
     const { mode = "Role", entity, app, action = "*", assign, scope = "all" } = this.body || {};
     if (!entity || !app) loopar.throw("entity and app are required");
     const where = { relation: mode, relation_name: entity, document: `App:${app}`, action };
@@ -719,7 +794,14 @@ export default class RolePermissionManagerController extends PageController {
     return { assigned, direct, inherited, denied, scopes, modules, restricted, linkReads };
   }
 
+  /**
+   * The signed-in user's permissions. With `menu`, also the desk menu and
+   * search index built for them: after their permissions change, the open
+   * desk redraws its sidebar from it (workspace-meta) without a page load.
+   */
   async actionGetOwnPermissions(){
-    return PermissionManager.getPermissions(loopar.auth.user())
+    const permissions = PermissionManager.getPermissions(loopar.auth.user());
+    if (!loopar.utils.trueValue(this.query?.menu)) return permissions;
+    return { ...permissions, desk_menu: await WorkspaceController.deskMenu() };
   }
 }

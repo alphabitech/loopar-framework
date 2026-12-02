@@ -105,12 +105,16 @@ export function AuthProvider({ permissions: initialPermissions, userId, children
 
   const refreshPermissions = useCallback(async () => {
     try {
+      // In the desk, the menu comes along: modules and apps appear or go
+      // with the permissions (App listens to workspace-meta and redraws).
+      const inDesk = typeof window !== "undefined" && window.location.pathname.startsWith("/desk");
       const data = await loopar.call(
         "Role Permission Manager",
         "getOwnPermissions",
-        { query: { user: userId } }
+        { query: { user: userId, ...(inDesk ? { menu: 1 } : {}) }, freeze: false, notifyError: false }
       );
       initSets(data);
+      if (data?.desk_menu?.menu_data) loopar.emit("workspace-meta", data.desk_menu);
     } catch (err) {
 
       console.error("[AuthProvider] Failed to refresh permissions:", err);

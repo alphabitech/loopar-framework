@@ -1,6 +1,6 @@
 'use strict'
 
-import { BaseController, loopar } from "loopar";
+import { BaseController, loopar, Op, PermissionManager, grantActor, userWithinReach, assertUserReach } from "loopar";
 import { resetMfa } from "../../controllers/auth/mfa.js";
 
 const ADMIN = 'Administrator';
@@ -20,6 +20,7 @@ export default class UserController extends BaseController {
    */
   async isAuthorized(user) {
     const authorized = await super.isAuthorized(user);
+    if (authorized && user?.name !== ADMIN) await this.#assertReach();
     if (user?.name === ADMIN || !this.#targetsAdministrator()) return authorized;
 
     const action = String(this.action).toLowerCase();
@@ -29,6 +30,53 @@ export default class UserController extends BaseController {
       return authorized;
     }
     loopar.throw({ code: 403, message: 'Only the Administrator can change the Administrator account.' });
+  }
+
+  /**
+   * Changing an account (save, delete, email, 2FA, invitation, name) needs it
+   * within the actor's reach: no permission the actor lacks (grant-guard.js).
+   * Reading it doesn't.
+   */
+  async #assertReach() {
+    const action = String(this.action).toLowerCase();
+    if (['create', 'list', 'search', 'profile', 'logout', 'getroles', 'getuserroles'].includes(action)) return;
+    const names = this.#targetNames();
+    // Reading one: an account above the actor isn't shown at all.
+    if (ADMIN_READ_ACTIONS.has(action) || (action === 'update' && !this.hasData())) {
+      const actor = grantActor();
+      for (const name of names) {
+        if (actor && name !== actor && !(await userWithinReach(actor, name))) {
+          loopar.throw({ code: 404, message: `User ${name}: not found` });
+        }
+      }
+      return;
+    }
+    for (const name of names) await assertUserReach(name);
+  }
+
+  /**
+   * The user list hides accounts above the actor (any permission they lack,
+   * auth/grant-guard.js); a grant with scope 'own' narrows it further to the
+   * accounts they created. Who holds *:* sees everyone. Not for `search`:
+   * picking a user in a connection field (an assignee, an owner) needs them.
+   */
+  async ownerFilters(user = loopar.auth.user()) {
+    const base = await super.ownerFilters(user);
+    if (String(this.action).toLowerCase() === 'search') return base;
+    const actor = grantActor();
+    if (!actor || PermissionManager.covers(actor, '*', '*')) return base;
+    const users = await loopar.db.getAll('User', ['name']);
+    const ok = await Promise.all(users.map(u => u.name === actor || userWithinReach(actor, u.name)));
+    const hidden = users.filter((_, i) => !ok[i]).map(u => u.name);
+    if (!hidden.length) return base;
+    return { ...(base || {}), name: { [Op.notIn]: hidden } };
+  }
+
+  #targetNames() {
+    const raw = this.body?.names;
+    const names = Array.isArray(raw) ? raw : (loopar.utils.isJSON(raw) ? JSON.parse(raw) : []);
+    const one = this.query?.name ?? this.name;
+    return [...new Set([...(one ? [one] : []), ...names])].filter(Boolean);
   }
 
   #targetsAdministrator() {

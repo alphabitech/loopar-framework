@@ -46,6 +46,22 @@ export default class Installer extends CoreInstaller {
       ],
     },
     {
+      name: "User Manager",
+      description: "Creates and invites users and manages the ones it created, giving them only the roles and permissions it holds itself (grant ceiling). Doesn't edit what roles give.",
+      includes: ["Desk User"],
+      grants: [
+        // update also covers the invitation actions and correcting an invited
+        // user's name (auth/permission-aliases.js).
+        // Only the accounts this user created ('own'); search stays whole so
+        // user pickers (assignee, owner…) keep working.
+        { document: "User", action: "create" },
+        { document: "User", action: "search" },
+        ...["list", "view", "history", "update", "delete"].map((action) => ({ document: "User", action, scope: "own" })),
+        ...["list", "view", "search"].map((action) => ({ document: "Role", action })),
+        { document: "Role Permission Manager", action: "*" },
+      ],
+    },
+    {
       name: "Web User",
       description: "Portal / website account. Apps grant their own documents here, usually with scope 'own'.",
       grants: [],

@@ -17,7 +17,7 @@ const EMPTY = { direct: [], inherited: {}, denied: [], scopes: {} };
  * (direct / inherited / denied / scopes) so it can show WHERE a grant
  * comes from (a wildcard, an app-level grant, a role) and its scope.
  */
-export function PermissionTable({ role, user, catalog, commonActions, manager = "general", refreshKey = 0 }) {
+export function PermissionTable({ role, user, catalog, commonActions, reach = null, readOnly = false, manager = "general", refreshKey = 0 }) {
   const [resolved, setResolved] = useState(EMPTY);
   const [permissions, setPermissions] = useState({});
   const [currentApp, setCurrentApp] = usePersist(`${manager}currentApp`, null);
@@ -116,6 +116,12 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
   // ---- derived -------------------------------------------------------------
   const currentDocs = permissions[currentApp] ?? {};
 
+  // What the signed-in user can't give isn't shown (the server refuses it anyway).
+  const appActions = reach?.appGrants ? new Set(reach.appGrants[currentApp] ?? []) : null;
+  const canApp = (action) => !readOnly && (!appActions || appActions.has(action));
+  const wholeDocs = reach?.wholeDocs ? new Set(reach.wholeDocs) : null;
+  const canWholeDoc = (doc) => !readOnly && (!wholeDocs || wholeDocs.has(doc));
+
   const hasAnyOwn = useMemo(() =>
     Object.values(currentDocs).some(acts => getOwnActions(acts, commonActions).length > 0),
     [currentDocs, commonActions]
@@ -170,7 +176,8 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
   // Cells this subject can't change from here: a link read follows the
   // linking documents' grants; in a role, a grant of a role it includes
   // belongs to that role (edit it there, or drop the include).
-  const lockedCell = (cell) => cell?.kind === 'link' || (mode === 'Role' && cell?.kind === 'role');
+  // A role is read-only to who may not edit roles (they still see what it gives).
+  const lockedCell = (cell) => readOnly || cell?.kind === 'link' || (mode === 'Role' && cell?.kind === 'role');
 
   if (loading) return (
     <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
@@ -221,7 +228,7 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
               return (
                 <div key={a} className="px-1 py-2 flex flex-col items-center gap-1">
                   <span className={`text-[9px] font-semibold uppercase tracking-wider ${color}`}>{a}</span>
-                  <Checkbox checked={state === 'all'} partial={state === 'partial'} onClick={() => handleToggleCol(a)} />
+                  <Checkbox checked={state === 'all'} partial={state === 'partial'} onClick={() => !readOnly && handleToggleCol(a)} />
                 </div>
               );
             })}
@@ -234,22 +241,23 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
         </div>
 
         {/* Whole-app row (App:<app> grants) */}
-        {currentApp && (
+        {currentApp && !readOnly && (!appActions || appActions.size > 0) && (
           <div className="grid border-b border-border bg-primary/[.04] text-xs" style={{ gridTemplateColumns: gridCols, minWidth: 'max-content' }}>
             <div className="sticky left-0 z-[5] bg-primary/[.04] px-3 py-1.5 border-r border-border flex items-center gap-2 font-medium text-foreground whitespace-nowrap">
               <span className="w-4 flex-shrink-0" />
               <span className="text-[12px]">{__("Whole app")}</span>
               <span className="text-[9px] px-1.5 py-0.5 rounded-full border border-primary/30 bg-primary/10 text-primary">{__("App:")}{currentApp}</span>
-              <button
+              {canApp('*') && <button
                 onClick={() => handleToggleApp('*', !appAll)}
                 title={appAll ? "Remove App:*:* — every action on every document of this app" : "Grant every action on every document of this app (App:*:*)"}
                 className={`ml-auto flex-shrink-0 text-[9px] px-1.5 py-0.5 rounded-full border transition-all
                   ${appAll ? "bg-primary/10 text-primary border-primary/25 hover:bg-primary/20" : "bg-transparent text-muted-foreground border-border hover:border-input"}`}>
                 {appAll ? "✓ All" : "+ All"}
-              </button>
+              </button>}
             </div>
 
             {commonActions.map(action => {
+              if (!canApp(action)) return <div key={action} />;
               const key = `App:${currentApp}:${action}`;
               const direct = appActionDirect(action);
               const covered = appAll && !direct;
@@ -323,13 +331,13 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
                       <span className="text-[9px] px-1.5 py-0.5 rounded-full border border-amber-500/40 text-amber-500">{__("override")}</span>
                     )}
 
-                    <button onClick={() => handleToggleAll(doc, !allChecked)}
+                    {canWholeDoc(doc) && <button onClick={() => handleToggleAll(doc, !allChecked)}
                       className={`ml-auto flex-shrink-0 text-[9px] px-1.5 py-0.5 rounded-full border transition-all
                         ${allChecked ? "bg-primary/10 text-primary border-primary/25 hover:bg-primary/20"
                           : state === 'partial' ? "bg-amber-500/10 text-amber-500 border-amber-500/25 hover:bg-amber-500/20"
                           : "bg-transparent text-muted-foreground border-border hover:border-input"}`}>
                       {allChecked ? "✓ All" : state === 'partial' ? "— Partial" : "+ All"}
-                    </button>
+                    </button>}
                   </div>
 
                   {commonActions.map(action => {
@@ -341,7 +349,7 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
                     const isDirect = cell?.kind === 'direct';
                     const isInherited = checked && !isDirect;
                     const isDenied = cell?.kind === 'deny';
-                    const canScope = isDirect;
+                    const canScope = isDirect && !readOnly;
                     const restrictedNote = cell?.restricted ? " · restricted: only a grant naming it (or *:*) gives it" : "";
                     const title = !has ? undefined
                       : isDenied ? "Denied for this user"
@@ -392,7 +400,7 @@ export function PermissionTable({ role, user, catalog, commonActions, manager = 
                     <div className="px-3 py-2 flex flex-wrap gap-1.5">
                       {extras.map(action => (
                         <OwnChip key={action} action={action} checked={acts[action]} saving={saving === permKey(doc, action)}
-                          onClick={() => handleToggle(doc, action, !acts[action])} />
+                          onClick={() => !readOnly && handleToggle(doc, action, !acts[action])} />
                       ))}
                     </div>
                   </div>

@@ -1,7 +1,7 @@
 
 'use strict';
 
-import {BaseDocument, loopar, deleteRecords, PermissionManager} from 'loopar';
+import {BaseDocument, loopar, deleteRecords, PermissionManager, assertRoleReach} from 'loopar';
 
 const rowsOf = (v) => {
     if (Array.isArray(v)) return v;
@@ -23,6 +23,16 @@ export default class Role extends BaseDocument {
      * make both hold each other's grants for no reason anyone wrote down).
      */
     async beforeSave() {
+        // "Administrator" is the superuser account, whose power comes from the
+        // account itself, never from grants: a role by that name would give
+        // nothing while reading as "full access" (and the grant ceiling would
+        // let anyone hand it out, since it holds no grants to compare).
+        if (String(this.name ?? '').trim().toLowerCase() === 'administrator') {
+            loopar.throw('Role name "Administrator" is reserved for the Administrator account.');
+        }
+        // A role that gives more than the editor holds is out of their reach
+        // (auth/grant-guard.js); the includes are checked row by row there.
+        if (!this.__IS_NEW__) await assertRoleReach(this.name);
         const rows = rowsOf(await this.includes);
         const seen = new Set();
         const graph = await PermissionManager.roleGraph();
@@ -53,6 +63,7 @@ export default class Role extends BaseDocument {
         if (loopar.utils.trueValue(this.is_system_role) && !uninstallingOwner) {
             loopar.throw(`Role "${this.name}" is a system role and cannot be deleted. Disable it instead.`);
         }
+        await assertRoleReach(this.name);
         // Its grants go with it: a role created later with the same name must
         // not inherit them. Through each Permission's model, so its hooks run
         // (PermissionManager drops its cache). Assigned users hold the delete

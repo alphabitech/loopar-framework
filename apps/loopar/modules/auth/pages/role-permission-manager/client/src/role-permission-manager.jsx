@@ -18,6 +18,9 @@ export function RolePermissionManager({ manager = "general", role: initialRole, 
   // Fetched on every mount; never a cookie (too big for 4KB and sent on every request).
   const [catalog, setCatalog] = useState(null);
   const [commonActions, setCommonActions] = useState([]);
+  // What the signed-in user may give beyond single cells (null = everything).
+  const [reach, setReach] = useState({ appGrants: null, wholeDocs: null, abilities: null });
+  const abilities = reach.abilities ?? { editRoles: true, createRoles: true, createUsers: true };
   const [subjects, setSubjects] = useState(null);
   const [selected, setSelected] = usePersist(`${manager}subject`,
     initialUser ? { type: "user", name: initialUser } : initialRole ? { type: "role", name: initialRole } : null);
@@ -33,7 +36,11 @@ export function RolePermissionManager({ manager = "general", role: initialRole, 
 
   useEffect(() => {
     loopar.call("Role Permission Manager", "getAllPerms", {
-      success: (data) => { setCommonActions(data.commonActions); setCatalog(data.grouped); }
+      success: (data) => {
+        setCommonActions(data.commonActions);
+        setReach({ appGrants: data.appGrants ?? null, wholeDocs: data.wholeDocs ?? null, abilities: data.abilities ?? null });
+        setCatalog(data.grouped);
+      }
     });
   }, []);
 
@@ -103,7 +110,8 @@ export function RolePermissionManager({ manager = "general", role: initialRole, 
       onEdited={fixed ? undefined : () => { loadSubjects(); setRefreshKey(v => v + 1); }}
       overrides={overrides}
       onClearOverrides={clearOverrides}
-      onResetRole={resetRole}
+      onResetRole={abilities.editRoles ? resetRole : undefined}
+      canEditRoles={abilities.editRoles}
     />
   );
 
@@ -117,6 +125,8 @@ export function RolePermissionManager({ manager = "general", role: initialRole, 
       user={user}
       catalog={catalog}
       commonActions={commonActions}
+      reach={reach}
+      readOnly={!!role && !abilities.editRoles}
       manager={manager}
       refreshKey={refreshKey}
     />
@@ -139,6 +149,7 @@ export function RolePermissionManager({ manager = "general", role: initialRole, 
         loading={!subjects}
         selected={selected}
         onSelect={setSelected}
+        canCreate={{ Role: abilities.createRoles, User: abilities.createUsers }}
         onCreated={(type, name) => { loadSubjects(); if (typeof name === "string" && name) setSelected({ type, name }); }}
       />
       <div className="flex flex-col flex-1 min-w-0 min-h-0">

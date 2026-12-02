@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import loopar from "loopar";
-import { CalendarCheckIcon, ChevronLeftIcon, ChevronRightIcon, Loader2 } from "lucide-react";
+import { CalendarCheckIcon, CalendarOffIcon, ChevronLeftIcon, ChevronRightIcon, Loader2 } from "lucide-react";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";
@@ -141,7 +141,17 @@ export default function Booking(props) {
       </p>
     );
   }
-  if (!calendar || unavailable) return null;
+  if (!calendar) return null;
+  // The calendar doesn't take bookings (missing, booking off or disabled): say so instead of vanishing.
+  if (unavailable) {
+    return shell(
+      <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted-foreground">
+        <CalendarOffIcon className="size-8 opacity-60" />
+        <span className="font-medium text-foreground">{__("Online booking is not available right now.")}</span>
+        <span>{__("Please contact us to schedule an appointment.")}</span>
+      </div>
+    );
+  }
   if (!config) return shell(<div className="flex justify-center py-6"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>);
 
   if (booked) {

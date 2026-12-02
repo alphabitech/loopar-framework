@@ -241,6 +241,10 @@ export default class AuthController {
     }
 
     if (user.name === 'Administrator') return true;
+    // Permission checks are sync and read the cache: a user whose entry was
+    // dropped (role removed, user renamed, backup restored) is read again here
+    // instead of appearing to hold nothing.
+    await PermissionManager.ensureLoaded(user.name);
     const workspace = this.req.__WORKSPACE_NAME__;
 
     if (this.#isPublicAction(workspace)) return true;

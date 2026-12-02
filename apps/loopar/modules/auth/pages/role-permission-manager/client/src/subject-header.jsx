@@ -12,7 +12,7 @@ import { __ } from "loopar";
  * Header for the selected subject. Role: name, kind, description, counts.
  * User: name, email, and the roles row (chips with a checkbox to assign).
  */
-export function SubjectHeader({ subject, roleInfo, userInfo, allRoles = [], userRoles = new Set(), onToggleUserRole, overrides = 0, onClearOverrides, onResetRole, onSelectRole, onEdited }) {
+export function SubjectHeader({ subject, roleInfo, userInfo, allRoles = [], userRoles = new Set(), onToggleUserRole, overrides = 0, onClearOverrides, onResetRole, onSelectRole, onEdited, canEditRoles = true }) {
   if (!subject) return null;
   const isUser = subject.type === "user";
   const color = isUser ? "#0ea5e9" : avatarColor(roleInfo?.app || subject.name);
@@ -71,7 +71,7 @@ export function SubjectHeader({ subject, roleInfo, userInfo, allRoles = [], user
               )}
             </>
           )}
-          {onEdited && (
+          {onEdited && (isUser || canEditRoles) && (
             <Link to={editLink} inModal bare closeOnSave={false} onSaved={onEdited}
               className="px-3 py-1.5 rounded-md border border-border text-foreground hover:bg-muted/40 transition-colors">
               {isUser ? __("Open user") : __("Edit role")}
@@ -85,7 +85,7 @@ export function SubjectHeader({ subject, roleInfo, userInfo, allRoles = [], user
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mr-1 flex-shrink-0">{__("Includes")}</span>
           {(roleInfo.includes ?? []).map(name => <RoleChip key={name} name={name} allRoles={allRoles} onSelect={onSelectRole} />)}
           {/* The includes are the role's own rows (Role → Role Include): edited in its form, in a modal. */}
-          {onEdited && <Link to={editLink} inModal bare closeOnSave={false} onSaved={onEdited}
+          {onEdited && canEditRoles && <Link to={editLink} inModal bare closeOnSave={false} onSaved={onEdited}
             title={__("Choose the roles whose permissions this role also holds")}
             className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-border text-muted-foreground hover:text-primary hover:border-primary/40 whitespace-nowrap flex-shrink-0">
             <Plus size={11} /> {roleInfo.includes?.length ? __("Edit") : __("Add roles")}

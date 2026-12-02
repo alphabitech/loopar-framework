@@ -24,6 +24,7 @@ import { RealtimeManager } from './realtime/RealtimeManager.js';
 import { HookManager } from "./HookManager.js";
 import { setupDocumentHistory } from "./document/document-history.js";
 import { setupReferentialIntegrity } from "./document/referential-integrity.js";
+import { setupGrantGuard } from "./auth/grant-guard.js";
 import { setupDocumentLifecycle } from "./document/document-lifecycle.js";
 import { setupComments } from "./document/comment.js";
 import { setupNotifications } from "./global/notifications.js";
@@ -60,6 +61,8 @@ export class Loopar extends Document {
     // Lifecycle first: a locked record is refused before its references are read.
     setupDocumentLifecycle(KnexORM);
     setupReferentialIntegrity(KnexORM);
+    // Nobody gives roles or grants beyond their own (auth/grant-guard.js).
+    setupGrantGuard(KnexORM);
     setupComments(this);
     setupNotifications(this);
   }
