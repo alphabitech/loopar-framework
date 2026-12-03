@@ -98,6 +98,9 @@ export class FormController extends DocumentController {
   }
 
   checkChanges() {
+    // A new record saves as it comes: a create opened already filled
+    // (`Entity/create?field=…`) has nothing "changed" but is still new.
+    if (this.Document?.meta?.action === "create") return true;
     if (!this.notRequireChanges && !this.hasChanges()) {
       loopar.notify("No changes to save", "warning");
       return false;

@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "pathe";
 import { loopar, fileManage, tenant } from "loopar";
 import { refreshCaddy } from "../../../../../../bin/tenant/tenant-ops.js";
+import { librariesState } from "../../../../../../core/document/app-libraries.js";
 
 /**
  * Website templates.
@@ -15,7 +16,7 @@ import { refreshCaddy } from "../../../../../../bin/tenant/tenant-ops.js";
  */
 
 export const SITE_NAME_RE = /^[a-z][a-z0-9-]{1,40}$/;
-const SKIP = new Set([".git", "node_modules"]);
+const SKIP = new Set([".git", "node_modules", ".yarn"]);
 
 const appsDir = (...parts) => loopar.makePath(loopar.pathRoot, "apps", ...parts);
 
@@ -57,6 +58,33 @@ export async function installedDependents(appName) {
     return d;
   };
   return [...found].sort((a, b) => depthOf(b) - depthOf(a) || a.localeCompare(b));
+}
+
+/**
+ * The app's libraries, and those of the apps it requires that this tenant
+ * hasn't installed yet, must be on the server before installing it: they
+ * belong to the code (the control plane installs them once, for every
+ * tenant), not to the tenant. Throws listing every app still missing them.
+ */
+export async function assertAppLibraries(appName) {
+  const pending = [];
+  const seen = new Set();
+  const walk = async (name, root) => {
+    if (!name || seen.has(name) || name === "loopar") return;
+    seen.add(name);
+    if (!root && await loopar.appStatus(name) === "installed") return;
+    const libs = librariesState(name);
+    if (!["none", "ok"].includes(libs.state)) pending.push({ name, ...libs });
+    for (const r of parseRequires(readAppHeader(name)?.requires)) await walk(r, false);
+  };
+  await walk(appName, true);
+  if (!pending.length) return;
+
+  const list = pending.map((p) => `"${p.name}" (${p.state === "missing" ? "not installed" : "changed"}: ${p.libraries.join(", ")})`).join(", ");
+  loopar.throw({
+    status: 409, code: "APP_LIBRARIES_MISSING", title: "Install",
+    message: `Libraries are pending on this server for ${list}. The control plane installs them: Libraries, in its App Manager.`,
+  });
 }
 
 /** installer.json header (`App`) of an app folder, or null. */
@@ -190,6 +218,13 @@ export async function createSiteFromTemplate(template, siteName) {
         }
       }
       fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n", "utf8");
+    }
+
+    // The template's libraries, as installed (same package.json and lockfile):
+    // the site is installed by a tenant that can't install them itself.
+    // Copied after the rewrite, which must never touch the libraries' files.
+    if (librariesState(template).state === "ok") {
+      fs.cpSync(appsDir(template, "node_modules"), path.join(dst, "node_modules"), { recursive: true, verbatimSymlinks: true });
     }
   } catch (e) {
     fs.rmSync(dst, { recursive: true, force: true });

@@ -38,6 +38,7 @@ import {
   HistoryIcon,
   PinIcon,
   TagIcon,
+  PackageIcon,
 } from 'lucide-react';
 import { AppDependencies } from './app-dependencies';
 import { openJobProgress, useJobEvents, isActiveJob, shouldPoll } from '@@components/job-progress';
@@ -210,6 +211,18 @@ function AppCard({app, action}) {
   const canPull = canDo('pull'), canCommit = canDo('commit'), canPush = canDo('push');
   const canPublish = canDo('publish');
 
+  // The app's own libraries (apps/<app>/package.json): the server's, installed
+  // once for every tenant by the control plane; a tenant can't install or
+  // update the app without them.
+  const libs = app.libraries || { state: 'none', libraries: [] };
+  const hasLibs = libs.state !== 'none';
+  const libsPending = libs.state === 'missing' || libs.state === 'stale';
+  const canLibraries = canDo('libraries') && !app.template_locked;
+  const libsBlocked = libsPending ? (libs.state === 'missing'
+    ? __('Its libraries are not installed on this server yet (the control plane installs them)')
+    : __('Its libraries changed: the control plane updates them first')) : null;
+  const libsTitle = `${__('Libraries')}: ${libs.libraries?.join(', ') || ''}`;
+
   // A mismatched folder can't be resolved by any app operation, so it gets no git/lifecycle actions.
   const repoMode =
     mismatch ? 'blocked' :
@@ -241,6 +254,9 @@ function AppCard({app, action}) {
     (repoMode === 'full' || repoMode === 'local') && canDo('discard') && { key: 'discard', label: __('Discard local changes'), icon: RotateCcwIcon, onSelect: discard },
     // Development: a data migration to ship with the app's next version (app-migrations.js).
     hasGitDir && !app.template_locked && canDo('newMigration') && { key: 'migration', label: __('New data migration'), icon: DatabaseZapIcon, onSelect: () => newMigration(app.name) },
+    hasLibs && !libsPending && canLibraries && !mismatch && { key: 'libraries', label: __('Reinstall libraries'), icon: PackageIcon, tone: 'default', onSelect: () => action(app.name, 'libraries') },
+    // Not installed here: the folder itself can go (server owner's tenant; the server checks every other site).
+    !app.installed && !isFramework && !mismatch && canDo('remove') && { key: 'remove', label: __('Remove from server'), icon: Trash2Icon, onSelect: () => action(app.name, 'remove', true) },
     app.installed && !isFramework && { key: 'uninstall', label: __('Uninstall'), icon: Trash2Icon, onSelect: () => action(app.name, 'uninstall') },
   ].filter(Boolean);
 
@@ -283,6 +299,13 @@ function AppCard({app, action}) {
         {isInstalled && !needsUpdate && (
           <span className="inline-flex flex-shrink-0 items-center gap-1 text-emerald-500">
             <CheckCircle2Icon className="h-3 w-3" />{__("Installed")}
+          </span>
+        )}
+        {hasLibs && !mismatch && (
+          <span title={libsTitle} className={cn('inline-flex flex-shrink-0 items-center gap-1',
+            libs.state === 'ok' ? 'text-muted-foreground' : libs.state === 'stale' ? 'text-orange-500' : 'text-amber-500')}>
+            <PackageIcon className="h-3 w-3" />{libs.libraries?.length || 0}
+            {libsPending && <span>{libs.state === 'missing' ? __('not installed') : __('outdated')}</span>}
           </span>
         )}
         {hasGitDir && !mismatch && (
@@ -335,9 +358,14 @@ function AppCard({app, action}) {
             <LayoutTemplateIcon className="mr-1.5 h-4 w-4" /> {__("Publish demo")}
           </Button>
         )}
+        {libsPending && canLibraries && !mismatch && (
+          <Button size="sm" variant="secondary" className="h-8" onClick={() => action(app.name, 'libraries')} title={libsTitle}>
+            <PackageIcon className="mr-1.5 h-4 w-4" /> {libs.state === 'missing' ? __("Install libraries") : __("Update libraries")}
+          </Button>
+        )}
         {!isInstalled && !mismatch && !app.template_locked && (
           <Button size="sm" variant={app.is_template ? 'secondary' : 'primeblue'} className="h-8" onClick={() => action(app.name, 'install')}
-            title={app.is_template ? __('Install the template itself (development only: to edit the template)') : undefined}>
+            title={libsBlocked || (app.is_template ? __('Install the template itself (development only: to edit the template)') : undefined)}>
             <FolderDownIcon className="mr-1.5 h-4 w-4" /> {__("Install")}
           </Button>
         )}
@@ -346,9 +374,9 @@ function AppCard({app, action}) {
             size="sm"
             className={cn('h-8 text-white', isRollback ? 'bg-yellow-600 hover:bg-yellow-600/80' : 'bg-orange-500 hover:bg-orange-500/80')}
             onClick={() => action(app.name, 'reinstall')}
-            title={isRollback
+            title={libsBlocked || (isRollback
               ? `Rollback DB to ${app.version} (currently ${app.installed_version})`
-              : `Update DB to ${app.version} (currently ${app.installed_version})`}
+              : `Update DB to ${app.version} (currently ${app.installed_version})`)}
           >
             {isRollback
               ? <><RotateCcwIcon className="mr-1.5 h-4 w-4" /> {__("Rollback")}</>
@@ -632,7 +660,7 @@ function sendAppAction(appName, action, optsOrSlide = false) {
 
   const GIT_VERBS = ['pull', 'push', 'commit', 'discard', 'publish'];
   // Install / update / uninstall answer with a background job: follow it.
-  const JOB_VERBS = ['install', 'reinstall', 'uninstall'];
+  const JOB_VERBS = ['install', 'reinstall', 'uninstall', 'libraries', 'remove'];
   const dispatch = (verb, body, ctx = {}) => {
     const result = loopar.call("App Manager", verb, {
       body,
@@ -647,6 +675,7 @@ function sendAppAction(appName, action, optsOrSlide = false) {
     if (JOB_VERBS.includes(verb)) {
       result.then((r) => {
         if (!r?.job) return;
+        if (r.notes?.length) loopar.notify({ message: r.notes.join(' '), type: 'info' });
         trackStarted?.(r.job);
         openJobProgress(r.job, { entity: 'App Manager' });
       }).catch(() => {});
@@ -796,6 +825,8 @@ function sendAppAction(appName, action, optsOrSlide = false) {
       ? `<span class='text-amber-500'>This pulls the whole framework. After completion the tenant must restart (nodemon will reload in dev) to apply changes. Local uncommitted changes anywhere in the monorepo will block this operation.</span>`
       : `<span class='text-amber-500'>Local uncommitted changes in this app will block this operation. Commit, push, or <code>git reset --hard</code> first.</span>`,
     push: `<span class='text-amber-500'>Working tree must be clean and up-to-date with remote.</span>`,
+    remove: `Deletes <code>apps/${appName}</code> from this server — its code and libraries — for every site. Only when no site has it installed and its code is committed and pushed: Get App brings it back.`,
+    libraries: `Installs the libraries declared in <code>apps/${appName}/package.json</code> on this server, for every site (yarn install in the app's folder). A full build follows when the app has client code.`,
     discard: `<strong class='text-red-500'>This is destructive and cannot be undone.</strong> All uncommitted changes${isFramework ? ' anywhere in the monorepo' : ` in apps/${appName}`} will be lost, and untracked files will be removed.`,
   };
 
@@ -803,6 +834,8 @@ function sendAppAction(appName, action, optsOrSlide = false) {
     install: 'install',
     reinstall: 'reinstall',
     uninstall: 'uninstall',
+    libraries: 'install the libraries of',
+    remove: 'remove from the server',
     pull: 'pull from remote for',
     push: 'push to remote from',
     discard: 'DISCARD all local changes for',
@@ -812,10 +845,10 @@ function sendAppAction(appName, action, optsOrSlide = false) {
   const trailing = confirmMessages[action] || '';
 
   loopar.confirm({
-    title: `${titleize(action)} ${appName}?`,
+    title: action === 'libraries' ? `Install the libraries of ${appName}?` : action === 'remove' ? `Remove ${appName} from the server?` : `${titleize(action)} ${appName}?`,
     content: trailing,
     slide: slide,
-    slideText: `Slide to ${action} ${appName}`,
+    slideText: action === 'libraries' ? `Slide to install the libraries of ${appName}` : action === 'remove' ? `Slide to remove ${appName} from the server` : `Slide to ${action} ${appName}`,
     ok: () => {
       dispatch(action, { app_name: appName }, { wasInstalled });
     },

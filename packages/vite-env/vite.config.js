@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react';
-import { readdirSync, lstatSync, realpathSync } from 'fs';
+import { readdirSync, readFileSync, lstatSync, realpathSync } from 'fs';
 import { createRequire } from 'module';
 import { resolve } from 'pathe';
 import { compression, defineAlgorithm } from 'vite-plugin-compression2';
@@ -60,6 +60,27 @@ const Alias = (dir, dirOnly = false) => {
     }
     return acc;
   }, {});
+};
+
+/**
+ * Libraries the apps install themselves (apps/<app>/package.json, in
+ * apps/<app>/node_modules). The server build leaves bare imports external and
+ * dist/ resolves them from the framework's node_modules, where these aren't:
+ * they are bundled instead.
+ */
+const appLibraries = () => {
+  const names = new Set();
+  const appsRoot = resRoot('apps');
+  let dirs = [];
+  try { dirs = readdirSync(appsRoot, { withFileTypes: true }); } catch { return []; }
+  for (const d of dirs) {
+    if (!d.isDirectory() || d.name.startsWith('.')) continue;
+    try {
+      const pkg = JSON.parse(readFileSync(resolve(appsRoot, d.name, 'package.json'), 'utf8'));
+      for (const n of Object.keys(pkg?.dependencies || {})) names.add(n);
+    } catch { /* no package.json */ }
+  }
+  return [...names];
 };
 
 export default defineConfig(({ command }) => {
@@ -125,7 +146,7 @@ export default defineConfig(({ command }) => {
     
     ssr: {
       external: true,
-      noExternal: ['lucide-react'],
+      noExternal: ['lucide-react', ...appLibraries()],
     },
 
     build: {

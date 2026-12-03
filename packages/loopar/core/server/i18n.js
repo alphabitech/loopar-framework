@@ -16,6 +16,7 @@
  * through the provider installed below.
  */
 import fs from "node:fs";
+import { serverTimeZone } from "../global/wall-time.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 import { loopar } from "../loopar.js";
@@ -331,6 +332,19 @@ export async function loadRegional() {
   }
   regionalCache.set(key, { at: Date.now(), value });
   return value;
+}
+
+/**
+ * The business's time zone: the Company's `time_zone`, else the server's.
+ * The zone `date_time` wall times are meant in (see core/global/wall-time.js).
+ */
+export async function siteTimeZone() {
+  return (await loadRegional()).timeZone || serverTimeZone();
+}
+
+/** Sync `siteTimeZone()`: from the cache every request and job loads first. */
+export function currentTimeZone() {
+  return regionalFor().timeZone || serverTimeZone();
 }
 
 /** Forget the cached Company settings (after the Company is saved). */

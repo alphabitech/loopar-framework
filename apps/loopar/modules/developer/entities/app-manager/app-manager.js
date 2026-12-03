@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { BaseDocument, loopar, fileManage, tenant } from 'loopar';
 import { statusApp, getRemoteUrl } from './git-actions.js';
+import { librariesState } from 'loopar/core/document/app-libraries.js';
 import { headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source.js';
 import {
   isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, defaultDemoDomain, parseRequires,
@@ -58,6 +59,8 @@ export default class AppManager extends BaseDocument {
         has_website: isOn(appDoc.has_website ?? installedApp?.has_website) ? 1 : 0,
         requires: parseRequires(header.requires ?? appDoc.requires).filter((r) => r !== FRAMEWORK),
         git_repo: appDoc.git_repo || '',
+        // The app's own libraries on this server (none | missing | stale | ok).
+        libraries: folderMismatch ? { state: 'none', libraries: [] } : librariesState(dirent.name),
         folder: dirent.name,
         folder_mismatch: folderMismatch,
         has_git: hasGit,

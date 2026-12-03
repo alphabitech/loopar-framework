@@ -40,6 +40,8 @@ export default function DateTime(props) {
     if (isValidDate(minDate)) disabledDays.push({ before: minDate });
     if (isValidDate(maxDate)) disabledDays.push({ after: maxDate });
 
+    // The value is a wall time ("2026-12-02 15:00:00"): what the user picked,
+    // in the business's time zone — never an instant of the browser's zone.
     const setTimeHandler = (val) => {
       const [hours, minutes] = val.split(":").map(v => parseInt(v) || 0);
       const date = baseDate ? new Date(baseDate) : new Date();
@@ -47,7 +49,7 @@ export default function DateTime(props) {
       date.setMinutes(minutes);
       date.setSeconds(0);
 
-      field.onChange({target: { value: date }});
+      field.onChange({target: { value: format(date, "yyyy-MM-dd HH:mm:ss") }});
     };
 
     const setDateHandler = (val) => {
@@ -57,7 +59,7 @@ export default function DateTime(props) {
       // One call: separate setMonth/setDate overflow (Jan 31 → Feb → Mar 3).
       date.setFullYear(newDate.getFullYear(), newDate.getMonth(), newDate.getDate());
 
-      field.onChange({target: { value: date }});
+      field.onChange({target: { value: format(date, "yyyy-MM-dd HH:mm:ss") }});
     }
 
     return (

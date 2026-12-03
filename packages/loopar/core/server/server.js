@@ -235,6 +235,9 @@ export class Server extends Router {
     server.use(cookieParser());
     server.use(express.json({
       limit: '50mb',
+      // JSON media types too (application/webhook+json, …): webhooks verify
+      // their signature against the raw body.
+      type: ['application/json', 'application/*+json'],
       verify: (req, res, buf) => { req.rawBody = buf; }
     }));
     server.use(express.urlencoded({ extended: true, limit: '50mb' }));

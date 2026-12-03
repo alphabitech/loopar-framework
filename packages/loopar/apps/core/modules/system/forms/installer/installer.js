@@ -9,7 +9,7 @@ import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../
 import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.js";
 import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.js";
 import { recordInstall, forgetInstall } from "./app-source.js";
-import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents } from "./template.js";
+import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents, assertAppLibraries } from "./template.js";
 
 /**
  * Requirement chain being installed (guards against cycles), one per tenant:
@@ -557,6 +557,8 @@ export default class Installer extends BaseDocument {
   async install(reinstall = false) {
     const header = readAppHeader(this.app_name);
     this.#assertInstallable(header);
+    // Before touching anything: its libraries and those of its requirements.
+    await assertAppLibraries(this.app_name);
     await this.#installRequirements(header);
 
     // A fresh install (the app had nothing here) is undone when it fails; an

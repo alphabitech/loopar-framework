@@ -1367,5 +1367,14 @@
   "Your site": "Tu sitio",
   "Your user and the organizations this token can reach (one per line).": "Tu usuario y las organizaciones a las que puede acceder este token (una por línea).",
   "YYYY-MM-DD": "AAAA-MM-DD",
-  "Zip code": "Código postal"
+  "Zip code": "Código postal",
+  "Libraries": "Librerías",
+  "Install libraries": "Instalar librerías",
+  "Update libraries": "Actualizar librerías",
+  "Reinstall libraries": "Reinstalar librerías",
+  "not installed": "sin instalar",
+  "outdated": "desactualizadas",
+  "Its libraries are not installed on this server yet (the control plane installs them)": "Sus librerías aún no están instaladas en este servidor (las instala el control plane)",
+  "Its libraries changed: the control plane updates them first": "Sus librerías cambiaron: primero las actualiza el control plane",
+  "Remove from server": "Quitar del servidor"
 }

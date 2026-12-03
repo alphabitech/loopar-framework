@@ -6,6 +6,7 @@ import { pathToFileURL } from 'url';
 import { tenantRegistry } from '../server/tenant-registry.js';
 import { requestContext } from '../server/router/request-context.js';
 import { loopar, getTenantInstance } from '../loopar.js';
+import { loadRegional } from '../server/i18n.js';
 
 /**
  * Scheduled jobs for every active tenant, run by the core process.
@@ -115,7 +116,8 @@ class Scheduler {
   }
 
   async #inTenant(tenant, fn) {
-    return await requestContext.run({ tenant }, fn);
+    // Jobs read and write wall times too: in the Company's zone, like requests.
+    return await requestContext.run({ tenant }, async () => { await loadRegional(); return await fn(); });
   }
 
   /** Jobs the installed apps of the current tenant declare. */

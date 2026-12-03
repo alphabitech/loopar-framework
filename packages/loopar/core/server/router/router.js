@@ -10,6 +10,7 @@ import { RouterUtils } from './router-utils.js';
 import { merge } from 'es-toolkit/object';
 import { Middleware } from "./middleware.js";
 import { requestContext } from './request-context.js';
+import { loadRegional } from '../i18n.js';
 import { noWebsitePage, noWebsiteStatus } from '../no-website-page.js';
 import { systemPolicy, uploadProblem } from '../../global/system-policy.js';
 
@@ -113,6 +114,8 @@ export default class Router extends Middleware {
    */
   async makeController(req, res, next) {
     const params = req.__params__;
+    // The Company's zone, currency…: what wall times and formats are read in (cached).
+    await loadRegional();
 
     const setDocument = (validate=true) => {
       if (RouterUtils.workspaceServesWebPages(req.__WORKSPACE_NAME__)) {

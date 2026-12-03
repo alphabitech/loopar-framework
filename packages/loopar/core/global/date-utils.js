@@ -1,4 +1,6 @@
 import { format as Format, setHours, setMinutes, setSeconds } from 'date-fns';
+import { instantToWall } from './wall-time.js';
+import { regional } from './format.js';
 
 // 'YYYY-MM-DD' (optionally with a time, no zone): `new Date()` reads a bare
 // date as UTC midnight, which west of UTC is the previous local day — every
@@ -44,13 +46,25 @@ const getDate = (date=new Date(), format) => {
 const getDateTime = (date=new Date(), format) => {
   if (!date) return null;
 
+  if (format === "DB") {
+    if (typeof date !== "string" && typeof date !== "object") return null;
+    // A wall time (no zone) is stored as it is.
+    const m = typeof date === "string" && date.trim().match(LOCAL_DATE_TIME);
+    if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4] || "00"}:${m[5] || "00"}:${m[6] || "00"}`;
+    // An instant (a Date, "now", an ISO with zone) is stored as the wall
+    // time of the business's zone (the Company's), not the server's.
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return null;
+    return instantToWall(d, regional().timeZone);
+  }
+
   if (format) {
     if (typeof date !== "string" && typeof date !== "object") return null;
 
     date = new Date(date);
     if(isNaN(date.getTime())) return null;
 
-    return Format(date, format === "DB" ? 'yyyy-MM-dd HH:mm:ss' : format);
+    return Format(date, format);
   }
 
   return typeof date === "object" ? date : new Date(date);

@@ -1,7 +1,7 @@
 'use strict';
 
 import crypto from 'node:crypto';
-import { BaseController, loopar, getRequest } from 'loopar';
+import { BaseController, loopar, getRequest, siteTimeZone, wallToInstant } from 'loopar';
 import { CALENDAR, EVENT, toDateTime, addMinutes, scheduleEvent } from '../../calendar.js';
 import { addDays, isDay } from 'loopar/core/global/calendar.js';
 import { buildICal } from '../../ical.js';
@@ -91,10 +91,13 @@ export default class CalendarController extends BaseController {
       .limit(MAX_EVENTS)
       .select('name', 'title', 'starts_at', 'ends_at', 'all_day', 'location', 'description', 'repeat', 'repeat_interval', 'repeat_days', 'repeat_until');
 
+    // Wall times are the business's (the Company's zone), whatever the server's is.
+    const timeZone = await siteTimeZone();
     const text = buildICal({
       name: calendar.name,
       host: origin().host,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      timeZone,
+      toInstant: (wall) => wallToInstant(wall, timeZone),
       events: rows.map((row) => ({ ...row, starts_at: toDateTime(row.starts_at), ends_at: toDateTime(row.ends_at) })),
     });
 
@@ -141,7 +144,7 @@ export default class CalendarController extends BaseController {
         durations: config.durations,
         today,
         last_day: addDays(today, config.ahead),
-        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        time_zone: await siteTimeZone(),
       },
     };
   }

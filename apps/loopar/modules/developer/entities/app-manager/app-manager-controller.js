@@ -6,13 +6,15 @@ import { SystemController, loopar } from 'loopar';
 import { pullApp, pushApp, commitApp, discardApp, publishApp, statusApp, getDiff, cloneRepo, switchVersion, getCwdForApp } from './git-actions.js';
 import { listVersions, headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source.js';
 import { onOwnerTenant } from 'loopar/core/auth/source-lock.js';
-import { enqueueBuild, setEmitter } from '../../build-service.js';
+import { enqueueBuild, enqueueInstall, setEmitter } from '../../build-service.js';
+import { librariesState, prepareLibrariesInstall, markLibrariesInstalled } from 'loopar/core/document/app-libraries.js';
+import { removeAppFromServer } from './app-removal.js';
 import { listGitAccounts } from './git-accounts.js';
 import AppManager from './app-manager.js';
 import { createMigration, pendingMigrations } from 'loopar/core/document/app-migrations.js';
 import WorkspaceController from 'loopar/core/controller/workspace-controller.js';
 import { startJob, getJob, listJobs, canSeeJob, publicJob, jobStep, jobSpan } from 'loopar/core/jobs/jobs.js';
-import { publishTemplateDemo, defaultDemoDomain, installedDependents } from 'loopar/apps/core/modules/system/forms/installer/template.js';
+import { publishTemplateDemo, defaultDemoDomain, installedDependents, assertAppLibraries } from 'loopar/apps/core/modules/system/forms/installer/template.js';
 
 setEmitter((event, payload) => loopar.emit(event, payload));
 
@@ -116,11 +118,79 @@ export default class AppManagerController extends SystemController {
     return { dependents: await installedDependents(this.#requireAppName()) };
   }
 
+  /**
+   * Install / update the app's own libraries (apps/<app>/package.json) on this
+   * server — once for every tenant: they belong to the code, not to a site.
+   * The server owner's tenant runs it (source-lock), like pull. A build follows
+   * when the app has client code, so the libraries reach the browser.
+   */
+  async actionLibraries() {
+    await this.assertCanManageInstalls();
+    const appName = this.#requireAppName();
+    const prepared = prepareLibrariesInstall(appName);
+    const before = librariesState(appName).state;
+
+    const q = enqueueInstall({
+      cwd: prepared.cwd,
+      initiator: loopar.tenantId,
+      scope: `libraries:${appName}`,
+      title: `${before === 'missing' ? 'Install' : 'Update'} libraries of ${appName}`,
+      immutable: prepared.immutable,
+      onSuccess: () => {
+        markLibrariesInstalled(appName);
+        if (!prepared.hasClient) return;
+        enqueueBuild({ scope: 'all', cwd: loopar.pathRoot, initiator: loopar.tenantId });
+      },
+    });
+    if (!q.queued) {
+      loopar.throw({ status: 409, title: 'Libraries', message: `The libraries of "${appName}" are already being installed.` });
+    }
+
+    const notes = [
+      ...prepared.notes,
+      prepared.shadowing.length
+        ? `${prepared.shadowing.join(', ')} also ${prepared.shadowing.length > 1 ? 'exist' : 'exists'} in the framework: the app gets its own copy (a peerDependency may have been meant).`
+        : '',
+      prepared.hasClient ? 'A full build follows the install.' : 'Reload the core to use them on the server.',
+    ].filter(Boolean);
+
+    return { job: q.job, libraries: prepared.libraries, notes };
+  }
+
+  /**
+   * Remove the app from the server: its folder (code, libraries) goes, for
+   * every tenant. Only when no tenant has it installed and its code is safe
+   * in its remote (clean and pushed). Server owner's tenant only (source-lock).
+   */
+  async actionRemove() {
+    await this.assertCanManageInstalls();
+    const appName = this.#requireAppName();
+    const job = startJob({
+      kind: 'app',
+      title: `Remove ${appName} from the server`,
+      key: 'app-lifecycle',
+      meta: { app: appName, action: 'remove' },
+      run: async () => {
+        const result = await removeAppFromServer(appName);
+        // Its client code leaves the bundle.
+        if (result.hadClient) enqueueBuild({ scope: 'all', cwd: loopar.pathRoot, initiator: loopar.tenantId });
+        jobStep(`${appName} removed from the server`);
+        return { app: appName, action: 'remove' };
+      },
+    });
+    return { job };
+  }
+
   async #appJob(action) {
     await this.assertCanManageInstalls();
     const appName = this.#requireAppName();
     const data = { ...(this.data || {}) };
     const title = { install: 'Install', update: 'Update', uninstall: 'Uninstall' }[action];
+
+    // The app's libraries (and its requirements') belong to the server, not
+    // to this tenant: refused here, before the job, with what is missing.
+    // The installer checks it again for every other way in (provisioning…).
+    if (action !== 'uninstall') await assertAppLibraries(appName);
 
     // Uninstalling an app others need: only as an explicit cascade (the
     // client asked, listing them), never by surprise.

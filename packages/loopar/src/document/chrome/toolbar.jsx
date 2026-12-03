@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { Suspense, useState } from "react";
 import loopar from "loopar";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import {
@@ -120,12 +120,19 @@ export function ActionButton({ action, variant = "secondary" }) {
   );
 }
 
-const runAction = (action) => (action.to ? loopar.navigate(action.to) : action.onClick?.(STUB_EVENT));
+// Lazy: entry-modal boots a workspace whose app bar renders this toolbar.
+const EntryModal = React.lazy(() => import("@app/entry-modal").then((m) => ({ default: m.EntryModal })));
 
-const MenuItem = ({ action, className }) => (
+/** A menu entry: `to` navigates — or opens in a modal with `inModal`, like the row's Link. */
+const runAction = (action, openModal) => {
+  if (action.to && action.inModal) return openModal(action);
+  return action.to ? loopar.navigate(action.to) : action.onClick?.(STUB_EVENT);
+};
+
+const MenuItem = ({ action, className, openModal }) => (
   <DropdownMenuItem
     disabled={action.disabled}
-    onSelect={() => runAction(action)}
+    onSelect={() => runAction(action, openModal)}
     className={cn("gap-2 [&_svg]:size-4", action.danger && "text-destructive focus:text-destructive", className)}
   >
     <ActionContent action={action} />
@@ -150,10 +157,22 @@ function menuSections(items) {
  * the row's actions (the row hides them).
  */
 function ActionsMenu({ menu, row }) {
+  // The menu closes when an entry is picked: its modal lives here, not in the menu.
+  const [modal, setModal] = useState(null);
   if (!menu.length && !row.length) return null;
   const sections = menuSections(menu);
 
   return (
+    <>
+    {modal && (
+      <Suspense fallback={null}>
+        <EntryModal
+          initialPath={modal.to}
+          onClose={() => setModal(null)}
+          onSaved={(...args) => { setModal(null); modal.onSaved?.(...args); }}
+        />
+      </Suspense>
+    )}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="secondary" className={cn("shrink-0 gap-1 px-3", !menu.length && "sm:hidden")}>
@@ -162,16 +181,17 @@ function ActionsMenu({ menu, row }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
-        {row.map((a) => <MenuItem key={a.key} action={a} className="sm:hidden" />)}
+        {row.map((a) => <MenuItem key={a.key} action={a} className="sm:hidden" openModal={setModal} />)}
         {row.length > 0 && sections.length > 0 && <DropdownMenuSeparator className="sm:hidden" />}
         {sections.map((section, i) => (
           <div key={i}>
             {i > 0 && <DropdownMenuSeparator />}
-            {section.map((a) => <MenuItem key={a.key} action={a} />)}
+            {section.map((a) => <MenuItem key={a.key} action={a} openModal={setModal} />)}
           </div>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }
 

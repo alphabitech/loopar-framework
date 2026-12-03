@@ -34,14 +34,10 @@ const DATE_TIME = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/;
 /** `YYYY-MM-DD HH:mm:ss` of a stored or submitted date-time (a Date, or text), or null. */
 export function toDateTime(value) {
   if (value === null || value === undefined || value === '') return null;
-  if (value instanceof Date) {
-    if (isNaN(value.getTime())) return null;
-    const p = (n) => String(n).padStart(2, '0');
-    return `${value.getFullYear()}-${p(value.getMonth() + 1)}-${p(value.getDate())} ${p(value.getHours())}:${p(value.getMinutes())}:${p(value.getSeconds())}`;
-  }
+  // An instant (a Date, "now", an ISO with zone) is the wall time of the
+  // business's zone (the Company's), like every date_time field.
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : loopar.dateUtils.getDateTime(value, 'DB');
   const text = String(value).trim();
-  // A value with a time zone (what the form's picker sends) is an instant:
-  // stored as the server's wall clock, like every date_time field.
   if (/\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})$/i.test(text)) return toDateTime(new Date(text));
   const m = text.match(DATE_TIME);
   if (!m || isNaN(Date.parse(`${m[1]}T00:00:00Z`))) return null;

@@ -37,14 +37,15 @@ const EXTRA_ALLOWED = {
 };
 
 /**
- * Deploy actions: bring the apps' source from git into the shared apps folder.
+ * Deploy actions: bring the apps' source from git into the shared apps folder
+ * (and install the apps' own libraries, which belong to that source).
  * Allowed only on the server owner's tenants — the control plane and the
  * template host (pull + Update refreshes the demos); from any other tenant
  * they would deploy code for everyone. Commit, push, discard and publish
  * are development work and stay locked everywhere.
  */
 const CONTROL_PLANE_ALLOWED = {
-  appmanager: new Set(["pull", "clone", "publishdemo", "switchversion"]),
+  appmanager: new Set(["pull", "clone", "publishdemo", "switchversion", "libraries", "remove"]),
 };
 
 /**
@@ -57,7 +58,7 @@ const CONTROL_PLANE_ALLOWED = {
  */
 const OWNER_ONLY = {
   appmanager: new Set([
-    "pull", "clone", "publishdemo", "switchversion", "versions",
+    "pull", "clone", "publishdemo", "switchversion", "versions", "libraries", "remove",
     "commit", "push", "discard", "publish", "gitaccounts", "diff", "newmigration",
   ]),
 };
@@ -68,7 +69,7 @@ const CLIENT_DENIED_ACTIONS = [
   "changeprotected", "transition", "bulktransition",
 ];
 const CLIENT_DENIED_EXTRA = {
-  appmanager: ["pull", "clone", "publishdemo", "switchversion", "commit", "push", "discard", "publish"],
+  appmanager: ["pull", "clone", "publishdemo", "switchversion", "libraries", "remove", "commit", "push", "discard", "publish"],
 };
 
 const normDoc = (d) => String(d ?? "").toLowerCase().replaceAll(" ", "");

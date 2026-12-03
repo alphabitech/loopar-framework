@@ -23,7 +23,7 @@ export function setEmitter(fn) {
 }
 
 /** A queue entry without its job handle (state only: what the Tenant Manager shows). */
-const plain = ({ tracked, ...rest }) => rest;
+const plain = ({ tracked, onSuccess, ...rest }) => rest;
 
 export function snapshot() {
   return {
@@ -56,8 +56,8 @@ function runNext() {
   let cmd, args, tag;
   if (isInstall) {
     cmd = 'yarn';
-    args = ['install', '--immutable', '--inline-builds'];
-    tag = 'install';
+    args = ['install', ...(job.immutable === false ? [] : ['--immutable']), '--inline-builds'];
+    tag = job.scope === 'install' ? 'install' : job.scope;
   } else if (isActivate) {
     cmd = 'node';
     args = ['bin/build/activate-staging.js'];
@@ -102,10 +102,15 @@ function runNext() {
   child.stderr.on('data', (c) => { process.stderr.write(`[${tag}] ${c}`); logErr(c); });
 
   const finish = (patch) => {
-    if (patch.state === 'completed') tracked?.finish({ exitCode: patch.exitCode ?? 0 });
+    if (patch.state === 'completed') {
+      tracked?.finish({ exitCode: patch.exitCode ?? 0 });
+      // What follows a successful job (e.g. a build after an app's libraries).
+      try { job.onSuccess?.(); } catch (e) { console.error(`[${tag}] after-success step failed:`, e); }
+    }
     else tracked?.fail(patch.error || `${tag} exited with code ${patch.exitCode}`);
     current = { ...current, ...patch, finishedAt: Date.now() };
     delete current.tracked;
+    delete current.onSuccess;
     history.unshift(current);
     history = history.slice(0, 10);
     emit();            // emit the terminal state (completed/failed) so listeners react
@@ -125,7 +130,10 @@ export function enqueueBuild({ scope = 'all', cwd, initiator } = {}) {
     (current && current.scope === 'all') || queue.some((j) => j.scope === 'all');
 
   if (scope === 'all') {
-    queue.length = 0;
+    // A full build covers the queued builds; installs and activations stay.
+    for (let i = queue.length - 1; i >= 0; i--) {
+      if (!['install', 'activate'].includes(queue[i].kind)) queue.splice(i, 1);
+    }
     if (current && current.scope === 'all') {
       return { queued: false, reason: 'ALREADY_RUNNING', ...snapshot() };
     }
@@ -149,15 +157,21 @@ export function enqueueBuild({ scope = 'all', cwd, initiator } = {}) {
   return { queued: true, jobId: job.id, job: tracked.job, ...snapshot() };
 }
 
-export function enqueueInstall({ cwd, initiator } = {}) {
+/**
+ * yarn install. By default the framework's (root) install; with a `scope`
+ * (and its `cwd`) another Yarn project — an app's own libraries
+ * (apps/<app>) — deduplicated per scope. `immutable: false` lets Yarn write
+ * the lockfile (development); `onSuccess` runs once the install completed.
+ */
+export function enqueueInstall({ cwd, initiator, scope = 'install', title = 'Install dependencies', immutable = true, onSuccess = null } = {}) {
   const installPending =
-    (current && current.kind === 'install') ||
-    queue.some((j) => j.kind === 'install');
+    (current && current.kind === 'install' && current.scope === scope) ||
+    queue.some((j) => j.kind === 'install' && j.scope === scope);
   if (installPending) {
     return { queued: false, reason: 'ALREADY_QUEUED', ...snapshot() };
   }
-  const tracked = trackJob({ kind: 'build', title: 'Install dependencies' });
-  const job = { id: tracked.id, kind: 'install', scope: 'install', cwd, initiator, tracked };
+  const tracked = trackJob({ kind: 'build', title });
+  const job = { id: tracked.id, kind: 'install', scope, cwd, initiator, immutable, onSuccess, tracked };
   queue.push(job);
   emit();
   runNext();
