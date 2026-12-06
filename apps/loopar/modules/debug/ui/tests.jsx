@@ -174,7 +174,8 @@ export function TestsPanel() {
 
   const groups = useMemo(() => {
     const g = {};
-    for (const f of files.data?.files || []) (g[f.suite] ||= []).push(f.file);
+    // Framework tests by suite; each app's tests under its own name.
+    for (const f of files.data?.files || []) (g[!f.app || f.app === "core" ? f.suite : f.app] ||= []).push(f.file);
     return g;
   }, [files.data]);
 
@@ -236,7 +237,7 @@ export function TestsPanel() {
           </>
         )}
       >
-        {!Object.keys(groups).length ? <Empty>{__("No test files under test/.")}</Empty> : Object.entries(groups).map(([suite, list]) => (
+        {!Object.keys(groups).length ? <Empty>{__("No test files under test/ or apps/<app>/test/.")}</Empty> : Object.entries(groups).map(([suite, list]) => (
           <div key={suite} className="mb-3 last:mb-0">
             <div className="mb-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{suite}</div>
             <ul className="space-y-0.5">

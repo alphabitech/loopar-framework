@@ -11,7 +11,7 @@ import { render } from "./render.js";
 import { run, advanceWizard, submitModal } from "./actions.js";
 import { openLogs, closeLogs, reloadLogs } from "./logs.js";
 import {
-  openTests, closeTests, runAll, runUnit, runIntegration, runSelection, runFailed,
+  openTests, closeTests, runAll, runCore, runOwner, runUnit, runIntegration, runSelection, runFailed,
   stopRun, moveCursor, togglePick, scrollDetail,
 } from "./tests.js";
 import { reloadBackups, moveBackup, backupNow, restoreSelected, deleteSelected } from "./backups.js";
@@ -304,6 +304,8 @@ function handleKey(ch, seq) {
       case "j": return detail ? scrollDetail(1) : moveCursor(1);
       case "k": return detail ? scrollDetail(-1) : moveCursor(-1);
       case "a": return runAll();
+      case "c": return runCore();
+      case "o": return runOwner();
       case "u": return runUnit();
       case "i": return runIntegration();
       case "f": return runFailed();

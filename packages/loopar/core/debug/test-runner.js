@@ -2,7 +2,8 @@
 
 /**
  * Test runner shared by the TUI (Tests tab), the Debugger page and the
- * /api/Debugger/* surface. It runs the repo's `node:test` suite in a CHILD
+ * /api/Debugger/* surface. It runs the `node:test` suites (the framework's test/
+ * and each app's apps/<app>/test/) in a CHILD
  * process — never inside the core: integration tests boot throwaway tenants
  * under sites/ and force-exit — and turns the NDJSON of test-reporter.js
  * into a structured, incrementally updated run.
@@ -27,37 +28,72 @@ import { coreEnv } from '../config/core-config.js';
 
 const REPORTER = fileURLToPath(new URL('./test-reporter.js', import.meta.url));
 
+/**
+ * Suites a run can ask for. Files are found by listTestFiles(): the
+ * framework's own tests under test/ and each app's under apps/<app>/test/
+ * (apps keep their tests in their own repo).
+ */
 export const TEST_SUITES = Object.freeze({
-  all: ['test/**/*.test.js'],
-  unit: ['test/unit/**/*.test.js'],
-  integration: ['test/integration/**/*.test.js'],
+  all: 'every test file (framework + apps)',
+  unit: 'pure modules, no tenant',
+  integration: 'a real throwaway tenant',
 });
+
+/** Owner of the framework's own tests (test/ at the repo root). */
+export const CORE_TESTS = 'core';
 
 const MAX_TESTS = 5000;
 const MAX_FAILURES = 500;
 const MAX_OUTPUT = 400;
 const toPosix = (p) => p.split(path.sep).join('/');
 
-/** Every `*.test.js` under test/, as repo-relative posix paths. */
-export function listTestFiles(root = process.cwd()) {
-  const base = path.join(root, 'test');
-  const out = [];
-  const walk = (dir) => {
-    let entries = [];
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    for (const e of entries) {
-      if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) walk(full);
-      else if (e.isFile() && e.name.endsWith('.test.js')) {
-        const file = toPosix(path.relative(root, full));
-        const suite = file.split('/')[1];
-        out.push({ file, suite: suite === 'unit' || suite === 'integration' ? suite : 'other' });
-      }
+function walkTests(dir, root, out, classify) {
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walkTests(full, root, out, classify);
+    else if (e.isFile() && /\.test\.m?js$/.test(e.name)) {
+      const file = toPosix(path.relative(root, full));
+      out.push({ file, ...classify(file) });
     }
-  };
-  walk(base);
-  return out.sort((a, b) => a.file.localeCompare(b.file));
+  }
+}
+
+/**
+ * Every test file of the repo, as repo-relative posix paths:
+ *   test/{unit,integration}/**           → app "core" (the framework)
+ *   apps/<app>/test/**                   → app "<app>"; `unit/` subfolder = unit, else integration
+ * Throwaway apps of test runs (apps/loopar-test-<pid>) are skipped.
+ */
+export function listTestFiles(root = process.cwd()) {
+  const out = [];
+  walkTests(path.join(root, 'test'), root, out, (file) => {
+    const suite = file.split('/')[1];
+    return { app: CORE_TESTS, suite: suite === 'unit' || suite === 'integration' ? suite : 'other' };
+  });
+
+  let apps = [];
+  try { apps = fs.readdirSync(path.join(root, 'apps'), { withFileTypes: true }); } catch { /* no apps */ }
+  for (const a of apps) {
+    if (!a.isDirectory() || a.name.startsWith('.') || TEST_APP.test(a.name)) continue;
+    walkTests(path.join(root, 'apps', a.name, 'test'), root, out, (file) => ({
+      app: a.name,
+      suite: file.split('/').slice(3).includes('unit') ? 'unit' : 'integration',
+    }));
+  }
+  return out.sort((a, b) => (a.app === b.app ? 0 : a.app === CORE_TESTS ? -1 : b.app === CORE_TESTS ? 1 : a.app.localeCompare(b.app)) || a.file.localeCompare(b.file));
+}
+
+/**
+ * Files of a suite, optionally of one owner (`app`: "core" for the
+ * framework, or an app name).
+ */
+export function selectTestFiles(root = process.cwd(), { suite = 'all', app = null } = {}) {
+  return listTestFiles(root)
+    .filter((f) => (suite === 'all' || f.suite === suite) && (!app || f.app === app))
+    .map((f) => f.file);
 }
 
 /** Child env: the caller's, minus the PM2 process identity it may carry. */
@@ -76,13 +112,15 @@ function childEnv(extra = {}) {
 // Throwaway tenants of integration tests (test/support/tenant.js and the
 // install-wizard / install-rollback tests, which name their own).
 const TEST_TENANT = /^__loopar_(test|wizard|rollback)_\d+__$/;
+// Throwaway apps holding a test's own entities (core/testing: bootTestTenant({ entities })).
+const TEST_APP = /^loopar-test-\d+$/;
 
 function testTenantDirs(root) {
-  try {
-    return fs.readdirSync(path.join(root, 'sites')).filter((n) => TEST_TENANT.test(n));
-  } catch {
-    return [];
-  }
+  let sites = [];
+  let apps = [];
+  try { sites = fs.readdirSync(path.join(root, 'sites')).filter((n) => TEST_TENANT.test(n)); } catch { /* none */ }
+  try { apps = fs.readdirSync(path.join(root, 'apps')).filter((n) => TEST_APP.test(n)).map((n) => `app:${n}`); } catch { /* none */ }
+  return [...sites, ...apps];
 }
 
 /**
@@ -98,6 +136,12 @@ function removeLeftoverTenants(root, before) {
       fs.rmSync(path.join(root, 'sites', name), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
       removed.push(name);
     } catch { /* best effort */ }
+  }
+  // …the throwaway apps of their entities (apps/loopar-test-<pid>/)…
+  let testApps = [];
+  try { testApps = fs.readdirSync(path.join(root, 'apps')).filter((n) => TEST_APP.test(n) && !before.has(`app:${n}`)); } catch { /* none */ }
+  for (const name of testApps) {
+    try { fs.rmSync(path.join(root, 'apps', name), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); removed.push(name); } catch { /* best effort */ }
   }
   // …and the backups they left (backups/<test tenant>/).
   let backups = [];
@@ -123,7 +167,7 @@ function relFile(roots, file) {
 }
 
 export class TestRun {
-  constructor({ root, files, suite, namePattern }) {
+  constructor({ root, files, suite, app = null, namePattern }) {
     this.root = root;
     this.roots = [...new Set([root, realRoot(root)])];
     this.id = crypto.randomBytes(6).toString('hex');
@@ -132,7 +176,7 @@ export class TestRun {
     this.finishedAt = null;
     this.durationMs = null;
     this.exitCode = null;
-    this.args = { files, suite, namePattern: namePattern || null };
+    this.args = { files, suite, app, namePattern: namePattern || null };
     this.counts = { tests: 0, pass: 0, fail: 0, skip: 0, todo: 0, cancelled: 0 };
     this.files = {};
     this.tests = [];
@@ -243,11 +287,12 @@ export class TestRun {
  * @param {string}   [opts.root=cwd]     repo root
  * @param {string[]} [opts.files]        subset of listTestFiles(); empty → `suite`
  * @param {string}   [opts.suite='all']  all | unit | integration
+ * @param {string}   [opts.app]          only the tests of "core" (the framework) or of one app
  * @param {string}   [opts.namePattern]  --test-name-pattern
  * @param {number}   [opts.timeoutMs]    hard stop (default 15 min)
  * @param {Function} [opts.onEvent]      (event, run) after every applied event
  */
-export function runTests({ root = process.cwd(), files = [], suite = 'all', namePattern = null, timeoutMs = 15 * 60 * 1000, onEvent = null, env = {} } = {}) {
+export function runTests({ root = process.cwd(), files = [], suite = 'all', app = null, namePattern = null, timeoutMs = 15 * 60 * 1000, onEvent = null, env = {} } = {}) {
   if (!TEST_SUITES[suite]) throw new Error(`Unknown test suite "${suite}" (all | unit | integration).`);
 
   const known = new Set(listTestFiles(root).map((f) => f.file));
@@ -258,10 +303,15 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', name
     throw new Error('namePattern must be a string of at most 300 characters.');
   }
 
-  const run = new TestRun({ root, files: selected, suite: selected.length ? null : suite, namePattern });
+  const listing = listTestFiles(root);
+  if (app && !selected.length && !listing.some((f) => f.app === app)) throw new Error(`No tests for "${app}" (core | an app with apps/${app}/test).`);
+  const targets = selected.length ? selected : selectTestFiles(root, { suite, app });
+  if (!targets.length) throw new Error(`No test files for suite "${suite}"${app ? ` of "${app}"` : ''}.`);
+
+  const run = new TestRun({ root, files: selected, suite: selected.length ? null : suite, app: selected.length ? null : app, namePattern });
   const args = ['--test', '--test-force-exit', `--test-reporter=${REPORTER}`, '--test-reporter-destination=stdout'];
   if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
-  args.push(...(selected.length ? selected : TEST_SUITES[suite]));
+  args.push(...targets);
 
   const tenantsBefore = new Set(testTenantDirs(root));
   const child = spawn(process.execPath, args, { cwd: root, env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });

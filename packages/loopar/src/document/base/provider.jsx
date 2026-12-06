@@ -1,16 +1,10 @@
 import React from "react";
-import { useContext, createContext, useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { usePersist } from "@services/persist-state";
 import { ViewOptionsProvider } from "./view-options";
+import { DocumentContext, useDocument } from "./document-context";
 
-/**
- * Base layer of every entry: publishes the controller, the Document and the
- * entry's layout. `useDocument()` → { ctrl, Document, inModal, onClose, onSaved, ... }.
- */
-export const DocumentContext = createContext({});
-
-export const DocumentProvider = ({ ctrl, layout, options, children }) => {
-  const Document = ctrl.Document;
+export const DocumentProvider = ({ ctrl, Document = ctrl.Document, layout, options, children }) => {
   // A document rendered inside another one (a page's contact form) doesn't
   // set the page title: the outer document does.
   const nested = !!useContext(DocumentContext)?.ctrl;
@@ -39,9 +33,10 @@ export const DocumentProvider = ({ ctrl, layout, options, children }) => {
   return (
     <DocumentContext.Provider value={value}>
       <ViewOptionsProvider base={options}>
-        {!nested && <title>{Document.meta?.title}</title>}
+        {/* A modal or a panel opened over the page (inModal) leaves the page's title alone. */}
+        {!nested && !inModal && <title>{Document.meta?.title}</title>}
         {/* Head tags of a website page (its SEO settings); React hoists them into <head>. */}
-        {!nested && (Document.seo_tags || []).map(({ tag, attrs }, i) => (
+        {!nested && !inModal && (Document.seo_tags || []).map(({ tag, attrs }, i) => (
           React.createElement(tag, { ...attrs, key: `${tag}-${attrs.name || attrs.property || attrs.rel || i}` })
         ))}
         {children}
@@ -49,8 +44,6 @@ export const DocumentProvider = ({ ctrl, layout, options, children }) => {
     </DocumentContext.Provider>
   );
 };
-
-export const useDocument = () => useContext(DocumentContext);
 
 /**
  * The layout of the current entry (FormLayout for a form, ListLayout for a

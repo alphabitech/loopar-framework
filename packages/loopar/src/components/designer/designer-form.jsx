@@ -1,7 +1,7 @@
 import {DesignElement} from "./design-element";
 import { ELEMENT_GROUPS, paletteDefinition } from "@global/element-definition";
 import { useDocument } from "@loopar/document";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { Input } from "@cn/components/ui/input";
 import { ChevronDown } from "lucide-react";
 import loopar from "loopar";

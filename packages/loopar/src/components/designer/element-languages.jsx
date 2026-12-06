@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDocument } from "@loopar/document";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { elementsDict } from "@global/element-definition";
 import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";

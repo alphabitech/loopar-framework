@@ -9,7 +9,8 @@
  *
  * Keys (tests view):
  *   ↑↓ move · space pick · Enter run picked (or the file under the cursor)
- *   a all · u unit · i integration · f re-run failed files · x stop
+ *   a all · c framework only · o the cursor file's app · u unit · i integration
+ *   f re-run failed files · x stop
  *   PgUp/PgDn scroll results · Tab/Esc back to tenants
  */
 import { runTests, listTestFiles } from "loopar/core/debug/test-runner.js";
@@ -49,8 +50,8 @@ export function openTests() {
   state.view = "tests";
   if (!t.handle) {
     state.message = t.files.length
-      ? "a all · u unit · i integration · Enter selected · f failed"
-      : "no test files under test/";
+      ? "a all · c framework · o this file's app · u unit · i integration · Enter selected · f failed"
+      : "no test files under test/ or apps/<app>/test/";
     state.messageKind = "info";
   }
   render();
@@ -98,6 +99,14 @@ function start(opts, label) {
 export const runAll = () => start({ suite: "all" }, "all tests");
 export const runUnit = () => start({ suite: "unit" }, "unit tests");
 export const runIntegration = () => start({ suite: "integration" }, "integration tests");
+/** The framework's own tests (test/), without any app's. */
+export const runCore = () => start({ app: "core" }, "framework tests");
+/** Every test of the app that owns the file under the cursor. */
+export function runOwner() {
+  const f = T().files[T().cursor];
+  if (!f) return;
+  start({ app: f.app }, f.app === "core" ? "framework tests" : `${f.app} tests`);
+}
 
 export function runSelection() {
   const t = T();

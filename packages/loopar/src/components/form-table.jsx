@@ -10,10 +10,12 @@ import { useFormContext, useFormValues, BaseFormContext } from "@form-context";
 import {useRef, useMemo, useCallback, useEffect, memo, useState, useContext } from "react";
 
 import { FormWrapper } from "@form-provider";
-import { TableProvider, useTable } from "./table/TableContext"
+import { TableProvider } from "./table/TableContext";
+import { useTable } from "./table/table-context";
 
 import { PlusIcon, Trash2Icon, PencilIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@cn/components/ui/button";
+import { FormLabel } from "@cn/components/ui/form";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@cn/components/ui/dialog";
 import MetaComponents from "@meta-component";
 import { cn } from "@cn/lib/utils";
@@ -573,7 +575,10 @@ const FormTableMiddleware = memo(function FormTableMiddleware(props) {
 });
 
 export default function FormTableInput(props) {
-  const { renderInput } = useBaseInput(props);
+  const { renderInput, data } = useBaseInput(props);
+  // The title only when it has text: an empty label would leave a blank line above the grid.
+  const label = typeof data?.label === "string" ? data.label.trim() : "";
+  const showLabel = !!label && props.dontHaveLabel !== true && props.withoutLabel !== true;
   const meta = useMemo(() => props.__META__, [props.__META__]);
   // The document this table belongs to: MetaRender does not hand docRef to
   // components, and the rows resolve their formula references through it.
@@ -602,13 +607,16 @@ export default function FormTableInput(props) {
       fieldRef.current = field;
 
       return (
-        <FormTableMiddleware
-          rows={rows}
-          onChange={handleChange}
-          meta={meta}
-          docRef={docRef}
-          table={props.data?.name}
-        />
+        <>
+          {showLabel && <FormLabel>{label}</FormLabel>}
+          <FormTableMiddleware
+            rows={rows}
+            onChange={handleChange}
+            meta={meta}
+            docRef={docRef}
+            table={props.data?.name}
+          />
+        </>
       );
     })
   );

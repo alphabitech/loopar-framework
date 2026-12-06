@@ -1,33 +1,50 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
+import { bootTestTenant } from "loopar/testing.js";
 
 /*
  * loopar.api(entity): what an entity exposes to other apps — the exports of
  * `<entity>.api.js` in its folder — found by the entity's name.
+ * (erp's own apis: apps/erp/test/app-api.test.js.)
  */
 
 let t;
-before(async () => { t = await bootTestTenant({ apps: ["erp"] }); });
+before(async () => {
+  t = await bootTestTenant({
+    entities: {
+      "Probe Account": {
+        fields: [{ name: "label" }],
+        files: {
+          "probe-account.api.js": [
+            'import { loopar } from "loopar";',
+            "export async function createAccount(label) {",
+            "  const doc = await loopar.newDocument(\"Probe Account\", { name: label.toLowerCase(), label });",
+            "  await doc.save();",
+            "  return doc.name;",
+            "}",
+            "export const labelOf = (name) => loopar.db.getValue(\"Probe Account\", \"label\", name);",
+          ].join("\n"),
+        },
+      },
+      "Probe Plain": { fields: [] },
+    },
+  });
+});
 after(async () => { await t?.teardown(); });
 
 test("an entity's api is reached by its name, whatever its app or module", async () => {
   await t.run(async () => {
-    const { createCustomer, customerRow } = await loopar.api("Customer");
-    const name = await createCustomer({ customer_name: "Acme", email: "ap@acme.test" });
-    assert.equal((await customerRow(name, ["customer_name"])).customer_name, "Acme");
-
-    // Names with spaces, and pages, resolve like any other entity.
-    assert.equal(typeof (await loopar.api("Customer Address")).addressLine, "function");
-    assert.equal(typeof (await loopar.api("ERP Reports")).profitAndLoss, "function");
-    assert.equal(await loopar.api("Customer"), await loopar.api("Customer"), "the module is loaded once");
+    const { createAccount, labelOf } = await loopar.api("Probe Account");
+    const name = await createAccount("Acme");
+    assert.equal(await labelOf(name), "Acme");
+    assert.equal(await loopar.api("Probe Account"), await loopar.api("Probe Account"), "the module is loaded once");
   });
 });
 
 test("an entity without an api, or one that is not in the workspace, answers 404", async () => {
   await t.run(async () => {
-    await assert.rejects(() => loopar.api("Currency"), (e) => e.code === 404 && /exposes no api/.test(e.message));
+    await assert.rejects(() => loopar.api("Probe Plain"), (e) => e.code === 404 && /exposes no api/.test(e.message));
     await assert.rejects(() => loopar.api("No Such Entity"), (e) => e.code === 404 && /not available/.test(e.message));
   });
 });

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import BaseDialog, {Prompt} from "@dialog";
 import { toast } from "sonner";
 import { Toaster } from "@sonner";
-import { useWorkspace, WorkspaceProviderContext } from "@workspace/workspace-provider";
+import { useWorkspace, WorkspaceProviderContext } from "@workspace/workspace-context";
 import loopar from "loopar";
 import Emitter from '@services/emitter/emitter';
 import { Loader2Icon } from "lucide-react";

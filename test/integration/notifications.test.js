@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, requestContext, applyTransition } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
+import { bootTestTenant } from "loopar/testing.js";
 
 /*
  * Realtime + in-app notifications:
@@ -15,8 +15,28 @@ import { bootTestTenant } from "../support/tenant.js";
 let t;
 const OWNER = "owner@x.test";
 before(async () => {
-  t = await bootTestTenant({ apps: ["erp"] });
+  t = await bootTestTenant({
+    entities: {
+      "Probe Quote": {
+        enable_comments: 1,
+        fields: [{ name: "title" }, { name: "status", element: "select", options: "Draft\nApproved\nRejected" }],
+      },
+    },
+  });
   await t.run(async () => {
+    await (await loopar.newDocument("Workflow", {
+      name: "Probe Quote", document: "Probe Quote", state_field: "status", app: t.app, active: 1,
+      states: [
+        { state: "Draft", is_initial: 1, is_final: 0, show_on_board: 1 },
+        { state: "Approved", is_initial: 0, is_final: 1, show_on_board: 1 },
+        { state: "Rejected", is_initial: 0, is_final: 0, show_on_board: 1 },
+      ],
+      transitions: [
+        { action: "Mark approved", from_state: "Draft", to_state: "Approved" },
+        { action: "Mark rejected", from_state: "Draft", to_state: "Rejected" },
+        { action: "Revise", from_state: "Rejected", to_state: "Draft" },
+      ],
+    })).save();
     for (const name of [OWNER, "other@x.test"]) {
       const u = await loopar.newDocument("User", { name, email: name, password: "Aa1!aaaaaaaa", confirm_password: "Aa1!aaaaaaaa", user_type: "Desk", __document_status__: "Active" });
       await u.save({ validate: false });
@@ -39,26 +59,24 @@ async function capture(fn) {
   return events;
 }
 
-let quoteName, customer;
+let quoteName;
 
 test("a record's write is announced in its own room, with its new version", async () => {
   await as(OWNER, async () => {
-    const { createCustomer } = await import(`${process.cwd()}/apps/erp/modules/crm/customers.js`);
-    customer = await createCustomer({ customer_name: "Live Co", email: "live@co.test" });
-    const quote = await loopar.newDocument("Quote", { customer, lines: [{ description: "Work", rate: 100 }] });
+    const quote = await loopar.newDocument("Probe Quote", { name: "q-1", title: "Work" });
     await quote.save();
     quoteName = quote.name;
-    assert.equal(await loopar.db.getValue("Quote", "__created_by__", quoteName), OWNER);
+    assert.equal(await loopar.db.getValue("Probe Quote", "__created_by__", quoteName), OWNER);
 
     const events = await capture(async () => {
-      await (await loopar.getDocument("Quote", quoteName, { title: "Changed" })).save();
+      await (await loopar.getDocument("Probe Quote", quoteName, { title: "Changed" })).save();
     });
-    const mine = events.filter((e) => e.room === `doc:Quote/${quoteName}` && e.action === "updated");
+    const mine = events.filter((e) => e.room === `doc:Probe Quote/${quoteName}` && e.action === "updated");
     assert.ok(mine.length >= 1, "the record's room hears about it");
     assert.equal(mine.at(-1).payload.name, quoteName);
     assert.ok(mine.at(-1).payload.version != null, "with the new version");
     // Plain data only: a knex Raw (`__version__ + 1`) is circular and blows up socket.io.
-    const stored = await loopar.db.getValue("Quote", "__version__", quoteName);
+    const stored = await loopar.db.getValue("Probe Quote", "__version__", quoteName);
     assert.equal(mine.at(-1).payload.version, Number(stored), "the stored version, as a number");
     for (const e of events) assert.doesNotThrow(() => JSON.stringify(e.payload), `${e.room} ${e.action} is serializable`);
   });
@@ -66,8 +84,8 @@ test("a record's write is announced in its own room, with its new version", asyn
 
 test("a transition by someone else notifies the owner; the owner's own does not", async () => {
   await as(OWNER, async () => {
-    await applyTransition(await loopar.getDocument("Quote", quoteName), "Mark rejected", {}, { system: true });
-    await applyTransition(await loopar.getDocument("Quote", quoteName), "Revise", {}, { system: true });
+    await applyTransition(await loopar.getDocument("Probe Quote", quoteName), "Mark rejected", {}, { system: true });
+    await applyTransition(await loopar.getDocument("Probe Quote", quoteName), "Revise", {}, { system: true });
   });
   await t.run(async () => {
     assert.equal(Number((await q()("Notification").where({ user: OWNER }).count({ c: "*" }).first()).c), 0, "your own moves are not news");
@@ -75,14 +93,14 @@ test("a transition by someone else notifies the owner; the owner's own does not"
 
   const events = await capture(() => as(null, async () => {
     // A customer on a public link: nobody signed in.
-    await applyTransition(await loopar.getDocument("Quote", quoteName), "Mark approved", {}, { system: true });
-    await loopar.comments.add({ document: "Quote", documentName: quoteName, comment: "Approved: by Jane Roe.", guest_name: "Jane Roe", status: loopar.comments.STATUS.APPROVED });
+    await applyTransition(await loopar.getDocument("Probe Quote", quoteName), "Mark approved", {}, { system: true });
+    await loopar.comments.add({ document: "Probe Quote", documentName: quoteName, comment: "Approved: by Jane Roe.", guest_name: "Jane Roe", status: loopar.comments.STATUS.APPROVED });
   }));
 
   await t.run(async () => {
     const rows = await q()("Notification").where({ user: OWNER });
     assert.equal(rows.length, 1, "the transition and its comment join one notification");
-    assert.match(rows[0].subject, new RegExp(`Quote ${quoteName}`));
+    assert.match(rows[0].subject, new RegExp(`Probe Quote ${quoteName}`));
     assert.match(rows[0].message, /Mark approved/);
     assert.match(rows[0].message, /Jane Roe: Approved: by Jane Roe/);
     assert.equal(Number(rows[0].is_read), 0);
@@ -93,7 +111,7 @@ test("a transition by someone else notifies the owner; the owner's own does not"
 
 test("a comment by another user notifies the owner", async () => {
   await as("other@x.test", async () => {
-    await loopar.comments.add({ document: "Quote", documentName: quoteName, comment: "Call the customer tomorrow", status: loopar.comments.STATUS.APPROVED });
+    await loopar.comments.add({ document: "Probe Quote", documentName: quoteName, comment: "Call the customer tomorrow", status: loopar.comments.STATUS.APPROVED });
   });
   await new Promise((r) => setTimeout(r, 50));
   await t.run(async () => {

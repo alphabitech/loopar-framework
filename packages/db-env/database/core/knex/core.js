@@ -630,7 +630,8 @@ export default class Core {
             this.#columnTypeFamilyChanged(field, existing) ||
             this.#decimalColumnTooNarrow(field, existing) ||
             this.#keyedTextColumn(field, existing) ||
-            this.#textOnVarcharColumn(field, existing)
+            this.#textOnVarcharColumn(field, existing) ||
+            this.#notNullNoLongerRequired(field, existing)
           ) {
             changedFields.push({ field, existing });
           }
@@ -656,7 +657,7 @@ export default class Core {
       const declared = resolveColumnFormat(field) || elementsDict[field.element]?.def?.type || "data";
       const note = this.isSQLiteLike ? " (SQLite: emulated via table-rebuild)" : "";
       console.log([
-        `[alterTable] ${literalName}.${field.data.name}: type change`,
+        `[alterTable] ${literalName}.${field.data.name}: column change`,
         `${existing.type} → ${declared}${note}`,
       ]);
     }
@@ -892,6 +893,19 @@ export default class Core {
     const precision = Number(field.data?.precision) || defaults[0];
     const scale = Number(field.data?.scale) || defaults[1];
     return scale > existingCol.scale || precision - scale > existingCol.precision - existingCol.scale;
+  }
+
+  /**
+   * A column still NOT NULL although its field is no longer required (it
+   * was once): inserts that leave it empty would fail in the database while
+   * the form lets them through. It becomes nullable. The other way round is
+   * never forced: rows already saved may hold no value (see buildColumn).
+   */
+  #notNullNoLongerRequired(field, existingCol) {
+    if (existingCol?.nullable !== false || existingCol.primary) return false;
+    const data = field.data || {};
+    if (data.required || String(data.name).toLowerCase() === "name") return false;
+    return true;
   }
 
   #columnTypeFamilyChanged(field, existingCol) {

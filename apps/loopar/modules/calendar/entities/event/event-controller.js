@@ -2,14 +2,42 @@
 
 import { BaseController, loopar } from 'loopar';
 import { PermissionManager } from 'loopar/core/auth/PermissionManager.js';
-import { CALENDAR, EVENT, calendarLayers, toDateTime } from '../../calendar.js';
+import { CALENDAR, EVENT, calendarLayers, toDateTime, eventOwnerCondition, calendarsSharedWith } from '../../calendar.js';
+import { multipleValues } from 'loopar/core/global/element-definition.js';
 
 const PREFILL = ['title', 'starts_at', 'ends_at', 'all_day', 'calendar', 'location', 'document', 'document_name'];
 const MAX_RELATED = 100;
 
 export default class EventController extends BaseController {
+  /** The calendar's data (its layers) and a record's events are read with `list`. */
+  static permissionAliases = { layers: 'list', of: 'list' };
+
   constructor(props) {
     super(props);
+  }
+
+  /**
+   * 'own' in the agenda: what the user created or is assigned to, plus the
+   * events of the calendars shared with their roles (lists and calendar views).
+   */
+  async ownerCondition(user = loopar.auth.user()) {
+    return await eventOwnerCondition(user);
+  }
+
+  /**
+   * One event: created by or assigned to the user. A calendar shared with
+   * their roles lets them open it, not change or delete it.
+   */
+  async isOwner(name, user = loopar.auth.user()) {
+    const row = await loopar.db.getRow(EVENT, name, ['__created_by__', 'assigned_to', 'calendar']);
+    if (!row) return null;
+    if (row.__created_by__ === user || multipleValues(row.assigned_to).includes(String(user))) return true;
+    const action = String(this.action).toLowerCase();
+    // Opening the form (a GET of update) is reading it; saving is not.
+    const reading = ['view', 'list', 'search'].includes(action)
+      || (action === 'update' && String(this.method || 'GET').toUpperCase() === 'GET');
+    if (!reading) return false;
+    return !!row.calendar && (await calendarsSharedWith(user)).includes(row.calendar);
   }
 
   /**

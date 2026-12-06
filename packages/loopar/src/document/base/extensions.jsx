@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { useDocument } from "./provider";
-import { useViewOptionsPatch } from "./view-options";
+import { useDocument } from "./document-context";
+import { useViewOptionsPatch } from "./view-options-context";
 
 /**
  * Runtime extensions from inside a view (they patch the view options).

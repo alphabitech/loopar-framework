@@ -120,9 +120,12 @@ function optionLabel(value, data = {}, titles = null) {
   if ([1, "1", true, "true"].includes(data.multiple)) {
     return multipleValues(value).map((v) => optionLabel(v, { ...data, multiple: 0, value_descriptive: null }, titles)).join(", ");
   }
-  if (data.value_descriptive) return String(data.value_descriptive);
+  // The value's own option first: `value_descriptive` is resolved once with
+  // the meta, and a soft refresh brings new data under the same meta — a
+  // changed value would still print the old label.
   const hit = parseOptionLines(data.options).find((o) => o.value === String(value));
   if (hit) return hit.label;
+  if (data.value_descriptive) return String(data.value_descriptive);
   // A connection: the linked record's title.
   const entity = String(data.options || "").split(/\r?\n/)[0].trim();
   const title = entity ? titles?.[entity]?.[String(value)] : null;

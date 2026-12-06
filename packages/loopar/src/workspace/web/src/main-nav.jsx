@@ -1,6 +1,6 @@
 import { Logo } from './logo';
 import { HamburgerMenuIcon, Cross1Icon } from '@radix-ui/react-icons';
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { Link } from "@link";
 import { useMemo } from "react";
 import { __ } from "@global/i18n";

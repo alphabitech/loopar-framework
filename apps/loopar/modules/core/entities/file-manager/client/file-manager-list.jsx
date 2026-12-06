@@ -5,9 +5,9 @@ import { useDocument, useActions } from '@loopar/document';
 import { UploadIcon, FolderPlusIcon } from 'lucide-react';
 import { __ } from 'loopar';
 import DeskUI from "@loopar/document/chrome/desk-ui";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { urlWith } from "@@table/list-url";
-import { useTable } from "@@table/TableContext";
+import { useTable } from "@@table/table-context";
 import { FileExplorer } from "@@file/file-explorer";
 
 /** Files aren't created from a form: the explorer is the only view (no view switch, no New). */

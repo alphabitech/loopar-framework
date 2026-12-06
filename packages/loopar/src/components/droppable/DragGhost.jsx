@@ -1,4 +1,4 @@
-import { useDragAndDrop } from "./DragAndDropContext";
+import { useDragAndDrop } from "./drag-and-drop-context";
 import { memo, useLayoutEffect } from 'react';
 
 export const DragGhost = memo(function DragGhost() {

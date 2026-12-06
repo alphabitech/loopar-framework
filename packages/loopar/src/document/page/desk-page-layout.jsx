@@ -1,7 +1,7 @@
 import MetaComponent from "@meta-component";
 import DeskUI from "../chrome/desk-ui";
 import { defineLayout } from "../base/define-layout";
-import { useDocument } from "../base/provider";
+import { useDocument } from "../base/document-context";
 
 /**
  * Desk Page document: AppBar (the page title) + its blocks stacked with the

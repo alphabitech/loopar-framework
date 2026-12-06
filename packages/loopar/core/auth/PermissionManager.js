@@ -215,12 +215,25 @@ class PermissionManagerClass {
       }
     });
 
+    // A delete reports only the row's name (db deleteRow): read whose grant
+    // it was from the row (a soft delete keeps it). Without this, a revoked
+    // grant stayed in force until the server restarted.
     loopar.hook("Permission", "afterDelete", async ({doc}) => {
-      if (doc.relation === 'Role') {
-        await this.#reloadRole(doc.relation_name);
+      let { relation, relation_name } = doc ?? {};
+      if (!relation && doc?.name != null) {
+        const row = await loopar.db.qx()('Permission').where({ name: doc.name }).first('relation', 'relation_name');
+        relation = row?.relation;
+        relation_name = row?.relation_name;
+      }
+      if (relation === 'Role' && relation_name) {
+        await this.#reloadRole(relation_name);
+      } else if (relation && relation_name) {
+        await this.#reload(relation_name);
+        this.#emitUpdate(relation_name);
       } else {
-        await this.#reload(doc.relation_name);
-        this.#emitUpdate(doc.relation_name);
+        // Holder unknown (the row is gone): read every cached user again.
+        await Promise.all([...this.#store().keys()].map((name) => this.#reload(name)));
+        this.#emitUpdate(null);
       }
     });
 

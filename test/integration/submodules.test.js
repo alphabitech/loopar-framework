@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, Op, PermissionManager } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
+import { bootTestTenant } from "loopar/testing.js";
 
 /**
  * Submodules: a Module with `parent_module` leaves the sidebar and its

@@ -8,7 +8,7 @@ import {
 } from "@cn/components/ui/dropdown-menu";
 import { BellIcon } from "lucide-react";
 import { __ } from "@global/i18n";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 
 /**
  * Notifications of the signed-in user (desk header): what others did on the
@@ -59,6 +59,11 @@ export function NotificationBell() {
     }))
     .catch(() => {});
 
+  // Empties the bell (every notification, read or not).
+  const clear = () => loopar.call("Notification", "clear", { body: { all: 1 }, freeze: false, notifyError: false })
+    .then(() => setState({ unread: 0, items: [] }))
+    .catch(() => {});
+
   if (!user || !state) return null;
 
   return (
@@ -76,11 +81,18 @@ export function NotificationBell() {
       <DropdownMenuContent align="end" className="w-[24rem] bg-card p-1">
         <div className="flex items-center justify-between px-2 py-1">
           <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{__("Notifications")}</span>
-          {state.unread > 0 && (
-            <button type="button" className="text-xs text-primary hover:underline" onClick={() => markRead({ all: 1 })}>
-              {__("Mark all as read")}
-            </button>
-          )}
+          <span className="flex items-center gap-3">
+            {state.unread > 0 && (
+              <button type="button" className="text-xs text-primary hover:underline" onClick={() => markRead({ all: 1 })}>
+                {__("Mark all as read")}
+              </button>
+            )}
+            {state.items.length > 0 && (
+              <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={clear}>
+                {__("Clear all")}
+              </button>
+            )}
+          </span>
         </div>
         <div className="max-h-[26rem] overflow-y-auto">
           {state.items.map((n) => {

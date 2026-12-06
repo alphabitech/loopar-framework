@@ -8,7 +8,8 @@
  *   report-layout.jsx   <ReportLayout/> desk chrome + structure, no save
  *   bare-layout.jsx     <BareLayout/>   structure only (installer, auth)
  */
-export { FormProvider, useForm, useFormEvents } from "./provider";
+export { FormProvider } from "./provider";
+export { useForm, useFormEvents } from "./form-context";
 export { FormLayout } from "./layout";
 export { ReportLayout } from "./report-layout";
 export { BareLayout } from "./bare-layout";

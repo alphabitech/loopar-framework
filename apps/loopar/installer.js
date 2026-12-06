@@ -37,12 +37,16 @@ export default class Installer extends CoreInstaller {
     },
     {
       name: "Desk User",
-      description: "Can enter the desk and manage their own profile and the files they upload. Data access comes from application roles.",
+      description: "Can enter the desk and manage their own profile, the files they upload and their own agenda. Data access comes from application roles.",
       grants: [
         { document: "Profile", action: "*" },
         // Their own files (File Manager `uploaded_by`): the "Server" source of
         // a file field lists them, and they may open, upload and delete them.
         ...["list", "view", "search", "upload", "delete"].map((action) => ({ document: "File Manager", action, scope: "own" })),
+        // Their own agenda: the events they created or are assigned to, and
+        // (to read) those of the calendars shared with their roles — see
+        // EventController.ownerCondition. Nobody else's agenda.
+        ...["list", "view", "search", "create", "update", "delete"].map((action) => ({ document: "Event", action, scope: "own" })),
       ],
     },
     {

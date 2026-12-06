@@ -2,10 +2,10 @@ import loopar from "loopar";
 import { isVirtualField } from "@global/formula";
 import { MetaComponent } from "@meta-component";
 import { FormWrapper } from "@form-provider";
-import { useTable } from "./TableContext"
+import { useTable } from "./table-context"
 import { useViewOptions } from "@loopar/document";
 import { useMemo, useRef, useCallback, useEffect } from "react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 
 export function TableSearch(props){
   const {Document, baseColumns, docRef} = useTable();

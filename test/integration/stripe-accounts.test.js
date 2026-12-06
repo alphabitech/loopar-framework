@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
+import { bootTestTenant } from "loopar/testing.js";
 import { billingAccount, accountOf, stripeMode, stripeClientFor, verifyWebhook, keyMode } from "../../apps/loopar/modules/stripe/stripe-accounts.js";
 import Stripe from "stripe";
 

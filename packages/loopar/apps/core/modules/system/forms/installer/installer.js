@@ -1244,8 +1244,21 @@ export default class Installer extends BaseDocument {
 
     for (const entity of entities) {
       try {
+        // The structure comes from the entity's file. Refs carry no
+        // doc_structure, and the empty structure used before broke both
+        // cases: a NEW entity got a shell table (id only — Role Include had
+        // no parent_id, so saving its parent Role failed when the snapshot
+        // listed the Role record before the Role Include entity), and an
+        // existing table had every column read as an orphan (NOT NULL and
+        // UNIQUE dropped on each update). With the full structure, every
+        // table of the app is in shape before any record is written,
+        // whatever order the snapshot lists them in.
         const ref = loopar.getRef(entity.name);
-        await loopar.db.makeTable(entity.name, ref.__FIELDS_STRUCTURE__ || ref.doc_structure || []);
+        const file = fileManage.getConfigFile(entity.name, ref.__ROOT__);
+        const structure = loopar.utils.JSONparse(file?.doc_structure, []);
+        if (!Array.isArray(structure) || !structure.length) continue;
+
+        await loopar.db.makeTable(entity.name, structure);
       } catch (e) {
         console.error(`[ensureFrameworkColumns] ${entity.name}:`, e.message);
       }

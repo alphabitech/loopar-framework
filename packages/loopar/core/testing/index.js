@@ -1,0 +1,202 @@
+/**
+ * Test helpers shared by the framework's tests (test/ at the repo root) and
+ * every app's own tests (apps/<app>/test/):
+ *
+ *   import { bootTestTenant } from "loopar/testing.js";
+ *
+ *   const t = await bootTestTenant({ apps: ["erp"] });   // fresh SQLite tenant
+ *   await t.run(() => loopar.db.getAll("App"));         // inside its request context
+ *   await t.teardown();                                 // closes the DB, removes sites/<name>
+ *
+ * Framework tests never install another app: the entities they need are
+ * declared in the test (`entities`) and live in a throwaway app that exists
+ * only for that run (apps/loopar-test-<pid>/, removed by teardown()).
+ *
+ * Must run from the repo root (the framework resolves apps/ and sites/ from cwd).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import {
+  loopar,
+  tenant,
+  getOrCreateTenantInstance,
+  evictTenantInstance,
+  requestContext,
+} from "loopar";
+
+export const ADMIN = Object.freeze({
+  company: "Loopar Test",
+  email: "admin@loopar.test",
+  password: "Test-Password-123!",   // meets the installer's password policy
+});
+
+/** Folder name of the throwaway app of a test process (test-runner.js cleans leftovers by it). */
+export const TEST_APP_PATTERN = /^loopar-test-\d+$/;
+
+/** Name of the throwaway app of this test process (bootTestTenant({ entities })). */
+export const testAppName = () => `loopar-test-${process.pid}`;
+
+const toFolder = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+/**
+ * Turn a field list into an entity doc_structure. A field is either a full
+ * element node ({ element, data, elements }) or a shorthand
+ * { name, element = "input", ...data }. A `name` field is added first unless
+ * the list declares one; a child entity (`isChild`) also gets the
+ * parent_id / parent_document columns its rows are saved with.
+ */
+export function entityStructure(fields = [], { isChild = false } = {}) {
+  let n = 0;
+  const node = (f) => {
+    if (f && f.data) return { node: `t${++n}`, ...f, elements: (f.elements || []).map(node) };
+    const { element = "input", elements, ...data } = f;
+    return { node: `t${++n}`, element, data: { label: data.name, ...data }, ...(elements ? { elements: elements.map(node) } : {}) };
+  };
+  const has = (field, list = fields) => list.some((f) => (f.data?.name ?? f.name) === field || has(field, f.elements || []));
+  const list = [
+    ...(isChild && !has("parent_id") ? [{ name: "parent_id", type: "INTEGER", hidden: 1 }] : []),
+    ...(isChild && !has("parent_document") ? [{ name: "parent_document", type: "VARCHAR", hidden: 1 }] : []),
+    ...(has("name") ? [] : [{ name: "name", label: "Name", type: "VARCHAR", required: 1, unique: 1, in_list_view: 1, searchable: 1, ...(isChild ? { hidden: 1 } : {}) }]),
+    ...fields,
+  ];
+  return list.map(node);
+}
+
+/**
+ * Write a throwaway app holding `entities` ({ "Probe Item": { fields, files, ...entityProps } })
+ * under apps/<name>/. Entity props are the entity JSON's own (data_kind,
+ * is_child, naming_series, …); `files` are extra files of the entity's folder
+ * ({ "probe-item.api.js": "export const …" }); `appFiles` go to the app's own
+ * folder ({ "clear-data.js": "…" }, or an "installer.js" of its own). Returns the app name.
+ */
+export function writeTestApp(root, name, entities, appFiles = {}) {
+  const appDir = path.join(root, "apps", name);
+  fs.rmSync(appDir, { recursive: true, force: true });
+  const documents = {
+    "Entity:Module": { __app__: "loopar" },
+    "Entity:App": { __app__: "loopar" },
+    [`App:${name}`]: { name, description: "Throwaway app of a test run", version: "0.0.1", autor: ADMIN.email, has_website: 0 },
+    [`Module:${name}`]: { name, description: "Test entities", app_name: name, icon: "FlaskConical", in_sidebar: 0 },
+  };
+
+  for (const [entityName, def] of Object.entries(entities || {})) {
+    const { fields = [], doc_structure, files = {}, ...props } = def || {};
+    const folder = toFolder(entityName);
+    const dir = path.join(appDir, "modules", name, "entities", folder);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${folder}.json`), JSON.stringify({
+      name: entityName,
+      module: name,
+      is_single: 0, is_static: 0, is_virtual: 0, is_child: 0, is_builder: 0,
+      include_in_installer: 0,
+      ...props,
+      doc_structure: JSON.stringify(doc_structure || entityStructure(fields, { isChild: !!Number(props.is_child) })),
+      __ENTITY__: "Entity",
+    }, null, 2));
+    for (const [file, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), content);
+    documents[`Entity:${entityName}`] = { __root__: `/apps/${name}/modules/${name}/entities/${folder}` };
+  }
+
+  fs.writeFileSync(path.join(appDir, "installer.json"), JSON.stringify({
+    App: { name, version: "0.0.1", requires: [] },
+    documents,
+    postInstaller: {},
+  }, null, 2));
+  // A plain installer unless the test brings its own (e.g. with `static roles`).
+  fs.writeFileSync(path.join(appDir, "installer.js"),
+    "import { CoreInstaller } from 'loopar';\n\nexport default class installer extends CoreInstaller {}\n");
+  for (const [file, content] of Object.entries(appFiles || {})) fs.writeFileSync(path.join(appDir, file), content);
+  return name;
+}
+
+/**
+ * Boot a fresh SQLite tenant with the `loopar` app installed through its
+ * Installer (the same path a new site takes), then the extra `apps` the test
+ * needs, then — when given — a throwaway app with the test's own `entities`
+ * (and `appFiles` in its folder, e.g. an app hook such as clear-data.js).
+ *
+ * One tenant per test file (node:test runs files in separate processes, so
+ * the names carry the pid).
+ */
+export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, apps = [], entities = null, appFiles = null } = {}) {
+  const root = process.cwd();
+  const site = path.join(root, "sites", name);
+  if (!fs.existsSync(path.join(root, "apps", "loopar", "installer.js"))) {
+    throw new Error(`[test] run tests from the repo root (cwd is ${root})`);
+  }
+
+  const testApp = entities ? writeTestApp(root, testAppName(), entities, appFiles || {}) : null;
+
+  fs.rmSync(site, { recursive: true, force: true });
+  await tenant.saveTenant({ NAME: name, status: "active" });
+  fs.mkdirSync(path.join(site, "config"), { recursive: true });
+  fs.writeFileSync(
+    path.join(site, "config", "db.config.json"),
+    JSON.stringify({ dialect: "sqlite", connection: {}, database: `db_${name}` }),
+  );
+
+  const run = (fn) => requestContext.run({ tenant: { name } }, fn);
+
+  const cleanup = () => {
+    // Retries: SQLite may still be releasing its journal right after destroy().
+    // Backups the tests made (pre-update snapshots of reinstalls, restores).
+    const dirs = [path.join(root, "backups", name), site];
+    if (testApp) dirs.push(path.join(root, "apps", testApp));
+    for (const dir of dirs) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch (e) {
+        console.warn(`[test] could not remove ${dir}: ${e.message}`);
+      }
+    }
+  };
+  const close = async () => {
+    try { await run(async () => loopar.db?.knex?.destroy?.()); } catch { /* not loaded */ }
+    evictTenantInstance(name);
+  };
+
+  try {
+    await getOrCreateTenantInstance(name);
+    await run(async () => {
+      const { default: Installer } = await import(path.join(root, "apps", "loopar", "installer.js"));
+      await new Installer({
+        app_name: "loopar",
+        company: ADMIN.company,
+        email: ADMIN.email,
+        admin_password: ADMIN.password,
+        confirm_password: ADMIN.password,
+      }).install();
+      for (const app of [...apps, ...(testApp ? [testApp] : [])]) {
+        const { default: AppInstaller } = await import(path.join(root, "apps", app, "installer.js"));
+        await new AppInstaller({ app_name: app }).install();
+      }
+    });
+  } catch (e) {
+    // A failed boot leaves nothing behind (the test's after() has no tenant to tear down).
+    await close();
+    cleanup();
+    throw e;
+  }
+
+  return {
+    name,
+    run,
+    /** Name of the throwaway app holding `entities` (null without them). */
+    app: testApp,
+    async teardown() {
+      await close();
+      cleanup();
+    },
+  };
+}
+
+/**
+ * Saving a record that belongs to an app's installer (include_in_installer +
+ * app) bumps that app and rewrites apps/<app>/installer.json from the tenant's
+ * database — in a test tenant that would overwrite the repo's file. Tests that
+ * save such records call this inside `t.run` first.
+ */
+export async function keepInstallersUntouched() {
+  const App = (await loopar.newDocument("App")).constructor;
+  App.prototype.bump = async () => true;
+}

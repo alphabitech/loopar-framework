@@ -1,5 +1,5 @@
 import BaseWorkspace from "@workspace/base/base-workspace";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import SystemShell from "../system/system-shell";
 
 /**

@@ -1,212 +1,30 @@
 "use client"
 
 import { SideNavItem } from "./side-nav-item";
-import { useWorkspace } from "@workspace/workspace-provider";
-import { ChevronLeftIcon, HouseIcon, LayoutDashboardIcon, LayoutGridIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useWorkspace } from "@workspace/workspace-context";
+import { ChevronLeftIcon, HouseIcon, LayoutDashboardIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { useEffect } from "react";
 import { useLocation } from "react-router";
-import { usePersist } from "@services/persist-state";
-import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
-import Icon from "@icon";
 import { MainNav } from "./main-nav";
+import { APP_HOME, homePath, useActiveApp } from "./apps";
+import { DrawerAppPicker } from "./launcher";
 import { __ } from "@global/i18n";
 import { versioned } from "@global/assets-version";
 
-const appOwns = (app, key) =>
-  !!key && (app.home === key || (app.modules || []).some(m => m.link === key || (m.submodules || []).includes(key) || (m.routes || []).some(r => r.description === key)));
-
-/** Home of the apps without a Desk Page of their own: their modules and documents as cards. */
-const APP_HOME = "App Home";
-
-/** The app's entry point: its home Desk Page, else the generic App Home. */
-export const homePath = (app) => app.home
-  ? `/desk/${app.home}/view`
-  : `/desk/${APP_HOME}/view?app=${encodeURIComponent(app.name)}`;
-
-/**
- * Active app = the one owning the current route (module page or any entity in
- * its modules). Routes owned by no app (Profile, Desk home…) keep the last
- * active one, persisted per user.
- */
-export function useActiveApp(apps) {
-  const { activeModule } = useWorkspace();
-  const { pathname, search } = useLocation();
-  const [stored, setStored] = usePersist("desk-active-app", null);
-
-  const segment = decodeURIComponent(pathname.split("/")[2] || "");
-  const query = new URLSearchParams(search);
-  const dashboard = segment === "Dashboard" ? query.get("name") : null;
-  const appHome = segment === APP_HOME ? query.get("app") : null;
-  const fromRoute = (appHome && apps.find(a => a.name === appHome))
-    || (dashboard && apps.find(a => (a.dashboards || []).some(d => d.name === dashboard)))
-    // The route first: while the next document loads, `activeModule` still names the
-    // previous one's module (App Home lives in core → Loopar flashed in between).
-    || apps.find(a => appOwns(a, segment))
-    // Desk home (/desk, no segment) belongs to no app: keep the stored one. Its
-    // document lives in `core`, and `activeModule` is only set in an effect (null
-    // during SSR), so asking it here made SSR show the stored app and the client
-    // then jump to Loopar.
-    || (segment && apps.find(a => appOwns(a, activeModule)));
-
-  useEffect(() => {
-    if (fromRoute && fromRoute.name !== stored) setStored(fromRoute.name);
-  }, [fromRoute?.name]);
-
-  return fromRoute || apps.find(a => a.name === stored) || apps[0];
-}
-
-/** Short name for the rail label: the app's name, humanized ("my_app" → "My app"). */
-export const appLabel = (app) => {
-  const s = String(app.name || "").replace(/[-_]+/g, " ").trim();
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
-
-export function AppIcon({ app, className }) {
-  return app.icon
-    ? <Icon data={{ icon: app.icon }} className={className} />
-    : <LayoutGridIcon className={className} />;
-}
-
-/** Rail: icon + short label under it (Teams/Discord pattern), full description on hover. */
-/**
- * Keeps the active entry of a scrollable list (rail, compact module list) in
- * view: the list scrolls on its own (wheel, focus) and that offset survives
- * navigation, so the active app could stay half hidden under the top edge.
- * Only the list's own scrollTop moves — never the window.
- */
-function useActiveInView(dep) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const box = ref.current;
-    const active = box?.querySelector('[aria-current="page"]');
-    if (!box || !active) return;
-    const top = active.offsetTop; // the box is `relative`: its offsetParent
-    const bottom = top + active.offsetHeight;
-    if (top < box.scrollTop) box.scrollTop = Math.max(0, top - 8);
-    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 8;
-  }, [dep]);
-  return ref;
-}
-
-function AppRail({ apps, activeApp }) {
-  const listRef = useActiveInView(activeApp?.name);
-  return (
-    <nav aria-label={__("Apps")} className="flex w-[72px] shrink-0 flex-col items-center border-r border-border/60">
-      <div ref={listRef} className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-contain pb-3 lg:pt-2">
-      <LogoMark />
-      {apps.map(app => {
-        const active = app.name === activeApp?.name;
-        return (
-          <Link
-            key={app.name}
-            award={false}
-            bare
-            to={homePath(app)}
-            title={__(app.description)}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "group flex w-16 flex-col items-center gap-1 rounded-lg py-1.5 transition-colors",
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <span
-              className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
-                active ? "bg-primary text-primary-foreground" : "group-hover:bg-secondary/60"
-              )}
-            >
-              <AppIcon app={app} className="h-5 w-5" />
-            </span>
-            <span className={cn("w-full truncate px-0.5 text-center text-[10px] leading-tight", active && "font-semibold")}>
-              {__(appLabel(app))}
-            </span>
-          </Link>
-        );
-      })}
-      </div>
-    </nav>
-  );
-}
-
-/** Brand mark heading the rail (Slack/Discord: workspace icon on top). */
-function LogoMark() {
-  return (
-    // Phones only: on lg the brand sits in the top bar, above the sidebar.
-    <Link award={false} bare to="/desk" title={__("Desk")} className="mb-1 flex h-header-height w-full shrink-0 items-center justify-center lg:hidden">
-      <img src={versioned("/assets/public/images/logo-dark-min.svg")} alt={__("Loopar")} className="h-7 w-8" loading="lazy" decoding="async" />
-    </Link>
-  );
-}
-
-/** First row of the drawer's module panel (phones): its close toggle. On lg
- *  the toggle and the app selector live in the top bar. */
+/** Brand + drawer toggle (phones only: on lg both live in the top bar). */
 function PanelTop() {
   return (
-    <div className="flex h-header-height shrink-0 items-center justify-end gap-1 lg:hidden">
+    <div className="flex h-header-height shrink-0 items-center justify-between gap-1 lg:hidden">
+      <Link award={false} bare to="/desk" title={__("Desk")} className="flex items-center px-1">
+        <img src={versioned("/assets/public/images/logo-dark-min.svg")} alt={__("Loopar")} className="h-7 w-8" loading="lazy" decoding="async" />
+      </Link>
       <MainNav logo={false} />
     </div>
   );
 }
 
-/** App list shared by the header selector and the collapsed switcher. */
-export function AppMenuItems({ apps, activeApp, detailed }) {
-  return apps.map(app => (
-    <Link
-      key={app.name}
-      award={false}
-      bare
-      to={homePath(app)}
-      className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm",
-        app.name === activeApp?.name ? "bg-secondary font-medium" : "hover:bg-secondary/60"
-      )}
-    >
-      <AppIcon app={app} className="h-4 w-4 shrink-0" />
-      {detailed ? (
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate">{__(appLabel(app))}</span>
-          {app.description && app.description !== app.name && (
-            <span className="truncate text-xs font-normal text-muted-foreground">{__(app.description)}</span>
-          )}
-        </span>
-      ) : (
-        <span className="truncate">{__(app.description)}</span>
-      )}
-    </Link>
-  ));
-}
-
-/** Closes a popover on navigation (Link takes no onClick without turning into a <button>). */
-export function useCloseOnNavigate() {
-  const [open, setOpen] = useState(false);
-  const { pathname, search } = useLocation();
-  useEffect(() => setOpen(false), [pathname, search]);
-  return [open, setOpen];
-}
-
-/** Collapsed sidebar: no room for the rail, the active app opens a switcher. */
-function AppSwitcher({ apps, activeApp }) {
-  const [open, setOpen] = useCloseOnNavigate();
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          title={__(activeApp.description)}
-          className="mx-auto mt-1 flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground"
-        >
-          <AppIcon app={activeApp} className="h-5 w-5" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent side="right" align="start" className="max-h-[70vh] w-64 overflow-y-auto p-1">
-        <AppMenuItems apps={apps} activeApp={activeApp} detailed />
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 /** The app's home page, first entry of its module list. */
 function HomeItem({ app, compact }) {
@@ -289,15 +107,40 @@ function ModuleList({ app, compact }) {
   );
 }
 
+/** Collapse/expand toggle at the foot of the sidebar (lg; Mod+B). Phones use the drawer's ☰/✕. */
+function SidebarToggle({ compact }) {
+  const { openNav, setOpenNav } = useWorkspace();
+  const ToggleIcon = openNav ? PanelLeftCloseIcon : PanelLeftOpenIcon;
+  const label = openNav ? __("Collapse sidebar") : __("Expand sidebar");
+
+  return (
+    <div className="hidden shrink-0 border-t p-1 lg:block">
+      <button
+        type="button"
+        onClick={() => setOpenNav(!openNav)}
+        title={`${label} (Ctrl/Cmd+B)`}
+        aria-label={label}
+        className={cn(
+          "flex w-full items-center gap-2 rounded-md py-2 text-sm text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
+          compact ? "justify-center" : "px-2"
+        )}
+      >
+        <ToggleIcon className="h-5 w-5 shrink-0" />
+        {!compact && <span className="truncate">{label}</span>}
+      </button>
+    </div>
+  );
+}
+
 /**
- * Desk sidebar: apps (rail) → modules of the active app. With a single
- * reachable app the rail is omitted and only its modules are listed.
+ * Desk sidebar: the modules of the active app (Odoo pattern). Apps are
+ * switched from the launcher — the logo (Mod+J), or the drawer's app picker
+ * on small screens. On lg the collapse toggle sits at its foot.
  */
 export function SideNav({ items = [] }) {
   const { openNav, setOpenNav, toogleSidebarNav } = useWorkspace();
   const apps = items.filter(app => app.modules?.length);
   const activeApp = useActiveApp(apps);
-  const multiApp = apps.length > 1;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -333,9 +176,9 @@ export function SideNav({ items = [] }) {
           <div className="flex min-h-0 flex-1">
             {openNav ? (
               <>
-                {multiApp && <AppRail apps={apps} activeApp={activeApp} />}
                 <div className="flex min-w-0 flex-1 flex-col overflow-auto px-2 lg:pt-2">
                   <PanelTop />
+                  {activeApp && <DrawerAppPicker apps={apps} activeApp={activeApp} />}
                   <ModuleList app={activeApp} />
                 </div>
               </>
@@ -344,11 +187,11 @@ export function SideNav({ items = [] }) {
                 <div className="flex h-header-height shrink-0 items-center justify-center lg:hidden">
                   <MainNav logo={false} />
                 </div>
-                {multiApp && activeApp && <AppSwitcher apps={apps} activeApp={activeApp} />}
                 <ModuleList app={activeApp} compact />
               </div>
             )}
           </div>
+          <SidebarToggle compact={!openNav} />
         </div>
       </div>
     </div>

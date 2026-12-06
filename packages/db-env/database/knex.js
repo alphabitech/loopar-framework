@@ -709,7 +709,7 @@ export class KnexORM extends Connector {
     return (await this.count(constructor, { name: document })) > 0;
   }
 
-  async count(document, condition) {
+  async count(document, condition, { includeDeleted = false } = {}) {
     if (!condition) return 0;
     document  = document === "Document" ? "Entity" : document;
     condition = typeof condition === "object" ? condition : { name: condition };
@@ -717,6 +717,12 @@ export class KnexORM extends Connector {
     let qb = this.qx()(document).count({ count: "id" });
     const cb = this.buildWhereCb(condition);
     if (cb) qb = qb.where(cb);
+
+    // Same rule as getList: soft-deleted rows don't count, or the list's
+    // pagination totals ("of N entries", page count) include rows it never shows.
+    if (!includeDeleted && this.#isAuditable(document)) {
+      qb = qb.whereNull("__deleted_at__");
+    }
 
     const result = await qb.first();
     return Number(result?.count || 0);

@@ -89,7 +89,7 @@ export default class CalendarController extends BaseController {
       .where((w) => w.where('starts_at', '>=', since).orWhereIn('repeat', ['Daily', 'Weekly', 'Monthly', 'Yearly']))
       .orderBy('starts_at', 'asc')
       .limit(MAX_EVENTS)
-      .select('name', 'title', 'starts_at', 'ends_at', 'all_day', 'location', 'description', 'repeat', 'repeat_interval', 'repeat_days', 'repeat_until');
+      .select('name', 'title', 'starts_at', 'ends_at', 'all_day', 'location', 'description', 'conference_url', 'repeat', 'repeat_interval', 'repeat_days', 'repeat_until');
 
     // Wall times are the business's (the Company's zone), whatever the server's is.
     const timeZone = await siteTimeZone();

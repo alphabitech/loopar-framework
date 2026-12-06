@@ -6,13 +6,21 @@ import {
 } from "loopar";
 import { bulkUpdateRecords, bulkTransitionRecords } from "../../packages/loopar/core/document/list-bulk.js";
 import { scheduledEmailDue, emailRecipients } from "../../packages/loopar/core/document/saved-views.js";
-import { bootTestTenant } from "../support/tenant.js";
-import { keepInstallersUntouched } from "../support/no-installer-writes.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
 
-/** Import of records (Service) and saved views of a list. */
+/** Import of records (Service), saved views of a list and bulk actions (a test entity with a workflow for transitions). */
 let t;
 before(async () => {
-  t = await bootTestTenant({ apps: ["erp"] });
+  t = await bootTestTenant({
+    entities: {
+      "Probe Task": {
+        fields: [
+          { name: "title", required: 1, in_list_view: 1 },
+          { name: "status", element: "select", options: "Planned\nIn Progress\nDone" },
+        ],
+      },
+    },
+  });
   await t.run(async () => {
     await keepInstallersUntouched();
     await (await loopar.newDocument("Service Category", { name: "floors", title: "Floors" })).save();
@@ -215,19 +223,22 @@ test("bulk edit: one field on every selected record, read as an import cell", as
 
 test("bulk transition: each record moves through its workflow, or fails on its own", async () => {
   await t.run(async () => {
-    const { createProject } = await import(`${process.cwd()}/apps/erp/modules/projects/projects.js`);
-    const { createCustomer } = await import(`${process.cwd()}/apps/erp/modules/crm/customers.js`);
-    const customer = await createCustomer({ customer_name: "Jane Doe", email: "jane@example.test" });
-    const a = await createProject({ title: "Kitchen", customer }, { document: "Customer", documentName: customer });
-    const workflow = await loopar.db.qx()("Workflow").where({ name: "Project" }).first();
-    const transition = (await loopar.db.qx()("Workflow Transition").where({ parent_document: "Workflow", parent_id: workflow.id }))
-      .find((row) => String(row.from_state ?? row.from ?? "").includes("Planned"));
-    assert.ok(transition, "a transition out of Planned");
+    await (await loopar.newDocument("Workflow", {
+      name: "Probe Task", document: "Probe Task", state_field: "status", app: t.app, active: 1,
+      states: [
+        { state: "Planned", is_initial: 1, is_final: 0, show_on_board: 1 },
+        { state: "In Progress", is_initial: 0, is_final: 0, show_on_board: 1 },
+        { state: "Done", is_initial: 0, is_final: 1, show_on_board: 1 },
+      ],
+      transitions: [{ action: "Start", from_state: "Planned", to_state: "In Progress" }],
+    })).save();
+    await (await loopar.newDocument("Probe Task", { name: "task-a", title: "Kitchen" })).save();
 
-    const result = await bulkTransitionRecords("Project", { names: [a, "PRJ-nope"], action: transition.action });
-    assert.deepEqual([result.total, result.failed], [2, result.total - result.done]);
-    assert.ok(result.issues.some((i) => i.name === "PRJ-nope"));
-    await assert.rejects(() => bulkTransitionRecords("Project", { names: [a], action: "" }), /Pick the action/);
+    const result = await bulkTransitionRecords("Probe Task", { names: ["task-a", "task-nope"], action: "Start" });
+    assert.deepEqual([result.total, result.done, result.failed], [2, 1, 1]);
+    assert.ok(result.issues.some((i) => i.name === "task-nope"));
+    assert.equal(await loopar.db.getValue("Probe Task", "status", "task-a"), "In Progress");
+    await assert.rejects(() => bulkTransitionRecords("Probe Task", { names: ["task-a"], action: "" }), /Pick the action/);
   });
 });
 

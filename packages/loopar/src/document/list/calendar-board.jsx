@@ -17,7 +17,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
 import { cn } from "@cn/lib/utils";
-import { EntryModal } from "@app/entry-modal";
+import { EntryModal } from "@loopar/entry-modal-host";
 import { usePersist } from "@services/persist-state";
 import { canOn, useAuth } from "@context/auth-context";
 import { __ } from "@global/i18n";
@@ -438,11 +438,18 @@ export default function CalendarBoard({ entity, layers: allLayers, calendars = [
       const shift = diffDays(dayOf(values[layer.start]), dayOf(row[layer.start]));
       if (shift) values[layer.repeat.until] = addDays(dayOf(row[layer.repeat.until]), shift);
     }
-    save(layer, row.name, values, {
+    const store = () => save(layer, row.name, values, {
       onError: () => info.revert(),
       // Every repetition of a series moves with it: draw them again.
       onDone: () => (recurring ? refetch() : info.event.setExtendedProp("row", { ...row, ...values })),
     });
+    // An event kept by another record (a meeting): moving it moves that record. Ask first.
+    if (row.source === "Managed" && row.managed_by) {
+      const what = `${__(row.managed_by)} ${row.managed_by_name || ""}`.trim();
+      loopar.confirm(__("Reschedule {what}? Its event moves with it.", { what }), store, () => info.revert());
+      return;
+    }
+    store();
   };
 
   // A tray card dropped on a day (or a time slot): the record starts there.

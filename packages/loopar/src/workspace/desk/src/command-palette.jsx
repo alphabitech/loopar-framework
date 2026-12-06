@@ -14,7 +14,7 @@ import {
   ComponentIcon, FileTextIcon, HistoryIcon, HouseIcon, LayoutDashboardIcon,
   ListIcon, Loader2Icon, PlusIcon, SearchIcon, Settings2Icon,
 } from "lucide-react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { useSearchIndex } from "./search-index";
 import loopar from "loopar";
 import { __ } from "@global/i18n";
@@ -102,7 +102,13 @@ function useEntries() {
     };
 
     for (const app of apps) {
-      if (app.home) push({ kind: "home", title: app.description || app.name, app: app.name, link: `/desk/${app.home}/view` });
+      // Every app is reachable by name: its Desk Page, else the generic App Home.
+      push({
+        kind: "home",
+        title: app.description || app.name,
+        app: app.name,
+        link: app.home ? `/desk/${app.home}/view` : `/desk/App Home/view?app=${encodeURIComponent(app.name)}`,
+      });
       for (const m of app.modules || []) {
         if (m.link) push({ kind: "module", title: m.description || m.link, app: app.name, link: `/desk/${m.link}` });
       }

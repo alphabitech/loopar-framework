@@ -1,4 +1,4 @@
-import { useTable } from "./TableContext.jsx";
+import { useTable } from "./table-context";
 import { Pagination } from "./pagination.jsx";
 
 import {SimpleTable} from "./SimpleTable.jsx";

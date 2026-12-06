@@ -1,4 +1,4 @@
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { Fragment, useMemo } from "react";
 import { Pagination } from "@pagination";
 import loopar from "loopar";
@@ -9,7 +9,7 @@ import { cn } from "@cn/lib/utils";
 import { DynamicIcon } from "@icon-input";
 import { CheckIcon } from "lucide-react";
 
-import { useTable } from "./TableContext";
+import { useTable } from "./table-context";
 import { recordLink } from "./record-link.js";
 import { titleFieldsOf } from "./list-columns.js";
 import { resolveListColumns } from "@global/list-settings";

@@ -5,7 +5,7 @@ import { loopar } from 'loopar';
 import { useEffect, useState } from "react";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import { SystemHeader } from "@workspace/system/system-shell";
-import { useWorkspace } from '@workspace/workspace-provider';
+import { useWorkspace } from '@workspace/workspace-context';
 import {Link} from "@link"
 import { __ } from "loopar";
 

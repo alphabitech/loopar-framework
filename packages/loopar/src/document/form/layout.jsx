@@ -1,8 +1,8 @@
 import DeskUI from "../chrome/desk-ui";
-import { useDocument } from "../base/provider";
+import { useDocument } from "../base/document-context";
 import { defineLayout } from "../base/define-layout";
 import { StructureFields } from "./structure-fields";
-import { useViewOptions } from "../base/view-options";
+import { useViewOptions } from "../base/view-options-context";
 import { RecordEvents } from "./record-events";
 import { LiveRecord } from "./live-record";
 import { DocumentFlow } from "./document-flow";

@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "7.9.10"
+    "version": "7.9.44"
   },
   "documents": {
     "Entity:Module": {
@@ -21,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "7.9.10",
+      "version": "7.9.44",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -342,6 +342,147 @@
       "description": "Portal / website account. Apps grant their own documents here, usually with scope 'own'.",
       "includes": []
     },
+    "Role:User Manager": {
+      "name": "User Manager",
+      "app": "loopar",
+      "is_system_role": 1,
+      "disabled": 0,
+      "description": "Creates and invites users and manages the ones it created, giving them only the roles and permissions it holds itself (grant ceiling). Doesn't edit what roles give.",
+      "includes": [
+        {
+          "parent_document": "Role",
+          "name": "Tw3dx87Ntl1K7vg",
+          "role": "Desk User",
+          "__position__": 0
+        }
+      ]
+    },
+    "Role:GC Letters": {
+      "name": "GC Letters",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:GC Companies": {
+      "name": "GC Companies",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Inc Base": {
+      "name": "Inc Base",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Inc Middle": {
+      "name": "Inc Middle",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": [
+        {
+          "parent_document": "Role",
+          "name": "thg3TbUZGWij1J7",
+          "role": "Inc Base",
+          "__position__": 0
+        }
+      ]
+    },
+    "Role:Inc Top": {
+      "name": "Inc Top",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": [
+        {
+          "parent_document": "Role",
+          "name": "hqGXkInuat7596O",
+          "role": "Inc Middle",
+          "__position__": 0
+        }
+      ]
+    },
+    "Role:Late Base": {
+      "name": "Late Base",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Late Top": {
+      "name": "Late Top",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": [
+        {
+          "parent_document": "Role",
+          "name": "EM7k2c7v0rshou0",
+          "role": "Late Base",
+          "__position__": 0
+        }
+      ]
+    },
+    "Role:Drop Base": {
+      "name": "Drop Base",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Drop Top": {
+      "name": "Drop Top",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Cycle A": {
+      "name": "Cycle A",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Cycle B": {
+      "name": "Cycle B",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": [
+        {
+          "parent_document": "Role",
+          "name": "Qb7g7yH1M9uol4B",
+          "role": "Cycle A",
+          "__position__": 0
+        }
+      ]
+    },
+    "Role:Auth Readers": {
+      "name": "Auth Readers",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Link Readers": {
+      "name": "Link Readers",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
+    "Role:Link Portal": {
+      "name": "Link Portal",
+      "app": "loopar",
+      "is_system_role": 0,
+      "disabled": 0,
+      "includes": []
+    },
     "Entity:Permission": {
       "__root__": "/apps/loopar/modules/auth/entities/permission"
     },
@@ -533,6 +674,9 @@
       "app_description": "Loopar",
       "in_sidebar": 1
     },
+    "Entity:Calendar Share": {
+      "__root__": "/apps/loopar/modules/calendar/entities/calendar-share"
+    },
     "Entity:Calendar": {
       "__root__": "/apps/loopar/modules/calendar/entities/calendar"
     },
@@ -586,6 +730,23 @@
     "Role:System Manager": "link",
     "Role:Desk User": "link",
     "Role:Web User": "link",
+    "Entity:Resources": "link",
+    "Entity:Module": "link",
+    "Role:User Manager": "link",
+    "Role:GC Letters": "link",
+    "Role:GC Companies": "link",
+    "Role:Inc Base": "link",
+    "Role:Inc Middle": "link",
+    "Role:Inc Top": "link",
+    "Role:Late Base": "link",
+    "Role:Late Top": "link",
+    "Role:Drop Base": "link",
+    "Role:Drop Top": "link",
+    "Role:Cycle A": "link",
+    "Role:Cycle B": "link",
+    "Role:Auth Readers": "link",
+    "Role:Link Readers": "link",
+    "Role:Link Portal": "link",
     "Entity:Permission": "link",
     "Entity:User Role": "link",
     "Entity:Review": "link",
@@ -625,6 +786,7 @@
     "Entity:Email Account": "link",
     "Entity:Entity Directory": "link",
     "Entity:List View Setting": "link",
+    "Entity:Calendar Share": "link",
     "Entity:Calendar": "link",
     "Entity:Event": "link",
     "Entity:Saved View": "link",
@@ -632,8 +794,6 @@
     "Entity:Notification": "link",
     "Entity:Maps": "link",
     "Entity:App Manager": "link",
-    "Entity:Resources": "link",
-    "Entity:Module": "link",
     "Entity:Page View": "link"
   }
 }

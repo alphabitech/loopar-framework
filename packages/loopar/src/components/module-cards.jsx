@@ -2,7 +2,7 @@ import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import Icon from "@icon";
 import { ChevronRightIcon } from "lucide-react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
 import { __ } from "@global/i18n";

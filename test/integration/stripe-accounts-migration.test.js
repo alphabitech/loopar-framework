@@ -1,8 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
-import { keepInstallersUntouched } from "../support/no-installer-writes.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
 import Installer from "../../apps/loopar/installer.js";
 import { billingAccount, accountOf } from "../../apps/loopar/modules/stripe/stripe-accounts.js";
 

@@ -1,13 +1,14 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, requestContext, BaseController, PermissionManager, SCOPE } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
-import { keepInstallersUntouched } from "../support/no-installer-writes.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
 
 /**
  * List filters with an operator, the Report view's data, list totals and the
  * export — on a real entity (Service: `pricing_model` select, `price`
- * decimal, `order` int, `published` switch, `category` connection).
+ * decimal, `order` int, `published` switch, `category` connection) — and the
+ * board / calendar views on a test entity with a workflow and a date range.
+ * (erp's own entities on these views: apps/erp/test/list-views.test.js.)
  */
 const SERVICES = [
   // title, pricing_model, price, order, published
@@ -22,7 +23,19 @@ const SERVICES = [
 let t;
 const names = {};
 before(async () => {
-  t = await bootTestTenant({ apps: ["erp"] });
+  t = await bootTestTenant({
+    entities: {
+      "Probe Task": {
+        title_fields: "title",
+        fields: [
+          { name: "title", required: 1, in_list_view: 1, searchable: 1 },
+          { name: "status", element: "select", options: "Planned\nIn Progress\nDone", in_list_view: 1 },
+          { name: "start_date", element: "date" },
+          { name: "end_date", element: "date" },
+        ],
+      },
+    },
+  });
   await t.run(async () => {
     await keepInstallersUntouched();
     await (await loopar.newDocument("Service Category", { name: "floors", title: "Floors" })).save();
@@ -265,22 +278,29 @@ test("actionExport: a CSV of the list, formula text made inert", async () => {
 
 test("actionBoard / actionCalendar: the views' data, with their own parameters left out of the filters", async () => {
   await t.run(async () => {
-    const { createProject } = await import(`${process.cwd()}/apps/erp/modules/projects/projects.js`);
-    const { createCustomer } = await import(`${process.cwd()}/apps/erp/modules/crm/customers.js`);
-    const customer = await createCustomer({ customer_name: "Jane Doe", email: "jane@example.test" });
-    await createProject({ title: "Kitchen floor", customer, city: "Boston" });
+    await (await loopar.newDocument("Workflow", {
+      name: "Probe Task", document: "Probe Task", state_field: "status", app: t.app, active: 1,
+      states: [
+        { state: "Planned", color: "blue", is_initial: 1, is_final: 0, show_on_board: 1 },
+        { state: "In Progress", color: "amber", is_initial: 0, is_final: 0, show_on_board: 1 },
+        { state: "Done", color: "green", is_initial: 0, is_final: 1, show_on_board: 1 },
+      ],
+      transitions: [{ action: "Start", from_state: "Planned", to_state: "In Progress" }],
+    })).save();
+    await (await loopar.newDocument("Probe Task", { name: "task-1", title: "Kitchen floor" })).save();
+    await (await loopar.newDocument("Probe Task", { name: "task-2", title: "Porch", start_date: "2026-03-02", end_date: "2026-03-04" })).save();
   });
 
-  const column = await run(controller("Project", "board", { query: { board: "Planned", title: "kitchen" } }), "actionBoard");
+  const column = await run(controller("Probe Task", "board", { query: { board: "Planned", title: "kitchen" } }), "actionBoard");
   assert.equal(column.state, "Planned");
   assert.deepEqual(column.rows.map((r) => r.title), ["Kitchen floor"]);
   assert.equal(column.total, 1);
 
-  const tray = await run(controller("Project", "calendar", { query: { calendar: "unscheduled" } }), "actionCalendar");
+  const tray = await run(controller("Probe Task", "calendar", { query: { calendar: "unscheduled" } }), "actionCalendar");
   assert.ok(Array.isArray(tray.rows));
-  const range = await run(controller("Project", "calendar", { query: { cal_from: "2026-01-01", cal_to: "2026-12-31" } }), "actionCalendar");
+  const range = await run(controller("Probe Task", "calendar", { query: { cal_from: "2026-01-01", cal_to: "2026-12-31" } }), "actionCalendar");
   assert.equal(range.from, "2026-01-01");
-  await assert.rejects(() => run(controller("Project", "calendar", { query: { cal_from: "nope" } }), "actionCalendar"), /Calendar range/);
+  await assert.rejects(() => run(controller("Probe Task", "calendar", { query: { cal_from: "nope" } }), "actionCalendar"), /Calendar range/);
 
   // The list action no longer answers for the views.
   await assert.rejects(() => run(controller("Service", "board", { query: { board: "x" } }), "actionBoard"), /no active workflow/);

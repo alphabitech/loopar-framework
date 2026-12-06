@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { useTable } from "./TableContext";
+import { useTable } from "./table-context";
 
 import {
   Table,

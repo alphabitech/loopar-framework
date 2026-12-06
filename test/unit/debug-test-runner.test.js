@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { runTests, listTestFiles } from "../../packages/loopar/core/debug/test-runner.js";
+import { runTests, listTestFiles, selectTestFiles } from "../../packages/loopar/core/debug/test-runner.js";
 
-// A throwaway repo with one test file, written to the OS temp dir: a fixture
-// under test/ would be picked up (and fail) by the main suite's glob.
+// A throwaway repo with test files, written to the OS temp dir: a fixture
+// under test/ would be picked up (and fail) by the main suite.
 const SAMPLE = `
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -24,16 +24,32 @@ before(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "loopar-runner-"));
   fs.mkdirSync(path.join(root, "test", "unit"), { recursive: true });
   fs.writeFileSync(path.join(root, "test", "unit", "sample.test.js"), SAMPLE);
+  // An app's own tests (apps/<app>/test/) and a throwaway test app that must be skipped.
+  fs.mkdirSync(path.join(root, "apps", "shop", "test", "unit"), { recursive: true });
+  fs.writeFileSync(path.join(root, "apps", "shop", "test", "orders.test.js"), `import { test } from "node:test"; test("ok", () => {});`);
+  fs.writeFileSync(path.join(root, "apps", "shop", "test", "unit", "price.test.js"), `import { test } from "node:test"; test("ok", () => {});`);
+  fs.mkdirSync(path.join(root, "apps", "loopar-test-123", "test"), { recursive: true });
+  fs.writeFileSync(path.join(root, "apps", "loopar-test-123", "test", "x.test.js"), "");
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-test("listTestFiles(): repo-relative files with their suite", () => {
-  assert.deepEqual(listTestFiles(root), [{ file: "test/unit/sample.test.js", suite: "unit" }]);
+test("listTestFiles(): framework tests first, then each app's, with their suite and owner", () => {
+  assert.deepEqual(listTestFiles(root), [
+    { file: "test/unit/sample.test.js", app: "core", suite: "unit" },
+    { file: "apps/shop/test/orders.test.js", app: "shop", suite: "integration" },
+    { file: "apps/shop/test/unit/price.test.js", app: "shop", suite: "unit" },
+  ]);
+});
+
+test("selectTestFiles(): by suite and by owner", () => {
+  assert.deepEqual(selectTestFiles(root, { suite: "unit" }), ["test/unit/sample.test.js", "apps/shop/test/unit/price.test.js"]);
+  assert.deepEqual(selectTestFiles(root, { app: "core" }), ["test/unit/sample.test.js"]);
+  assert.deepEqual(selectTestFiles(root, { app: "shop", suite: "integration" }), ["apps/shop/test/orders.test.js"]);
 });
 
 test("runTests(): structured counts, failures with assertion detail, captured output", async () => {
   const seen = [];
-  const run = runTests({ root, suite: "unit", onEvent: (ev) => seen.push(ev.type) });
+  const run = runTests({ root, suite: "unit", app: "core", onEvent: (ev) => seen.push(ev.type) });
   const result = await run.promise;
 
   assert.equal(result.status, "failed");
@@ -51,6 +67,7 @@ test("runTests(): structured counts, failures with assertion detail, captured ou
 test("runTests(): only files of the repo can be selected", () => {
   assert.throws(() => runTests({ root, files: ["../../../etc/passwd"] }), /Not a test file/);
   assert.throws(() => runTests({ root, suite: "nope" }), /Unknown test suite/);
+  assert.throws(() => runTests({ root, app: "nope" }), /No tests for "nope"/);
 });
 
 test("runTests(): files are reported relative to the repo even through a symlinked root", async (t) => {
@@ -58,6 +75,6 @@ test("runTests(): files are reported relative to the repo even through a symlink
   fs.rmSync(link, { force: true });
   fs.symlinkSync(root, link);
   t.after(() => fs.rmSync(link, { force: true }));
-  const result = await runTests({ root: link, suite: "unit" }).promise;
+  const result = await runTests({ root: link, suite: "unit", app: "core" }).promise;
   assert.equal(result.files[0].file, "test/unit/sample.test.js");
 });

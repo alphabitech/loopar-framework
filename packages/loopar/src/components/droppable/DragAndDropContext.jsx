@@ -1,11 +1,10 @@
-import { useContext, createContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { DragAndDropContext, DOWN, UP } from "./drag-and-drop-context";
 import { DragGhost } from "./DragGhost.jsx";
 import { Droppable } from "@droppable";
 import { createPortal } from 'react-dom';
 import { isEqual } from 'es-toolkit/predicate';
 import { getNodeKey } from "@global/prune-doc-structure";
-const DOWN = 'down';
-const UP = 'up';
 const MOVEMENT_THRESHOLD = 30;
 
 export function completeDrop({ elements, targetKey, dropped, globalPosition }) {
@@ -64,26 +63,6 @@ export function completeDrop({ elements, targetKey, dropped, globalPosition }) {
   return remove(insert(elements));
 }
 
-export const DragAndDropContext = createContext({
-  currentDragging: null,
-  setCurrentDragging: () => { },
-  movementRef: { current: null },
-  subscribeToMovement: () => () => { },
-  draggingEvent: null,
-  setDraggingEvent: () => { },
-  handleDrop: () => { },
-  dragging: false,
-  setDragging: () => { },
-  initializedDragging: false,
-  setInitializedDragging: () => { },
-  dropZone: null,
-  setDropZone: () => { },
-  baseElements: [],
-  setGlobalPosition: () => { },
-  verticalDirectionRef: { current: DOWN },
-  ghostDomRef: { current: null },
-  draggingEventRef: { current: null },
-});
 
 export const DragAndDropProvider = (props) => {
   const { metaComponents, data, onDrop, node } = props;
@@ -413,5 +392,3 @@ export const DragAndDropProvider = (props) => {
     </DragAndDropContext.Provider>
   )
 }
-
-export const useDragAndDrop = () => useContext(DragAndDropContext);

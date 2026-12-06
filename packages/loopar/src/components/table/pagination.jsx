@@ -1,7 +1,7 @@
 import { Button } from "@cn/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
-import { useTable } from "./TableContext"
+import { useTable } from "./table-context"
 import { __ } from "@global/i18n";
 
 export function Pagination() {

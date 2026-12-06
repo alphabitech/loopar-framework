@@ -3,7 +3,7 @@ import { CheckIcon } from "lucide-react";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { ActionButton, normalizeActions } from "../chrome/toolbar";
-import { useViewOptions } from "../base/view-options";
+import { useViewOptions } from "../base/view-options-context";
 
 /**
  * Where a record stands in its process and what comes next — the `flow` view

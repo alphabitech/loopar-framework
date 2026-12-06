@@ -4,7 +4,7 @@ import { ElementTitle } from "@element-title";
 import { HiddenContext, useHidden } from "@context/hidden-context";
 import { useDroppable } from "../../droppable/DroppableContext.jsx";
 import { useDesigner } from "@context/designer-context";
-import { useDragAndDrop } from "@@droppable/DragAndDropContext";
+import { useDragAndDrop } from "@@droppable/drag-and-drop-context";
 import { cn } from "@cn/lib/utils";
 import { getNodeKey } from "@global/prune-doc-structure";
 import { elementsDict } from "@global/element-definition";

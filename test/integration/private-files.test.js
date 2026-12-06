@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
 import { loopar } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
-import { keepInstallersUntouched } from "../support/no-installer-writes.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
 import { mayReadPrivateFile, purgePrivateFiles } from "loopar/core/global/private-files.js";
 
 /** Private files follow the record they belong to (see private-files.js). */

@@ -1,27 +1,24 @@
 import {
-  createContext,
   useState,
   useEffect,
-  useContext,
   useMemo,
   useId,
   useRef
 } from "react";
 
 import elementManage from "@@tools/element-manage";
+import { TableContext } from "./table-context";
 import loopar, {useRealtime} from "loopar";
 import { DropdownListGridActions } from "./DropdownListGridActions";
 import { Checkbox } from "@cn/components/ui/checkbox";
 import Emitter from '@services/emitter/emitter';
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { LIST_SETTING_ENTITY, normalizeListSettings, formatSort, resolveListColumns } from "@global/list-settings";
 import { REPORT_PARAMS } from "@global/list-report";
 import { downloadText } from "./list-url";
 import { __ } from "@global/i18n";
 
-const TableContext = createContext();
 
-export const useTable = () => useContext(TableContext);
 
 export const TableProvider = ({
   initialDocument,
@@ -408,4 +405,3 @@ export const TableProvider = ({
   );
 };
 
-export default TableContext;

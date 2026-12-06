@@ -1,13 +1,12 @@
-import { createContext, useContext, useMemo, useState, useCallback } from "react";
+import { useContext, useMemo, useState, useCallback } from "react";
 import { mergeViewOptions, pickViewOptions } from "../controller/view-options";
+import { ViewOptionsContext } from "./view-options-context";
 
 /**
  * Presentation options of an entry as React state. Precedence, low → high:
  * layout defaults < entry defaults + view `config` (`base`) < hook patches (useActions...) < layout props.
  * `has*` flags are opt-out: consumers read `x !== false`.
  */
-const ViewOptionsContext = createContext({ options: {}, patch: () => {} });
-
 export function ViewOptionsProvider({ base, children }) {
   const [dynamic, setDynamic] = useState({});
 
@@ -30,6 +29,3 @@ export function ViewOptionsScope({ defaults, options: extra, children }) {
 
   return <ViewOptionsContext.Provider value={value}>{children}</ViewOptionsContext.Provider>;
 }
-
-export const useViewOptions = () => useContext(ViewOptionsContext).options;
-export const useViewOptionsPatch = () => useContext(ViewOptionsContext).patch;

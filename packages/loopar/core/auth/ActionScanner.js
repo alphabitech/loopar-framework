@@ -2,8 +2,12 @@ import { loopar } from "loopar";
 import { fileManage } from "../file-manage.js";
 import { PERMISSION_ALIASES } from "./permission-aliases.js";
 
-// Actions authorized by another action's grant are not grantable themselves.
-const grantable = (action) => !PERMISSION_ALIASES[String(action).toLowerCase()];
+// Actions authorized by another action's grant are not grantable themselves:
+// the framework's aliases and the controller's own (`static permissionAliases`).
+const grantableIn = (ControllerClass) => (action) => {
+  const key = String(action).toLowerCase();
+  return !PERMISSION_ALIASES[key] && !(ControllerClass?.permissionAliases || {})[key];
+};
 
 export class ActionScanner {
   static async getActions(documentName, root, publicOnly = false) {
@@ -19,6 +23,7 @@ export class ActionScanner {
       if (candidates.length === 0) return [];
   
       const clean = action => action.replace(/^(public)?action/i, '');
+      const grantable = grantableIn(ControllerClass);
   
       if (publicOnly) {
         const publicArr = (ControllerClass.publicActions ?? []).map(a => a.toLowerCase());

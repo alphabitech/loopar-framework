@@ -3,7 +3,7 @@ import loopar from "loopar";
 import { __ } from "@global/i18n";
 import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 
 /**
  * Verified change of a `protected` field (write_policy, see

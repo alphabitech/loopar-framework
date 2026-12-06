@@ -3,13 +3,13 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Link as ReactLink } from 'react-router';
 import { cn } from "@cn/lib/utils";
 import { buttonVariants } from "@cn/components/ui/button";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { activeLink } from "@workspace/defaults";
 import { useDesigner } from "@context/designer-context";
 import { VARIANTS } from "./base/ComponentDefaults";
 import { RouteParsing, setDefaultParams, buildUrl } from "@global/router-utils";
 import { isExternalTarget, safeTarget } from "@global/link-target";
-import { EntryModal } from "@app/entry-modal";
+import { EntryModal } from "@loopar/entry-modal-host";
 import { currentLanguage, localizePath } from "@global/i18n";
 import { DynamicIcon } from "@icon";
 

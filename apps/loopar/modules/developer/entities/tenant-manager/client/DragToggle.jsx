@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useContext } from 'react';
-import {TenantManagerListContext} from "./tenant-manager-list.jsx";
+import { TenantManagerListContext } from "./tenant-manager-context";
 
 function DragToggle({ 
   value = false, 

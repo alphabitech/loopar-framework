@@ -1,6 +1,6 @@
 import DeskUI from "../chrome/desk-ui";
 import { defineLayout } from "../base/define-layout";
-import { useDocument } from "../base/provider";
+import { useDocument } from "../base/document-context";
 import { DashboardBoard } from "@loopar/components/desk/dashboard-board";
 
 function DashboardBody() {

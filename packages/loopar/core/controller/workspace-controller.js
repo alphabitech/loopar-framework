@@ -12,6 +12,7 @@ import { seoMeta, organizationJsonLd } from "../global/seo.js";
 import { requestLanguage, clientI18nPayload, contentLanguages, siteLanguages, siteDefaultLanguage, translateRecord, loadRegional, availableLanguages } from "../server/i18n.js";
 import { localizePath, splitLanguagePrefix } from "../global/i18n.js";
 import { readDeskPins } from "../document/desk-pins.js";
+import { companyMark } from "../global/company.js";
 import { assetsVersion, versioned } from "../global/assets-version.js";
 import fs from 'fs';
 
@@ -156,6 +157,8 @@ export default class WorkspaceController extends AuthController {
       WORKSPACE.installed_apps = Object.keys(loopar.installedApps || {});
       // Whether this host serves a website: without one the desk offers no link to it.
       WORKSPACE.has_website = !!loopar.webApp?.name;
+      // The company's mark on the Start button (white label); null shows the Loopar logo.
+      WORKSPACE.brand_mark = await companyMark();
     } else if (workspace === "web" || workspace === "kiosk") {
       // Kiosk pages are web pages without the site's navigation: same app (logo, theme).
       // Footer, copyright… in the visitor's language (App translatable fields).

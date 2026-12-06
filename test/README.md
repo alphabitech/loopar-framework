@@ -1,31 +1,43 @@
 # Tests
 
+Two kinds of owners, one runner:
+
+- **`test/` (this folder) — the framework only**: `packages/*`, `apps/loopar`, `bin/`, the installer.
+  These tests never install another app.
+- **`apps/<app>/test/` — each app's own tests**, versioned in the app's repository
+  (apps are ignored by this monorepo). Integration tests at its root, pure-module
+  tests in `apps/<app>/test/unit/`.
+
 ```bash
-yarn test # everything (unit + integration)
-yarn test:unit # pure modules only, no tenant
+yarn test                     # everything found: framework + installed apps
+yarn test core                # the framework only (test/)
+yarn test erp gym             # those apps only
+yarn test erp --unit          # one suite of an owner (--unit | --integration)
+yarn test:unit                # every unit test
+yarn test -- --test-name-pattern=invoice   # after `--`: flags for node --test
 node --test --test-force-exit test/integration/permissions.test.js   # one file
 ```
 
 Built on `node:test` (no extra dependencies). Run from the repo root.
 
-Besides the console, the same suite runs from:
+Besides the console, the same files run from:
 
-- the **TUI** — `yarn tui`, then `T` (Tests tab): live per-file status, failures with their assertion diff, re-run failed files;
-- the **Debugger** page in the desk (Tests tab) and its API, `POST /api/Debugger/runTests?suite=unit&wait=120` with a `run`-scope token — development mode only.
+- the **TUI** — `yarn tui`, then `T` (Tests tab): `a` all · `c` framework · `o` the app of the file under the cursor · `u` unit · `i` integration · `f` re-run failed;
+- the **Debugger** page in the desk (Tests tab) and its API, `POST /api/Debugger/runTests?suite=unit&app=core&wait=120` with a `run`-scope token — development mode only.
 
-All three use `packages/loopar/core/debug/test-runner.js`: a child `node --test` with an NDJSON reporter (`test-reporter.js`), parsed into counts, per-file results and failures. After a run it removes any `sites/__loopar_test_*__` tenant the run left behind.
+All of them use `packages/loopar/core/debug/test-runner.js` (`listTestFiles()` finds `test/**` and `apps/*/test/**`): a child `node --test` with an NDJSON reporter (`test-reporter.js`), parsed into counts, per-file results and failures. After a run it removes any `sites/__loopar_test_*__` tenant and `apps/loopar-test-*` app the run left behind.
 
-- `unit/` — pure modules (helpers, validators, the Op → SQL translator on an in-memory SQLite).
-- `integration/` — a real tenant: `bootTestTenant()` (`support/tenant.js`) creates
-  `sites/__loopar_test_<pid>__` with SQLite, installs the `loopar` app through its
-  Installer (the same path a new site takes) and removes it in `teardown()`.
-  Code that touches the tenant runs inside `t.run(() => …)`.
+## Helpers — `loopar/testing.js`
+
+`bootTestTenant()` creates `sites/__loopar_test_<pid>__` with SQLite, installs the
+`loopar` app through its Installer (the same path a new site takes) and removes it
+in `teardown()`. Code that touches the tenant runs inside `t.run(() => …)`.
 
 ```js
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
+import { bootTestTenant } from "loopar/testing.js";
 
 let t;
 before(async () => { t = await bootTestTenant(); });
@@ -36,4 +48,39 @@ test("…", () => t.run(async () => {
 }));
 ```
 
-CI: `.github/workflows/tests.yml` runs `yarn test` on every push and pull request.
+- **An app's test** installs what it needs: `bootTestTenant({ apps: ["erp", "gym"] })`.
+- **A framework test that needs entities** declares them; they live in a throwaway
+  app (`apps/loopar-test-<pid>/`) that exists only for that run:
+
+  ```js
+  const t = await bootTestTenant({
+    entities: {
+      "Probe Item": {
+        data_kind: "transaction",              // any entity JSON prop
+        fields: [
+          { name: "price", format: "decimal" },               // input by default
+          { name: "kind", element: "select", options: "A\nB" },
+          { name: "parent_item", element: "connection", options: "Probe Item" },
+        ],
+      },
+    },
+  });
+  // t.app → "loopar-test-<pid>"
+  ```
+
+  A `name` field is added unless declared (and `parent_id` / `parent_document` for `is_child: 1`).
+  Full element nodes (`{ element, data, elements }`) are accepted too; `entityStructure(fields)`
+  builds the doc_structure alone. More of the throwaway app:
+  - `files` of an entity go to its folder — its model (`"probe-node.js"`, e.g. static getters of
+    virtual fields) or its api (`"probe-node.api.js"`);
+  - `appFiles` go to the app's folder — a hook (`"clear-data.js"`) or an `"installer.js"` of its
+    own (`static roles`, `moduleRoles`); `testAppName()` gives its name before the boot;
+  - a workflow, settings or records are created in the test like any other document.
+- `keepInstallersUntouched()` — call inside `t.run` before saving records that belong to an
+  app's installer, so the test doesn't rewrite `apps/<app>/installer.json`.
+
+A test about a framework mechanism *and* an app's use of it is split: the mechanism here
+(with test entities), the app's behavior in `apps/<app>/test/`.
+
+CI: `.github/workflows/tests.yml` runs `yarn test` on every push and pull request — on the
+monorepo alone, that is the framework's tests.

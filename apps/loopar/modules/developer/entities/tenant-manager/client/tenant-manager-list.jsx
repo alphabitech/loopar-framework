@@ -4,7 +4,8 @@
 import { ListLayout } from '@loopar/list';
 import loopar, { useRealtime } from "loopar";
 import DragToggle from "./DragToggle.jsx";
-import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
+import { TenantManagerListContext } from "./tenant-manager-context";
+import { useState, useEffect, useRef, useMemo, useContext } from "react";
 
 import {
   Avatar,
@@ -23,16 +24,15 @@ import { Settings2Icon, EllipsisIcon, HardDrive, RefreshCw, Hammer, PackageIcon,
 
 import {cn} from "@cn/lib/utils";
 
-import { useDialogContext} from "@dialog";
-import { useTable } from "@@table/TableContext"
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useDialogContext } from "@dialog-context";
+import { useTable } from "@@table/table-context"
+import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "loopar";
 
 const tenantStatus = (row, site) => {
   return row.status != "online" || site == row.name;
 }
 
-export const TenantManagerListContext = createContext();
 
 const TenantManagerListProvider = ({children}) => {
   const [updateRows=[], setUpdateRows] = useState([]);

@@ -1,4 +1,5 @@
 import React, { Suspense, useState } from "react";
+import { EntryModal } from "@loopar/entry-modal-host";
 import loopar from "loopar";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import {
@@ -120,8 +121,6 @@ export function ActionButton({ action, variant = "secondary" }) {
   );
 }
 
-// Lazy: entry-modal boots a workspace whose app bar renders this toolbar.
-const EntryModal = React.lazy(() => import("@app/entry-modal").then((m) => ({ default: m.EntryModal })));
 
 /** A menu entry: `to` navigates — or opens in a modal with `inModal`, like the row's Link. */
 const runAction = (action, openModal) => {

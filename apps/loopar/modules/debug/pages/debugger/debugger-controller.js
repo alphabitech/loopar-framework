@@ -170,6 +170,7 @@ export default class DebuggerController extends PageController {
     return {
       files: listTestFiles(),
       suites: Object.keys(TEST_SUITES),
+      apps: [...new Set(listTestFiles().map((f) => f.app))],
       allowed: testsAllowed(),
       active: testRuns.activeFor(this.tenant)?.id ?? null,
     };
@@ -192,6 +193,7 @@ export default class DebuggerController extends PageController {
         {
           files: this.#filesInput(input.files),
           suite: input.suite || 'all',
+          app: input.app ? String(input.app) : null,
           namePattern: input.namePattern ? String(input.namePattern) : null,
         },
         { requestedBy: this.requester, tenant: this.tenant },

@@ -6,6 +6,7 @@ import { useEffect, lazy, useState } from "react";
 import { loopar } from "loopar";
 import { LoaderCircleIcon } from "lucide-react";
 import { __ } from "@global/i18n";
+import { provideDocumentLoaders } from "./document-loaders";
 
 
 const Fallback = () => (
@@ -132,6 +133,9 @@ export async function AppSourceLoader(Document) {
 
   return { default: Mount, config };
 }
+
+// The workspace provider reaches AppSourceLoader through this registry (see document-loaders.js).
+provideDocumentLoaders({ AppSourceLoader });
 
 export const Loader = async (__META__, ENVIRONMENT) => {
   const Workspace = await WorkspaceLoader(__META__.name);

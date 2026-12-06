@@ -5,11 +5,11 @@ import { Input } from "@cn/components/ui/input";
 import { Button } from "@cn/components/ui/button";
 import { Checkbox } from "@cn/components/ui/checkbox";
 import { ListFilterIcon, PlusIcon, XIcon } from "lucide-react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { parseFilterKey, filterKey, OPS_BY_KIND, RANGE_SEPARATOR } from "@global/list-filters";
 import { parseOptionLines } from "@global/select-options";
 import { __ } from "@global/i18n";
-import { useTable } from "./TableContext";
+import { useTable } from "./table-context";
 import { listFields, storedFields, isDateKind } from "./list-fields";
 import { queryOf, urlWith, sameUrl } from "./list-url";
 

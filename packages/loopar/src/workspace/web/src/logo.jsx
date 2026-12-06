@@ -1,5 +1,5 @@
 import React from "react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { getImage } from "@@file/file-manager";
 import { Link } from "@link";
 

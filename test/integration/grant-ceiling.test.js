@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, PermissionManager, requestContext, withSystemGrants } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
+import { bootTestTenant } from "loopar/testing.js";
 
 /**
  * Grant ceiling (core/auth/grant-guard.js): nobody gives more than they

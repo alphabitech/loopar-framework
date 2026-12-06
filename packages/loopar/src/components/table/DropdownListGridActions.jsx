@@ -1,5 +1,5 @@
-import { useTable } from './TableContext';
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useTable } from './table-context';
+import { useWorkspace } from "@workspace/workspace-context";
 import {
   DropdownMenu,
   DropdownMenuContent,

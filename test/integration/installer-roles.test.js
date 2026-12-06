@@ -2,49 +2,55 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { loopar } from "loopar";
-import { bootTestTenant } from "../support/tenant.js";
+import { bootTestTenant, testAppName } from "loopar/testing.js";
 
 /*
  * An app's declared role replaces the convention's role of the same name in
- * any case ("ERP Manager" vs "Erp Manager"), and a duplicate left by an older
- * install is retired: its users move to the declared role, its grants go.
+ * any case ("PROBE Manager" vs the module's "Probe Manager"), and a duplicate
+ * left by an older install is retired: its users move to the declared role,
+ * its grants go. (erp's roles: apps/erp/test/installer-roles.test.js.)
  */
 
-let t, Installer;
+const app = testAppName();
+const INSTALLER = `
+import { CoreInstaller } from "loopar";
+
+export default class installer extends CoreInstaller {
+  static moduleRoles = { "${app}": { label: "Probe" } };
+  static roles = [
+    { name: "PROBE Manager", description: "Declared", is_system_role: 1, grants: [{ document: "Module:${app}", action: "*" }] },
+  ];
+}
+`;
+
+let t, Installer, label;
 before(async () => {
-  t = await bootTestTenant({ apps: ["erp"] });
-  Installer = (await import(path.join(process.cwd(), "apps", "erp", "installer.js"))).default;
+  t = await bootTestTenant({ entities: { "Probe Item": { fields: [] } }, appFiles: { "installer.js": INSTALLER } });
+  Installer = (await import(path.join(process.cwd(), "apps", app, "installer.js"))).default;
+  label = loopar.utils.Capitalize(app.replace(/[-_]+/g, " "));
 });
 after(async () => { await t?.teardown(); });
 
-const roles = () => loopar.db.getAll("Role", ["name"], { app: "erp" }).then((r) => r.map((x) => x.name).sort());
-
-// Declared roles plus one Manager/User pair per module ("HR" and "POS" are
-// labels: the declared "HR Manager" and "POS User" replace their convention role).
-const ERP_ROLES = [
-  "Accounting Manager", "Accounting User", "Billing Manager", "Billing User",
-  "CRM Manager", "CRM User", "Contracts Manager", "Contracts User",
-  "ERP Manager", "ERP User", "HR Manager", "HR User", "POS Manager", "POS User",
-  "Projects Manager", "Projects User", "Purchasing Manager", "Purchasing User",
-  "Stock Manager", "Stock User",
-];
+const roles = () => loopar.db.getAll("Role", ["name"], { app }).then((r) => r.map((x) => x.name).sort());
+const expected = () => ["PROBE Manager", "Probe User", `${label} Manager`, `${label} User`].sort();
 
 test("no role differs from a declared one only in case", async () => {
   await t.run(async () => {
-    assert.deepEqual(await roles(), ERP_ROLES);
+    assert.deepEqual(await roles(), expected());
+    assert.equal(await loopar.db.getValue("Role", "description", "PROBE Manager"), "Declared");
   });
 });
 
 test("an older install's duplicate is retired; its users keep their access under the declared role", async () => {
   await t.run(async () => {
-    await loopar.db.insertRow("Role", { name: "Erp Manager", app: "erp", is_system_role: 1, disabled: 0, description: "old" });
-    await loopar.db.insertRow("Permission", { name: "Role-Erp Manager-App:erp-*", relation: "Role", relation_name: "Erp Manager", document: "App:erp", action: "*", app: "erp", deny: 0, scope: "all" });
-    await loopar.db.insertRow("User Role", { name: "ur-dup-1", user: "Administrator", role: "Erp Manager" });
+    await loopar.db.insertRow("Role", { name: "Probe Manager", app, is_system_role: 1, disabled: 0, description: "old" });
+    await loopar.db.insertRow("Permission", { name: `Role-Probe Manager-Module:${app}-*`, relation: "Role", relation_name: "Probe Manager", document: `Module:${app}`, action: "*", app, deny: 0, scope: "all" });
+    await loopar.db.insertRow("User Role", { name: "ur-dup-1", user: "Administrator", role: "Probe Manager" });
 
-    await new Installer({ app_name: "erp" }).seedRoles();
+    await new Installer({ app_name: app }).seedRoles();
 
-    assert.deepEqual(await roles(), ERP_ROLES);
-    assert.equal((await loopar.db.getAll("Permission", ["name"], { relation: "Role", relation_name: "Erp Manager" })).length, 0, "no grant left on it");
-    assert.deepEqual((await loopar.db.getAll("User Role", ["role"], { user: "Administrator", role: "ERP Manager" })).length, 1);
+    assert.deepEqual(await roles(), expected());
+    assert.equal((await loopar.db.getAll("Permission", ["name"], { relation: "Role", relation_name: "Probe Manager" })).length, 0, "no grant left on it");
+    assert.equal((await loopar.db.getAll("User Role", ["role"], { user: "Administrator", role: "PROBE Manager" })).length, 1);
   });
 });

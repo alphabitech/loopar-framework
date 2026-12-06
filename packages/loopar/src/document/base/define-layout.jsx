@@ -1,4 +1,4 @@
-import { useDocument } from "./provider";
+import { useDocument } from "./document-context";
 import { ViewOptionsScope } from "./view-options";
 import { pickViewOptions } from "../controller/view-options";
 

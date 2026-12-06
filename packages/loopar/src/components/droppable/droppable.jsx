@@ -4,7 +4,7 @@ import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
 import MetaComponent from "@meta-component";
-import { useDragAndDrop } from "./DragAndDropContext";
+import { useDragAndDrop } from "./drag-and-drop-context";
 import { DroppableContextProvider, useDroppable } from "./DroppableContext";
 import { getNodeKey } from "@global/prune-doc-structure";
 const UP = 'up';

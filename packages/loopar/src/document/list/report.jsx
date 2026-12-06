@@ -9,9 +9,9 @@ import {
 } from "@cn/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableFooter, TableHeader, TableRow } from "@cn/components/ui/table";
 import { cn } from "@cn/lib/utils";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { useViewOptions } from "@loopar/document";
-import { useTable } from "@@table/TableContext";
+import { useTable } from "@@table/table-context";
 import { TableSearch } from "@@table/TableSearch";
 import { ListFilters } from "@@table/ListFilters";
 import { listFields, storedFields, groupableFields, summableFields, isDateKind } from "@@table/list-fields";

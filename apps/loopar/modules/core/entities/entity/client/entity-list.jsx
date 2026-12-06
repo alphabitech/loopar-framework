@@ -2,7 +2,7 @@ import { ListLayout } from '@loopar/list';
 import loopar from "loopar";
 import { Card } from '@cn/components/ui/card';
 import { Link } from "@link";
-import { useTable } from "@@table/TableContext";
+import { useTable } from "@@table/table-context";
 import { Checkbox } from "@cn/components/ui/checkbox";
 import { cn } from "@cn/lib/utils";
 import {

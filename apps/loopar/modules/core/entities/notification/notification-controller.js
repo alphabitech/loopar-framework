@@ -9,9 +9,10 @@ const ENTITY = 'Notification';
  * writes the current user's rows only, so any signed-in user may call them.
  *   mine      → { unread, items } latest first (?limit, default 20)
  *   markRead  → { names: [...] } or { all: 1 }
+ *   clear     → deletes the user's read notifications ({ all: 1 }: every one)
  */
 export default class NotificationController extends BaseController {
-  static freeActions = ['mine', 'markRead'];
+  static freeActions = ['mine', 'markRead', 'clear'];
 
   #user() {
     const user = loopar.auth.user();
@@ -40,5 +41,15 @@ export default class NotificationController extends BaseController {
     }
     const updated = await qb.update({ is_read: 1 });
     return { updated };
+  }
+
+  /** Empties the bell: the read notifications, or every one with `all`. Deleted for good (they are not records to audit). */
+  async actionClear() {
+    const user = this.#user();
+    const all = [1, '1', true, 'true'].includes(this.data?.all ?? this.body?.all);
+    let qb = loopar.db.qx()(ENTITY).where({ user });
+    if (!all) qb = qb.where({ is_read: 1 });
+    const deleted = await qb.delete();
+    return { deleted };
   }
 }

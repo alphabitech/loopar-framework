@@ -1,10 +1,10 @@
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { parseOptionLines } from "@global/select-options";
 import { multipleValues } from "@global/element-definition";
 import { isVirtualField } from "@global/formula";
 import loopar from "loopar";
 import {Link} from "@link";
-import { useTable } from "./TableContext.jsx"
+import { useTable } from "./table-context"
 import { recordLink } from "./record-link.js"
 import { titleFieldsOf } from "./list-columns.js"
 import { resolveListColumns, TITLE_COLUMN } from "@global/list-settings";

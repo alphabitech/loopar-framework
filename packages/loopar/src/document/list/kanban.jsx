@@ -7,8 +7,8 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { STATE_COLORS, runTransition } from "../form/workflow-bar";
-import { EntryModal } from "@app/entry-modal";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { EntryModal } from "@loopar/entry-modal-host";
+import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";
 import { REPORT_PARAMS } from "@global/list-report";
 

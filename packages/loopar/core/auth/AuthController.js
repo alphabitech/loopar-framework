@@ -104,13 +104,27 @@ export default class AuthController {
   /** Column that identifies the owner. Override per entity. */
   static ownerField = CREATED_BY_COLUMN;
 
+  /**
+   * Actions of this controller authorized with the grant of another one
+   * (keys in lower case), on top of the framework's (permission-aliases.js):
+   * e.g. `static permissionAliases = { layers: 'list' }` — the data a view
+   * of the list needs is read with `list`. Like those, never granted alone.
+   */
+  static permissionAliases = {};
+
+  /** The action whose grant authorizes this request's action. */
+  permissionAction(action = this.action) {
+    const own = this.constructor.permissionAliases || {};
+    return own[String(action ?? '').toLowerCase()] || permissionActionOf(action);
+  }
+
   get ownerField() {
     return this.constructor.ownerField || CREATED_BY_COLUMN;
   }
 
   /** Effective scope for this request: 'all' | 'own' | 'portal' | null. */
   ownerScope(user = loopar.auth.user()) {
-    return PermissionManager.scope(this.document, permissionActionOf(this.action), user);
+    return PermissionManager.scope(this.document, this.permissionAction(), user);
   }
 
   /** Filter to narrow a list to the user's records. Override for compound rules (may be async). */
@@ -251,7 +265,7 @@ export default class AuthController {
 
     if ((this.freeActions || []).includes(this.action)) return true;
 
-    const permissionAction = permissionActionOf(this.action);
+    const permissionAction = this.permissionAction();
 
     let scope = PermissionManager.scope(
       this.document,

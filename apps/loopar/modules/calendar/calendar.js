@@ -16,6 +16,7 @@ import { addDays, occurrenceDays } from 'loopar/core/global/calendar.js';
 
 export const EVENT = 'Event';
 export const CALENDAR = 'Calendar';
+export const CALENDAR_SHARE = 'Calendar Share';
 export const DEFAULT_CALENDAR = 'General';
 
 /** Minutes before the start each `reminder` option fires. */
@@ -55,13 +56,13 @@ export const calendarAvailable = () => !!loopar.getRef(EVENT, false);
 
 /**
  * Schedules an Event (`title`, `starts_at`, and optionally `ends_at`,
- * `all_day`, `calendar`, `location`, `description`, `contact_*`) related to record
+ * `all_day`, `calendar`, `location`, `description`, `contact_*`, `conference_url`) related to record
  * `documentName` of `document`. `booking: true` marks it as booked by a
  * visitor (`source`). Returns the event name.
  */
 export async function scheduleEvent(data = {}, { document = null, documentName = null, booking = false } = {}) {
   const doc = await loopar.newDocument(EVENT);
-  for (const field of ['title', 'starts_at', 'ends_at', 'all_day', 'calendar', 'location', 'description', 'contact_name', 'contact_email', 'contact_phone']) {
+  for (const field of ['title', 'starts_at', 'ends_at', 'all_day', 'calendar', 'location', 'description', 'contact_name', 'contact_email', 'contact_phone', 'conference_url']) {
     if (data[field] !== undefined && data[field] !== null) doc[field] = data[field];
   }
   doc.document = document;
@@ -73,6 +74,42 @@ export async function scheduleEvent(data = {}, { document = null, documentName =
   }
   await doc.save();
   return doc.name;
+}
+
+/**
+ * Calendars shared with a role `user` holds (directly or through a role that
+ * includes it): their members read every event of those calendars.
+ */
+export async function calendarsSharedWith(user) {
+  if (!user) return [];
+  const direct = (await loopar.db.getAll('User Role', ['role'], { user })).map((r) => r.role).filter(Boolean);
+  if (!direct.length || !(await loopar.db.hasTable(CALENDAR_SHARE))) return [];
+  const roles = PermissionManager.expandRoles(direct, await PermissionManager.roleGraph());
+  if (!roles.length) return [];
+  const rows = await loopar.db.qx()(CALENDAR_SHARE).where({ parent_document: CALENDAR }).whereIn('role', roles).select('parent_id');
+  const ids = [...new Set(rows.map((r) => r.parent_id))];
+  if (!ids.length) return [];
+  const calendars = await loopar.db.qx()(CALENDAR).whereIn('id', ids).whereNull('__deleted_at__').select('name');
+  return calendars.map((c) => c.name);
+}
+
+/**
+ * The events that are `user`'s in the agenda (the 'own' scope of Event):
+ * the ones they created, the ones they are assigned to and — to read only
+ * (`shared`) — the ones of the calendars shared with their roles.
+ */
+export async function eventOwnerCondition(user, { shared = true } = {}) {
+  if (!user) return { name: '__nobody__' };
+  const mine = [
+    { __created_by__: user },
+    // assigned_to holds a JSON array of user names: ["ana@x.com","luis@y.com"].
+    { assigned_to: { [Op.like]: `%${JSON.stringify(String(user))}%` } },
+  ];
+  if (shared) {
+    const calendars = await calendarsSharedWith(user);
+    if (calendars.length) mine.push({ calendar: { [Op.in]: calendars } });
+  }
+  return { [Op.or]: mine };
 }
 
 /**
@@ -166,7 +203,8 @@ export async function sendEventReminders(now = new Date()) {
           html: `<p><strong>${escapeHTML(row.title)}</strong></p>`
             + `<p>${escapeHTML(when)}${row.location ? ` · ${escapeHTML(row.location)}` : ''}</p>`
             + (row.description ? `<p>${escapeHTML(row.description).replace(/\n/g, '<br>')}</p>` : '')
-            + (row.document && row.document_name ? `<p>${escapeHTML(row.document)}: ${escapeHTML(row.document_name)}</p>` : ''),
+            + (row.document && row.document_name ? `<p>${escapeHTML(row.document)}: ${escapeHTML(row.document_name)}</p>` : '')
+            + (row.conference_url ? `<p><a href="${escapeHTML(row.conference_url)}" style="background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Join</a></p>` : ''),
         });
         sent++;
       } catch (error) {

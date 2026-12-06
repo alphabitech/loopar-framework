@@ -7,5 +7,6 @@
  *   layout.jsx     <ListLayout/>  desk chrome + List/Grid/Kanban/Calendar/Report
  *   report.jsx     <ReportView/>  the list grouped and aggregated (`?report=…`)
  */
-export { ListProvider, useList } from "./provider";
+export { ListProvider } from "./provider";
+export { useList } from "./list-context";
 export { ListLayout } from "./layout";

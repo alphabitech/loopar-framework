@@ -1,9 +1,9 @@
-import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FormWrapper } from "@form-provider";
 import { RecordTranslations } from "../../components/translation/record-translations";
+import { FormContext } from "./form-context";
 
 /** Form middleware: react-hook-form (FormWrapper) + the controller's form API for `useForm()`. */
-const FormContext = createContext(null);
 
 const FORM_API = [
   "getValue", "setValue", "setError", "getFormValues", "getField",
@@ -25,8 +25,8 @@ const sameValue = (a, b) => {
  * each re-base: what read the old values while rendering (the entity's form
  * component, its actions) renders again with the new ones.
  */
-function useServerSync(ctrl) {
-  const data = ctrl.Document.data;
+function useServerSync(ctrl, Document = ctrl.Document) {
+  const data = Document.data;
   const appliedRef = useRef(data);
   const [version, setVersion] = useState(0);
 
@@ -49,8 +49,8 @@ function useServerSync(ctrl) {
   return version;
 }
 
-export function FormProvider({ ctrl, schema = true, children }) {
-  const version = useServerSync(ctrl);
+export function FormProvider({ ctrl, Document = ctrl.Document, schema = true, children }) {
+  const version = useServerSync(ctrl, Document);
 
   const api = useMemo(() => {
     const bound = {};
@@ -80,32 +80,4 @@ export function FormProvider({ ctrl, schema = true, children }) {
       </FormWrapper>
     </FormContext.Provider>
   );
-}
-
-export function useForm() {
-  const api = useContext(FormContext);
-  if (!api) throw new Error("useForm() must be used inside a form entry (form, view, auth, installer, report).");
-  return api;
-}
-
-/**
- * Subscribes to the form lifecycle while the caller is mounted (inline objects are safe: ref + keys).
- *   useFormEvents({
- *     validate:   (values, ctrl) => "msg" | { field, message } | [...] | undefined,
- *     beforeSend: (values, ctrl, { action }) => false to cancel,
- *     afterSend:  (r, ctrl, { action }),   sendError: (e, ctrl, { action }),
- *     beforeSave, afterSave, saveError     // same, only when the send comes from save()
- *   })
- */
-export function useFormEvents(listeners) {
-  const { onFormEvent } = useForm();
-  const ref = useRef(listeners);
-  ref.current = listeners || {};
-  const key = Object.keys(listeners || {}).sort().join("|");
-
-  useEffect(() => {
-    const events = key ? key.split("|") : [];
-    const offs = events.map((event) => onFormEvent(event, (...args) => ref.current[event]?.(...args)));
-    return () => offs.forEach((off) => off());
-  }, [onFormEvent, key]);
 }

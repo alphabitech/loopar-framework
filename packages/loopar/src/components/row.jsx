@@ -4,7 +4,7 @@ import { useComponentDefaults, DEFAULTS, colPadding } from "./base/ComponentDefa
 import { useEffect, useState, useRef, useMemo } from "react";
 import { cn } from "@cn/lib/utils";
 import { RowContextProvider } from "./row/RowContext";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
 import elementManage from "@@tools/element-manage";

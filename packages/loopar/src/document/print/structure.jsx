@@ -5,7 +5,7 @@ import fileManager from "@@file/file-manager";
 // every form; the markdown renderer loads only when a value needs it.
 const MarkdownPreview = lazy(() => import("../../components/markdown/preview.jsx"));
 import { elementsDict } from "@global/element-definition";
-import { useDocument } from "../base/provider";
+import { useDocument } from "../base/document-context";
 import { printKind, formatPrintValue, isEmptyValue, isNumericKind } from "./format-value";
 import { formatDate } from "@global/format";
 import { usePrintRecord } from "./record";

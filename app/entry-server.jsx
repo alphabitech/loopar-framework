@@ -5,8 +5,10 @@ import { StringDecoder } from "node:string_decoder";
 import App from "./App.tsx";
 import { StaticRouter } from "react-router";
 import { Loader } from "@loopar/loader";
+// Registers <EntryModal> for the components (see @loopar/entry-modal-host).
+import "./entry-modal.jsx";
 import { ServerCookiesManager } from '@services/cookie';
-import { RenderedComponents } from "@loopar/components-loader";
+import { RenderedComponents } from "@loopar/rendered-components";
 
 /** A render that never settles (a module that never resolves) is cut here. */
 const SSR_TIMEOUT_MS = Number(process.env.SSR_TIMEOUT_MS ?? 10000);

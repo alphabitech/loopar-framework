@@ -4,7 +4,7 @@ import { BaseFormContext } from "@form-context";
 import { FormLabelAddonContext } from "@cn/components/ui/form";
 import { Button } from "@cn/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@cn/components/ui/dialog";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { cn } from "@cn/lib/utils";
 import { LanguagesIcon } from "lucide-react";
 import { __, languageName } from "@global/i18n";

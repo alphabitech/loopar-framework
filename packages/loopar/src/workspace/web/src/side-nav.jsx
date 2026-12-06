@@ -1,6 +1,6 @@
 import { SideNavItem } from "./side-nav-item";
 import { menuPath } from "./main-nav";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import React, {useMemo} from "react";
 import { cn } from "@cn/lib/utils";
 import { Cross1Icon } from "@radix-ui/react-icons";

@@ -1,6 +1,6 @@
 import {DeskLogo} from './desk-logo';
 import { MenuIcon, XIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react';
-import { useWorkspace } from "@workspace/workspace-provider"
+import { useWorkspace } from "@workspace/workspace-context"
 import { __ } from "@global/i18n";
 
 export function MainNav({ className = "", logo = true }) {

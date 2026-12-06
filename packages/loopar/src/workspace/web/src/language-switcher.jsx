@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
 import { CheckIcon, GlobeIcon } from "lucide-react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { __, currentLanguage, languageName, localizePath } from "@global/i18n";
 
 /**

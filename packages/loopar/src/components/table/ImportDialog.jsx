@@ -4,11 +4,11 @@ import { DownloadIcon, FileUpIcon, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@cn/components/ui/dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@cn/components/ui/select";
 import { Button } from "@cn/components/ui/button";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { parseCsv, toCsv, csvFileName } from "@global/csv";
 import { isImportableField, matchImportColumn, MAX_IMPORT_ROWS } from "@global/list-import";
 import { __ } from "@global/i18n";
-import { useTable } from "./TableContext";
+import { useTable } from "./table-context";
 import { downloadText } from "./list-url";
 
 const SKIP = "__skip__";

@@ -1,12 +1,13 @@
-import { createContext, useCallback, useContext, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { usePersist } from "@services/persist-state";
-import { useWorkspace } from "@workspace/workspace-provider";
-import { TableProvider, useTable } from "@@table/TableContext";
+import { useWorkspace } from "@workspace/workspace-context";
+import { TableProvider } from "@@table/TableContext";
+import { ListContext } from "./list-context";
 import { listFields, flatElements, defaultReportSpec } from "@@table/list-fields";
 import { queryOf, urlWith } from "@@table/list-url";
 import { REPORT_PARAM, REPORT_PARAMS, formatReportSpec } from "@global/list-report";
 import { listViews, nextListView, treeOf } from "./views";
-import { useViewOptions } from "../base/view-options";
+import { useViewOptions } from "../base/view-options-context";
 
 /**
  * List middleware: table state (rows, selection, search, pagination) + the
@@ -14,7 +15,6 @@ import { useViewOptions } from "../base/view-options";
  * is in the URL (`?report=…`): opening such a link shows the report, picking
  * another view leaves it.
  */
-const ListContext = createContext(null);
 
 export function ListProvider({ ctrl, children }) {
   const Document = ctrl.Document;
@@ -72,11 +72,4 @@ export function ListProvider({ ctrl, children }) {
       </TableProvider>
     </ListContext.Provider>
   );
-}
-
-export function useList() {
-  const list = useContext(ListContext);
-  if (!list) throw new Error("useList() must be used inside the list entry.");
-  const table = useTable();
-  return { ...table, ...list };
 }

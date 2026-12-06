@@ -14,7 +14,7 @@ import { Logo } from "./logo";
 import { ThemeToggle } from "@workspace/theme-toggle";
 import { LanguageSwitcher } from "./language-switcher";
 import { BaseIcon } from "@base-icons";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { AnnouncementBar, useAnnouncementScroll } from "./announcement-bar";
 import { __ } from "@global/i18n";
 

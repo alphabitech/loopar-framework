@@ -1,6 +1,6 @@
 "use client"
 
-import { useWorkspace } from "@workspace/workspace-provider"
+import { useWorkspace } from "@workspace/workspace-context"
 import { Toaster as Sonner } from "sonner"
 
 type ToasterProps = React.ComponentProps<typeof Sonner>

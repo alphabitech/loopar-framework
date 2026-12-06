@@ -2,7 +2,7 @@ import React from "react";
 import BaseWorkspace from "@workspace/base/base-workspace";
 import { SideNav } from './src/side-nav';
 import { TopNav } from "./src/top-nav";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { Markdown } from "@pure-html-block";
 import TrafficTracker from "./src/traffic-tracker";
 import { ANNOUNCEMENT_HEIGHT } from "./src/announcement-bar";

@@ -1,7 +1,7 @@
 import { MoonIcon, SunIcon } from "@radix-ui/react-icons"
 
 import { Button } from "@cn/components/ui/button"
-import { useWorkspace } from "@workspace/workspace-provider"
+import { useWorkspace } from "@workspace/workspace-context"
 import { __ } from "@global/i18n";
 
 export function ThemeToggle() {
@@ -13,9 +13,9 @@ export function ThemeToggle() {
 
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="icon"
-      className="hover:text-primary"
+      className="cursor-pointer hover:text-primary"
       onClick={toggle}
       aria-label={__("Toggle theme")}
       title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}

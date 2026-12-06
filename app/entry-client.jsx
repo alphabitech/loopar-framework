@@ -2,6 +2,8 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App.tsx";
 import { Loader } from "@loopar/loader";
+// Registers <EntryModal> for the components (see @loopar/entry-modal-host).
+import "./entry-modal.jsx";
 import { ErrorBoundary } from "@error-boundary";
 import { versionWatch } from "@@tools/version/version-watch";
 import { draftStore } from "@@tools/version/draft-store";

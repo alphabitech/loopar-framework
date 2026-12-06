@@ -4,7 +4,7 @@ import { cn } from "@cn/lib/utils";
 import { Button } from "@cn/components/ui/button";
 import { invalidClass } from "../input/index.js";
 import { Loader2, ArrowUpRight } from "lucide-react";
-import { useDialogContext } from "../dialog.jsx";
+import { useDialogContext } from "../dialog-context";
 
 import {
   Command,

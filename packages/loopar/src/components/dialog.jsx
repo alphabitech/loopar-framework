@@ -1,4 +1,5 @@
 import React, { useRef, useId , useEffect, useState} from "react";
+import { EntryModal } from "@loopar/entry-modal-host";
 import loopar from "loopar";
 import {Button} from "@cn/components/ui/button";
 import { AlertCircle, AlertTriangle, CheckCircle2, InfoIcon, HelpCircle } from "lucide-react";
@@ -18,9 +19,10 @@ import { Label } from "@cn/components/ui/label";
 import { Textarea } from "@cn/components/ui/textarea";
 import { __ } from "@global/i18n";
 
+import { DialogContext } from "./dialog-context";
+
 export { SlideButton };
 
-const DialogContext = React.createContext();
 const DialogContextProvider = ({children}) => {
   return (
     <DialogContext.Provider value={{
@@ -31,11 +33,6 @@ const DialogContextProvider = ({children}) => {
   )
 }
 
-export const useDialogContext = () => {
-  return React.useContext(DialogContext) || {
-    inDialog: false
-  }
-}
 
 const Icon = ({type, size, ...props}) => {
   const icons = {
@@ -54,10 +51,6 @@ const Icon = ({type, size, ...props}) => {
   return <Icon size={size || 24} className={cn(color, props.className)} />;
 }
 
-// Lazy: a static import would close the cycle @dialog -> entry-modal -> modal-workspace -> @dialog
-const EntryModal = React.lazy(() =>
-  import("@app/entry-modal").then((m) => ({ default: m.EntryModal }))
-);
 
 const MetaDialog = (props) => {
   const [open, setOpen] = useState(props.open || false);
@@ -201,8 +194,10 @@ const MetaDialog = (props) => {
   return (
     <DialogContextProvider>
       <Dialog open={open} onOpenChange={handleSetOpenClose} key={props.id}>
-        <DialogContent className={`sm:max-w-md ${sizes[props.size || "sm"]} flex flex-col`}>
-          <DialogHeader>
+        {/* bare: the content brings its own heading (a meeting room, a viewer) — no padding,
+            no visible title (kept for screen readers), no footer; the close button stays. */}
+        <DialogContent className={`sm:max-w-md ${sizes[props.size || "sm"]} flex flex-col ${props.bare ? "gap-0 p-0" : ""}`}>
+          <DialogHeader className={props.bare ? "sr-only" : undefined}>
             <DialogTitle className="flex space-x-2">
               {props.icon ? props.icon : (props.type && <Icon type={props.type} size={36} className=" opacity-50"/>)}
               {/* DialogTitle is the heading (an <h2>): the text goes in a span. */}
@@ -223,7 +218,7 @@ const MetaDialog = (props) => {
             {props.type && <div className="fixed bottom-5 right-5 z-0 opacity-5" style={{zIndex:"-1"}}><Icon type={props.type} size={130}/></div>}
             </div>
           </DialogDescription>
-          {props.hasFooter !== false && (
+          {props.hasFooter !== false && !props.bare && (
             <DialogFooter>
               {(getButtons() || []).map((b) => {
                 if (props.slide && b.name === "ok") {

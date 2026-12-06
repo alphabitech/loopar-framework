@@ -65,3 +65,26 @@ export async function getCompany() {
     brand: companyBrand(row),
   };
 }
+
+/** URL of a file_input value (JSON list/object with `src`, or a plain URL); null when empty. */
+export function fileUrl(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string' && /^(https?:\/\/|\/)/i.test(raw.trim())) return raw.trim();
+  const f = loopar.utils.JSONparse(raw, null);
+  const first = Array.isArray(f) ? f[0] : f;
+  return (first && typeof first === 'object' ? first.src : first) || null;
+}
+
+/**
+ * The company's square mark for the desk's Start button (logo_mark, else
+ * logo), or null: the desk then shows the Loopar logo.
+ */
+export async function companyMark() {
+  if (!loopar.getRef(COMPANY, false)) return null;
+  try {
+    const row = await loopar.db.getDoc(COMPANY, null, ['logo_mark', 'logo'], { isSingle: 1 });
+    return fileUrl(row?.logo_mark) || fileUrl(row?.logo);
+  } catch {
+    return null;
+  }
+}

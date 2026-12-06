@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant, ADMIN } from "../support/tenant.js";
+import { bootTestTenant, ADMIN } from "loopar/testing.js";
 
 let t;
 before(async () => { t = await bootTestTenant(); });

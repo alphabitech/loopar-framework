@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import loopar from "loopar";
 import MetaComponent from "@meta-component";
 import DeskUI from "../chrome/desk-ui";

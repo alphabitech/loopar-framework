@@ -25,6 +25,7 @@ import BaseContactFormController from "./core/controller/base-contact-form-contr
 import BaseController from "./core/controller/base-controller.js";
 import { readListSettings, writeListSettings } from "./core/document/list-settings.js";
 import { readDeskPins, writeDeskPins } from "./core/document/desk-pins.js";
+import { deskBadges } from "./core/document/desk-badges.js";
 import { listSavedViews, writeSavedView, deleteSavedView, scheduleSavedView, sendScheduledViews } from "./core/document/saved-views.js";
 import { importRecords } from "./core/document/list-import.js";
 import SingleController from "./core/controller/single-controller.js";
@@ -206,6 +207,7 @@ export {
   writeListSettings,
   readDeskPins,
   writeDeskPins,
+  deskBadges,
   listSavedViews,
   writeSavedView,
   deleteSavedView,

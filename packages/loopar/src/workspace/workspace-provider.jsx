@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, useTransition } from "react"
+import { useEffect, useState, useCallback, useMemo, useRef, useTransition } from "react"
 import { loopar } from "loopar";
 import { useLocation } from 'react-router';
 import { useCookies } from "@services/cookie";
 import { usePersist } from "@services/persist-state";
-import { AppSourceLoader } from "@loopar/loader";
+import { documentLoaders } from "../document-loaders";
 import { DocumentComponentsLoader } from "@loopar/components-loader";
 import {useAuth} from "@context/auth-context"
 import Emitter from "@services/emitter/emitter";
@@ -11,6 +11,7 @@ import { LoopSocket } from "@services/realtime/LoopSocket";
 import { navTrace } from "@@tools/router/nav-trace";
 import { versionWatch } from "@@tools/version/version-watch";
 import { getWorkspaceName } from "@global/router-utils";
+import { WorkspaceProviderContext } from "./workspace-context";
 
 // Workspaces with their own shell and URL prefix.
 const SHELL_WORKSPACES = ["desk", "portal", "kiosk"];
@@ -70,22 +71,6 @@ async function fetchSession() {
   }
 }
 
-const initialState = {
-  theme: "system",
-  setTheme: () => null,
-  openNav: loopar.cookie.get("openNav"),
-  setOpenNav: () => null,
-  ActiveView: null,
-  setDocuments: () => null,
-  activePage: "",
-  setActivePage: () => null,
-  activeModule: "",
-  setActiveModule: () => null,
-  pathname: "",
-  award: () => null
-}
-
-export const WorkspaceProviderContext = createContext(initialState)
 
 export function WorkspaceProvider({
   children,
@@ -305,7 +290,7 @@ export function WorkspaceProvider({
       }
     };
 
-    AppSourceLoader(Document).then((Module) => {
+    documentLoaders().AppSourceLoader(Document).then((Module) => {
       if (!isCurrentFetch(fetchId)) return;
       navTrace('render-error', { code: Document.data.code, message: e.message });
       activateDocument({
@@ -347,7 +332,7 @@ export function WorkspaceProvider({
     }
 
     Promise.all([
-      AppSourceLoader(__META__.Document),
+      documentLoaders().AppSourceLoader(__META__.Document),
       DocumentComponentsLoader(__META__),
     ]).then(([Module]) => {
       if (!isCurrentFetch(fetchId)) {
@@ -502,7 +487,7 @@ export function WorkspaceProvider({
           // Download the view's code too; nothing is rendered or cached here.
           const known = r?.instance && meta[r.instance];
           const warm = known ? { ...known, Document: { ...known.Document, ...r } } : { key: r?.key, Document: r };
-          if (warm.key) Promise.all([AppSourceLoader(warm.Document), DocumentComponentsLoader(warm)]).catch(() => {});
+          if (warm.key) Promise.all([documentLoaders().AppSourceLoader(warm.Document), DocumentComponentsLoader(warm)]).catch(() => {});
         },
         error: () => resolve({ ok: false }),
       });
@@ -644,13 +629,4 @@ export function WorkspaceProvider({
       {children}
     </WorkspaceProviderContext.Provider>
   )
-}
-
-export const useWorkspace = () => {
-  const context = useContext(WorkspaceProviderContext)
-
-  if (context === undefined)
-    throw new Error("useWorkspace must be used within a WorkspaceProvider")
-
-  return context
 }

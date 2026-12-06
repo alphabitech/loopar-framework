@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDocument } from "@loopar/document";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { __, currentLanguage } from "@global/i18n";
 import {
   TranslationsPanel, WEBSITE_BUILDERS, translationTargets, layoutTexts, panelLanguages, NoLanguages,

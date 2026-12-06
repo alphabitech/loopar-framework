@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { useShallowStable } from "./base/use-shallow-stable";
 import { DocumentProvider, DefaultView } from "./base/provider";
 import { DocumentController } from "./controller/document-controller";
@@ -69,20 +69,40 @@ const PORTAL_DEFAULTS = { hasSelectAll: false, hasHistory: false, hasListSetting
 
 const unknownKind = (kind) => new Error(`Unknown document entry "${kind}" (${Object.keys(entries).join(" | ")})`);
 
-/** Resolved kinds: the entry with its real `layout` and `Provider`. Static per build, so one cache per process. */
-const loaded = {};
-
-export async function loadEntry(kind) {
-  if (loaded[kind]) return loaded[kind];
+/** The entry of `kind` with its real `layout` and `Provider` (imports its chunks). */
+async function resolveEntry(kind) {
   const entry = entries[kind];
   if (!entry) throw unknownKind(kind);
 
   const m = Object.fromEntries(await Promise.all(entry.modules.map(async (key) => [key, await kindModules[key]()])));
-  loaded[kind] = {
+  return {
     ...entry,
     layout: entry.layout(m),
     Provider: entry.middleware ? middlewares[entry.middleware](m) : null,
   };
+}
+
+/**
+ * Resolved kinds. Static per build, so one cache per process.
+ *
+ * Development: an HMR update that reaches this module (it is not a Fast Refresh
+ * boundary — it exports `entries` and `loadEntry`) re-runs it, and React Refresh
+ * re-renders the mounted <Entry> with the new run. With a fresh, empty cache
+ * that render threw "rendered before loadEntry resolved it" and blanked the page
+ * until a reload. The cache lives in `import.meta.hot.data`, so it survives the
+ * re-run; its kinds are then resolved again with the updated modules.
+ */
+const loaded = import.meta.hot?.data?.loadedEntries ?? {};
+if (import.meta.hot) {
+  import.meta.hot.data.loadedEntries = loaded;
+  for (const kind of Object.keys(loaded)) {
+    resolveEntry(kind).then((entry) => { loaded[kind] = entry; }).catch(() => {});
+  }
+}
+
+export async function loadEntry(kind) {
+  if (loaded[kind]) return loaded[kind];
+  loaded[kind] = await resolveEntry(kind);
   return loaded[kind];
 }
 
@@ -99,9 +119,16 @@ export function Entry({ kind, children, mapDocument, ...props }) {
     pickViewOptions(props),
   ));
 
+  // `ctrl` keeps its identity for the whole mount (props is a live getter):
+  // a refresh only changes `ctrl.Document`. Passing it as a prop is what lets
+  // the layers below see the new one — the React Compiler caches these
+  // elements by their props, and `ctrl` alone never changes (the form kept
+  // the old values until a full reload).
+  const Document = ctrl.Document;
+
   return (
-    <DocumentProvider ctrl={ctrl} layout={entry.layout} options={options}>
-      <Middleware entry={entry} ctrl={ctrl}>
+    <DocumentProvider ctrl={ctrl} Document={Document} layout={entry.layout} options={options}>
+      <Middleware entry={entry} ctrl={ctrl} Document={Document}>
         {children ?? <DefaultView />}
       </Middleware>
     </DocumentProvider>
@@ -109,9 +136,9 @@ export function Entry({ kind, children, mapDocument, ...props }) {
 }
 
 /** The kind's logic layer, above the view (FormProvider | ListProvider | none). */
-function Middleware({ entry, ctrl, children }) {
+function Middleware({ entry, ctrl, Document, children }) {
   const { Provider } = entry;
-  return Provider ? <Provider ctrl={ctrl} {...entry.form}>{children}</Provider> : children;
+  return Provider ? <Provider ctrl={ctrl} Document={Document} {...entry.form}>{children}</Provider> : children;
 }
 
 function useEntryController(entry, mapDocument, props) {

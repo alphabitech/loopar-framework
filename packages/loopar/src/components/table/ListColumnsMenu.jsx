@@ -11,7 +11,7 @@ import { Columns3Icon } from "lucide-react";
 import { useMemo } from "react";
 import { listColumnChoices, resolveListColumns } from "@global/list-settings";
 import { __ } from "@global/i18n";
-import { useTable } from "./TableContext";
+import { useTable } from "./table-context";
 import { titleFieldsOf } from "./list-columns.js";
 
 /**

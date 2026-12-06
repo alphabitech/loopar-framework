@@ -1,5 +1,6 @@
 const __META_COMPONENTS__ = {};
-import { createContext, use, useContext } from "react";
+import { use, useContext } from "react";
+import { RenderedComponents } from "./rendered-components";
 import loopar from "loopar";
 import {MetaComponents} from "@global/require-components";
 import { registerElements } from "@global/element-definition";
@@ -125,13 +126,6 @@ function loadMetaModule(name) {
 }
 
 /**
- * Request-scoped Set of the elements a server render used (entry-server provides
- * it). Sent to the client as `__REQUIRE_COMPONENTS__` so hydration starts with
- * them already loaded. Only an optimisation: a missing one just suspends.
- */
-const RenderedComponents = createContext(null);
-
-/**
  * The element's module, suspending (server and client) until it is loaded.
  * Callers sit inside a <Suspense>: on the server React waits for it, on the
  * client hydration keeps the server HTML of that boundary until it arrives.
@@ -162,4 +156,4 @@ async function MetaComponentsLoader(__META__, environment) {
   await ComponentsLoader(environment === "server" ? MetaComponents(__META__, environment) : __META__.__REQUIRE_COMPONENTS__);
 }
 
-export { MetaComponentsLoader, DocumentComponentsLoader, __META_COMPONENTS__, ComponentsLoader, RenderedComponents, useMetaModule };
+export { MetaComponentsLoader, DocumentComponentsLoader, __META_COMPONENTS__, ComponentsLoader, useMetaModule };

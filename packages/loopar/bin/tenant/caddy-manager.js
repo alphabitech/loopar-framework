@@ -320,6 +320,7 @@ export default class CaddyManager {
    * can't run, print the exact commands instead.
    */
   async #clearStaleRedirects() {
+    if (os.platform() === 'darwin') return this.#clearStalePfRedirects();
     if (os.platform() !== 'linux') return;
 
     let rules = [];
@@ -339,6 +340,31 @@ export default class CaddyManager {
       } catch (e) {
         console.error(`❌ Stale :80 redirect is sending public traffic to a dev port. Remove it:\n   sudo iptables -t nat ${del}`);
       }
+    }
+  }
+
+  /**
+   * macOS counterpart: _ensurePfctlRedirect loads a ruleset that sends loopback
+   * :80 to the dev port (12000+). Once Caddy owns :80 in production that rule
+   * still wins, so *.localhost hits a port nothing listens on (connection
+   * refused). Reload the system ruleset (/etc/pf.conf) to drop it.
+   */
+  async #clearStalePfRedirects() {
+    let nat = '';
+    try {
+      ({ stdout: nat } = await execAsync('sudo -n pfctl -s nat 2>/dev/null'));
+    } catch (_) {
+      console.warn(`⚠️  Can't inspect pf rules without sudo. If *.localhost is unreachable, a dev :80 redirect may be active. Remove it:\n   sudo pfctl -f /etc/pf.conf`);
+      return;
+    }
+
+    if (!/port (= )?80 -> \S+ port 1[0-9]{4}\b/.test(nat)) return;
+
+    try {
+      await execAsync('sudo -n pfctl -f /etc/pf.conf');
+      console.warn('🧹 Removed stale dev redirect (pf :80 → dev port); reloaded /etc/pf.conf');
+    } catch (e) {
+      console.error(`❌ Stale pf :80 redirect is sending traffic to a dev port. Remove it:\n   sudo pfctl -f /etc/pf.conf`);
     }
   }
 

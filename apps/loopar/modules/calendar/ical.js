@@ -85,6 +85,7 @@ export function buildICal({ name, events = [], timeZone = 'UTC', host = 'loopar'
     lines.push(`SUMMARY:${escapeText(event.title || event.name)}`);
     if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`);
     if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`);
+    if (event.conference_url) lines.push(`URL:${event.conference_url}`);
     lines.push('END:VEVENT');
   }
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import loopar from "loopar";
 import { cn } from "@cn/lib/utils";
-import { EntryModal } from "@app/entry-modal";
+import { EntryModal } from "@loopar/entry-modal-host";
 import { __ } from "@global/i18n";
 
 /** Badge colors for workflow states (theme-friendly, light and dark). */

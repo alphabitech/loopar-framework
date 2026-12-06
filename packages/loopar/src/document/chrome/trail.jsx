@@ -5,7 +5,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { Link } from "@link";
 import { cn } from "@cn/lib/utils";
 import { useDocument } from "@loopar/document";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";
 
 /*

@@ -1,5 +1,5 @@
 import {Link} from "@link";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { usePersist } from "@services/persist-state";
 import { useEffect } from "react";
 import {ChevronRightIcon} from "lucide-react"

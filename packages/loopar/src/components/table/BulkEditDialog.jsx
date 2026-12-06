@@ -5,12 +5,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@cn/components/ui/select";
 import { Input } from "@cn/components/ui/input";
 import { Button } from "@cn/components/ui/button";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { isImportableField } from "@global/list-import";
 import { filterKind } from "@global/list-filters";
 import { parseOptionLines } from "@global/select-options";
 import { __ } from "@global/i18n";
-import { useTable } from "./TableContext";
+import { useTable } from "./table-context";
 
 /**
  * Bulk actions on the selected records (core/document/list-bulk.js): set one

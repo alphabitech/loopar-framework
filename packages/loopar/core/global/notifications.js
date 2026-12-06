@@ -2,6 +2,7 @@
 
 import { KnexORM } from "db-env";
 import { loopar as current } from "../loopar.js";
+import { takeQuietComment } from "../document/comment.js";
 
 /**
  * In-app notifications: a row per recipient in `Notification`, pushed live to
@@ -20,7 +21,8 @@ import { loopar as current } from "../loopar.js";
  * first, unread one.
  *
  * Produced by the framework: workflow transitions and comments made by
- * someone else on a record notify its owner (`__created_by__`).
+ * someone else on a record notify its owner (`__created_by__`) — not the
+ * activity notes a record writes about itself (`comments.add({ notify: false })`).
  */
 
 const ENTITY = "Notification";
@@ -87,6 +89,8 @@ export async function ownerOf(loopar, document, name) {
 async function onComment({ doc } = {}) {
   const loopar = current;
   if (!doc?.document || !doc?.document_name || doc.document === ENTITY) return;
+  // An activity note of the record (notify: false): history only.
+  if (doc.name && takeQuietComment(doc.name)) return;
   const owner = await ownerOf(loopar, doc.document, doc.document_name);
   if (!owner || owner === doc.user) return;
   const author = doc.user || doc.guest_name || "Someone";

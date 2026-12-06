@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { loopar } from "loopar";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { award } from "@context/auth-context";
 import { useCaptcha, CaptchaSlot } from "./captcha-widget";
 import {

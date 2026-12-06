@@ -140,14 +140,23 @@ export class Core extends Builder {
 
   eachAppsSync(fn) {
     fs.readdirSync(this.makePath(this.pathRoot, "apps")).forEach(app => {
-      if (fs.lstatSync(this.makePath(this.pathRoot, "apps", app)).isDirectory()) {
+      if (fs.lstatSync(this.makePath(this.pathRoot, "apps", app), { throwIfNoEntry: false })?.isDirectory()) {
         fn(app);
       }
     });
   }
 
+  /**
+   * Subfolders of `path`; none when it doesn't exist (an app folder can go
+   * away while it is being read — e.g. a test run's throwaway app).
+   */
   getDirList(path) {
-    return fs.readdirSync(path, { withFileTypes: true }).filter(e => e.isDirectory());
+    try {
+      return fs.readdirSync(path, { withFileTypes: true }).filter(e => e.isDirectory());
+    } catch (e) {
+      if (e.code === 'ENOENT') return [];
+      throw e;
+    }
   }
 
   getFile(path) {

@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { loopar, requestContext } from "loopar";
-import { bootTestTenant, ADMIN } from "../support/tenant.js";
+import { bootTestTenant, ADMIN } from "loopar/testing.js";
 
 /**
  * A user created without a password is an invitation: status "Invited", no

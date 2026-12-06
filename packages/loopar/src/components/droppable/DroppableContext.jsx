@@ -1,5 +1,5 @@
 import {createContext, useContext, useCallback, useMemo, useRef} from "react";
-import { useDragAndDrop } from "./DragAndDropContext";
+import { useDragAndDrop } from "./drag-and-drop-context";
 import { elementsDict } from "@global/element-definition";
 
 export const DroppableContext = createContext({});

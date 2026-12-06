@@ -6,7 +6,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popov
 import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";
 import { Checkbox } from "@cn/components/ui/checkbox";
-import { useWorkspace } from "@workspace/workspace-provider";
+import { useWorkspace } from "@workspace/workspace-context";
 import { queryOf } from "@@table/list-url";
 import { REPORT_PARAMS } from "@global/list-report";
 import { __ } from "@global/i18n";
