@@ -120,3 +120,54 @@ export function useScrollLock() {
     };
   }, []);
 }
+
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keyboard focus for a panel opened from the top bar: moves into it on open
+ * (the panel itself, not its first field — on touch screens that would raise
+ * the keyboard), keeps Tab cycling inside it, and gives focus back to the
+ * button that opened it on close — unless focus already went elsewhere (the
+ * other panel took it). Not a modal: the top bar stays usable.
+ */
+export function usePanelFocus(ref) {
+  useEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    const trigger = document.activeElement;
+    panel.focus({ preventScroll: true });
+
+    const onKeyDown = (e) => {
+      if (e.key !== "Tab") return;
+      const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    panel.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      panel.removeEventListener("keydown", onKeyDown);
+      const active = document.activeElement;
+      if ((!active || active === document.body) && trigger?.isConnected && trigger !== document.body) {
+        trigger.focus({ preventScroll: true });
+      }
+    };
+  }, [ref]);
+}
+
+/** Brings the active entry ([data-active], set by Link) of a scrollable list into view. */
+export function useRevealActive(ref, deps = []) {
+  useEffect(() => {
+    ref.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+}

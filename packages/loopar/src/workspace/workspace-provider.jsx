@@ -5,7 +5,7 @@ import { useCookies } from "@services/cookie";
 import { usePersist } from "@services/persist-state";
 import { documentLoaders } from "../document-loaders";
 import { DocumentComponentsLoader } from "@loopar/components-loader";
-import {useAuth} from "@context/auth-context"
+import {useAuth} from "@context/permissions"
 import Emitter from "@services/emitter/emitter";
 import { LoopSocket } from "@services/realtime/LoopSocket";
 import { navTrace } from "@@tools/router/nav-trace";

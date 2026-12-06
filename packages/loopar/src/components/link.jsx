@@ -236,6 +236,8 @@ export function Link({
   const commonProps = {
     ...renderizableProps,
     className,
+    // Lets a list find its active entry (to scroll it into view) without knowing how it is styled.
+    ...(canRender && !renderOnRestrict && isActive && { "data-active": "" }),
     ...(designing && { draggable: false }),
   };
 

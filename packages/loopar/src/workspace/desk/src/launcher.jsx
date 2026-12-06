@@ -17,8 +17,8 @@ import { __ } from "@global/i18n";
 import loopar from "loopar";
 import { versioned } from "@global/assets-version";
 import { useSearchIndex } from "./search-index";
-import { APP_HOME, AppIcon, appLabel, homePath, tileColor, useActiveApp, useIsDesktop, useScrollLock } from "./apps";
-import { badgeStore, closeLauncher, openLauncher, openStore, pinStore, toggleLauncher } from "./launcher-store";
+import { APP_HOME, AppIcon, appLabel, homePath, tileColor, useActiveApp, useIsDesktop, usePanelFocus, useScrollLock } from "./apps";
+import { badgeStore, closeLauncher, openLauncher, openStore, pinStore, readRecent, toggleLauncher, writeRecent } from "./launcher-store";
 
 /**
  * Popover around the launcher (lg and up): a visible edge and a deep shadow so it stands off
@@ -31,7 +31,6 @@ const LAUNCHER_POPOVER = "flex w-[min(calc(100vw-1rem),52rem)] h-[calc(100dvh-va
 /** Placement props for the launcher popover (pair with LAUNCHER_POPOVER). */
 const LAUNCHER_PLACEMENT = { align: "start", sideOffset: 4, collisionPadding: 8 };
 
-const RECENT_KEY = "loopar-desk-recent-pages";
 /** Set once the user has opened the launcher: the logo stops pulsing. */
 const SEEN_KEY = "loopar-desk-launcher-seen";
 const RECENT_MAX = 12;
@@ -55,23 +54,6 @@ const DEFAULT_PINS = [
 const keyOf = (link) => String(link || "").toLowerCase();
 const sameLink = (a, b) => keyOf(a) === keyOf(b);
 const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-const readRecent = () => {
-  try {
-    const value = JSON.parse(window.localStorage.getItem(RECENT_KEY) || "[]");
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-};
-
-const writeRecent = (items) => {
-  try {
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(items));
-  } catch {
-    // Storage unavailable (private mode, blocked): recents are a convenience.
-  }
-};
 
 const useStore = (store, serverValue) => useSyncExternalStore(store.subscribe, store.get, () => serverValue);
 
@@ -628,7 +610,9 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }) 
  * closes it again, the app chip swaps it for the app's modules.
  */
 function LauncherPanel({ apps, activeApp }) {
+  const ref = useRef(null);
   useScrollLock();
+  usePanelFocus(ref);
   useEffect(() => {
     const onKeyDown = (e) => e.key === "Escape" && closeLauncher();
     window.addEventListener("keydown", onKeyDown);
@@ -637,9 +621,11 @@ function LauncherPanel({ apps, activeApp }) {
 
   return createPortal(
     <div
+      ref={ref}
       role="dialog"
       aria-label={__("Apps and pages")}
-      className="fixed inset-x-0 bottom-0 top-header-height z-40 flex flex-col border-t bg-background pb-[env(safe-area-inset-bottom)] animate-in fade-in-0 slide-in-from-top-2"
+      tabIndex={-1}
+      className="fixed inset-x-0 bottom-0 top-header-height z-40 flex flex-col border-t bg-background pb-[env(safe-area-inset-bottom)] outline-none animate-in fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
     >
       {/* Touch screens: no focus on open, so the keyboard does not cover the panel until the user taps search. */}
       <AppLauncher apps={apps} activeApp={activeApp} open autoFocus={false} />
@@ -730,7 +716,7 @@ export function DeskLauncher() {
               open && "bg-primary/25 ring-primary/70"
             )}
           >
-            {!seen && <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-ping rounded-lg bg-primary/50" />}
+            {!seen && <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-ping rounded-lg bg-primary/50 motion-reduce:hidden" />}
             <StartMark className="h-6 w-6" />
           </button>
         </PopoverTrigger>

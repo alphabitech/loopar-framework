@@ -1,10 +1,10 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDownIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { cn } from "@cn/lib/utils";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";
-import { AppIcon, appLabel, tileColor, useActiveApp, useCloseOnNavigate, useIsDesktop, useScrollLock } from "./apps";
+import { AppIcon, appLabel, tileColor, useActiveApp, useCloseOnNavigate, useIsDesktop, usePanelFocus, useRevealActive, useScrollLock } from "./apps";
 import { ModuleList } from "./module-list";
 import { closeLauncher, openStore } from "./launcher-store";
 
@@ -37,7 +37,7 @@ export function AppCrumb() {
     <>
       <AppMark app={activeApp} />
       <span className="truncate">{__(appLabel(activeApp))}</span>
-      <ChevronDownIcon className={cn("h-3.5 w-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-180")} />
+      <ChevronDownIcon className={cn("h-3.5 w-3.5 shrink-0 opacity-60 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
     </>
   );
 
@@ -88,7 +88,10 @@ function AppMark({ app }) {
 
 /** Phones and tablets: the app's modules over the whole screen below the top bar (which stays, so the chip closes it). */
 function AppPanel({ app, setOpen }) {
+  const ref = useRef(null);
   useScrollLock();
+  usePanelFocus(ref);
+  useRevealActive(ref);
   useEffect(() => {
     const onKeyDown = (e) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKeyDown);
@@ -97,8 +100,10 @@ function AppPanel({ app, setOpen }) {
 
   return createPortal(
     <nav
+      ref={ref}
       aria-label={__("App modules")}
-      className="fixed inset-x-0 bottom-0 top-header-height z-40 overflow-auto border-t bg-background px-2 py-2 animate-in fade-in-0 slide-in-from-top-2"
+      tabIndex={-1}
+      className="fixed inset-x-0 bottom-0 top-header-height z-40 overflow-auto border-t bg-background px-2 py-2 outline-none animate-in fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
     >
       <ModuleList app={app} />
     </nav>,

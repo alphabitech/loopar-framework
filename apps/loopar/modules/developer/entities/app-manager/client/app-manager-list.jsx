@@ -43,7 +43,7 @@ import {
 import { AppDependencies } from './app-dependencies';
 import { openJobProgress, useJobEvents, isActiveJob, shouldPoll } from '@@components/job-progress';
 import { __ } from "loopar";
-import { award } from "@context/auth-context";
+import { award } from "@context/permissions";
 
 /**
  * Code work (git, versions, Get App, migrations) runs only on the control

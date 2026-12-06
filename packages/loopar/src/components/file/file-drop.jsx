@@ -9,7 +9,7 @@ import { validateFile } from "@@file/defaults";
 import { isEqual } from 'es-toolkit/predicate';
 import { useDesigner } from "@context/designer-context";
 import { __ } from "@global/i18n";
-import { award } from "@context/auth-context";
+import { award } from "@context/permissions";
 
 const origins = [
   { name: "Local", icon: MonitorUpIcon, color: "bg-secondary" },

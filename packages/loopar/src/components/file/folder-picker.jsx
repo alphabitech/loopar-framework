@@ -6,7 +6,7 @@ import { FolderIcon, FolderOpenIcon, FolderPlusIcon, HardDriveIcon, PackageIcon,
 import { BaseFormContext } from "@form-context";
 import { useElementEditor } from "@context/element-editor-context";
 import { useDocument } from "@loopar/document";
-import { award } from "@context/auth-context";
+import { award } from "@context/permissions";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
 import { driveLabel, request } from "./explorer-shared";

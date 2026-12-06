@@ -7,7 +7,7 @@ import { cn } from "@cn/lib/utils";
 import { EntryModal } from "@loopar/entry-modal-host";
 import { useWorkspace } from "@workspace/workspace-context";
 import { useViewOptions } from "@loopar/document";
-import { canOn } from "@context/auth-context";
+import { canOn } from "@context/permissions";
 import { useTable } from "@@table/table-context";
 import { TableSearch } from "@@table/TableSearch";
 import { ListFilters } from "@@table/ListFilters";

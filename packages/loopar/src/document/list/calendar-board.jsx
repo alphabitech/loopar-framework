@@ -19,7 +19,7 @@ import {
 import { cn } from "@cn/lib/utils";
 import { EntryModal } from "@loopar/entry-modal-host";
 import { usePersist } from "@services/persist-state";
-import { canOn, useAuth } from "@context/auth-context";
+import { canOn, useAuth } from "@context/permissions";
 import { __ } from "@global/i18n";
 import { addDays, dayOf, diffDays, frequencyOf, occurrenceDays, shiftWeekdays } from "@global/calendar";
 

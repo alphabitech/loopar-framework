@@ -8,7 +8,7 @@ import { Button } from "@cn/components/ui/button";
 import { PlusIcon, SaveIcon, ArrowBigRight, MenuIcon, GridIcon, KanbanIcon, ListTreeIcon, CalendarIcon, MapIcon, ChartColumnIcon, CheckIcon, PrinterIcon, PanelRightIcon, PencilIcon, FileTextIcon, TextCursorInputIcon } from "lucide-react";
 import {Link} from "@link";
 import { useDocument, useViewOptions } from "@loopar/document";
-import { canOn } from "@context/auth-context";
+import { canOn } from "@context/permissions";
 import { useWorkspace } from "@workspace/workspace-context";
 import { useContext } from "react";
 import { useFormState } from "react-hook-form";

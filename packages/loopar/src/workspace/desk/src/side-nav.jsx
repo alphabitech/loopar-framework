@@ -1,8 +1,9 @@
 "use client"
 
 import { useWorkspace } from "@workspace/workspace-context";
-import { useEffect } from "react";
-import { useActiveApp } from "./apps";
+import { useEffect, useRef } from "react";
+import { useLocation } from "react-router";
+import { useActiveApp, useRevealActive } from "./apps";
 import { ModuleList } from "./module-list";
 
 /**
@@ -15,6 +16,9 @@ export function SideNav({ items = [] }) {
   const { openNav, toogleSidebarNav } = useWorkspace();
   const apps = items.filter(app => app.modules?.length);
   const activeApp = useActiveApp(apps);
+  const listRef = useRef(null);
+  const { pathname } = useLocation();
+  useRevealActive(listRef, [pathname, activeApp?.name, openNav]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -36,17 +40,17 @@ export function SideNav({ items = [] }) {
       // Below the top bar (which spans the full width).
       // overflow-clip, not hidden: a hidden box is still a scroll container that
       // focus()/scrollIntoView can scroll, with no scrollbar to bring it back.
-      className={`fixed inset-y-0 left-0 top-header-height z-30 overflow-clip border-r duration-100 ease-in max-lg:hidden ${openNav ? 'w-sidebar-width' : 'w-collapse-sidebar-width'}`}
+      className={`fixed inset-y-0 left-0 top-header-height z-30 overflow-clip border-r duration-100 ease-in motion-reduce:transition-none max-lg:hidden ${openNav ? 'w-sidebar-width' : 'w-collapse-sidebar-width'}`}
     >
       <div className="relative flex h-[calc(100dvh-var(--spacing-header-height))] w-full flex-col">
         <div className="relative flex min-h-0 flex-1 flex-col text-sm leading-6">
           <div className="flex min-h-0 flex-1">
             {openNav ? (
-              <div className="flex min-w-0 flex-1 flex-col overflow-auto px-2 pt-2">
+              <div ref={listRef} className="flex min-w-0 flex-1 flex-col overflow-auto px-2 pt-2">
                 <ModuleList app={activeApp} />
               </div>
             ) : (
-              <div className="flex w-full flex-col items-stretch overflow-auto pt-1">
+              <div ref={listRef} className="flex w-full flex-col items-stretch overflow-auto pt-1">
                 <ModuleList app={activeApp} compact />
               </div>
             )}

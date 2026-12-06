@@ -2,7 +2,7 @@ import loopar from "loopar";
 import { scrollMemory } from "@@tools/router/scroll-memory";
 import DocumentHistory from "../../components/document-history.jsx";
 import { createFieldStore } from "./field-store";
-import { award } from "@context/auth-context";
+import { award } from "@context/permissions";
 
 /**
  * Controller of an entry (plain JS, no React): structure lookup, field store,

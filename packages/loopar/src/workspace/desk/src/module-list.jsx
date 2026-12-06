@@ -1,10 +1,14 @@
-import { ChevronLeftIcon, HouseIcon, LayoutDashboardIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeftIcon, HistoryIcon, HouseIcon, LayoutDashboardIcon } from "lucide-react";
 import { useLocation } from "react-router";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { __ } from "@global/i18n";
 import { SideNavItem } from "./side-nav-item";
 import { APP_HOME, homePath } from "./apps";
+import { readRecent } from "./launcher-store";
+
+const RECENT_IN_APP = 5;
 
 /** The app's home page, first entry of its module list. */
 function HomeItem({ app, compact }) {
@@ -59,7 +63,60 @@ function DashboardItem({ dashboard, compact }) {
   );
 }
 
-/** The active app's navigation: its home, its modules, its sidebar dashboards. Used by the sidebar and the app panel. */
+/** The entities an app's menu reaches (`/desk/<Entity>/…` links of its modules). */
+function appEntities(app) {
+  const entities = new Set();
+  for (const module of app?.modules || []) {
+    for (const doc of [...(module.docs || []), ...(module.sections || []).flatMap((s) => s.docs || [])]) {
+      const match = /^\/desk\/([^/?]+)/.exec(doc?.link || "");
+      if (match) entities.add(decodeURIComponent(match[1]));
+    }
+  }
+  return entities;
+}
+
+/**
+ * The records of this app the user opened last (from the launcher's recents,
+ * per browser): the shortest way back to the invoice or customer they were on.
+ */
+function AppRecents({ app }) {
+  const { pathname, search } = useLocation();
+  const entities = useMemo(() => appEntities(app), [app]);
+  const [items, setItems] = useState([]);
+
+  // localStorage: read after mount (the server has none), again on every navigation.
+  useEffect(() => {
+    setItems(readRecent().filter((r) => r.record && entities.has(r.entity)).slice(0, RECENT_IN_APP));
+  }, [entities, pathname, search]);
+
+  if (!items.length) return null;
+  return (
+    <>
+      <li className="mt-4 flex items-center gap-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <HistoryIcon className="h-3.5 w-3.5" />{__("Recent")}
+      </li>
+      {items.map((item) => (
+        <li key={item.link}>
+          <Link
+            award={false}
+            to={item.link}
+            title={`${item.label} · ${__(item.sub)}`}
+            className="flex w-full justify-start rounded-md py-1.5 text-left text-sm hover:bg-slate-300/50 dark:hover:bg-slate-700/80"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              {item.label} <span className="text-muted-foreground">· {__(item.sub)}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The active app's navigation: its home, its modules, its sidebar dashboards
+ * and (expanded) the records of it opened last. Used by the sidebar and the app panel.
+ */
 export function ModuleList({ app, compact }) {
   return (
     <ul className={cn("flex flex-col gap-1", compact ? "mt-3 px-1" : "px-1")}>
@@ -84,6 +141,7 @@ export function ModuleList({ app, compact }) {
         <li className="mt-4 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{__("Dashboards")}</li>
       )}
       {(app?.dashboards || []).map(d => <DashboardItem key={d.name} dashboard={d} compact={compact} />)}
+      {app && !compact && <AppRecents app={app} />}
     </ul>
   );
 }

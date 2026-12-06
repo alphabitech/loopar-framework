@@ -1,4 +1,4 @@
-import { canOn } from "@context/auth-context";
+import { canOn } from "@context/permissions";
 
 /**
  * Where a list row opens:

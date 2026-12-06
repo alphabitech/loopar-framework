@@ -13,7 +13,7 @@ import {
   LinkIcon, DownloadIcon, Trash2Icon, PencilIcon, ArrowUpDownIcon, UploadCloudIcon, LockIcon, CheckIcon, Loader2Icon,
 } from "lucide-react";
 import { usePersist } from "@services/persist-state";
-import { award } from "@context/auth-context";
+import { award } from "@context/permissions";
 import { formatDateTime } from "@global/format";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

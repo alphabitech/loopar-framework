@@ -3,7 +3,7 @@ import { Link } from "@link";
 import { Button } from "@cn/components/ui/button";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import { MoreHorizontalIcon, PencilIcon, EyeIcon, PrinterIcon, Trash2Icon } from "lucide-react";
-import { canOn } from "@context/auth-context";
+import { canOn } from "@context/permissions";
 import { useViewOptions } from "@loopar/document";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
