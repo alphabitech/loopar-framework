@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { createPortal } from "react-dom";
 import {
-  ChevronsUpDownIcon, EllipsisIcon, GripVerticalIcon, HistoryIcon, HouseIcon, LayoutGridIcon,
+  EllipsisIcon, GripVerticalIcon, HistoryIcon, HouseIcon, LayoutGridIcon,
   PinIcon, PinOffIcon, PlusIcon, SearchIcon, XIcon,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
@@ -17,13 +17,13 @@ import { __ } from "@global/i18n";
 import loopar from "loopar";
 import { versioned } from "@global/assets-version";
 import { useSearchIndex } from "./search-index";
-import { APP_HOME, AppIcon, appLabel, homePath, tileColor, useActiveApp } from "./apps";
+import { APP_HOME, AppIcon, appLabel, homePath, tileColor, useActiveApp, useIsDesktop, useScrollLock } from "./apps";
 import { badgeStore, closeLauncher, openLauncher, openStore, pinStore, toggleLauncher } from "./launcher-store";
 
 /**
  * Popover around the launcher (lg and up): a visible edge and a deep shadow so it stands off
  * the page. Full height (down to 0.5rem above the bottom). Width: 52rem, where a full-width
- * panel would push items far from the pointer. Smaller screens get a bottom sheet instead.
+ * panel would push items far from the pointer. Smaller screens get a panel below the top bar instead.
  * (Not exported: this module exports components only, so Fast Refresh can hot-swap it.)
  */
 const LAUNCHER_POPOVER = "flex w-[min(calc(100vw-1rem),52rem)] h-[calc(100dvh-var(--spacing-header-height)-0.75rem)] max-h-[var(--radix-popover-content-available-height)] flex-col rounded-xl border-foreground/15 p-0 shadow-2xl shadow-black/40 bg-card/80 backdrop-blur-sm";
@@ -37,7 +37,6 @@ const SEEN_KEY = "loopar-desk-launcher-seen";
 const RECENT_MAX = 12;
 const RECENT_SHOWN = 10;
 const CREATE_SHOWN = 6;
-const DESKTOP_QUERY = "(min-width: 1024px)";
 
 /** Shown until the user pins or unpins something (then their own list is saved). */
 const DEFAULT_PINS = [
@@ -75,19 +74,6 @@ const writeRecent = (items) => {
 };
 
 const useStore = (store, serverValue) => useSyncExternalStore(store.subscribe, store.get, () => serverValue);
-
-/** lg and up: popover under the logo; below: bottom sheet. SSR assumes desktop. */
-function useIsDesktop() {
-  const [desktop, setDesktop] = useState(true);
-  useEffect(() => {
-    const mq = window.matchMedia(DESKTOP_QUERY);
-    const update = () => setDesktop(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return desktop;
-}
 
 /**
  * Every place of the desk the user reaches, by link: app homes, modules,
@@ -311,7 +297,7 @@ function AppTile({ app, active, target, badge, creates, pinned, onPin }) {
         title={badge?.label ? `${__(app.description)} — ${badge.label}` : __(app.description)}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex flex-col items-center gap-1.5 rounded-lg p-2 text-center text-xs text-foreground transition-colors hover:bg-secondary/60 hover:text-foreground",
+          "flex flex-col items-center gap-1.5 rounded-lg px-0.5 py-2 text-center text-[11px] text-foreground transition-colors hover:bg-secondary/60 hover:text-foreground sm:p-2 sm:text-xs",
           ITEM_FOCUS,
           target && "bg-secondary/60"
         )}
@@ -530,7 +516,7 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }) 
               {appMatches.length > 0 && (
                 <section>
                   <SectionTitle>{__("Apps")}</SectionTitle>
-                  <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
+                  <div className="grid grid-cols-4 gap-1">
                     {appMatches.map((app, i) => {
                       const home = homePath(app);
                       const pinned = isPinned(home);
@@ -636,26 +622,29 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }) 
   );
 }
 
-/** The launcher as a bottom sheet (below lg): full width, nearly full height, slides up. */
-function LauncherSheet({ open, apps, activeApp }) {
-  return (
-    <DialogPrimitive.Root open={open} onOpenChange={(v) => openStore.set(v)}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          // Touch screens: no focus on open, so the keyboard does not cover the sheet until the user taps search.
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          className="fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col rounded-t-2xl border-t bg-popover pb-[env(safe-area-inset-bottom)] shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
-        >
-          <DialogPrimitive.Title className="sr-only">{__("Apps and pages")}</DialogPrimitive.Title>
-          <div className="flex shrink-0 justify-center pt-2" aria-hidden="true">
-            <span className="h-1 w-10 rounded-full bg-muted-foreground/30" />
-          </div>
-          <AppLauncher apps={apps} activeApp={activeApp} open={open} autoFocus={false} />
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+/**
+ * Phones and tablets: the launcher over the whole screen below the top bar, the
+ * same place the app chip's module panel opens. The top bar stays live: the logo
+ * closes it again, the app chip swaps it for the app's modules.
+ */
+function LauncherPanel({ apps, activeApp }) {
+  useScrollLock();
+  useEffect(() => {
+    const onKeyDown = (e) => e.key === "Escape" && closeLauncher();
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label={__("Apps and pages")}
+      className="fixed inset-x-0 bottom-0 top-header-height z-40 flex flex-col border-t bg-background pb-[env(safe-area-inset-bottom)] animate-in fade-in-0 slide-in-from-top-2"
+    >
+      {/* Touch screens: no focus on open, so the keyboard does not cover the panel until the user taps search. */}
+      <AppLauncher apps={apps} activeApp={activeApp} open autoFocus={false} />
+    </div>,
+    document.body
   );
 }
 
@@ -675,31 +664,9 @@ function StartMark({ className }) {
 }
 
 /**
- * Active app on top of the drawer's module panel (phones and tablets, where
- * the top-bar app crumb is hidden or cramped): opens the launcher.
- */
-export function DrawerAppPicker({ activeApp }) {
-  const { setOpenNav } = useWorkspace();
-  return (
-    <button
-      type="button"
-      onClick={() => { setOpenNav(false); openLauncher(); }}
-      aria-label={__("Switch app")}
-      className="mb-2 flex w-full items-center gap-2 rounded-lg border bg-card px-2 py-2 text-left text-sm hover:bg-secondary/60 lg:hidden"
-    >
-      <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", tileColor(activeApp))}>
-        <AppIcon app={activeApp} className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 flex-1 truncate font-medium">{__(appLabel(activeApp))}</span>
-      <ChevronsUpDownIcon className="h-4 w-4 shrink-0 opacity-60" />
-    </button>
-  );
-}
-
-/**
  * The logo in the top bar as the desk's Start button, on a translucent primary tile
  * (a solid fill made the logo's own colors unreadable): opens the launcher (also
- * Mod+J from anywhere) — a popover on lg, a bottom sheet below. It pulses until the
+ * Mod+J from anywhere) — a popover on lg, a panel below the top bar on smaller screens. It pulses until the
  * user opens it for the first time (per browser). Also records the pages the user
  * opens, for the launcher's Recent list, and closes the launcher on navigation.
  */
@@ -771,7 +738,7 @@ export function DeskLauncher() {
           <AppLauncher apps={apps} activeApp={activeApp} open={open && desktop} />
         </PopoverContent>
       </Popover>
-      {!desktop && <LauncherSheet open={open} apps={apps} activeApp={activeApp} />}
+      {!desktop && open && <LauncherPanel apps={apps} activeApp={activeApp} />}
     </>
   );
 }

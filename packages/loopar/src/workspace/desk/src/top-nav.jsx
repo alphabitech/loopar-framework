@@ -1,4 +1,3 @@
-import { MainNav } from "./main-nav"
 import { ThemeToggle } from "@workspace/theme-toggle"
 import { UserInfo } from "./user-info"
 import { CommandPalette } from "./command-palette"
@@ -20,15 +19,13 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
       <div className="flex h-header-height items-center gap-2 pr-2 sm:justify-between">
-        {/* One row, left to right: (drawer toggle on small screens) · logo = launcher › app › the document's breadcrumbs. */}
+        {/* One row, left to right: logo = launcher › app (below lg: the drawer) › the document's breadcrumbs. */}
         <div className="flex shrink-0 items-center gap-1 pl-2">
-          {/* Drawer opener on small screens; on lg the sidebar holds its own collapse toggle. */}
-          <MainNav logo={false} className="lg:hidden" />
           <DeskLauncher />
         </div>
         {/* Trail: the app, then the active document's breadcrumbs (document/chrome/app-bar, via a portal). */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <div className="flex min-w-0 shrink-0 items-center max-sm:hidden">
+          <div className="flex min-w-0 shrink-0 items-center max-lg:shrink">
             <AppCrumb />
           </div>
           <div id={DESK_TRAIL_SLOT} className="flex min-w-0 items-center" />

@@ -1,5 +1,5 @@
 import { Toolbar, ActionButton, normalizeActions, planActions } from "./toolbar";
-import { Trail, moduleCrumbs, homeCrumbs } from "./trail";
+import { Trail, TrailEyebrow, moduleCrumbs, homeCrumbs } from "./trail";
 import { useLocation } from "react-router";
 import { StateBadge, useWorkflowActions } from "../form/workflow-bar";
 import { cn } from "@cn/lib/utils";
@@ -285,7 +285,8 @@ const PanelToggle = ({ panel }) => (
 
 /**
  * Document header:
- *   1. breadcrumbs — where the page sits, in the desk top bar (not in modals)
+ *   1. breadcrumbs — where the page sits, in the desk top bar from lg (not in
+ *      modals); below lg a small label over the title
  *   2. title + status · toolbar — sticky under the top bar; the toolbar drops below the title when both don't fit
  *   3. `headerTabs` (view option) — always visible, scrolls sideways on narrow screens
  */
@@ -369,11 +370,15 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
           !tabs && "border-b"
         )}
       >
-        {/* The title keeps at least 16rem: past that, the toolbar wraps below it. */}
-        <div className="flex min-w-0 flex-[1_1_16rem] flex-row items-center gap-2">
-          <h1 className="truncate text-xl font-semibold" title={typeof title === "string" ? title : undefined}>{title}</h1>
-          <StatusBadge status={status} workflow={workflow.state} />
-          <span className="flex shrink-0 empty:hidden"><SaveState Document={Document} /></span>
+        {/* The title keeps at least 8rem on phones (the toolbar shares its row), 16rem from sm: past that, the toolbar wraps below it. */}
+        <div className="flex min-w-0 flex-[1_1_8rem] flex-col sm:flex-[1_1_16rem]">
+          {/* Below lg: where the page sits, over the title (from lg it is in the top bar). */}
+          {crumbs.length > 0 && <TrailEyebrow items={crumbs} />}
+          <div className="flex min-w-0 flex-row items-center gap-2">
+            <h1 className="truncate text-xl font-semibold" title={typeof title === "string" ? title : undefined}>{title}</h1>
+            <StatusBadge status={status} workflow={workflow.state} />
+            <span className="flex shrink-0 empty:hidden"><SaveState Document={Document} /></span>
+          </div>
         </div>
         <Toolbar
           // Compact row: every action (buttons and links from any view) at h-9; icons keep their size.

@@ -10,7 +10,8 @@ import { __ } from "@global/i18n";
 
 /*
  * Desk trail (breadcrumbs): app › module › … — shown in the desk top bar
- * (#desk-trail, workspace/desk/src/top-nav.jsx), above the title on phones.
+ * (#desk-trail, workspace/desk/src/top-nav.jsx) from lg, where the sidebar is
+ * fixed; below it, as a small label over the title (TrailEyebrow).
  * Light on purpose: pages (also served on websites) import it.
  */
 
@@ -121,28 +122,58 @@ function Breadcrumbs({ items, lead = false }) {
 
 const TRAIL_SLOT = "desk-trail"; // workspace/desk/src/top-nav.jsx
 
+/** The top bar's trail slot: undefined before mount, null in a workspace without one. */
+function useTrailSlot() {
+  const [slot, setSlot] = useState(undefined);
+  useEffect(() => setSlot(document.getElementById(TRAIL_SLOT)), []);
+  return slot;
+}
+
 /**
  * The breadcrumbs go to the desk top bar (always in view, no row of their
- * own). Phones have no room there: they get them above the title, as does a
- * workspace without that slot.
+ * own) from lg up — the same breakpoint as the fixed sidebar; below it the
+ * title carries them (TrailEyebrow), leaving the top bar to the app chip. A
+ * workspace without that slot gets them above the title.
  */
 export function Trail({ items, portalOnly = false }) {
   const { nested } = useDocument() || {};
-  const [slot, setSlot] = useState(undefined);
-  useEffect(() => setSlot(document.getElementById(TRAIL_SLOT)), []);
+  const slot = useTrailSlot();
 
   // A document inside another one (a page's contact form): the outer document owns the trail.
   if (nested || !items.length || slot === undefined) return null;
-  if (portalOnly && !slot) return null;
-  const inline = <div data-print-hide className={slot ? "sm:hidden" : undefined}><Breadcrumbs items={items} /></div>;
-  if (!slot) return inline;
+  if (!slot) return portalOnly ? null : <div data-print-hide><Breadcrumbs items={items} /></div>;
   // The top bar shows the app itself (its selector): the document adds what follows.
   const rest = items.filter((item) => !item.app);
+  return rest.length > 0
+    ? createPortal(<div className="min-w-0 max-lg:hidden"><Breadcrumbs items={rest} lead /></div>, slot)
+    : null;
+}
+
+/**
+ * Below lg, in the desk: the trail as a small label over the title (module ›,
+ * entity ›…) instead of a row of its own — the app is already in the top
+ * bar's chip. The closest ancestor stays whole; earlier ones give way.
+ */
+export function TrailEyebrow({ items }) {
+  const { nested } = useDocument() || {};
+  const slot = useTrailSlot();
+  const rest = items.filter((item) => !item.app);
+  if (nested || !slot || !rest.length) return null;
+  const last = rest.length - 1;
+
   return (
-    <>
-      {rest.length > 0 && createPortal(<div className="min-w-0 max-sm:hidden"><Breadcrumbs items={rest} lead /></div>, slot)}
-      {!portalOnly && inline}
-    </>
+    <nav aria-label={__("Breadcrumb")} data-print-hide className="min-w-0 lg:hidden">
+      <ol className="flex min-w-0 flex-row items-center gap-0.5 text-xs leading-4 text-muted-foreground">
+        {rest.map((item, i) => (
+          <li key={i} className={cn("flex min-w-0 items-center gap-0.5", i === last && "shrink-0 max-w-[75%]")}>
+            <Link bare award={false} to={item.to} title={item.title || item.label} className="truncate hover:text-foreground hover:underline">
+              {item.label}
+            </Link>
+            <ChevronRightIcon className="size-3 shrink-0 opacity-60" />
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 

@@ -91,3 +91,32 @@ export const tileColor = (app) => {
   return TILE_COLORS[Math.abs(h) % TILE_COLORS.length];
 };
 
+/** Tailwind's lg breakpoint: the sidebar is fixed from here up; below it the desk is in phone/tablet layout. */
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+/** Whether the viewport is lg or wider (true on the server and before mount: desktop is the default render). */
+export function useIsDesktop() {
+  const [desktop, setDesktop] = useState(true);
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_QUERY);
+    const update = () => setDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return desktop;
+}
+
+/**
+ * Locks the page scroll while the caller is mounted. Counted, so two panels that
+ * swap (the launcher and the app's modules) don't restore each other's value.
+ */
+let scrollLocks = 0;
+export function useScrollLock() {
+  useEffect(() => {
+    if (scrollLocks++ === 0) document.body.style.overflow = "hidden";
+    return () => {
+      if (--scrollLocks === 0) document.body.style.overflow = "";
+    };
+  }, []);
+}
