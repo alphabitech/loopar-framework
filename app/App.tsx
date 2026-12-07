@@ -144,7 +144,7 @@ const Main = ({ __META__: initialMeta, permissions, pathname, primary = true, on
   // The realtime socket is a global; only the primary (root) opens it. A modal
   // reuses the one already mounted in the base tree above.
   return primary
-    ? <RealtimeProvider siteName={__META__.site} userId={__META__.userId}>{content}</RealtimeProvider>
+    ? <RealtimeProvider siteName={__META__.site}>{content}</RealtimeProvider>
     : content;
 }
 

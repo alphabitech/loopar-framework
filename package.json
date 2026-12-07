@@ -42,7 +42,7 @@
     "i18n:extract": "node packages/loopar/bin/i18n/extract.js",
     "test": "node bin/test.js",
     "test:unit": "node bin/test.js --unit",
-    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
+    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.server.json && node node_modules/typescript/bin/tsc -p tsconfig.client.json",
     "types:globals": "node packages/loopar/bin/types/globals.js"
   }
 }

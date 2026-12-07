@@ -70,8 +70,8 @@ type MappedFormField = {
 export type LooparFormImperativeApi = {
   trigger: UseFormReturn<FieldValues>["trigger"];
   getValues: UseFormReturn<FieldValues>["getValues"];
-  /** `true` if validation passed and `onSubmit` ran; `false` if there were errors. */
-  submit: () => Promise<boolean>;
+  /** The form's values if validation passed and `onSubmit` ran; `false` if there were errors. */
+  submit: () => Promise<FieldValues | false>;
   /** react-hook-form reset passthrough: no args → back to defaultValues. */
   reset: UseFormReturn<FieldValues>["reset"];
   /** Blank every writable field declared in STRUCTURE (explicit empty values). */
@@ -349,7 +349,7 @@ export const FormProvider = ({
       trigger: form.trigger.bind(form),
       getValues: form.getValues.bind(form),
       submit: () =>
-        new Promise<boolean>((resolve) => {
+        new Promise<FieldValues | false>((resolve) => {
           void form.handleSubmit(
             (vals) => {
               try {
@@ -382,14 +382,9 @@ export const FormProvider = ({
     [form, watchedValues, docRef],
   );
 
-  const handleFormSubmit = useMemo(
-    () => form.handleSubmit(onSubmit),
-    [form, onSubmit],
-  );
-
   return (
     <BaseFormContext.Provider value={contextValue}>
-      <Form {...form} noValidate onSubmit={handleFormSubmit}>
+      <Form {...form}>
         {children}
       </Form>
     </BaseFormContext.Provider>
