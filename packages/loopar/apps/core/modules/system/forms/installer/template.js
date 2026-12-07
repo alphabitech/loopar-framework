@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "pathe";
 import { loopar, fileManage, tenant } from "loopar";
 import { refreshCaddy } from "../../../../../../bin/tenant/tenant-ops.js";
-import { librariesState } from "../../../../../../core/document/app-libraries.js";
+import { librariesState } from "../../../../../../core/document/app-libraries.ts";
 
 /**
  * Website templates.
@@ -126,7 +126,7 @@ export function defaultDemoDomain(template) {
 
 /** The app's installer model (its own installer.js, or the core Installer). */
 export async function loadInstaller(appName, data = {}) {
-  const Installer = await fileManage.importClass(loopar.makePath("apps", appName, "installer.js"), false);
+  const Installer = await fileManage.importClass(loopar.makePath("apps", appName, "installer"), false);
   const model = Installer ? new Installer(data) : await loopar.newDocument("Installer", { ...data, app_name: appName });
   model.app_name ??= appName;
   return model;

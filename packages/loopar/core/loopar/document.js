@@ -1,7 +1,7 @@
 import path from 'path';
 import { pathToFileURL } from 'url';
 import inflection from 'inflection';
-import { documentManage } from '../document/document-manage.js';
+import { documentManage } from '../document/document-manage.ts';
 import { loopar } from '../loopar.js';
 import { Console } from './console.js';
 import { findSource } from '../source-files.js';

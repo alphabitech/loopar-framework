@@ -7,7 +7,7 @@
  * events that are due (Event.reminder).
  *
  * saved-view-emails — hourly check; emails the saved views of lists whose
- * schedule (daily, weekly, monthly) is due. See core/document/saved-views.js.
+ * schedule (daily, weekly, monthly) is due. See core/document/saved-views.ts.
  *
  * backup — hourly check; backs the site up once the time set in Backup
  * Settings has passed (daily or weekly). Off until enabled there.

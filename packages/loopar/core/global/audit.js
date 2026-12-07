@@ -8,7 +8,7 @@ export const DOC_STATUS = Object.freeze({
   APPROVED: 5,
   REJECTED: 6,
   ARCHIVED: 7,
-  // Submittable entities (core/document/document-lifecycle.js): DRAFT →
+  // Submittable entities (core/document/document-lifecycle.ts): DRAFT →
   // SUBMITTED (locked) → CANCELLED (locked, amended into a new draft).
   SUBMITTED: 8,
   CANCELLED: 9,

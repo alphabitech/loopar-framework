@@ -13,7 +13,7 @@ import { __ } from "@global/i18n";
 import { useTable } from "./table-context";
 
 /**
- * Bulk actions on the selected records (core/document/list-bulk.js): set one
+ * Bulk actions on the selected records (core/document/list-bulk.ts): set one
  * field to the same value on all of them (`{Entity}/bulkUpdate`) or, on
  * entities with a workflow, run one of its actions (`{Entity}/bulkTransition`).
  * Records fail on their own; the rest are done.

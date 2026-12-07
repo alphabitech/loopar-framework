@@ -13,6 +13,7 @@
     "./core/controller/*": "./core/controller/*.ts",
     "./core/db-migration/*": "./core/db-migration/*.ts",
     "./core/debug/*": "./core/debug/*.ts",
+    "./core/document/*": "./core/document/*.ts",
     "./core/i18n/*": "./core/i18n/*.ts",
     "./core/jobs/*": "./core/jobs/*.ts",
     "./core/logging/*": "./core/logging/*.ts",

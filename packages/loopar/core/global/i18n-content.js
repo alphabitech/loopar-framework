@@ -102,6 +102,7 @@ export function translationLayer(translations, language) {
 /**
  * Copy of `nodes` with the texts of `layer` applied. Only props listed for
  * each element are replaced, and only with non-empty strings.
+ * @param {(element: string) => any} [definitionOf] an element's definition (its translatable props)
  */
 export function applyContentLayer(nodes, layer, definitionOf = () => null) {
   if (!layer || !Array.isArray(nodes)) return nodes;

@@ -10,7 +10,7 @@ const SPAM_THRESHOLD = 2;
  *
  * Validation happens upstream (PageController.publicActionSubmitForm): the
  * page acts as its own data model and the scoping helpers in
- * core/document/web-form.js restrict it to the submitted form. This entity
+ * core/document/web-form.ts restrict it to the submitted form. This entity
  * only persists the result — payload as JSON, silent-Spam workflow — and
  * sends the optional notification the form's metadata asks for.
  */

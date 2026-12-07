@@ -4,7 +4,7 @@ import { loopar, BaseController, listSavedViews, writeSavedView, deleteSavedView
 
 export default class SavedViewController extends BaseController {
   // Any signed-in user keeps their own views and reads the shared ones of the
-  // lists they may open (checked per entity in core/document/saved-views.js).
+  // lists they may open (checked per entity in core/document/saved-views.ts).
   static freeActions = ['views', 'save', 'remove', 'schedule'];
 
   #entity() {

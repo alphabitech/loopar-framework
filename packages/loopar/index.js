@@ -1,6 +1,6 @@
 
-import BaseDocument from "./core/document/base-document.js";
-import BaseStorage from "./core/document/base-storage.js";
+import BaseDocument from "./core/document/base-document.ts";
+import BaseStorage from "./core/document/base-storage.ts";
 import {
   loopar,
   startCore,
@@ -14,20 +14,20 @@ import {
   LocalDriver,
   CloudinaryDriver,
 } from "./core/global/storage/index.js";
-import { documentManage } from "./core/document/document-manage.js";
+import { documentManage } from "./core/document/document-manage.ts";
 import { fileManage } from "./core/file-manage.js";
 import fileManager from "./core/global/file-manager.js";
-import ContactFormBase from "./core/document/contact-form-base.js";
-import { namingSeriesError } from "./core/document/naming-series.js";
-import { invalidateWorkflows, workflowFor, applyTransition, backfillInitialState } from "./core/document/workflow.js";
-import { grantWorkflowRoles, revokeWorkflowRoles, restrictWorkflowRoles, shapeWorkflow } from "./core/document/workflow-roles.js";
+import ContactFormBase from "./core/document/contact-form-base.ts";
+import { namingSeriesError } from "./core/document/naming-series.ts";
+import { invalidateWorkflows, workflowFor, applyTransition, backfillInitialState } from "./core/document/workflow.ts";
+import { grantWorkflowRoles, revokeWorkflowRoles, restrictWorkflowRoles, shapeWorkflow } from "./core/document/workflow-roles.ts";
 import BaseContactFormController from "./core/controller/base-contact-form-controller.ts";
 import BaseController from "./core/controller/base-controller.ts";
-import { readListSettings, writeListSettings } from "./core/document/list-settings.js";
-import { readDeskPins, writeDeskPins } from "./core/document/desk-pins.js";
-import { deskBadges } from "./core/document/desk-badges.js";
-import { listSavedViews, writeSavedView, deleteSavedView, scheduleSavedView, sendScheduledViews } from "./core/document/saved-views.js";
-import { importRecords } from "./core/document/list-import.js";
+import { readListSettings, writeListSettings } from "./core/document/list-settings.ts";
+import { readDeskPins, writeDeskPins } from "./core/document/desk-pins.ts";
+import { deskBadges } from "./core/document/desk-badges.ts";
+import { listSavedViews, writeSavedView, deleteSavedView, scheduleSavedView, sendScheduledViews } from "./core/document/saved-views.ts";
+import { importRecords } from "./core/document/list-import.ts";
 import SingleController from "./core/controller/single-controller.ts";
 import PageController from "./core/controller/page-controller.ts";
 import ViewController from "./core/controller/view-controller.ts";
@@ -35,9 +35,9 @@ import ReportController from "./core/controller/report-controller.ts";
 import FormController from "./core/controller/form-controller.ts";
 import PrintFormatController from "./core/controller/print-format-controller.ts";
 import DeskPageController from "./core/controller/desk-page-controller.ts";
-import { listDeskPages, deskHomes } from "./core/document/desk-page.js";
-import { chartData, getChart, dashboardItems, dashboardItemData, sidebarDashboards } from "./core/document/dashboard-data.js";
-import { listPrintFormats, getPrintFormat, getLetterhead, printSnapshot, snapshotHTML } from "./core/document/print-format.js";
+import { listDeskPages, deskHomes } from "./core/document/desk-page.ts";
+import { chartData, getChart, dashboardItems, dashboardItemData, sidebarDashboards } from "./core/document/dashboard-data.ts";
+import { listPrintFormats, getPrintFormat, getLetterhead, printSnapshot, snapshotHTML } from "./core/document/print-format.ts";
 import { printKind, formatPrintValue } from "./core/global/print-value.js";
 import { getCompany, companyBrand, formatAddress, colorToHex } from "./core/global/company.js";
 import SystemController from "./apps/core/modules/system/controllers/system/system-controller.js";
@@ -74,20 +74,20 @@ export {
 export { SCOPE, normalizeScope } from "./core/auth/PermissionManager.ts";
 export { sourceLockEnabled } from "./core/config/core-config.ts";
 export { optimizeImage } from "./core/global/storage/image-optimize.js";
-export { deleteRecords, withoutReferenceChecks, connectedDocuments } from "./core/document/referential-integrity.js";
-export { renameRecord } from "./core/document/record-rename.js";
+export { deleteRecords, withoutReferenceChecks, connectedDocuments } from "./core/document/referential-integrity.ts";
+export { renameRecord } from "./core/document/record-rename.ts";
 export { withSystemGrants, grantActor, assertUserReach, assertRoleReach, userWithinReach, roleWithinReach } from "./core/auth/grant-guard.ts";
 export { integrityMode, INTEGRITY } from "./core/global/integrity-mode.js";
-export { LIFECYCLE, isSubmittable, lifecycleStatus, withLifecycle, submitDocument, cancelDocument, amendDocument, copyDocument, versionName, syncLifecycleStatus } from "./core/document/document-lifecycle.js";
-export { syncForeignKeys, dropForeignKeys } from "./core/document/foreign-keys.js";
+export { LIFECYCLE, isSubmittable, lifecycleStatus, withLifecycle, submitDocument, cancelDocument, amendDocument, copyDocument, versionName, syncLifecycleStatus } from "./core/document/document-lifecycle.ts";
+export { syncForeignKeys, dropForeignKeys } from "./core/document/foreign-keys.ts";
 export { userLimit, deskUserCount, assertUserLimit, tenantUserUsage } from "./core/auth/tenant-limits.ts";
 export { sanitizeInput, trustedInput, isTrustedInput, policyMapOf, currentActor, lockStructure } from "./core/auth/field-access.ts";
 export { WRITE_POLICY, writePolicyMap, filterInput } from "./core/global/field-policy.js";
 export { isVirtualField, isComputedField, virtualFields, virtualFormulaIssue, applyVirtualFormulas } from "./core/global/formula.js";
-export { formulaRefValues, formulaRefIssues } from "./core/document/formula-refs.js";
+export { formulaRefValues, formulaRefIssues } from "./core/document/formula-refs.ts";
 export { markStepUp, hasFreshStepUp, clearStepUp, requireStepUp, stepUpLocked, registerStepUpFailure, markOauthProof, takeOauthProof, STEP_UP_REQUIRED_CODE } from "./core/auth/step-up.ts";
 export { connectionFromInstallData } from "./core/global/install-connection.js";
-export { inferParentFilter, findFieldMeta, parseFilters } from "./core/document/parent-filter.js";
+export { inferParentFilter, findFieldMeta, parseFilters } from "./core/document/parent-filter.ts";
 export {
   __,
   interpolate,
@@ -136,7 +136,7 @@ export {
   contentTexts,
   translationLayer,
 } from "./core/global/i18n-content.js";
-import { parseDocument } from './core/document/tools.js';
+import { parseDocument } from './core/document/tools.ts';
 import {
   pruneDocStructure,
   getNodeKey

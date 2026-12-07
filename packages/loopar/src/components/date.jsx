@@ -44,7 +44,9 @@ export default function DatePicker(props) {
       // One call: separate setMonth/setDate overflow (Jan 31 → Feb → Mar 3).
       date.setFullYear(newDate.getFullYear(), newDate.getMonth(), newDate.getDate());
 
-      field.onChange({ target: { value: date } });
+      // A date field holds the picked calendar day ("yyyy-MM-dd"): a Date is
+      // sent as a UTC instant, which is already the next day in the evening.
+      field.onChange({ target: { value: format(date, "yyyy-MM-dd") } });
     }
 
     return (

@@ -25,7 +25,7 @@ export default function DocTable(props) {
 
   const node = record.fields.get(data.field);
   if (!node || node.element !== "form_table") return null;
-  // An empty table is left out, as in the stored snapshot (core/document/print-format.js).
+  // An empty table is left out, as in the stored snapshot (core/document/print-format.ts).
   const value = record.data[data.field];
   const rows = typeof value === "string" ? loopar.utils.JSONparse(value, []) : value;
   if (!Array.isArray(rows) || !rows.length) return null;

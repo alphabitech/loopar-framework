@@ -254,7 +254,8 @@ export default class SystemController extends BaseController {
 
   async getInstallerModel(appName, data = this.data) {
     appName = this.#safeAppName(appName || this.getAppName());
-    const installerRoute = loopar.makePath('apps', appName, 'installer.js')
+    // installer.ts or installer.js: importClass resolves the extension.
+    const installerRoute = loopar.makePath('apps', appName, 'installer')
 
     const Installer = await fileManage.importClass(installerRoute, false);
 

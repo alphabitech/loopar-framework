@@ -72,7 +72,7 @@ export async function restoreInCore({ tenant, file, passphrase, onStep = () => {
 
 /**
  * Clear data in the core (transactions; master data too with `masters`) and
- * follow its job → its report (core/document/clear-data.js + snapshot).
+ * follow its job → its report (core/document/clear-data.ts + snapshot).
  */
 export async function clearInCore({ tenant, masters = false, onStep = () => {} }) {
   await askCore("clear", { tenant, masters: masters === true });

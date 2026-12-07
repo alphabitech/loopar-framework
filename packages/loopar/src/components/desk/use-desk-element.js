@@ -7,7 +7,7 @@ import { currentLanguage } from "@global/i18n";
 
 /**
  * Data of a desk page element, read by node key from the page's controller
- * (DeskPageController → core/document/desk-page.js). While designing there is
+ * (DeskPageController → core/document/desk-page.ts). While designing there is
  * no page to ask: `designing` is true and the element paints a placeholder.
  *
  * → { designing, loading, data } — data: { value } | { rows, fields, entity }

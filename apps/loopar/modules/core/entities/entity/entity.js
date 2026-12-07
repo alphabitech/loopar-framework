@@ -117,7 +117,7 @@ export default class Entity extends BaseDocument {
 
     // A field renamed in the designer: its values would stay in the old
     // column. A data migration moves them, here now and on every tenant at
-    // its next update (core/document/app-migrations.js).
+    // its next update (core/document/app-migrations.ts).
     const migration = await this.#renameMigration();
 
     const write = async () => {

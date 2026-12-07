@@ -2,7 +2,7 @@
 
 import SingleConrtroller from './single-controller.ts';
 import { loopar } from "loopar";
-import { findFormNode, formFields, scopedErrors, pickPayload, botContext, verifyCaptcha } from '../document/web-form.js';
+import { findFormNode, formFields, scopedErrors, pickPayload, botContext, verifyCaptcha } from '../document/web-form.ts';
 import type { EntityRef } from '../types.ts';
 
 /**

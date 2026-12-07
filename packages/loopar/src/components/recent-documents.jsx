@@ -12,7 +12,7 @@ const SAMPLE = [
 
 /**
  * Desk page element: the records the viewer created or edited last (from
- * Document History, see core/document/desk-home.js), to pick up where they
+ * Document History, see core/document/desk-home.ts), to pick up where they
  * left off.
  */
 export default function RecentDocuments(props) {

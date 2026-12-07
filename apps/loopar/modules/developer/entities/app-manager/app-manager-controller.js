@@ -87,7 +87,7 @@ export default class AppManagerController extends SystemController {
   /**
    * A new, empty data migration for an app (development): the file to fill
    * in with what to do with the existing data. It runs on each tenant at the
-   * app's next update (core/document/app-migrations.js).
+   * app's next update (core/document/app-migrations.ts).
    */
   async actionNewMigration() {
     await this.assertCanManageInstalls();

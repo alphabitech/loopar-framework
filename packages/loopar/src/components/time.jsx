@@ -37,8 +37,10 @@ export default function TimePicker(props) {
     const initialHour = toHHmm(field.value);
     const display = field.value ? loopar.dateUtils.getTime(field.value, "DB") : null;
 
+    // A time field holds a wall time ("HH:mm:ss"), not a Date: a Date is
+    // sent as a UTC instant and the server read it as "2026-12-08T01:…".
     const setTimeHandler = (val) => {
-      const result = loopar.dateUtils.getTime(val);
+      const result = loopar.dateUtils.getTime(val, "DB");
       field.onChange({ target: { value: result } });
     };
 

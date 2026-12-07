@@ -18,7 +18,7 @@ import { formulaFields, virtualFields, isVirtualField, fetchIfEmptyFields } from
 import { calendarFields } from "../global/calendar.js";
 import { treeFields } from "../global/tree.js";
 import { writePolicyMap } from "../global/field-policy.js";
-import { deskHomes, listDeskPages } from "../document/desk-page.js";
+import { deskHomes, listDeskPages } from "../document/desk-page.ts";
 import { isAuditableEntity, AUDIT_COLUMN_NAMES, orderChildRows } from "../global/audit.js";
 import { migrateChildPositions } from "../global/child-position-migration.js";
 import { migrateElementsInDatabase } from "../global/element-migration.js";
@@ -30,8 +30,8 @@ import inflection from "inflection";
 import { shouldRunJobs } from "../config/core-config.ts";
 import { tenant } from "../../bin/tenant/tenant-builder.js";
 import { pickWebApp } from '../global/web-app-pick.js';
-import { syncForeignKeys } from '../document/foreign-keys.js';
-import { DATA_KINDS } from '../document/clear-data.js';
+import { syncForeignKeys } from '../document/foreign-keys.ts';
+import { DATA_KINDS } from '../document/clear-data.ts';
 
 export class Builder {
   /**
@@ -178,12 +178,12 @@ export class Builder {
         // Records written only by the app's own flows (webhooks, jobs,
         // actions): the desk never creates or edits them by hand.
         read_only: this.utils.trueToBinary(doc.read_only),
-        // What its records are, for Clear data (core/document/clear-data.js):
+        // What its records are, for Clear data (core/document/clear-data.ts):
         // "config" | "master" | "transaction", or null (never cleared).
         data_kind: DATA_KINDS.includes(doc.data_kind) ? doc.data_kind : null,
         naming_series: doc.naming_series || null,
         is_audited: auditable ? 1 : 0,
-        // Draft → Submitted → Cancelled lifecycle (core/document/document-lifecycle.js).
+        // Draft → Submitted → Cancelled lifecycle (core/document/document-lifecycle.ts).
         is_submittable: auditable && this.utils.trueValue(doc.is_submittable) ? 1 : 0,
         enable_history: this.utils.trueToBinary(doc.enable_history),
         enable_comments: this.utils.trueToBinary(doc.enable_comments),

@@ -144,7 +144,7 @@ export interface EntityRef {
   __FORMULAS__: Record<string, string>;
   /** Virtual fields: { field: formula | null }. */
   __VIRTUAL__: Record<string, string | null>;
-  __FETCH_IF_EMPTY__: Record<string, string>;
+  __FETCH_IF_EMPTY__: string[];
   __CALENDAR__: unknown;
   __TREE__: unknown;
   __WRITE_POLICY__: Record<string, any>;
@@ -180,4 +180,41 @@ export interface TenantConfig {
   integrity: string;
   mail: Record<string, any>;
   [key: string]: unknown;
+}
+
+/** An entity's definition as a document is built from it: its JSON file, with its ref (documentManage). */
+export interface DocumentEntity {
+  name: string;
+  /** The fields and layout, as JSON text. */
+  doc_structure: string;
+  module?: string;
+  is_single?: number | boolean;
+  is_virtual?: number | boolean;
+  /** The entity that defines it (Entity, Page Builder…). */
+  __ENTITY__?: string;
+  __REF__: EntityRef;
+  translations?: unknown;
+  [prop: string]: any;
+}
+
+/** What documentManage hands a document's constructor. */
+export interface DocumentProps {
+  __ENTITY__: DocumentEntity;
+  /** The record's name; empty for a new record. */
+  __DOCUMENT_NAME__?: string;
+  /** Field values the document is built with. */
+  __DATA__: Record<string, any>;
+  __IS_NEW__: boolean;
+  __SPACING__?: { gap?: number | string; col_padding?: string };
+  /** The stored row, for records loaded from the database (field write policy). */
+  __ORIGINAL__?: Record<string, any> | null;
+}
+
+/** One node of a doc_structure: an element, its data and its children. */
+export interface StructureNode {
+  element: string;
+  key?: string;
+  data?: Record<string, any> & { name?: string; label?: string; options?: any };
+  elements?: StructureNode[];
+  [prop: string]: any;
 }

@@ -2,8 +2,8 @@
 
 import BaseController from './base-controller.ts';
 import { loopar } from '../loopar.js';
-import { botContext, verifyCaptcha } from '../document/web-form.js';
-import { CONTACT_FORM_ENVELOPE } from '../document/contact-form-base.js';
+import { botContext, verifyCaptcha } from '../document/web-form.ts';
+import { CONTACT_FORM_ENVELOPE } from '../document/contact-form-base.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 
 const isTrue = v => [1, '1', true, 'true'].includes(v);

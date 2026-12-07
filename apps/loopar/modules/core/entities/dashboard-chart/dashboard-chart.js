@@ -4,7 +4,7 @@ import { BaseDocument, loopar } from 'loopar';
 
 const CHART_TYPES = ["bar", "line", "area", "donut"];
 
-/** A chart over the records of an entity: see packages/loopar/core/document/dashboard-data.js. */
+/** A chart over the records of an entity: see packages/loopar/core/document/dashboard-data.ts. */
 export default class DashboardChart extends BaseDocument {
   constructor(props) {
     super(props);

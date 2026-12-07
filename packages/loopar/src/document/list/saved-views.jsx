@@ -67,7 +67,7 @@ function currentQuery(url, viewType) {
 }
 
 /**
- * Saved views of a list (core/document/saved-views.js): a menu to open one —
+ * Saved views of a list (core/document/saved-views.ts): a menu to open one —
  * its filters, sort, view type and report — and to save the list as it is
  * now, for oneself or shared with everyone who can open the list.
  */

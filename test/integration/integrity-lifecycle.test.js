@@ -4,10 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { loopar, DOC_STATUS, AMENDED_FROM_COLUMN } from "loopar";
 import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
-import { integrityReport, fixEmptyConnections } from "../../packages/loopar/core/document/integrity-report.js";
-import { desiredForeignKeys, fkName } from "../../packages/loopar/core/document/foreign-keys.js";
+import { integrityReport, fixEmptyConnections } from "../../packages/loopar/core/document/integrity-report.ts";
+import { desiredForeignKeys, fkName } from "../../packages/loopar/core/document/foreign-keys.ts";
 import { resetIntegrityModeCache } from "../../packages/loopar/core/global/integrity-mode.js";
-import { withLifecycle } from "../../packages/loopar/core/document/document-lifecycle.js";
+import { withLifecycle } from "../../packages/loopar/core/document/document-lifecycle.ts";
 
 /**
  * ORM integrity rules beyond links (empty → NULL, immutable name, deleteWhere,

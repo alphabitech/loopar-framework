@@ -11,7 +11,7 @@ import { activeAnnouncement } from "../global/announcements.js";
 import { seoMeta, organizationJsonLd } from "../global/seo.js";
 import { requestLanguage, clientI18nPayload, contentLanguages, siteLanguages, siteDefaultLanguage, translateRecord, loadRegional, availableLanguages } from "../server/i18n.ts";
 import { localizePath, splitLanguagePrefix } from "../global/i18n.js";
-import { readDeskPins } from "../document/desk-pins.js";
+import { readDeskPins } from "../document/desk-pins.ts";
 import { companyMark } from "../global/company.js";
 import { assetsVersion, versioned } from "../global/assets-version.js";
 import fs from 'fs';

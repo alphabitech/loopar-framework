@@ -388,8 +388,8 @@ export async function integrity(tenantName, argv = []) {
   }
 
   const { loopar, getOrCreateTenantInstance, requestContext, integrityMode } = await import('loopar');
-  const { integrityReport, fixEmptyConnections } = await import('../../packages/loopar/core/document/integrity-report.js');
-  const { syncForeignKeys, supportsForeignKeys } = await import('../../packages/loopar/core/document/foreign-keys.js');
+  const { integrityReport, fixEmptyConnections } = await import('../../packages/loopar/core/document/integrity-report.ts');
+  const { syncForeignKeys, supportsForeignKeys } = await import('../../packages/loopar/core/document/foreign-keys.ts');
 
   await getOrCreateTenantInstance(tenantName);
   const out = await requestContext.run({ tenant: { name: tenantName } }, async () => {

@@ -8,7 +8,7 @@ const greetingFor = (hour) =>
 /**
  * Desk page element: "Good evening, Alfredo" + company and today's date. The
  * time of day is the viewer's own clock; name and company come from the
- * server (core/document/desk-home.js).
+ * server (core/document/desk-home.ts).
  */
 export default function DeskGreeting(props) {
   const data = props.data || {};

@@ -11,7 +11,7 @@ import * as dateUtils from "./global/date-utils.js";
 import { simpleGit } from 'simple-git';
 import Auth from './auth/Auth.ts';
 import { Document } from './loopar/document.js';
-import { listFilters, listPage, listSort } from './document/list-state.js';
+import { listFilters, listPage, listSort } from './document/list-state.ts';
 import { tailwinInit } from './loopar/tailwindbase.js';
 import { Server } from './server/server.ts';
 import { warmAndSignalReady } from './server/warm-boot.ts';
@@ -22,11 +22,11 @@ import {EmailService} from "./email.js"
 import { cacheManager } from './cache/cache-manager.ts';
 import { RealtimeManager } from './realtime/RealtimeManager.ts';
 import { HookManager } from "./HookManager.js";
-import { setupDocumentHistory } from "./document/document-history.js";
-import { setupReferentialIntegrity } from "./document/referential-integrity.js";
+import { setupDocumentHistory } from "./document/document-history.ts";
+import { setupReferentialIntegrity } from "./document/referential-integrity.ts";
 import { setupGrantGuard } from "./auth/grant-guard.ts";
-import { setupDocumentLifecycle } from "./document/document-lifecycle.js";
-import { setupComments } from "./document/comment.js";
+import { setupDocumentLifecycle } from "./document/document-lifecycle.ts";
+import { setupComments } from "./document/comment.ts";
 import { setupNotifications } from "./global/notifications.js";
 import { StorageManager } from "./global/storage/index.js";
 import argon2 from 'argon2';
@@ -39,6 +39,7 @@ import { __ } from './global/i18n.js';
 
 
 export class Loopar extends Document {
+  /** @type {string | false} The app being installed, or false. */
   #installingApp = false;
   deskMenu = []
   pathRoot = process.cwd();

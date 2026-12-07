@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, getOrCreateTenantInstance } from "loopar";
 import { bootTestTenant } from "loopar/testing";
-import { clearData, clearPlan, checkClear } from "../../packages/loopar/core/document/clear-data.js";
+import { clearData, clearPlan, checkClear } from "../../packages/loopar/core/document/clear-data.ts";
 import { startClearJob, backupJob } from "../../packages/loopar/core/backup/core-ops.ts";
 
 /*

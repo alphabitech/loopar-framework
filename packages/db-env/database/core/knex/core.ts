@@ -671,7 +671,7 @@ export default abstract class Core {
 
     // A column changing type can't keep a foreign key (PG/MySQL): the
     // framework's keys on this table go now and come back from the refs at
-    // the next loopar.build() (core/document/foreign-keys.js).
+    // the next loopar.build() (core/document/foreign-keys.ts).
     if (changedFields.length) await this.#prepareRetype(literalName, changedFields);
     if (changedFields.length) await this.dropFrameworkForeignKeys(literalName);
 

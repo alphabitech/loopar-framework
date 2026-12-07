@@ -295,6 +295,8 @@ export class EmailService {
 
   /**
    * Sends one email immediately (no queue).
+   * @param {{ to: string|string[], subject: string, html?: string, text?: string, attachments?: object[],
+   *   cc?: string|string[], bcc?: string|string[], replyTo?: string, app?: string, record?: boolean }} message
    */
   async send({ to, subject, html, text, attachments = [], cc, bcc, replyTo, app = loopar.requestSite, record = true }) {
     if (!record) return await this.deliver({ to, subject, html, text, attachments, cc, bcc, replyTo, app });

@@ -13,7 +13,7 @@ const SAMPLE = [
 /**
  * Desk page element: a row of system figures (last backup, website visits,
  * users, recent errors). Each figure appears only when its source is
- * installed and the viewer may see it (core/document/desk-home.js).
+ * installed and the viewer may see it (core/document/desk-home.ts).
  */
 export default function SystemStats(props) {
   const { designing, loading, data: result } = useDeskElement(props.node);

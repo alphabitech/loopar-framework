@@ -4,22 +4,22 @@ import { loopar, DOC_STATUS, coerceDocStatus } from "loopar";
 import { PermissionManager, SCOPE } from "../auth/PermissionManager.ts";
 import CoreController from './core-controller.ts';
 import { workspaceServesWebPages } from '../global/router-utils.js';
-import { printPayload } from '../document/print-format.js';
-import { renameEntity } from '../document/entity-rename.js';
+import { printPayload } from '../document/print-format.ts';
+import { renameEntity } from '../document/entity-rename.ts';
 import { readRuntimeMode } from '../server/runtime-mode.ts';
-import { applyTransition, workflowFor } from '../document/workflow.js';
-import { applyLifecycle } from '../document/document-lifecycle.js';
+import { applyTransition, workflowFor } from '../document/workflow.ts';
+import { applyLifecycle } from '../document/document-lifecycle.ts';
 import { policyMapOf, currentActor } from '../auth/field-access.ts';
 import { hasFreshStepUp, clearStepUp, STEP_UP_REQUIRED_CODE } from '../auth/step-up.ts';
 import { canWriteFromInput, WRITE_POLICY } from '../global/field-policy.js';
 import { parseReportSpec } from '../global/list-report.js';
 import { isComputedField, formulaRefs, refKey } from '../global/formula.js';
-import { formulaRefValues } from '../document/formula-refs.js';
+import { formulaRefValues } from '../document/formula-refs.ts';
 import { toCsv, csvFileName } from '../global/csv.js';
-import { importRecords } from '../document/list-import.js';
-import { bulkUpdateRecords, bulkTransitionRecords } from '../document/list-bulk.js';
+import { importRecords } from '../document/list-import.ts';
+import { bulkUpdateRecords, bulkTransitionRecords } from '../document/list-bulk.ts';
 import { titleize } from "inflection";
-import { addComment } from '../document/comment.js';
+import { addComment } from '../document/comment.ts';
 import type { EntityRef } from '../types.ts';
 
 const HISTORY_TABLE = 'Document History';
@@ -378,7 +378,7 @@ export default class BaseController extends CoreController {
 
   /**
    * Submit / Cancel / Amend a record of a submittable entity
-   * (core/document/document-lifecycle.js): `{Entity}/lifecycle?name=…` with
+   * (core/document/document-lifecycle.ts): `{Entity}/lifecycle?name=…` with
    * `{ action }`. Authorized by the `lifecycle` grant.
    */
   async actionLifecycle() {
@@ -537,7 +537,7 @@ export default class BaseController extends CoreController {
   /**
    * Rename an entity/page/form… (a record of Entity or of a builder type):
    * files, this tenant's database and references, recorded for the other
-   * tenants (see core/document/entity-rename.js). `dry_run` returns the plan.
+   * tenants (see core/document/entity-rename.ts). `dry_run` returns the plan.
    * Development only: in production the files come from the deploy.
    */
   async actionRename() {

@@ -1,7 +1,7 @@
 'use strict'
 
 import SingleController from './single-controller.ts';
-import { deskElementData } from '../document/desk-page.js';
+import { deskElementData } from '../document/desk-page.ts';
 
 /**
  * Controller of every Desk Page (the builder generates `<Page>Controller

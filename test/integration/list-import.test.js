@@ -4,8 +4,8 @@ import {
   loopar, requestContext, BaseController, PermissionManager,
   importRecords, listSavedViews, writeSavedView, deleteSavedView, scheduleSavedView, sendScheduledViews,
 } from "loopar";
-import { bulkUpdateRecords, bulkTransitionRecords } from "../../packages/loopar/core/document/list-bulk.js";
-import { scheduledEmailDue, emailRecipients } from "../../packages/loopar/core/document/saved-views.js";
+import { bulkUpdateRecords, bulkTransitionRecords } from "../../packages/loopar/core/document/list-bulk.ts";
+import { scheduledEmailDue, emailRecipients } from "../../packages/loopar/core/document/saved-views.ts";
 import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
 
 /** Import of records (Service), saved views of a list and bulk actions (a test entity with a workflow for transitions). */

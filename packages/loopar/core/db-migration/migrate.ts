@@ -30,7 +30,7 @@ import { KnexORM } from 'db-env';
 import { loopar } from '../loopar.js';
 import { fileManage } from '../file-manage.js';
 import { coerceDocStatus } from '../global/audit.js';
-import { syncForeignKeys, dropForeignKeys } from '../document/foreign-keys.js';
+import { syncForeignKeys, dropForeignKeys } from '../document/foreign-keys.ts';
 import { liveSource, tablesOf, family } from './portable.ts';
 import type { CopySource } from './portable.ts';
 
@@ -515,7 +515,7 @@ export async function migrateDatabase({ target: targetCfg, from = null, test = f
       if (n !== expected) throw migrationError(`${table}: ${n} records on the target, ${expected} in the source.`);
     }
 
-    // 4. Foreign keys, once every record is in (core/document/foreign-keys.js).
+    // 4. Foreign keys, once every record is in (core/document/foreign-keys.ts).
     onStep('foreign keys');
     const keys = await syncForeignKeys(target);
     for (const issue of keys.issues) warn(`Foreign key ${issue.name} not created: ${issue.problem}`);

@@ -1,7 +1,7 @@
 'use strict';
 
 // Pure: the refs are read through `getRef(name)` (loopar.getRef server side,
-// a stub in tests). See core/document/parent-filter.js for the bound version.
+// a stub in tests). See core/document/parent-filter.ts for the bound version.
 const key = (s) => String(s || "").trim().toLowerCase().replace(/[\s_-]+/g, "");
 
 /**

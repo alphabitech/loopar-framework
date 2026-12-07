@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
 import { bootTestTenant } from "loopar/testing";
-import { rewriteRefs, applyRenameToDatabase } from "../../packages/loopar/core/document/entity-rename.js";
+import { rewriteRefs, applyRenameToDatabase } from "../../packages/loopar/core/document/entity-rename.ts";
 
 /**
  * Entity rename — the database part (replayed on every tenant) and the JSON

@@ -1,12 +1,12 @@
 import path from "pathe";
 import fs from "fs";
 import { loopar, fileManage, Op } from "loopar";
-import BaseDocument from "../../../../../../core/document/base-document.js";
-import { readRenameRecords, applyRenameToDatabase } from "../../../../../../core/document/entity-rename.js";
-import { dropForeignKeys, syncForeignKeys } from "../../../../../../core/document/foreign-keys.js";
+import BaseDocument from "../../../../../../core/document/base-document.ts";
+import { readRenameRecords, applyRenameToDatabase } from "../../../../../../core/document/entity-rename.ts";
+import { dropForeignKeys, syncForeignKeys } from "../../../../../../core/document/foreign-keys.ts";
 // Progress for a background job (App Manager); no-ops outside one.
 import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../../core/jobs/jobs.ts";
-import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.js";
+import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.ts";
 import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.ts";
 import { recordInstall, forgetInstall } from "./app-source.js";
 import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents, assertAppLibraries } from "./template.js";
@@ -729,7 +729,7 @@ export default class Installer extends BaseDocument {
     // entity, a link) while they are written.
     await loopar.buildRefs();
     await this.installData(reinstall);
-    // Data migrations (core/document/app-migrations.js): after the entities,
+    // Data migrations (core/document/app-migrations.ts): after the entities,
     // so the tables already have their new columns. An update runs the ones
     // this tenant hasn't applied; a fresh install has no old data to move.
     if (reinstall) {

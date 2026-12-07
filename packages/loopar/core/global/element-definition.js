@@ -393,7 +393,7 @@ export const elementsDefinition = {
     { element: "doc_body", icon: "LayoutList", droppable: false },
     { element: "page_break", icon: "SeparatorHorizontal", droppable: false },
   ],
-  // Read through the Desk Page's controller (core/document/desk-page.js),
+  // Read through the Desk Page's controller (core/document/desk-page.ts),
   // filtered by the viewer's permissions.
   desk: [
     { element: "shortcut", icon: "SquareArrowOutUpRight", droppable: false },

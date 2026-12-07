@@ -3,7 +3,7 @@
 import BaseController from './base-controller.ts';
 import { loopar } from "loopar";
 import { PermissionManager } from "../auth/PermissionManager.ts";
-import { getPrintFormat, printPayload } from "../document/print-format.js";
+import { getPrintFormat, printPayload } from "../document/print-format.ts";
 
 /**
  * Controller of every Print Format (the builder generates `<Format>Controller`

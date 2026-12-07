@@ -2,7 +2,7 @@
 
 import { KnexORM } from "db-env";
 import { loopar as current } from "../loopar.js";
-import { takeQuietComment } from "../document/comment.js";
+import { takeQuietComment } from "../document/comment.ts";
 
 /**
  * In-app notifications: a row per recipient in `Notification`, pushed live to

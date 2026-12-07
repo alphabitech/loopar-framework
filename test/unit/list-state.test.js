@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { requestContext } from "../../packages/loopar/core/server/router/request-context.ts";
-import { listFilters, listPage, listSort, isListTarget, clampPage } from "../../packages/loopar/core/document/list-state.js";
+import { listFilters, listPage, listSort, isListTarget, clampPage } from "../../packages/loopar/core/document/list-state.ts";
 
 const inRequest = (document, query, fn) =>
   requestContext.run({ req: { query, __CONTROLLER__: { document } } }, fn);

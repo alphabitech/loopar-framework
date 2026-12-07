@@ -1,11 +1,11 @@
 'use strict';
 
-import fs from "fs";
 import path from "pathe";
 import { pathToFileURL } from "url";
 import { Op } from "db-env";
 import { loopar } from "loopar";
 import { getRequest } from "../server/router/request-context.ts";
+import { findSource } from "../source-files.js";
 
 /*
  * Portal identity and the 'portal' permission scope.
@@ -32,7 +32,8 @@ import { getRequest } from "../server/router/request-context.ts";
 
 const NOBODY = "__nobody__";
 const CACHE_KEY = "__PORTAL_IDENTITY__";
-const PROVIDER_FILE = "portal.js";
+// apps/<app>/portal.ts or .js
+const PROVIDER_FILE = "portal";
 
 const EMPTY = (user) => Object.freeze({ user: user ?? null, contact: null, subjects: Object.freeze([]) });
 
@@ -40,8 +41,8 @@ const loaded = new Map(); // app -> Promise<provider | null>
 
 function loadProvider(app) {
   if (!loaded.has(app)) {
-    const file = path.join(loopar.pathRoot, "apps", app, PROVIDER_FILE);
-    loaded.set(app, !fs.existsSync(file)
+    const file = findSource(path.join(loopar.pathRoot, "apps", app, PROVIDER_FILE));
+    loaded.set(app, !file
       ? Promise.resolve(null)
       : import(pathToFileURL(file).href)
           .then((mod) => mod.default || null)

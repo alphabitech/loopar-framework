@@ -244,7 +244,7 @@ export class KnexORM extends Connector {
     return isAuditableEntity(loopar.getRef?.(document));
   }
 
-  async insertRow(document, data: Row = {}, isSingle = false) {
+  async insertRow(document, data: Row = {}, isSingle: boolean | number = false) {
     data = this.getParseData(data);
 
     if (!isSingle) {
@@ -409,7 +409,7 @@ export class KnexORM extends Connector {
    * `options.expectedVersion`: the `__version__` the caller read. The row is
    * written only if it still has it (409 otherwise); every write adds one.
    */
-  async updateRow(document, name, data: Row = {}, options: UpdateRowOptions | boolean = {}) {
+  async updateRow(document, name, data: Row = {}, options: UpdateRowOptions | boolean | number = {}) {
     // Older callers pass `is_single` here: only an options object counts.
     const { expectedVersion = null }: UpdateRowOptions = (options && typeof options === "object") ? options : {};
     data = this.getParseData(data);

@@ -2,11 +2,11 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
 import { bootTestTenant } from "loopar/testing";
-import { withoutReferenceChecks, connectedDocuments } from "../../packages/loopar/core/document/referential-integrity.js";
+import { withoutReferenceChecks, connectedDocuments } from "../../packages/loopar/core/document/referential-integrity.ts";
 
 /**
  * Referential integrity of connection fields in the ORM write pipeline
- * (core/document/referential-integrity.js). Writes go straight to loopar.db —
+ * (core/document/referential-integrity.ts). Writes go straight to loopar.db —
  * no document model — to prove the guard doesn't depend on it.
  *
  * Fixtures: AI Model.ai_provider → AI Provider; AI (single).ai_model → AI Model.
@@ -84,7 +84,7 @@ test("delete: allowed once nothing points to the record; withoutReferenceChecks 
 });
 
 test("renameRecord: the row keeps its id and every connection follows the new name", async () => {
-  const { renameRecord } = await import("../../packages/loopar/core/document/record-rename.js");
+  const { renameRecord } = await import("../../packages/loopar/core/document/record-rename.ts");
   await t.run(async () => {
     await loopar.db.insertRow("AI Provider", { name: "R1" });
     await loopar.db.insertRow("AI Model", { name: "RM1", ai_provider: "R1" });

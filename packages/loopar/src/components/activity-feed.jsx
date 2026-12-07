@@ -14,7 +14,7 @@ const initials = (name) => String(name || "?").split(/\s+/).map(p => p[0]).join(
 
 /**
  * Desk page element: what the rest of the team changed lately, from Document
- * History, on records the viewer can see (core/document/desk-home.js).
+ * History, on records the viewer can see (core/document/desk-home.ts).
  */
 export default function ActivityFeed(props) {
   const data = props.data || {};

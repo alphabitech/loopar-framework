@@ -3,7 +3,7 @@
 import { __ } from '../global/i18n.js';
 import BaseController from './base-controller.ts';
 import { loopar } from "loopar";
-import {parseDocStructure} from '../document/tools.js';
+import {parseDocStructure} from '../document/tools.ts';
 import { resolvePageSeo, pageSeoTags } from '../global/page-seo.js';
 import { translationLayer } from '../global/i18n-content.js';
 import { requestLanguage, siteDefaultLanguage } from '../server/i18n.ts';

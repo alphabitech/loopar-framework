@@ -162,15 +162,15 @@ user's columns, the list's order.
 **Import.** `{Entity}/import` (its own `import` grant, plus `create` / `update` for what the
 rows do) takes a CSV's rows already mapped to fields (`@@table/ImportDialog`): validate
 without writing, then insert, or upsert by `name`. Every row is saved through its document
-and fails on its own (`core/document/list-import.js`, `global/list-import.js`).
+and fails on its own (`core/document/list-import.ts`, `global/list-import.js`).
 
 **Bulk actions.** On the selected records: `{Entity}/bulkUpdate` sets one field (the
 `update` grant), `{Entity}/bulkTransition` runs a workflow action (the `transition` grant) —
-`core/document/list-bulk.js`, `@@table/BulkEditDialog`.
+`core/document/list-bulk.ts`, `@@table/BulkEditDialog`.
 
 **Saved views.** A name for what the list's URL holds (filters, sort, report) plus the view
 type: private, or shared with everyone who can open the list (`Saved View` entity,
-`core/document/saved-views.js`, `list/saved-views.jsx`). Its owner can have a view emailed
+`core/document/saved-views.ts`, `list/saved-views.jsx`). Its owner can have a view emailed
 on a schedule (daily, weekly, monthly; job `saved-view-emails`): a table inline and the
 whole of it as CSV.
 

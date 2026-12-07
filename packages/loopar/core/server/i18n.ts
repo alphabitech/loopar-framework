@@ -22,7 +22,7 @@ import path from "node:path";
 import { loopar } from "../loopar.js";
 import { getRequest, getTenant } from "./router/request-context.ts";
 import { applyRecordLayer } from "../global/i18n-content.js";
-import { parseDocument } from "../document/tools.js";
+import { parseDocument } from "../document/tools.ts";
 import {
   DEFAULT_LANGUAGE,
   baseLanguage,

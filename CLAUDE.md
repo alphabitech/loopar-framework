@@ -61,7 +61,7 @@ coexist:
 - Migrated so far: `packages/db-env` (shared ORM types in
   `database/types.ts`) and `packages/loopar/core/` config, cache, redis,
   i18n, jobs, logging, realtime, testing, db-migration, auth, controller,
-  server, backup, debug.
+  server, backup, debug, document.
   Shared server types (LooparRequest, EntityRef, TenantConfig,
   SessionUser, TenantEntry, RequestStore…) live in `packages/loopar/core/types.ts`; JS files that
   hand data to TS code describe it with JSDoc (`@returns {import(...)}`). A migrated core

@@ -16,7 +16,7 @@ import { createBackup, restoreBackup, listLocalBackups } from './engine.ts';
 import { readSettingsBare } from './settings.ts';
 import { migrateDatabase, MIGRATION_TARGETS } from '../db-migration/migrate.ts';
 import { fileSource } from '../db-migration/portable.ts';
-import { clearData, checkClear } from '../document/clear-data.js';
+import { clearData, checkClear } from '../document/clear-data.ts';
 import type { Loopar } from '../loopar.js';
 import type { OnStep } from './engine.ts';
 import type { BackupSettings } from './settings.ts';
@@ -183,7 +183,7 @@ export function startMigrationJob({ root = process.cwd(), tenant, target, test =
 /**
  * Clear data (Tenant Manager): empties the tenant's transactions — and its
  * master data with `masters` — keeping configuration, users and apps
- * (core/document/clear-data.js). What would block it is checked first; then
+ * (core/document/clear-data.ts). What would block it is checked first; then
  * a pre-clear snapshot is taken (the way back), the tenant answers
  * "maintenance" while records go, and it re-initializes on its next request.
  */

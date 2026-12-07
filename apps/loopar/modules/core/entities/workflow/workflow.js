@@ -6,7 +6,7 @@ const toRows = (v) => Array.isArray(v) ? v : (loopar.utils.isJSON(v) ? JSON.pars
 const list = (v) => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const isTrue = (v) => [1, '1', true, 'true'].includes(v);
 
-/** One workflow per entity: see packages/loopar/core/document/workflow.js. */
+/** One workflow per entity: see packages/loopar/core/document/workflow.ts. */
 export default class Workflow extends BaseDocument {
   constructor(props) {
     super(props);
