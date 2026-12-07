@@ -7,11 +7,11 @@
  */
 import fs from "fs";
 import pm2 from "pm2";
-import { withPm2 } from "loopar/bin/pm2.js";
+import { withPm2 } from "loopar/bin/pm2";
 import { silenced } from "./term.js";
 import { state, NO_PM2 } from "./state.js";
 import { render } from "./render.js";
-import { lineState, parseLine, unstamp, readTail, readStreams, coreLogFiles } from "loopar/core/logging/tenant-log.js";
+import { lineState, parseLine, unstamp, readTail, readStreams, coreLogFiles } from "loopar/core/logging/tenant-log";
 
 const TAIL_BYTES = 64 * 1024;
 const TAIL_BYTES_TENANT = 512 * 1024; // a tenant's lines are a fraction of the file

@@ -4,17 +4,17 @@
 import { SystemController, loopar } from 'loopar';
 
 import { pullApp, pushApp, commitApp, discardApp, publishApp, statusApp, getDiff, cloneRepo, switchVersion, getCwdForApp } from './git-actions.js';
-import { listVersions, headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source.js';
-import { onOwnerTenant } from 'loopar/core/auth/source-lock.js';
+import { listVersions, headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source';
+import { onOwnerTenant } from 'loopar/core/auth/source-lock';
 import { enqueueBuild, enqueueInstall, setEmitter } from '../../build-service.js';
-import { librariesState, prepareLibrariesInstall, markLibrariesInstalled } from 'loopar/core/document/app-libraries.js';
+import { librariesState, prepareLibrariesInstall, markLibrariesInstalled } from 'loopar/core/document/app-libraries';
 import { removeAppFromServer } from './app-removal.js';
 import { listGitAccounts } from './git-accounts.js';
 import AppManager from './app-manager.js';
-import { createMigration, pendingMigrations } from 'loopar/core/document/app-migrations.js';
-import WorkspaceController from 'loopar/core/controller/workspace-controller.js';
-import { startJob, getJob, listJobs, canSeeJob, publicJob, jobStep, jobSpan } from 'loopar/core/jobs/jobs.js';
-import { publishTemplateDemo, defaultDemoDomain, installedDependents, assertAppLibraries } from 'loopar/apps/core/modules/system/forms/installer/template.js';
+import { createMigration, pendingMigrations } from 'loopar/core/document/app-migrations';
+import WorkspaceController from 'loopar/core/controller/workspace-controller';
+import { startJob, getJob, listJobs, canSeeJob, publicJob, jobStep, jobSpan } from 'loopar/core/jobs/jobs';
+import { publishTemplateDemo, defaultDemoDomain, installedDependents, assertAppLibraries } from 'loopar/apps/core/modules/system/forms/installer/template';
 
 setEmitter((event, payload) => loopar.emit(event, payload));
 

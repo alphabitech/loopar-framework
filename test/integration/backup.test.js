@@ -7,7 +7,7 @@ import {
   createBackup, listLocalBackups, restoreBackup, inspectBackup, readSettingsBare,
   startRestoreJob, backupJob, isRestoring, safetySnapshot,
 } from "../../packages/loopar/core/backup/index.js";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 
 /**
  * Backups of a real tenant: settings stored with encrypted secrets, an

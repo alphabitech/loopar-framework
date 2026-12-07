@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { loopar, getCompany, getLetterhead, colorToHex, formatAddress } from "loopar";
-import { bootTestTenant, ADMIN, keepInstallersUntouched } from "loopar/testing.js";
+import { bootTestTenant, ADMIN, keepInstallersUntouched } from "loopar/testing";
 
 /** Company: the tenant's identity, seeded by the installer and read by prints and themes. */
 let t;

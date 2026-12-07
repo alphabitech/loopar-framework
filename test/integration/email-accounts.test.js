@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, requestContext } from "loopar";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 
 /*
  * Multi-site sender: on a website domain whose web app has an enabled Email

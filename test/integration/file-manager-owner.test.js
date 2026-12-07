@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, PermissionManager, requestContext } from "loopar";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 
 /**
  * File Manager has no table: who uploaded a file lives in its mirror

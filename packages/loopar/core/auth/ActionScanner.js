@@ -13,7 +13,7 @@ export class ActionScanner {
   static async getActions(documentName, root, publicOnly = false) {
     try {
       const ControllerClass = await fileManage.importClass(
-        loopar.makePath(root, `${documentName}Controller.js`)
+        loopar.makePath(root, `${documentName}Controller`)
       );
   
       if (!ControllerClass) return [];
@@ -82,7 +82,7 @@ export class ActionScanner {
     await Promise.all(Object.values(loopar.getRefs() ?? {}).map(async (ref) => {
       try {
         const ControllerClass = await fileManage.importClass(
-          loopar.makePath(ref.__ROOT__, `${ref.__NAME__}Controller.js`)
+          loopar.makePath(ref.__ROOT__, `${ref.__NAME__}Controller`)
         );
         for (const action of ControllerClass?.restrictedActions ?? []) {
           out.push({ document: ref.__NAME__, app: ref.__APP__, action: String(action) });

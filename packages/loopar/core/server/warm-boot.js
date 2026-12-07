@@ -45,8 +45,8 @@ async function preloadServerModules(inst, seen) {
     if (!ref?.__ROOT__ || !ref.__NAME__) continue;
 
     const files = [
-      inst.makePath(ref.__ROOT__, `${ref.__NAME__}.js`),            // documentManage #importDocument
-      inst.makePath(ref.__ROOT__, `${ref.__NAME__}Controller.js`),  // router executeController
+      inst.makePath(ref.__ROOT__, `${ref.__NAME__}`),               // documentManage #importDocument
+      inst.makePath(ref.__ROOT__, `${ref.__NAME__}Controller`),     // router executeController
     ];
 
     for (const file of files) {

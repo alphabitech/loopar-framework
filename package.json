@@ -7,7 +7,7 @@
   "repository": "github:alphabitech/loopar-framework",
   "type": "module",
   "engines": {
-    "node": ">=22.22.0"
+    "node": ">=26.0.0"
   },
   "packageManager": "yarn@4.18.1",
   "workspaces": [
@@ -41,6 +41,7 @@
     "deps": "yarn install --immutable --inline-builds",
     "i18n:extract": "node packages/loopar/bin/i18n/extract.js",
     "test": "node bin/test.js",
-    "test:unit": "node bin/test.js --unit"
+    "test:unit": "node bin/test.js --unit",
+    "typecheck": "tsc -p tsconfig.json"
   }
 }

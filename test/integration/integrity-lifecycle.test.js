@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { loopar, DOC_STATUS, AMENDED_FROM_COLUMN } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
 import { integrityReport, fixEmptyConnections } from "../../packages/loopar/core/document/integrity-report.js";
 import { desiredForeignKeys, fkName } from "../../packages/loopar/core/document/foreign-keys.js";
 import { resetIntegrityModeCache } from "../../packages/loopar/core/global/integrity-mode.js";

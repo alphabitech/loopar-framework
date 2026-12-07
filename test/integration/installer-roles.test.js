@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { loopar } from "loopar";
-import { bootTestTenant, testAppName } from "loopar/testing.js";
+import { bootTestTenant, testAppName } from "loopar/testing";
 
 /*
  * An app's declared role replaces the convention's role of the same name in

@@ -1,6 +1,6 @@
 'use strict';
 
-import fs from 'fs';
+import { findSource } from '../source-files.js';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import { tenantRegistry } from '../server/tenant-registry.js';
@@ -125,15 +125,15 @@ class Scheduler {
     if (!loopar.__installed__ || !loopar.getRef(ENTITY)) return [];
     const jobs = [];
     for (const app of Object.keys(loopar.installedApps || {})) {
-      const file = path.join(loopar.pathRoot, 'apps', app, 'jobs.js');
-      if (!fs.existsSync(file)) continue;
+      const file = findSource(path.join(loopar.pathRoot, 'apps', app, 'jobs'));
+      if (!file) continue;
       try {
         const mod = await import(pathToFileURL(file).href);
         for (const job of mod.default || []) {
           if (job?.name && typeof job.run === 'function') jobs.push({ ...job, app, key: `${app}.${job.name}` });
         }
       } catch (e) {
-        console.warn(`[scheduler] ${app}/jobs.js: ${e.message}`);
+        console.warn(`[scheduler] ${app}/${path.basename(file)}: ${e.message}`);
       }
     }
     return jobs;

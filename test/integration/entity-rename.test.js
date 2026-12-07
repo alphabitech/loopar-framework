@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 import { rewriteRefs, applyRenameToDatabase } from "../../packages/loopar/core/document/entity-rename.js";
 
 /**

@@ -1,9 +1,9 @@
 import { BaseDocument, fileManage, loopar, Helpers, pruneDocStructure, TYPES, namingSeriesError, isVirtualField, virtualFormulaIssue, formulaRefIssues } from "loopar";
 import { pluralize } from "inflection";
 import fs from "node:fs";
-import { createMigration, runMigrations, renamedFields, appliedMigrations } from "loopar/core/document/app-migrations.js";
-import { syncForeignKeys } from "loopar/core/document/foreign-keys.js";
-import { renameFieldInEntityRecord, renameFieldInFiles, fieldCodeUsages } from "loopar/core/document/field-rename.js";
+import { createMigration, runMigrations, renamedFields, appliedMigrations } from "loopar/core/document/app-migrations";
+import { syncForeignKeys } from "loopar/core/document/foreign-keys";
+import { renameFieldInEntityRecord, renameFieldInFiles, fieldCodeUsages } from "loopar/core/document/field-rename";
 
 export default class Entity extends BaseDocument {
   get is_builder() {return true};

@@ -10,7 +10,7 @@
  * plain dates. A recurring event is one VEVENT with an RRULE.
  */
 
-import { addDays, dayOf, weekdaysOf } from 'loopar/core/global/calendar.js';
+import { addDays, dayOf, weekdaysOf } from 'loopar/core/global/calendar';
 
 const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const FREQ = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', yearly: 'YEARLY' };

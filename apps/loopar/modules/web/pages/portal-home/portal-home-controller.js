@@ -121,7 +121,7 @@ async function controllerOf(entity) {
   const ref = loopar.getRef(entity, false);
   if (!ref?.__ROOT__) return null;
   try {
-    return await fileManage.importClass(loopar.makePath(ref.__ROOT__, `${entity}Controller.js`));
+    return await fileManage.importClass(loopar.makePath(ref.__ROOT__, `${entity}Controller`));
   } catch {
     return null;
   }

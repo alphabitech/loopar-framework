@@ -13,7 +13,7 @@
  *   f re-run failed files · x stop
  *   PgUp/PgDn scroll results · Tab/Esc back to tenants
  */
-import { runTests, listTestFiles } from "loopar/core/debug/test-runner.js";
+import { runTests, listTestFiles } from "loopar/core/debug/test-runner";
 import { state } from "./state.js";
 import { render } from "./render.js";
 import { notice, errText } from "./notice.js";

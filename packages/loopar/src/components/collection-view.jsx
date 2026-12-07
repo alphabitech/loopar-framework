@@ -3,7 +3,11 @@ import DefaultDetail from "./collection/default-detail.jsx";
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.js";
 
-const detailModules = import.meta.glob("./*-detail.jsx", { eager: true });
+// By name without extension: a detail view may be .jsx or .tsx.
+const detailModules = Object.fromEntries(
+  Object.entries(import.meta.glob("./*-detail.{jsx,tsx}", { eager: true }))
+    .map(([file, mod]) => [file.replace(/\.(jsx|tsx)$/, ""), mod])
+);
 
 function lookupDetail(entityName) {
   if (!entityName) return DefaultDetail;
@@ -11,7 +15,7 @@ function lookupDetail(entityName) {
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .replace(/[\s_]+/g, "-")
     .toLowerCase();
-  return detailModules[`./${slug}-detail.jsx`]?.default || DefaultDetail;
+  return detailModules[`./${slug}-detail`]?.default || DefaultDetail;
 }
 
 export default function CollectionView({ data = {} }) {

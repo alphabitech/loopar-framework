@@ -41,14 +41,14 @@ if (!IS_LIST && process.stdout.isTTY) {
   bootTimer = setInterval(draw, 80);
 }
 
-await import("loopar/bin/pm2-home.js");
+await import("loopar/bin/pm2-home");
 const { enterScreen, exitScreen, quit, silenced } = await import("./term.js");
 const { state, NO_PM2 } = await import("./state.js");
 const { render } = await import("./render.js");
 const { loadRows, actions } = await import("./actions.js");
 const { onData } = await import("./input.js");
 const { notice, errText } = await import("./notice.js");
-const { withPm2, startCoreProcess, coreProcessStatus } = await import("loopar/bin/pm2.js");
+const { withPm2, startCoreProcess, coreProcessStatus } = await import("loopar/bin/pm2");
 
 if (bootTimer) {
   clearInterval(bootTimer);

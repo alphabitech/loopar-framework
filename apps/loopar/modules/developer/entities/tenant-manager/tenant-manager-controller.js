@@ -1,11 +1,11 @@
 
 'use strict';
 
-import 'loopar/bin/pm2-home.js';
+import 'loopar/bin/pm2-home';
 import {BaseController, loopar, tenant} from 'loopar';
 import pm2 from 'pm2';
-import { coreEnv, setCoreMode } from 'loopar/core/config/core-config.js';
-import { distIsReady } from 'loopar/core/server/runtime-mode.js';
+import { coreEnv, setCoreMode } from 'loopar/core/config/core-config';
+import { distIsReady } from 'loopar/core/server/runtime-mode';
 import { enqueueBuild, enqueueInstall, enqueueActivate, getBuildStatus, setEmitter } from '../../build-service.js';
 
 setEmitter((event, payload) => loopar.emit(event, payload));

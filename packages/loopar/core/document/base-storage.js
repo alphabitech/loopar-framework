@@ -38,7 +38,7 @@ export default class BaseStorage extends BaseDocument {
    *
    *   async buildDriver() {
    *     const { CloudinaryDriver } = await import(
-   *       'loopar/core/global/storage/cloudinary-driver.js'
+   *       'loopar/core/global/storage/cloudinary-driver'
    *     );
    *     return new CloudinaryDriver({
    *       provider_id: this.cloud_name,

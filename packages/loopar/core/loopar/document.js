@@ -1,18 +1,18 @@
-import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import inflection from 'inflection';
 import { documentManage } from '../document/document-manage.js';
 import { loopar } from '../loopar.js';
 import { Console } from './console.js';
+import { findSource } from '../source-files.js';
 
-const API_SUFFIX = '.api.js';
-const apiModules = new Map(); // file -> Promise<module namespace>
+const API_SUFFIX = '.api';
+const apiModules = new Map(); // base path (no extension) -> Promise<module namespace>
 
 export class Document extends Console {
   /**
-   * What an entity exposes to other apps: the exports of `<entity>.api.js`
-   * in the entity's own folder (`customer/customer.api.js`).
+   * What an entity exposes to other apps: the exports of `<entity>.api.ts`
+   * (or `.js`) in the entity's own folder (`customer/customer.api.ts`).
    *
    *   const { createCustomer } = await loopar.api('Customer');
    *
@@ -29,13 +29,14 @@ export class Document extends Console {
       this.throw({ code: 404, message: `${entity}: not available in this workspace.` });
     }
 
-    const file = path.join(this.pathRoot, ref.__ROOT__, `${path.basename(ref.__ROOT__)}${API_SUFFIX}`);
-    if (!apiModules.has(file)) {
-      apiModules.set(file, fs.existsSync(file) ? import(pathToFileURL(file).href) : Promise.resolve(null));
+    const base = path.join(this.pathRoot, ref.__ROOT__, `${path.basename(ref.__ROOT__)}${API_SUFFIX}`);
+    if (!apiModules.has(base)) {
+      const file = findSource(base);
+      apiModules.set(base, file ? import(pathToFileURL(file).href) : Promise.resolve(null));
     }
 
-    const api = await apiModules.get(file);
-    if (!api) this.throw({ code: 404, message: `${ref.__NAME__} exposes no api (${path.basename(file)}).` });
+    const api = await apiModules.get(base);
+    if (!api) this.throw({ code: 404, message: `${ref.__NAME__} exposes no api (${path.basename(base)}.ts|js).` });
     return api;
   }
 

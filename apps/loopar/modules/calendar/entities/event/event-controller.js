@@ -1,9 +1,9 @@
 'use strict';
 
 import { BaseController, loopar } from 'loopar';
-import { PermissionManager } from 'loopar/core/auth/PermissionManager.js';
+import { PermissionManager } from 'loopar/core/auth/PermissionManager';
 import { CALENDAR, EVENT, calendarLayers, toDateTime, eventOwnerCondition, calendarsSharedWith } from '../../calendar.js';
-import { multipleValues } from 'loopar/core/global/element-definition.js';
+import { multipleValues } from 'loopar/core/global/element-definition';
 
 const PREFILL = ['title', 'starts_at', 'ends_at', 'all_day', 'calendar', 'location', 'document', 'document_name'];
 const MAX_RELATED = 100;

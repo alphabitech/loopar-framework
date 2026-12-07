@@ -2,6 +2,8 @@
 
 import { useWorkspace } from "@workspace/workspace-context";
 import { useEffect, useRef } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { __ } from "@global/i18n";
 import { useLocation } from "react-router";
 import { useActiveApp, useRevealActive } from "./apps";
 import { ModuleList } from "./module-list";
@@ -36,11 +38,12 @@ export function SideNav({ items = [] }) {
   }, [toogleSidebarNav]);
 
   return (
+    <>
     <div
-      // Below the top bar (which spans the full width).
+      // Below the top bar (which spans the full width). `peer`: the edge handle shows while it is hovered.
       // overflow-clip, not hidden: a hidden box is still a scroll container that
       // focus()/scrollIntoView can scroll, with no scrollbar to bring it back.
-      className={`fixed inset-y-0 left-0 top-header-height z-30 overflow-clip border-r duration-100 ease-in motion-reduce:transition-none max-lg:hidden ${openNav ? 'w-sidebar-width' : 'w-collapse-sidebar-width'}`}
+      className={`peer fixed inset-y-0 left-0 top-header-height z-30 overflow-clip border-r duration-100 ease-in motion-reduce:transition-none max-lg:hidden ${openNav ? 'w-sidebar-width' : 'w-collapse-sidebar-width'}`}
     >
       <div className="relative flex h-[calc(100dvh-var(--spacing-header-height))] w-full flex-col">
         <div className="relative flex min-h-0 flex-1 flex-col text-sm leading-6">
@@ -58,5 +61,28 @@ export function SideNav({ items = [] }) {
         </div>
       </div>
     </div>
+    <EdgeHandle open={!!openNav} onToggle={toogleSidebarNav} />
+    </>
+  );
+}
+
+/**
+ * Collapse/expand handle on the sidebar's right edge, at mid height (Notion,
+ * VS Code): it shows while the sidebar or the handle is hovered or focused. An
+ * arrow fits here — it sits on the panel it moves, far from the top bar's trail.
+ */
+function EdgeHandle({ open, onToggle }) {
+  const label = open ? __("Collapse sidebar") : __("Expand sidebar");
+  const Chevron = open ? ChevronLeftIcon : ChevronRightIcon;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={label}
+      title={`${label} (Ctrl/Cmd+B)`}
+      className={`fixed top-1/2 z-40 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-sm transition-[opacity,left] duration-100 ease-in hover:text-foreground focus-visible:opacity-100 hover:opacity-100 peer-hover:opacity-100 motion-reduce:transition-none max-lg:hidden ${open ? "left-sidebar-width" : "left-collapse-sidebar-width"}`}
+    >
+      <Chevron className="h-4 w-4" />
+    </button>
   );
 }

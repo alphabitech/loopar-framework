@@ -11,7 +11,7 @@ import {
   getOrCreateTenantInstance,
 } from "loopar";
 import knexFactory from "knex";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 import { convertValue, migrateDatabase } from "../../packages/loopar/core/db-migration/migrate.js";
 import { startMigrationJob, backupJob } from "../../packages/loopar/core/backup/core-ops.js";
 

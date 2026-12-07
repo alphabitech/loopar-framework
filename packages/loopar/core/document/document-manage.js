@@ -125,7 +125,7 @@ class DocumentManage {
   }
 
   async #importDocument(ENTITY) {
-    const documentPathFile = loopar.makePath(ENTITY.__REF__.__ROOT__, `${ENTITY.name}.js`);
+    const documentPathFile = loopar.makePath(ENTITY.__REF__.__ROOT__, ENTITY.name);
 
     return fileManage.importClass(documentPathFile, (e) => {
       console.log("importDocument err", e);

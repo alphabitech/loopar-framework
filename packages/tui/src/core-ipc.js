@@ -3,9 +3,9 @@
  * packages/loopar/core/backup/ipc.js for the other end. Uses its own pm2
  * client so connecting/disconnecting here never drops the Logs tab's bus.
  */
-import "loopar/bin/pm2-home.js";
+import "loopar/bin/pm2-home";
 import pm2 from "pm2";
-import { CORE_PROCESS_NAME, projectName } from "loopar/bin/pm2.js";
+import { CORE_PROCESS_NAME, projectName } from "loopar/bin/pm2";
 
 const TOPIC = "loopar:backup";
 

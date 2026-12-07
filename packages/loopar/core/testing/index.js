@@ -2,7 +2,7 @@
  * Test helpers shared by the framework's tests (test/ at the repo root) and
  * every app's own tests (apps/<app>/test/):
  *
- *   import { bootTestTenant } from "loopar/testing.js";
+ *   import { bootTestTenant } from "loopar/testing";
  *
  *   const t = await bootTestTenant({ apps: ["erp"] });   // fresh SQLite tenant
  *   await t.run(() => loopar.db.getAll("App"));         // inside its request context
@@ -16,6 +16,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { findSource, stripSourceExtension } from "../source-files.js";
 import {
   loopar,
   tenant,
@@ -66,8 +67,8 @@ export function entityStructure(fields = [], { isChild = false } = {}) {
  * Write a throwaway app holding `entities` ({ "Probe Item": { fields, files, ...entityProps } })
  * under apps/<name>/. Entity props are the entity JSON's own (data_kind,
  * is_child, naming_series, …); `files` are extra files of the entity's folder
- * ({ "probe-item.api.js": "export const …" }); `appFiles` go to the app's own
- * folder ({ "clear-data.js": "…" }, or an "installer.js" of its own). Returns the app name.
+ * ({ "probe-item.api.js": "export const …" }, or .ts); `appFiles` go to the app's own
+ * folder ({ "clear-data.js": "…" }, or an "installer.js"/"installer.ts" of its own). Returns the app name.
  */
 export function writeTestApp(root, name, entities, appFiles = {}) {
   const appDir = path.join(root, "apps", name);
@@ -103,8 +104,11 @@ export function writeTestApp(root, name, entities, appFiles = {}) {
     postInstaller: {},
   }, null, 2));
   // A plain installer unless the test brings its own (e.g. with `static roles`).
-  fs.writeFileSync(path.join(appDir, "installer.js"),
-    "import { CoreInstaller } from 'loopar';\n\nexport default class installer extends CoreInstaller {}\n");
+  const ownInstaller = Object.keys(appFiles || {}).some((f) => stripSourceExtension(f) === "installer");
+  if (!ownInstaller) {
+    fs.writeFileSync(path.join(appDir, "installer.js"),
+      "import { CoreInstaller } from 'loopar';\n\nexport default class installer extends CoreInstaller {}\n");
+  }
   for (const [file, content] of Object.entries(appFiles || {})) fs.writeFileSync(path.join(appDir, file), content);
   return name;
 }
@@ -121,7 +125,7 @@ export function writeTestApp(root, name, entities, appFiles = {}) {
 export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, apps = [], entities = null, appFiles = null } = {}) {
   const root = process.cwd();
   const site = path.join(root, "sites", name);
-  if (!fs.existsSync(path.join(root, "apps", "loopar", "installer.js"))) {
+  if (!findSource(path.join(root, "apps", "loopar", "installer"))) {
     throw new Error(`[test] run tests from the repo root (cwd is ${root})`);
   }
 
@@ -158,7 +162,7 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
   try {
     await getOrCreateTenantInstance(name);
     await run(async () => {
-      const { default: Installer } = await import(path.join(root, "apps", "loopar", "installer.js"));
+      const { default: Installer } = await import(findSource(path.join(root, "apps", "loopar", "installer")));
       await new Installer({
         app_name: "loopar",
         company: ADMIN.company,
@@ -167,7 +171,7 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
         confirm_password: ADMIN.password,
       }).install();
       for (const app of [...apps, ...(testApp ? [testApp] : [])]) {
-        const { default: AppInstaller } = await import(path.join(root, "apps", app, "installer.js"));
+        const { default: AppInstaller } = await import(findSource(path.join(root, "apps", app, "installer")));
         await new AppInstaller({ app_name: app }).install();
       }
     });

@@ -6,7 +6,7 @@ import { quit } from "./term.js";
 import { workingModal, hideWorking, allowedWhileWorking } from "./working.js";
 import { closeNotice } from "./notice.js";
 import { state, findButton } from "./state.js";
-import { CORE_PROCESS_NAME } from "loopar/bin/pm2.js";
+import { CORE_PROCESS_NAME } from "loopar/bin/pm2";
 import { render } from "./render.js";
 import { run, advanceWizard, submitModal } from "./actions.js";
 import { openLogs, closeLogs, reloadLogs } from "./logs.js";

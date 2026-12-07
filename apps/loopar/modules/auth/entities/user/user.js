@@ -1,7 +1,7 @@
 'use strict'
 
-import { assertUserLimit } from 'loopar/core/auth/tenant-limits.js';
-import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy.js';
+import { assertUserLimit } from 'loopar/core/auth/tenant-limits';
+import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy';
 import { BaseDocument, loopar, Op, setLanguageCookie, deleteRecords, renameRecord, PermissionManager, assertUserReach } from "loopar";
 import { requestEmailChange, adminSetEmail } from "../../controllers/auth/email-change.js";
 import { generateInvitationToken, INVITATION_TTL_HOURS } from "../../controllers/auth/recovery.js";

@@ -4,7 +4,7 @@ import {
   loopar, sanitizeInput, trustedInput, requestContext,
   hasFreshStepUp, markStepUp, clearStepUp, markOauthProof, takeOauthProof,
 } from "loopar";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 
 /**
  * Field write policy (core/global/field-policy.js) on the real User entity:

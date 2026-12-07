@@ -2,7 +2,7 @@
 'use strict';
 
 import {BaseDocument, loopar} from 'loopar';
-import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy.js';
+import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy';
 
 export default class Profile extends BaseDocument {
   constructor(props){

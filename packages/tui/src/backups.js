@@ -13,10 +13,10 @@
  */
 import {
   listBackups, listLocalBackups, createBackup, restoreBackup, deleteBackup, readSettingsBare, readHead,
-} from "loopar/core/backup/index.js";
+} from "loopar/core/backup/index";
 import { buildLineage, layoutLanes } from "./backup-tree.js";
 import { restoreInCore } from "./core-ipc.js";
-import { readTenant } from "loopar/bin/tenant/tenant-builder.js";
+import { readTenant } from "loopar/bin/tenant/tenant-builder";
 import { state } from "./state.js";
 import { render } from "./render.js";
 import { actions, openWizard, loadRows } from "./actions.js";

@@ -10,7 +10,7 @@
 import { loopar } from 'loopar';
 import {
   createBackup, listLocalBackups, normalizeSettings, lastSlot, SETTINGS_DEFAULTS, SETTINGS_DOCUMENT, SECRET_FIELDS,
-} from 'loopar/core/backup/index.js';
+} from 'loopar/core/backup/index';
 
 export const tenantName = () => loopar.requestTenantId;
 

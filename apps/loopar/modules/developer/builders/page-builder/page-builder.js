@@ -2,8 +2,8 @@
 'use strict';
 
 import { Entity } from '../../../../../loopar/modules/core/entities/entity/entity.js';
-import { migrateDocument } from 'loopar/core/global/element-migration.js';
-import { compactPageSeo } from 'loopar/core/global/page-seo.js';
+import { migrateDocument } from 'loopar/core/global/element-migration';
+import { compactPageSeo } from 'loopar/core/global/page-seo';
 
 export default class PageBuilder extends Entity {
   constructor(props) {

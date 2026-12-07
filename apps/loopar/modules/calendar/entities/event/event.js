@@ -1,7 +1,7 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import { multipleValues } from 'loopar/core/global/element-definition.js';
+import { multipleValues } from 'loopar/core/global/element-definition';
 import { CALENDAR, DEFAULT_CALENDAR, REMINDER_MINUTES, toDateTime, addMinutes } from '../../calendar.js';
 
 const clean = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');

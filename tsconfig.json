@@ -1,99 +1,76 @@
 {
+  // Type checking only (`yarn typecheck`): nothing is compiled. Node runs
+  // .ts by stripping types and Vite transforms .ts/.tsx for the client, so
+  // every option here keeps the code runnable as written:
+  //   - erasableSyntaxOnly: no enum / namespace / parameter properties
+  //     (syntax Node can't just erase).
+  //   - verbatimModuleSyntax: type-only imports must say `import type`
+  //     (Node erases them; a plain import of a type would fail at runtime).
+  //   - allowImportingTsExtensions: server imports name the real file
+  //     (`./invoice.ts`), as Node requires.
+  // JavaScript files take part in module resolution but are not checked
+  // (checkJs: false) while the code moves to TypeScript.
   "compilerOptions": {
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "esnext"
-    ],
+    "target": "esnext",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
     "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "forceConsistentCasingInFileNames": true,
+    "checkJs": false,
     "noEmit": true,
-    "incremental": true,
-    "esModuleInterop": true,
-    "module": "esnext",
-    "moduleResolution": "node",
-    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    "jsx": "preserve",
-    "plugins": [
-      {
-        "name": "loopar"
-      }
-    ],
-    "strictNullChecks": true,
-    "baseUrl": ".",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "jsx": "react-jsx",
+    "strict": false,
+    "types": ["node"],
+
+    // Same aliases as packages/vite-env/vite.config.js (client code).
+    // `loopar` here is the CLIENT entry (src/loopar.jsx); server code
+    // importing `loopar` gets index.js at runtime — to be split when the
+    // server moves to TypeScript.
     "paths": {
-      "@/*": [
-        "./src/*",
-        "./.loopar/*",
-        "./.loopar/service/*",
-        "./apps/loopar/modules/core/entities/*"
-      ],
-      "@loopar/document/*": [
-        "./node_modules/loopar/src/document/*"
-      ],
-      "@loopar/form/*": [
-        "./node_modules/loopar/src/document/form/*"
-      ],
-      "@loopar/list/*": [
-        "./node_modules/loopar/src/document/list/*"
-      ],
-      "@loopar/page/*": [
-        "./node_modules/loopar/src/document/page/*"
-      ],
-      "@loopar/print/*": [
-        "./node_modules/loopar/src/document/print/*"
-      ],
-      "@loopar/*": [
-        "./node_modules/loopar/src/*"
-      ],
-      "loopar": [
-        "./node_modules/loopar/src/loopar.jsx"
-      ],
-      "@cn/*": [
-        "./node_modules/cn/src/*"
-      ],
-      "@app/*": [
-        "./app/*"
-      ],
-      "@global/*": [
-        "./node_modules/loopar/core/global/*"
-      ],
-      "@workspace/*": [
-        "./node_modules/loopar/src/workspace/*"
-      ],
-      "@context/*": [
-        "./node_modules/loopar/src/context/*"
-      ],
-      "@services/*": [
-        "./node_modules/loopar/services/*"
-      ],
-      "/app/*": [
-        "./app/*"
-      ],
-      "@@*": [
-        "./node_modules/loopar/src/*",
-        "./node_modules/loopar/src/components/*"
-      ],
-      "@*": [
-        "./node_modules/loopar/src/components/*"
-      ]
+      "loopar": ["./packages/loopar/src/loopar.jsx"],
+      "@loopar/document/*": ["./packages/loopar/src/document/*"],
+      "@loopar/form/*": ["./packages/loopar/src/document/form/*"],
+      "@loopar/list/*": ["./packages/loopar/src/document/list/*"],
+      "@loopar/page/*": ["./packages/loopar/src/document/page/*"],
+      "@loopar/print/*": ["./packages/loopar/src/document/print/*"],
+      "@loopar/*": ["./packages/loopar/src/*"],
+      "@cn/*": ["./packages/shadcn/src/*"],
+      "@app/*": ["./app/*"],
+      "@global/*": ["./packages/loopar/core/global/*"],
+      "@workspace/*": ["./packages/loopar/src/workspace/*"],
+      "@context/*": ["./packages/loopar/src/context/*"],
+      "@services/*": ["./packages/loopar/services/*"],
+      "@@*": ["./packages/loopar/src/*", "./packages/loopar/src/components/*"],
+      "@*": ["./packages/loopar/src/components/*"]
     }
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    ".loopar/src/**/*.ts",
-    ".loopar/src/**/*.tsx",
-    ".loopar/services/**/*.ts",
-    ".loopar/services/**/*.tsx",
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    ".loopar/src/components/base/base-icons.jsx"
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "apps/**/*.ts",
+    "apps/**/*.tsx",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "bin/**/*.ts",
+    "test/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "**/node_modules",
+    "**/dist",
+    "**/uploads",
+    "build",
+    "backups",
+    "sites",
+    "dev-databases",
+    "_to_delete",
+    "apps/loopar-test-*"
   ]
 }

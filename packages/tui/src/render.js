@@ -4,8 +4,8 @@ import { state, NO_PM2 } from "./state.js";
 import { graphCells, HERE, ROOT } from "./backup-tree.js";
 import { showBackupsOf } from "./backups.js";
 import { openLogs } from "./logs.js";
-import { CORE_PROCESS_NAME } from "loopar/bin/pm2.js";
-import { corePort, coreEnv } from "loopar/core/config/core-config.js";
+import { CORE_PROCESS_NAME } from "loopar/bin/pm2";
+import { corePort, coreEnv } from "loopar/core/config/core-config";
 
 const ESC = "\x1b";
 const MAGENTA = `${ESC}[35m`;

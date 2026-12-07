@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import {loopar} from "loopar"
-import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy.js';
+import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy';
 
 /** Tokens a password link may carry: a recovery, or the invitation of a new account. */
 const PURPOSES = { reset: 'password-reset', invitation: 'invitation' };

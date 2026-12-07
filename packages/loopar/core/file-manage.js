@@ -2,6 +2,7 @@ import path from "pathe";
 import { loopar } from "./loopar.js";
 import fs, { access, existsSync } from 'fs';
 import { pathToFileURL } from 'url';
+import { findSource, isSourceExtension, sourcePath, SOURCE_FILE_RE, GENERATED_SOURCE_EXTENSION } from './source-files.js';
 
 class FileManage {
   async makeFile(destiny, name, content, ext = 'js', replace = false) {
@@ -9,7 +10,12 @@ class FileManage {
     const folderPath = path.dirname(filePath);
 
     try {
-      if (existsSync(filePath) && ['jsx', 'tsx', 'js', 'sqlite'].includes(ext) && !replace) return;
+      if (!replace) {
+        // A model or controller already written in the other language
+        // (invoice.ts for a requested invoice.js) counts as existing too.
+        if (isSourceExtension(ext) && findSource(filePath.slice(0, -(ext.length + 1)))) return;
+        if (existsSync(filePath) && ['jsx', 'tsx', 'sqlite'].includes(ext)) return;
+      }
     } catch (e) {
       return;
     }
@@ -36,6 +42,15 @@ class FileManage {
         return resolve(!err);
       });
     });
+  }
+
+  /**
+   * The existing source file (`.ts` or `.js`) for a route given without
+   * extension (`apps/erp/installer`), as an absolute path, or null.
+   */
+  findSourceFile(fileRoute) {
+    const isRelative = fileRoute.startsWith('.');
+    return findSource(isRelative ? path.resolve(fileRoute) : path.resolve(loopar.makePath(loopar.pathRoot, fileRoute)));
   }
 
   existFileSync(fileRoute) {
@@ -75,12 +90,18 @@ class FileManage {
 
   }*/
 
+  /**
+   * Import the default export of a file. `fileRote` may omit the extension
+   * (`.../invoice`, `.../invoice-controller`): the `.ts` or `.js` that exists
+   * is loaded (source-files.js).
+   */
   async importClass(fileRote, onError) {
     const isRelative = fileRote.startsWith('.');
     const moduleName = fileRote.split('/').pop().split('.')[0];
 
     try {
       let normalizedPath = path.resolve(isRelative ? fileRote : path.join(loopar.pathRoot, fileRote));
+      if (!SOURCE_FILE_RE.test(normalizedPath)) normalizedPath = sourcePath(normalizedPath);
       normalizedPath = pathToFileURL(normalizedPath).href;
  
       const Class = await import(normalizedPath);
@@ -126,8 +147,10 @@ class FileManage {
     });
   }
 
-  async deleteFile(destiny, name, ext = 'js') {
-    const filePath = loopar.makePath(loopar.pathRoot, destiny, this.fileName(name, ext));
+  /** Delete a file. For a source file (js/ts) whichever of the two exists goes. */
+  async deleteFile(destiny, name, ext = GENERATED_SOURCE_EXTENSION) {
+    let filePath = loopar.makePath(loopar.pathRoot, destiny, this.fileName(name, ext));
+    if (isSourceExtension(ext)) filePath = findSource(filePath.slice(0, -(ext.length + 1))) ?? filePath;
     if (!existsSync(filePath)) return false;
     await fs.promises.unlink(filePath);
     return true;
@@ -144,7 +167,7 @@ class FileManage {
     });
   }
 
-  async makeClass(destiny, name, { IMPORTS = {}, EXTENDS = null } = {}, importer_type = '', ext = 'js') {
+  async makeClass(destiny, name, { IMPORTS = {}, EXTENDS = null } = {}, importer_type = '', ext = GENERATED_SOURCE_EXTENSION) {
     const _EXTENDS = EXTENDS ? ` extends ${EXTENDS}` : '';
     const CONSTRUCTOR = EXTENDS ? `super(props);` : 'Object.assign(this, props);';
 

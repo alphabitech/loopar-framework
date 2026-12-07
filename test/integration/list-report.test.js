@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, requestContext, BaseController, PermissionManager, SCOPE } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
 
 /**
  * List filters with an operator, the Report view's data, list totals and the

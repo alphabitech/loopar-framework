@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDownIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { cn } from "@cn/lib/utils";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";
@@ -15,8 +15,8 @@ const CHIP =
  * First crumb of the desk trail: the active app. The active document puts the
  * rest of the trail after it (#desk-trail). It shows the app's modules — it
  * never navigates, so a click on it can't take the user out of the app: on lg
- * it is the sidebar's only expand/collapse control (besides Mod+B), as the
- * sidebar already lists them; on phones
+ * it expands/collapses the sidebar, which already lists them (so does Mod+B
+ * and the sidebar's edge handle; the sidebar itself shows the state); on phones
  * and tablets, where there is no sidebar, it opens them as a panel covering the
  * screen below the top bar. Apps are switched from the launcher (the logo, Mod+J).
  */
@@ -43,7 +43,6 @@ export function AppCrumb() {
 
   if (isDesktop) {
     const toggle = openNav ? __("Collapse sidebar") : __("Expand sidebar");
-    const PanelIcon = openNav ? PanelLeftCloseIcon : PanelLeftOpenIcon;
     return (
       <button
         type="button"
@@ -55,7 +54,6 @@ export function AppCrumb() {
       >
         <AppMark app={activeApp} />
         <span className="truncate">{__(appLabel(activeApp))}</span>
-        <PanelIcon className="h-3.5 w-3.5 shrink-0 opacity-60" />
       </button>
     );
   }

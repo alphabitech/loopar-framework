@@ -3,10 +3,10 @@
 import crypto from 'node:crypto';
 import { BaseController, loopar, getRequest, siteTimeZone, wallToInstant } from 'loopar';
 import { CALENDAR, EVENT, toDateTime, addMinutes, scheduleEvent } from '../../calendar.js';
-import { addDays, isDay } from 'loopar/core/global/calendar.js';
+import { addDays, isDay } from 'loopar/core/global/calendar';
 import { buildICal } from '../../ical.js';
 import { bookingConfig, busyRanges, freeSlots, minutesOf } from '../../booking.js';
-import { verifyCaptcha } from 'loopar/core/document/web-form.js';
+import { verifyCaptcha } from 'loopar/core/document/web-form';
 
 const MAX_EVENTS = 2000;
 // Events older than this are left out of the feed (recurring ones always go).

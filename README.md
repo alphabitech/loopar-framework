@@ -2,7 +2,7 @@
 
 **Design your app in the browser, ship the full stack.** Loopar is a multi-tenant, drag-and-drop web framework: you model entities, pages and forms visually and it scaffolds the database model, the controller and the rendered views for you.
 
-`v7.0.0` · MIT · Node 22.22+ · React (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant.
+`v7.0.0` · MIT · Node 26+ · React (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant.
 
 > 📖 **Full documentation:** the `loopar-webpage` app and **[loopar.build/Doc](https://loopar.build/Doc)**.
 

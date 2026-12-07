@@ -2,9 +2,9 @@
 
 import fs from 'node:fs';
 import { loopar, availableLanguages, contentLanguages, requestLanguage, invalidateTranslations, LANGUAGE_NAMES, normalizeLanguage } from 'loopar';
-import { buildCatalog, targetPaths, readDictionary, writeDictionary, machineKeys, MACHINE_KEY } from 'loopar/core/i18n/catalog.js';
-import { tenantDictionaryFile } from 'loopar/core/server/i18n.js';
-import { readRuntimeMode } from 'loopar/core/server/runtime-mode.js';
+import { buildCatalog, targetPaths, readDictionary, writeDictionary, machineKeys, MACHINE_KEY } from 'loopar/core/i18n/catalog';
+import { tenantDictionaryFile } from 'loopar/core/server/i18n';
+import { readRuntimeMode } from 'loopar/core/server/runtime-mode';
 
 /**
  * Translator: edits translation dictionaries from the desk.

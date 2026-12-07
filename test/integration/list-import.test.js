@@ -6,7 +6,7 @@ import {
 } from "loopar";
 import { bulkUpdateRecords, bulkTransitionRecords } from "../../packages/loopar/core/document/list-bulk.js";
 import { scheduledEmailDue, emailRecipients } from "../../packages/loopar/core/document/saved-views.js";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
 
 /** Import of records (Service), saved views of a list and bulk actions (a test entity with a workflow for transitions). */
 let t;

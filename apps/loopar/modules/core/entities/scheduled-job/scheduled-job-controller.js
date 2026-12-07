@@ -1,7 +1,7 @@
 'use strict';
 
 import { BaseController, loopar } from 'loopar';
-import { scheduler } from 'loopar/core/global/scheduler.js';
+import { scheduler } from 'loopar/core/global/scheduler';
 
 export default class ScheduledJobController extends BaseController {
   constructor(props) {

@@ -6,7 +6,7 @@ import fs from 'fs';
 import { loopar } from 'loopar';
 import { resolveGitAccount, loadGitAccount, getAskpassScript } from './git-accounts.js';
 import { getRepository, createRepository } from './github-api.js';
-import { tagName, versionAt } from 'loopar/apps/core/modules/system/forms/installer/app-source.js';
+import { tagName, versionAt } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 
 const execFile = promisify(execFileCb);
 

@@ -4,6 +4,7 @@ import { elementsDict } from "loopar";
 import fs from "fs";
 import path from "pathe";
 import { fileManage } from "../file-manage.js";
+import { findSource } from "../source-files.js";
 import { Builder } from "./builder.js";
 
 // Folders already reported: getEntities() runs on every refs rebuild.
@@ -11,18 +12,18 @@ const reportedEntityFolders = new Set();
 
 /**
  * A folder under modules/<module>/<type>/ without its <name>.json. It is only
- * reported when it looks like an entity (it has the <name>.js model or the
- * <name>-controller.js): those are leftovers that would never load. Anything
+ * reported when it looks like an entity (it has the <name> model or the
+ * <name>-controller, .ts or .js): those are leftovers that would never load. Anything
  * else (shared code such as modules/<module>/shared/client) is not an entity
  * folder and is skipped silently.
  */
 function reportInvalidEntityFolder(folder, name, root) {
-  const hasModel = fs.existsSync(path.join(folder, `${name}.js`));
-  const hasController = fs.existsSync(path.join(folder, `${name}-controller.js`));
-  if (!hasModel && !hasController) return;
+  const model = findSource(path.join(folder, name));
+  const controller = findSource(path.join(folder, `${name}-controller`));
+  if (!model && !controller) return;
   if (reportedEntityFolders.has(folder)) return;
   reportedEntityFolders.add(folder);
-  const found = [hasModel && `${name}.js`, hasController && `${name}-controller.js`].filter(Boolean).join(" and ");
+  const found = [model, controller].filter(Boolean).map((f) => path.basename(f)).join(" and ");
   console.warn(`[entities] ${path.relative(root, folder)} is not a valid entity: it has ${found} but no ${name}.json — ignored`);
 }
 
@@ -167,10 +168,10 @@ export class Core extends Builder {
     return await this.db.getValue('App', 'name', appName) ? 'installed' : 'uninstalled';
   }
 
-  /** The app's installer instance (apps/<app>/installer.js), or null. */
+  /** The app's installer instance (apps/<app>/installer.ts|js), or null. */
   async getInstaller(appName) {
     if (!appName) return null;
-    const route = this.makePath('apps', appName, 'installer.js');
+    const route = this.makePath('apps', appName, 'installer');
     const Cls = await fileManage.importClass(route, () => null);
     if (!Cls) return null;
     return new Cls({ app_name: appName });
@@ -184,7 +185,7 @@ export class Core extends Builder {
       Object.assign(err, { status: 409, code: 'APP_OPERATION_IN_PROGRESS', title: 'Uninstall' });
       throw err;
     }
-    const installerRoute = this.makePath('apps', appName, 'installer.js');
+    const installerRoute = this.makePath('apps', appName, 'installer');
 
     const installer = await fileManage.importClass(installerRoute, () => {
       this.throw(`App ${appName} does not have an installer`);

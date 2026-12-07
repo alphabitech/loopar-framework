@@ -1,7 +1,7 @@
 'use strict';
 
 import { BaseController, writeDeskPins, deskBadges } from 'loopar';
-import WorkspaceController from 'loopar/core/controller/workspace-controller.js';
+import WorkspaceController from 'loopar/core/controller/workspace-controller';
 
 export default class DeskPinController extends BaseController {
   // Any signed-in user saves their own pins; nobody else's can be reached.

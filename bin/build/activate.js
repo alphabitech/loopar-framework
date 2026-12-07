@@ -17,13 +17,13 @@
  *      Keep the last N timestamped releases so rollback is just
  *      `ln -sfn build/releases/<previous> dist && pm2 reload all`.
  */
-import "loopar/bin/pm2-home.js";
+import "loopar/bin/pm2-home";
 import fs from 'fs';
 import path from 'pathe';
 import { promisify } from 'util';
 import pm2 from 'pm2';
 import { ROOT, RELEASES_DIR, readTag, clearTag } from './lib/release.js';
-import { CORE_PROCESS_NAME } from 'loopar/bin/pm2.js';
+import { CORE_PROCESS_NAME } from 'loopar/bin/pm2';
 
 // Current + 2 previous: rollback targets AND the source of hashed chunks for
 // tabs still running an older client (core/server/build-info.js).

@@ -1,7 +1,7 @@
 'use strict';
 
 import { PageController, loopar, BaseController, PermissionManager, ActionScanner, Op, SCOPE, normalizeScope, grantActor, userWithinReach, roleWithinReach } from 'loopar';
-import WorkspaceController from 'loopar/core/controller/workspace-controller.js';
+import WorkspaceController from 'loopar/core/controller/workspace-controller';
 
 const SCOPE_RANK = { [SCOPE.OWN]: 1, [SCOPE.PORTAL]: 2, [SCOPE.ALL]: 3 };
 /** Widest of two scopes, like PermissionManager ('portal' over 'own'). */

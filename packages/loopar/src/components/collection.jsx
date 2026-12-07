@@ -7,7 +7,11 @@ import DefaultCard from "./collection/default-card.jsx";
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.js";
 
-const cardModules = import.meta.glob("./*-card.jsx", { eager: true });
+// By name without extension: a card may be .jsx or .tsx.
+const cardModules = Object.fromEntries(
+  Object.entries(import.meta.glob("./*-card.{jsx,tsx}", { eager: true }))
+    .map(([file, mod]) => [file.replace(/\.(jsx|tsx)$/, ""), mod])
+);
 
 function lookupCard(entityName) {
   if (!entityName) return DefaultCard;
@@ -15,7 +19,7 @@ function lookupCard(entityName) {
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .replace(/[\s_]+/g, "-")
     .toLowerCase();
-  return cardModules[`./${slug}-card.jsx`]?.default || DefaultCard;
+  return cardModules[`./${slug}-card`]?.default || DefaultCard;
 }
 
 function Spinner() {

@@ -1,7 +1,7 @@
 'use strict';
 
 import { loopar } from 'loopar';
-import { listBackups, readHead, backupJob, isRestoring, DESTINATIONS, NATIVE_REQUIRES, hasCommand, chooseFormat, dialectOf, readDbConfig } from 'loopar/core/backup/index.js';
+import { listBackups, readHead, backupJob, isRestoring, DESTINATIONS, NATIVE_REQUIRES, hasCommand, chooseFormat, dialectOf, readDbConfig } from 'loopar/core/backup/index';
 import { backupSettings, tenantName } from './backup-service.js';
 
 const scheduleText = (s) => (s.enabled

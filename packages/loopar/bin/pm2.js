@@ -58,7 +58,7 @@ export const startProcess = (config) => pm2Do(pm2.start, config);
 
 // ─── single execution model: the core process ─────────────
 
-import { corePort, coreEnv, coreEnvVars } from 'loopar/core/config/core-config.js';
+import { corePort, coreEnv, coreEnvVars } from 'loopar/core/config/core-config';
 export { corePort, coreEnv };
 
 export const CORE_PROCESS_NAME = 'loopar-core';

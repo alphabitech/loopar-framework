@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { loopar } from "loopar";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 import { installSiteFromTemplate, readAppHeader, isTemplateHeader } from "../../packages/loopar/apps/core/modules/system/forms/installer/template.js";
 
 /**

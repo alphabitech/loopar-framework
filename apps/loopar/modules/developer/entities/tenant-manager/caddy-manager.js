@@ -10,4 +10,4 @@
  * resolves it relative to the tenant-manager entity.
  */
 
-export { default } from 'loopar/bin/tenant/caddy-manager.js';
+export { default } from 'loopar/bin/tenant/caddy-manager';

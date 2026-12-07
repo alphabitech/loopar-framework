@@ -10,10 +10,10 @@ import {
   getOrCreateTenantInstance,
   tenantRegistry,
 } from 'loopar';
-import * as tenantOps from "loopar/bin/tenant/tenant-ops.js";
-import { unplugTenant, startMigrationJob, backupJob } from "loopar/core/backup/core-ops.js";
-import { readDbConfig, dialectOf } from "loopar/core/backup/database.js";
-import { MIGRATION_TARGETS, targetConfig } from "loopar/core/db-migration/migrate.js";
+import * as tenantOps from "loopar/bin/tenant/tenant-ops";
+import { unplugTenant, startMigrationJob, backupJob } from "loopar/core/backup/core-ops";
+import { readDbConfig, dialectOf } from "loopar/core/backup/database";
+import { MIGRATION_TARGETS, targetConfig } from "loopar/core/db-migration/migrate";
 import { connectionFromInstallData } from "loopar";
 import { testServerConnection } from "db-env";
 

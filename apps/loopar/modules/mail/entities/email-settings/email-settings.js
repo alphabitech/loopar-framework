@@ -2,7 +2,7 @@
 'use strict';
 
 import {BaseDocument, loopar, tenant} from 'loopar';
-import { bumpInheritedEmail } from 'loopar/core/email.js';
+import { bumpInheritedEmail } from 'loopar/core/email';
 
 export default class EmailSettings extends BaseDocument {
     constructor(props){
@@ -41,7 +41,7 @@ export default class EmailSettings extends BaseDocument {
     }
 
     async testConnection() {
-      //const { emailService } = await import('loopar/core/email.js');
+      //const { emailService } = await import('loopar/core/email');
       loopar.mail.reset();
       return await loopar.mail.testConnection();
     }

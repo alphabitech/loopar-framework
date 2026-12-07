@@ -54,7 +54,7 @@ function walkTests(dir, root, out, classify) {
     if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
     const full = path.join(dir, e.name);
     if (e.isDirectory()) walkTests(full, root, out, classify);
-    else if (e.isFile() && /\.test\.m?js$/.test(e.name)) {
+    else if (e.isFile() && /\.test\.(m?js|ts)$/.test(e.name)) {
       const file = toPosix(path.relative(root, full));
       out.push({ file, ...classify(file) });
     }

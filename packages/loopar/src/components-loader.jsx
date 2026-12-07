@@ -6,13 +6,13 @@ import {MetaComponents} from "@global/require-components";
 import { registerElements } from "@global/element-definition";
 import { MetaLoadError } from "./components/meta/meta-load-error";
 
-// App-provided elements (apps/<app>/elements/*.jsx) first, so a core
+// App-provided elements (apps/<app>/elements/*.jsx|tsx) first, so a core
 // element with the same file name always wins.
 const components = Object.entries({
-  ...import.meta.glob(['/apps/*/elements/*.jsx']),
-  ...import.meta.glob(['./components/*.jsx']),
+  ...import.meta.glob(['/apps/*/elements/*.{jsx,tsx}']),
+  ...import.meta.glob(['./components/*.{jsx,tsx}']),
 }).reduce((acc, [path, module]) => {
-  acc['src/' + path.split('/').pop().replace('.jsx', '')] = module;
+  acc['src/' + path.split('/').pop().replace(/\.(jsx|tsx)$/, '')] = module;
   return acc;
 }, {});
 

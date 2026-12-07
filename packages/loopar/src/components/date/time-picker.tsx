@@ -1,4 +1,4 @@
-import React, { useEffect, useReducer, useRef, MouseEvent } from 'react';
+import React, { useEffect, useReducer, useRef, type MouseEvent } from 'react';
 import { ToggleGroup, ToggleGroupItem } from "@cn/components/ui/toggle-group";
 import { useDesigner } from "@context/designer-context";
 import { parseDate, isValidDate } from "@global/date-utils";

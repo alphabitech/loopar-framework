@@ -17,7 +17,7 @@ import {
   evictTenantInstance,
   requestContext,
 } from "loopar";
-import { bootTestTenant, ADMIN } from "loopar/testing.js";
+import { bootTestTenant, ADMIN } from "loopar/testing";
 
 const root = process.cwd();
 const { default: Installer } = await import(path.join(root, "apps", "loopar", "installer.js"));

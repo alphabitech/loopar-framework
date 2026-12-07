@@ -4,11 +4,11 @@ import fs from 'fs';
 import path from 'path';
 import { BaseDocument, loopar, fileManage, tenant } from 'loopar';
 import { statusApp, getRemoteUrl } from './git-actions.js';
-import { librariesState } from 'loopar/core/document/app-libraries.js';
-import { headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source.js';
+import { librariesState } from 'loopar/core/document/app-libraries';
+import { headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 import {
   isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, defaultDemoDomain, parseRequires,
-} from 'loopar/apps/core/modules/system/forms/installer/template.js';
+} from 'loopar/apps/core/modules/system/forms/installer/template';
 
 const PAGE_SIZE = 24;
 const FRAMEWORK = 'loopar';

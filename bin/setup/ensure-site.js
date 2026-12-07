@@ -1,7 +1,7 @@
 import { existsSync } from 'fs';
 import path from 'path';
-import { tenant } from "loopar/bin/tenant/tenant-builder.js";
-import { coreEnv, setCoreConfig } from "loopar/core/config/core-config.js";
+import { tenant } from "loopar/bin/tenant/tenant-builder";
+import { coreEnv, setCoreConfig } from "loopar/core/config/core-config";
 
 const ROOT = process.cwd();
 const DEV_CONFIG = path.join(ROOT, 'sites', 'dev', 'config.json');

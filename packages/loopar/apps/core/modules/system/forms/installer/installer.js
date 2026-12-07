@@ -383,13 +383,13 @@ export default class Installer extends BaseDocument {
   }
 
   checkIfAppExists() {
-    return fileManage.existFileSync(loopar.makePath('apps', this.app_name, 'installer.js'));
+    return !!fileManage.findSourceFile(loopar.makePath('apps', this.app_name, 'installer'));
   }
 
   async restartInstaller() {
-    const installerRoute = loopar.makePath('apps', this.app_name, 'installer.js');
+    const installerRoute = loopar.makePath('apps', this.app_name, 'installer');
 
-    if (fileManage.existFileSync(installerRoute)) {
+    if (fileManage.findSourceFile(installerRoute)) {
       const InstallerModel = await fileManage.importClass(installerRoute);
       new InstallerModel(await this.values(true)).install();
     } else {

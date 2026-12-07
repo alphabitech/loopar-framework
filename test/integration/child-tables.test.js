@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, orderChildRows } from "loopar";
 import { KnexORM } from "db-env";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 
 /**
  * Child tables (form_table) read and written by server code. Uses Workflow →

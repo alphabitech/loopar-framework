@@ -195,7 +195,7 @@ export default class Router extends Middleware {
       const parsedQuery = RouterUtils.parseQuery(query);
 
       const C = await fileManage.importClass(
-        loopar.makePath(ref.__ROOT__, `${params.document}Controller.js`)
+        loopar.makePath(ref.__ROOT__, `${params.document}Controller`)
       );
       // A document whose files are missing (not installed, or a name that does
       // not map to its folder) is not found, instead of failing deeper.

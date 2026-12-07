@@ -6,7 +6,7 @@
  * wall clock (`YYYY-MM-DD HH:mm:ss`).
  */
 
-import { occurrenceDays, addDays, diffDays, dayOf, weekdaysOf } from 'loopar/core/global/calendar.js';
+import { occurrenceDays, addDays, diffDays, dayOf, weekdaysOf } from 'loopar/core/global/calendar';
 
 export const DEFAULT_BOOKING = { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00', durations: [30, 60], notice: 2, ahead: 30 };
 const STEP = 30;

@@ -7,7 +7,7 @@
  * name — so a rename has to move all of them together:
  *
  *   files      apps/<app>/modules/<module>/<type>/<old-slug>/ → <new-slug>/,
- *              <slug>.json / .js / -controller.js / client/<slug>-*.jsx,
+ *              <slug>.json / .ts|.js / -controller.ts|.js / client/<slug>-*.jsx|tsx,
  *              class names, the `name` inside the JSON, and references in
  *              every app's JSON (doc_structure options, menu pages…)
  *   database   the meta row, the table (or single values), and every column
@@ -26,6 +26,7 @@ import fs from "fs";
 import path from "pathe";
 import { loopar } from "../loopar.js";
 import { fileManage } from "../file-manage.js";
+import { findSource } from "../source-files.js";
 
 /** Keys whose string value may be an entity name, in JSON (doc_structure, installer data). */
 const JSON_NAME_KEYS = new Set(["options", "entity", "for_entity", "page", "document", "parent_document"]);
@@ -420,8 +421,8 @@ export async function renameEntity(from, to, { dryRun = false } = {}) {
     data.name = to;
     fs.writeFileSync(ownJson, JSON.stringify(data, null, 2));
   }
-  for (const file of [path.join(newDir, `${newSlug}.js`), path.join(newDir, `${newSlug}-controller.js`)]) {
-    if (!fs.existsSync(file)) continue;
+  for (const file of [findSource(path.join(newDir, newSlug)), findSource(path.join(newDir, `${newSlug}-controller`))]) {
+    if (!file) continue;
     const src = fs.readFileSync(file, "utf8");
     const out = src.replace(new RegExp(`\\b${oldClass}(Controller)?\\b`, "g"), (_m, c) => newClass + (c || ""));
     if (out !== src) fs.writeFileSync(file, out);

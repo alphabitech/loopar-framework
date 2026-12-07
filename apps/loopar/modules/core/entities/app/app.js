@@ -2,7 +2,7 @@
 
 import { BaseDocument, fileManage, loopar, tenant } from 'loopar';
 import { buildInstaller } from './builder.js';
-import { recordDevelopment } from 'loopar/apps/core/modules/system/forms/installer/app-source.js';
+import { recordDevelopment } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 import { themeCSS } from '../../../settings/entities/system-settings/theme-css.js';
 import fs from 'fs';
 import path from 'path';
@@ -176,7 +176,7 @@ export default class App extends BaseDocument {
     if (Object.keys(kept).length === Object.keys(sites).length) return;
 
     await tenant.saveTenant({ NAME: loopar.tenantId, sites: kept });
-    const { refreshCaddy } = await import('loopar/bin/tenant/tenant-ops.js');
+    const { refreshCaddy } = await import('loopar/bin/tenant/tenant-ops');
     await refreshCaddy();
   }
 }

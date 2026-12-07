@@ -3,9 +3,17 @@
   "version": "2.0.6",
   "description": "",
   "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./testing": "./testing.js",
+    "./core/*": "./core/*.js",
+    "./bin/*": "./bin/*.js",
+    "./apps/*": "./apps/*.js",
+    "./package.json": "./package.json"
+  },
   "type": "module",
   "engines": {
-    "node": ">=22.22.0"
+    "node": ">=26.0.0"
   },
   "author": "",
   "license": "ISC",

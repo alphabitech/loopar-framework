@@ -10,9 +10,9 @@
  */
 
 import { loopar, Op } from 'loopar';
-import { PermissionManager } from 'loopar/core/auth/PermissionManager.js';
-import { multipleValues } from 'loopar/core/global/element-definition.js';
-import { addDays, occurrenceDays } from 'loopar/core/global/calendar.js';
+import { PermissionManager } from 'loopar/core/auth/PermissionManager';
+import { multipleValues } from 'loopar/core/global/element-definition';
+import { addDays, occurrenceDays } from 'loopar/core/global/calendar';
 
 export const EVENT = 'Event';
 export const CALENDAR = 'Calendar';

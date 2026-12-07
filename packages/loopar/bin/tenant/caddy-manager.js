@@ -5,7 +5,7 @@ import path from "pathe";
 import os from "os";
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import { coreEnv, caddyAcmeEmail } from 'loopar/core/config/core-config.js';
+import { coreEnv, caddyAcmeEmail } from 'loopar/core/config/core-config';
 
 const execAsync = promisify(exec);
 

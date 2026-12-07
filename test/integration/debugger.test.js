@@ -5,7 +5,7 @@ import { EventEmitter } from "node:events";
 import { loopar, requestContext } from "loopar";
 import { addQueryProbe } from "db-env";
 import { DebugCollector } from "../../packages/loopar/core/debug/collector.js";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 
 /**
  * The Debugger module as a tenant installs it: page + Debug Token entity,

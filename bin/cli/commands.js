@@ -12,7 +12,7 @@ import {
   corePort,
   projectName,
   CORE_PROCESS_NAME,
-} from 'loopar/bin/pm2.js';
+} from 'loopar/bin/pm2';
 const {yellow, green, cyan, red, gray, white} = chalk;
 const log = console.log;
 
@@ -25,8 +25,8 @@ const log = console.log;
  */
 export async function host() {
   const [{ routingTable }, { default: CaddyManager }] = await Promise.all([
-    import('loopar/bin/tenant/tenant-builder.js'),
-    import('loopar/bin/tenant/caddy-manager.js'),
+    import('loopar/bin/tenant/tenant-builder'),
+    import('loopar/bin/tenant/caddy-manager'),
   ]);
 
   pm2Command('node bin/setup/ensure-site.js', true);
@@ -65,7 +65,7 @@ export async function host() {
  * the convenience shortcuts that also SET the mode.
  */
 export async function dev() {
-  const { setCoreMode } = await import('loopar/core/config/core-config.js');
+  const { setCoreMode } = await import('loopar/core/config/core-config');
   setCoreMode('development');
   log(cyan('Core mode → development (Vite / HMR)'));
   await host();
@@ -78,8 +78,8 @@ export async function dev() {
  */
 export async function prod() {
   const [{ setCoreMode }, { distIsReady }] = await Promise.all([
-    import('loopar/core/config/core-config.js'),
-    import('loopar/core/server/runtime-mode.js'),
+    import('loopar/core/config/core-config'),
+    import('loopar/core/server/runtime-mode'),
   ]);
   if (!distIsReady()) {
     console.error(red('❌ No production build found in dist/.'));
@@ -106,8 +106,8 @@ export async function prod() {
  *   list   → show every tenant, its logical state and control plane
  */
 export async function tenantCmd(sub, name) {
-  const { tenant, tenants } = await import('loopar/bin/tenant/tenant-builder.js');
-  const tenantOps = await import('loopar/bin/tenant/tenant-ops.js');
+  const { tenant, tenants } = await import('loopar/bin/tenant/tenant-builder');
+  const tenantOps = await import('loopar/bin/tenant/tenant-ops');
   const action = (sub || 'list').toLowerCase();
 
   if (action === 'list') {
@@ -280,7 +280,7 @@ export async function mfaReset(tenantName, userName) {
     process.exit(1);
   }
 
-  const { tenants } = await import('loopar/bin/tenant/tenant-builder.js');
+  const { tenants } = await import('loopar/bin/tenant/tenant-builder');
   if (!tenants().some(t => t.name === tenantName)) {
     log(red(`\n❌ Unknown tenant: ${tenantName}\n`));
     process.exit(1);
@@ -320,7 +320,7 @@ export async function adminReset(tenantName, email) {
     process.exit(1);
   }
 
-  const { tenants } = await import('loopar/bin/tenant/tenant-builder.js');
+  const { tenants } = await import('loopar/bin/tenant/tenant-builder');
   if (!tenants().some(t => t.name === tenantName)) {
     log(red(`\n❌ Unknown tenant: ${tenantName}\n`));
     process.exit(1);
@@ -381,7 +381,7 @@ export async function integrity(tenantName, argv = []) {
     process.exit(1);
   }
 
-  const { tenants } = await import('loopar/bin/tenant/tenant-builder.js');
+  const { tenants } = await import('loopar/bin/tenant/tenant-builder');
   if (!tenants().some(t => t.name === tenantName)) {
     log(red(`\n❌ Unknown tenant: ${tenantName}\n`));
     process.exit(1);

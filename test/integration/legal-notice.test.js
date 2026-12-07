@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing.js";
+import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
 
 /** Legal Notice (web module): one address per app, dates kept by the model. */
 let t;

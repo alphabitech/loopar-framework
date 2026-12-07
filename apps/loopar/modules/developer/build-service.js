@@ -10,7 +10,7 @@
  */
 
 import { spawn } from 'child_process';
-import { trackJob } from 'loopar/core/jobs/jobs.js';
+import { trackJob } from 'loopar/core/jobs/jobs';
 
 const queue = [];
 let current = null;

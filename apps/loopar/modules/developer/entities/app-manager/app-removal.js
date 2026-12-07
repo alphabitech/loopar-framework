@@ -13,10 +13,10 @@
 import fs from 'fs';
 import path from 'path';
 import { loopar, tenant } from 'loopar';
-import { getOrCreateTenantInstance } from 'loopar/core/loopar.js';
-import { requestContext } from 'loopar/core/server/router/request-context.js';
-import { jobStep, jobProgress } from 'loopar/core/jobs/jobs.js';
-import { readAppHeader, parseRequires } from 'loopar/apps/core/modules/system/forms/installer/template.js';
+import { getOrCreateTenantInstance } from 'loopar/core/loopar';
+import { requestContext } from 'loopar/core/server/router/request-context';
+import { jobStep, jobProgress } from 'loopar/core/jobs/jobs';
+import { readAppHeader, parseRequires } from 'loopar/apps/core/modules/system/forms/installer/template';
 import { statusApp } from './git-actions.js';
 
 const FRAMEWORK = 'loopar';

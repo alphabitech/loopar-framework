@@ -27,7 +27,7 @@ Besides the console, the same files run from:
 
 All of them use `packages/loopar/core/debug/test-runner.js` (`listTestFiles()` finds `test/**` and `apps/*/test/**`): a child `node --test` with an NDJSON reporter (`test-reporter.js`), parsed into counts, per-file results and failures. After a run it removes any `sites/__loopar_test_*__` tenant and `apps/loopar-test-*` app the run left behind.
 
-## Helpers — `loopar/testing.js`
+## Helpers — `loopar/testing`
 
 `bootTestTenant()` creates `sites/__loopar_test_<pid>__` with SQLite, installs the
 `loopar` app through its Installer (the same path a new site takes) and removes it
@@ -37,7 +37,7 @@ in `teardown()`. Code that touches the tenant runs inside `t.run(() => …)`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant } from "loopar/testing.js";
+import { bootTestTenant } from "loopar/testing";
 
 let t;
 before(async () => { t = await bootTestTenant(); });

@@ -4,12 +4,12 @@
  * control plane) uses — so every surface manages tenants identically.
  */
 import { spawn } from "child_process";
-import "loopar/bin/pm2-home.js";
-import { tenantList, isLocalDomain } from "loopar/bin/tenant/tenant-builder.js";
-import * as tenantOps from "loopar/bin/tenant/tenant-ops.js";
-import { coreEnv, setCoreMode, corePort } from "loopar/core/config/core-config.js";
-import { distIsReady } from "loopar/core/server/runtime-mode.js";
-import { withPm2, restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/pm2.js";
+import "loopar/bin/pm2-home";
+import { tenantList, isLocalDomain } from "loopar/bin/tenant/tenant-builder";
+import * as tenantOps from "loopar/bin/tenant/tenant-ops";
+import { coreEnv, setCoreMode, corePort } from "loopar/core/config/core-config";
+import { distIsReady } from "loopar/core/server/runtime-mode";
+import { withPm2, restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/pm2";
 import { silenced, quit } from "./term.js";
 import { state, NO_PM2 } from "./state.js";
 import { render } from "./render.js";

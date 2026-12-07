@@ -38,9 +38,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loopar } from '../loopar.js';
 import { renameFieldReferencesInDatabase } from './field-rename.js';
+import { GENERATED_SOURCE_EXTENSION, stripSourceExtension } from '../source-files.js';
 
 export const MIGRATIONS_TABLE = 'loopar_app_migrations';
-const FILE_RE = /^(\d{4})-[a-z0-9][a-z0-9-]*\.js$/;
+const FILE_RE = /^(\d{4})-[a-z0-9][a-z0-9-]*\.(ts|js)$/;
 
 /* ------------------------------------------------------------------ files */
 
@@ -75,7 +76,7 @@ export function createMigration(app, { description, body = '' } = {}) {
   const dir = migrationsDir(app);
   fs.mkdirSync(dir, { recursive: true });
   const last = migrationFiles(app).map((f) => Number(f.slice(0, 4))).reduce((a, b) => Math.max(a, b), 0);
-  const name = `${String(last + 1).padStart(4, '0')}-${slugify(description)}.js`;
+  const name = `${String(last + 1).padStart(4, '0')}-${slugify(description)}.${GENERATED_SOURCE_EXTENSION}`;
   const lines = String(body || '').trim()
     ? String(body).trim().split('\n').map((l) => `  ${l.trim()}`).join('\n')
     : [
@@ -128,9 +129,14 @@ export async function appliedMigrations(app) {
   return new Set(rows.map((r) => r.name));
 }
 
+/**
+ * Files of the app's migrations this tenant has not run yet. A migration is
+ * identified by its name without extension: one moved from .js to .ts is the
+ * same migration, it does not run again.
+ */
 export async function pendingMigrations(app) {
-  const applied = await appliedMigrations(app);
-  return migrationFiles(app).filter((f) => !applied.has(f));
+  const applied = new Set([...await appliedMigrations(app)].map(stripSourceExtension));
+  return migrationFiles(app).filter((f) => !applied.has(stripSourceExtension(f)));
 }
 
 const record = (q, app, name, { description = null, duration = null, baseline = false } = {}) =>

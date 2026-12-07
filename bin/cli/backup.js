@@ -48,8 +48,8 @@ export function usage() {
 export async function backupCmd(argv) {
   const { args, flags } = parse(argv);
   const [sub, tenantName, file] = args;
-  const engine = await import('loopar/core/backup/index.js');
-  const { tenants, readTenant } = await import('loopar/bin/tenant/tenant-builder.js');
+  const engine = await import('loopar/core/backup/index');
+  const { tenants, readTenant } = await import('loopar/bin/tenant/tenant-builder');
   const names = tenants().map((t) => t.name);
   const need = (t) => { if (!t || !names.includes(t)) die(`Unknown tenant "${t ?? ''}". Tenants: ${names.join(', ')}`); };
 

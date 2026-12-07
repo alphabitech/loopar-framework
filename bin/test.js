@@ -13,7 +13,7 @@
  * (packages/loopar/core/debug/test-runner.js).
  */
 import { spawn } from "node:child_process";
-import { listTestFiles, selectTestFiles } from "loopar/core/debug/test-runner.js";
+import { listTestFiles, selectTestFiles } from "loopar/core/debug/test-runner";
 
 const argv = process.argv.slice(2);
 const sep = argv.indexOf("--");
