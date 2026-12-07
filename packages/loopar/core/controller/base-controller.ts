@@ -6,7 +6,7 @@ import CoreController from './core-controller.ts';
 import { workspaceServesWebPages } from '../global/router-utils.js';
 import { printPayload } from '../document/print-format.js';
 import { renameEntity } from '../document/entity-rename.js';
-import { readRuntimeMode } from '../server/runtime-mode.js';
+import { readRuntimeMode } from '../server/runtime-mode.ts';
 import { applyTransition, workflowFor } from '../document/workflow.js';
 import { applyLifecycle } from '../document/document-lifecycle.js';
 import { policyMapOf, currentActor } from '../auth/field-access.ts';

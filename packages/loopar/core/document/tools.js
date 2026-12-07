@@ -1,4 +1,4 @@
-import { translateRecord, translateRecords } from '../server/i18n.js';
+import { translateRecord, translateRecords } from '../server/i18n.ts';
 import { fileManage } from "../file-manage.js";
 import { loopar } from "../loopar.js";
 

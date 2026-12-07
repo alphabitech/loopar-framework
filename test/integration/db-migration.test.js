@@ -13,7 +13,7 @@ import {
 import knexFactory from "knex";
 import { bootTestTenant } from "loopar/testing";
 import { convertValue, migrateDatabase } from "../../packages/loopar/core/db-migration/migrate.ts";
-import { startMigrationJob, backupJob } from "../../packages/loopar/core/backup/core-ops.js";
+import { startMigrationJob, backupJob } from "../../packages/loopar/core/backup/core-ops.ts";
 
 const PG = process.env.LOOPAR_TEST_PG ? JSON.parse(process.env.LOOPAR_TEST_PG) : null;
 const skip = PG ? false : "LOOPAR_TEST_PG not set";

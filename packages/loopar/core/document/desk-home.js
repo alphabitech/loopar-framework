@@ -16,7 +16,7 @@
 import { loopar } from '../loopar.js';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { getCompany } from '../global/company.js';
-import { debugCollector } from '../debug/collector.js';
+import { debugCollector } from '../debug/collector.ts';
 
 const SINGLE_VALUES = 'Document Single Values';
 const HISTORY_TABLE = 'Document History';

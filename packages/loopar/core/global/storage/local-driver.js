@@ -14,7 +14,7 @@ import { optimizeImage } from './image-optimize.js';
  * under `apps/{app}/uploads/{visibility}/` when scoped to an app,
  * otherwise under `{tenant}/uploads/{visibility}/`. The public URL is
  * `/assets/{visibility}/{name}`, served by the static middleware in
- * `core/server/server.js`.
+ * `core/server/server.ts`.
  *
  * Sharp is loaded lazily on first thumbnail request so the package stays
  * importable on hosts where Sharp can't compile. Thumbnail failures are

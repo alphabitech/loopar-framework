@@ -60,9 +60,10 @@ coexist:
   `yarn types:globals` after adding an element.
 - Migrated so far: `packages/db-env` (shared ORM types in
   `database/types.ts`) and `packages/loopar/core/` config, cache, redis,
-  i18n, jobs, logging, realtime, testing, db-migration, auth, controller.
+  i18n, jobs, logging, realtime, testing, db-migration, auth, controller,
+  server, backup, debug.
   Shared server types (LooparRequest, EntityRef, TenantConfig,
-  SessionUser…) live in `packages/loopar/core/types.ts`; JS files that
+  SessionUser, TenantEntry, RequestStore…) live in `packages/loopar/core/types.ts`; JS files that
   hand data to TS code describe it with JSDoc (`@returns {import(...)}`). A migrated core
   folder also gets its `./core/<folder>/*` → `.ts` entry in the `exports`
   of packages/loopar/package.json.

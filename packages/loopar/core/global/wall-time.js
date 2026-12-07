@@ -8,7 +8,7 @@
  * convert in that zone, never in the server's: a server in UTC and a company
  * in Atlanta are five hours apart.
  *
- *   const tz = await siteTimeZone();                  // core/server/i18n.js
+ *   const tz = await siteTimeZone();                  // core/server/i18n.ts
  *   wallToInstant("2026-12-02 15:00:00", tz)          // → Date 20:00Z (EST)
  *   instantToWall(new Date(), tz)                     // → "2026-12-02 14:31:05"
  *   formatInZone(date, tz, { timeStyle: "short" })    // → "3:00 PM EST"

@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'node:url';
 import { loopar } from '../loopar.js';
-import { shouldServeProduction } from '../server/runtime-mode.js';
+import { shouldServeProduction } from '../server/runtime-mode.ts';
 
 /*
  * App badges of the desk launcher: a count on an app's tile that says what

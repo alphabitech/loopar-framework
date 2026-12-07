@@ -338,6 +338,7 @@ async function runAppHooks(plan, onStep) {
  *   children: { name: rows }, attached: { name: rows },
  *   unlinked: { "entity.field": rows }, series: [keys], apps: [names], warnings: [text]
  * }
+ * @param {{ masters?: boolean, onStep?: (step: string) => void }} [options]
  */
 export async function clearData({ masters = false, onStep = () => {} } = {}) {
   const db = loopar.db;

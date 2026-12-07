@@ -12,7 +12,7 @@ import CaddyManager from './caddy-manager.js';
 import http from 'node:http';
 import { corePort, coreHost } from '../../core/config/core-config.ts';
 import knexFactory from 'knex';
-import { readDbConfig, dialectOf } from '../../core/backup/database.js';
+import { readDbConfig, dialectOf } from '../../core/backup/database.ts';
 
 const SITES_DIR = path.join(process.cwd(), 'sites');
 

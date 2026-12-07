@@ -4,7 +4,7 @@ import path from "node:path";
 import { EventEmitter } from "node:events";
 import { loopar, requestContext } from "loopar";
 import { addQueryProbe } from "db-env";
-import { DebugCollector } from "../../packages/loopar/core/debug/collector.js";
+import { DebugCollector } from "../../packages/loopar/core/debug/collector.ts";
 import { bootTestTenant } from "loopar/testing";
 
 /**

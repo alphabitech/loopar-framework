@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { redactBindings, redactObject, redactUrl, scrubText, pickHeaders, REDACTED } from "../../packages/loopar/core/debug/redact.js";
+import { redactBindings, redactObject, redactUrl, scrubText, pickHeaders, REDACTED } from "../../packages/loopar/core/debug/redact.ts";
 
 test("redactBindings(): insert columns map positionally, multi-row included", () => {
   const sql = "insert into `tbl_user` (`name`, `password`, `email`) values (?, ?, ?), (?, ?, ?)";

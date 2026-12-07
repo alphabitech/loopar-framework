@@ -592,7 +592,7 @@ export default class Installer extends BaseDocument {
   async #safetySnapshot(verb) {
     const taken = await jobOnce("safety-snapshot", async () => {
       jobStep(`Taking a safety snapshot before ${verb} ${this.app_name}`, 2);
-      const { safetySnapshot } = await import("../../../../../../core/backup/core-ops.js");
+      const { safetySnapshot } = await import("../../../../../../core/backup/core-ops.ts");
       const result = await safetySnapshot(loopar.tenantId, `before ${verb} ${this.app_name}`);
       if (result.error) jobLog(`No safety snapshot could be taken: ${result.error}`, "warn");
       return result;

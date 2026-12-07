@@ -119,7 +119,7 @@ function AppPanel({ app, setOpen }) {
       ref={ref}
       aria-label={__("App modules")}
       tabIndex={-1}
-      className="fixed inset-x-0 bottom-0 top-header-height z-40 overflow-auto border-t bg-background px-2 py-2 outline-none animate-in fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
+      className="fixed inset-x-0 bottom-0 top-header-height z-40 overflow-auto border-t bg-muted dark:bg-black px-2 py-2 outline-none animate-in fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
     >
       <ModuleList app={app} />
     </nav>,

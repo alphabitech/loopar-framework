@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 import { loopar } from '../loopar.js';
 import { CSRF_COOKIE_NAME, generateCsrfToken } from './csrf.ts';
-import { getRequest, getTenant } from '../server/router/request-context.js';
-import { setLanguageCookie } from '../server/i18n.js';
+import { getRequest, getTenant } from '../server/router/request-context.ts';
+import { setLanguageCookie } from '../server/i18n.ts';
 import type { CookieOptions, LooparResponse, SessionUser } from '../types.ts';
 import type { JwtPayload } from 'jsonwebtoken';
 

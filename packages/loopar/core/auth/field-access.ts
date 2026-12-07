@@ -17,7 +17,7 @@
  * installer) constructor data is server code and is not filtered.
  */
 import { loopar } from '../loopar.js';
-import { getRequest } from '../server/router/request-context.js';
+import { getRequest } from '../server/router/request-context.ts';
 import { filterInput, renderLock } from '../global/field-policy.js';
 
 const PASSWORD_MASK = '********';

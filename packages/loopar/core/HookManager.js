@@ -1,6 +1,6 @@
 'use strict';
 
-import { getTenant } from './server/router/request-context.js';
+import { getTenant } from './server/router/request-context.ts';
 
 const EVENT_MAP = {
   beforeSave: ["beforeCreate", "beforeUpdate"],

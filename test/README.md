@@ -25,7 +25,7 @@ Besides the console, the same files run from:
 - the **TUI** — `yarn tui`, then `T` (Tests tab): `a` all · `c` framework · `o` the app of the file under the cursor · `u` unit · `i` integration · `f` re-run failed;
 - the **Debugger** page in the desk (Tests tab) and its API, `POST /api/Debugger/runTests?suite=unit&app=core&wait=120` with a `run`-scope token — development mode only.
 
-All of them use `packages/loopar/core/debug/test-runner.js` (`listTestFiles()` finds `test/**` and `apps/*/test/**`): a child `node --test` with an NDJSON reporter (`test-reporter.js`), parsed into counts, per-file results and failures. After a run it removes any `sites/__loopar_test_*__` tenant and `apps/loopar-test-*` app the run left behind.
+All of them use `packages/loopar/core/debug/test-runner.ts` (`listTestFiles()` finds `test/**` and `apps/*/test/**`): a child `node --test` with an NDJSON reporter (`test-reporter.js`), parsed into counts, per-file results and failures. After a run it removes any `sites/__loopar_test_*__` tenant and `apps/loopar-test-*` app the run left behind.
 
 ## Helpers — `loopar/testing`
 

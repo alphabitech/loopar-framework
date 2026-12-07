@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loopar, getOrCreateTenantInstance } from "loopar";
 import { bootTestTenant } from "loopar/testing";
 import { clearData, clearPlan, checkClear } from "../../packages/loopar/core/document/clear-data.js";
-import { startClearJob, backupJob } from "../../packages/loopar/core/backup/core-ops.js";
+import { startClearJob, backupJob } from "../../packages/loopar/core/backup/core-ops.ts";
 
 /*
  * Clear data: a tenant tried out with test records starts production —

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backupsToDelete } from "../../packages/loopar/core/backup/retention.js";
-import { lastSlot } from "../../packages/loopar/core/backup/schedule.js";
+import { backupsToDelete } from "../../packages/loopar/core/backup/retention.ts";
+import { lastSlot } from "../../packages/loopar/core/backup/schedule.ts";
 
 const day = (n, h = 3) => new Date(Date.UTC(2026, 10, 30 - n, h));
 const daily = (count) => Array.from({ length: count }, (_, i) => ({ name: `s${i}`, kind: "scheduled", date: day(i) }));

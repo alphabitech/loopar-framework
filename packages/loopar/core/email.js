@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 import { loopar, getOrCreateTenantInstance } from './loopar.js';
 import { shouldRunJobs } from './config/core-config.ts';
 import { tenant } from '../bin/tenant/tenant-builder.js';
-import { requestContext } from './server/router/request-context.js';
+import { requestContext } from './server/router/request-context.ts';
 import { getCompany } from './global/company.js';
 import { Op } from 'db-env';
 

@@ -3,10 +3,10 @@
 import { findSource } from '../source-files.js';
 import path from 'path';
 import { pathToFileURL } from 'url';
-import { tenantRegistry } from '../server/tenant-registry.js';
-import { requestContext } from '../server/router/request-context.js';
+import { tenantRegistry } from '../server/tenant-registry.ts';
+import { requestContext } from '../server/router/request-context.ts';
 import { loopar, getTenantInstance } from '../loopar.js';
-import { loadRegional } from '../server/i18n.js';
+import { loadRegional } from '../server/i18n.ts';
 
 /**
  * Scheduled jobs for every active tenant, run by the core process.

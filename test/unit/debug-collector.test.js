@@ -1,9 +1,9 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { requestContext } from "../../packages/loopar/core/server/router/request-context.js";
-import { DebugCollector, CORE_BUCKET, DEBUG_LIMITS } from "../../packages/loopar/core/debug/collector.js";
-import { REDACTED } from "../../packages/loopar/core/debug/redact.js";
+import { requestContext } from "../../packages/loopar/core/server/router/request-context.ts";
+import { DebugCollector, CORE_BUCKET, DEBUG_LIMITS } from "../../packages/loopar/core/debug/collector.ts";
+import { REDACTED } from "../../packages/loopar/core/debug/redact.ts";
 
 /**
  * The collector without a server or a database: a fake query probe feeds it

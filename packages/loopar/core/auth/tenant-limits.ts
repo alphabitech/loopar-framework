@@ -13,7 +13,7 @@
 
 import { loopar } from '../loopar.js';
 import { tenant } from '../../bin/tenant/tenant-builder.js';
-import { requestContext } from '../server/router/request-context.js';
+import { requestContext } from '../server/router/request-context.ts';
 
 const truthy = (v) => [1, '1', true, 'true'].includes(v);
 const isDeskUser = (row) => !!row && String(row.user_type || 'System') !== 'Web' && !truthy(row.disabled);

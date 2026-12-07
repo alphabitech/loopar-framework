@@ -1,6 +1,6 @@
 'use strict';
 
-import { translateRecord } from '../server/i18n.js';
+import { translateRecord } from '../server/i18n.ts';
 import { loopar } from '../loopar.js';
 
 /** Cookie holding the announcement a visitor closed (its name). */

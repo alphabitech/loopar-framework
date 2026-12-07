@@ -6,7 +6,7 @@ import { loopar, getOrCreateTenantInstance, getTenantInstance, evictTenantInstan
 import {
   createBackup, listLocalBackups, restoreBackup, inspectBackup, readSettingsBare,
   startRestoreJob, backupJob, isRestoring, safetySnapshot,
-} from "../../packages/loopar/core/backup/index.js";
+} from "../../packages/loopar/core/backup/index.ts";
 import { bootTestTenant } from "loopar/testing";
 
 /**

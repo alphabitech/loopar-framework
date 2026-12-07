@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { runTests, listTestFiles, selectTestFiles } from "../../packages/loopar/core/debug/test-runner.js";
+import { runTests, listTestFiles, selectTestFiles } from "../../packages/loopar/core/debug/test-runner.ts";
 
 // A throwaway repo with test files, written to the OS temp dir: a fixture
 // under test/ would be picked up (and fail) by the main suite.

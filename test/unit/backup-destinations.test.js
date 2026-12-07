@@ -4,9 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
-import { signV4 } from "../../packages/loopar/core/backup/destinations/s3.js";
-import { WebdavDestination } from "../../packages/loopar/core/backup/destinations/webdav.js";
-import { makeDestination } from "../../packages/loopar/core/backup/destinations/index.js";
+import { signV4 } from "../../packages/loopar/core/backup/destinations/s3.ts";
+import { WebdavDestination } from "../../packages/loopar/core/backup/destinations/webdav.ts";
+import { makeDestination } from "../../packages/loopar/core/backup/destinations/index.ts";
 
 test("S3 SigV4 matches AWS's documented example (GET Object)", () => {
   const h = signV4({
@@ -72,7 +72,7 @@ test("WebDAV: upload, list, download, remove", async () => {
 });
 
 test("destination URLs: plain http(s) only, never a metadata service", async () => {
-  const { checkBaseUrl } = await import("../../packages/loopar/core/backup/destinations/http.js");
+  const { checkBaseUrl } = await import("../../packages/loopar/core/backup/destinations/http.ts");
   assert.equal(checkBaseUrl("https://dav.example.com/files/", "x"), "https://dav.example.com/files");
   for (const bad of ["http://169.254.169.254/latest/meta-data/?x=", "https://h/p?x", "https://u:p@h/p", "ftp://h/p", "nope"]) {
     assert.throws(() => checkBaseUrl(bad, "x"), /x:/, bad);
@@ -82,7 +82,7 @@ test("destination URLs: plain http(s) only, never a metadata service", async () 
 });
 
 test("SFTP private keys only come from config/backup-keys/", async () => {
-  const { keyFile, KEYS_DIR } = await import("../../packages/loopar/core/backup/destinations/sftp.js");
+  const { keyFile, KEYS_DIR } = await import("../../packages/loopar/core/backup/destinations/sftp.ts");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loopar-keys-"));
   try {
     fs.mkdirSync(path.join(tmp, KEYS_DIR), { recursive: true });

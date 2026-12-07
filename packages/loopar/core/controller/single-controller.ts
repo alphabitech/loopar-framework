@@ -6,7 +6,7 @@ import { loopar } from "loopar";
 import {parseDocStructure} from '../document/tools.js';
 import { resolvePageSeo, pageSeoTags } from '../global/page-seo.js';
 import { translationLayer } from '../global/i18n-content.js';
-import { requestLanguage, siteDefaultLanguage } from '../server/i18n.js';
+import { requestLanguage, siteDefaultLanguage } from '../server/i18n.ts';
 import { siteOrigin } from '../global/seo.js';
 import type { EntityRef } from '../types.ts';
 

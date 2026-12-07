@@ -11,7 +11,7 @@
  *
  * Where the active language and its dictionary come from depends on where
  * the code runs, so this module only asks a *provider*:
- *   - Server (requests, SSR): core/server/i18n.js installs a provider that
+ *   - Server (requests, SSR): core/server/i18n.ts installs a provider that
  *     reads the request language from the request context. The provider
  *     lives on globalThis because Vite's SSR module graph loads its own copy
  *     of this file — a module-level variable would not be shared.
@@ -84,7 +84,7 @@ export function parseLanguageList(value) {
   return out;
 }
 
-/** The provider the server installs (see core/server/i18n.js). */
+/** The provider the server installs (see core/server/i18n.ts). */
 export function setI18nProvider(provider) {
   globalThis[PROVIDER_KEY] = provider;
 }

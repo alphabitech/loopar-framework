@@ -29,7 +29,7 @@ import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { RealtimeManager } from '../realtime/RealtimeManager.ts';
 import { loopar } from '../loopar.js';
-import { debugCollector } from '../debug/collector.js';
+import { debugCollector } from '../debug/collector.ts';
 
 export type JobState = 'queued' | 'running' | 'completed' | 'failed';
 

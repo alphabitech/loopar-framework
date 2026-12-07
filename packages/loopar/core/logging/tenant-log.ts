@@ -10,7 +10,7 @@
  *     "YYYY-MM-DD HH:mm:ss.SSS: " (coreConfig log_date_format). In cluster
  *     mode only the first line of a chunk carries it.
  *   - every line written inside a tenant's context starts with "[<tenant>] "
- *     (core/server/tenant-log-prefix.js), the lines of a multi-line message
+ *     (core/server/tenant-log-prefix.ts), the lines of a multi-line message
  *     included. Unstamped continuation lines (older files) take the tenant of
  *     the line above. A continuation (indented: a stack frame, a wrapped
  *     object) groups under its first line in the Debugger.

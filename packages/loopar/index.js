@@ -8,7 +8,7 @@ import {
   getTenantInstance,
   evictTenantInstance,
 } from "./core/loopar.js";
-import { tenantRegistry } from "./core/server/tenant-registry.js";
+import { tenantRegistry } from "./core/server/tenant-registry.ts";
 import {
   StorageDriver,
   LocalDriver,
@@ -44,7 +44,7 @@ import SystemController from "./apps/core/modules/system/controllers/system/syst
 import CoreInstaller from "./apps/core/modules/system/forms/installer/installer.js";
 import * as Helpers from "./core/global/helper.js";
 import { trackingSalt, clientIp, ipHash, networkKey, networkHash, learnInternalNetwork, isInternalNetwork, operatorIpHashes, isControlPlaneTenant } from "./core/global/internal-networks.js";
-import { getRequest, getResponse, requestContext } from "./core/server/router/request-context.js";
+import { getRequest, getResponse, requestContext } from "./core/server/router/request-context.ts";
 import {
   elementsNames,
   elementsNameByType,
@@ -120,7 +120,7 @@ export {
   regionalFor,
   siteTimeZone,
   currentTimeZone,
-} from "./core/server/i18n.js";
+} from "./core/server/i18n.ts";
 export { wallToInstant, instantToWall, formatInZone, zoneName, serverTimeZone } from "./core/global/wall-time.js";
 export {
   formatNumber,
@@ -145,10 +145,10 @@ import {PermissionManager} from './core/auth/PermissionManager.ts'
 import {tenant} from './bin/tenant/tenant-builder.js';
 import { ActionScanner } from "./core/auth/ActionScanner.ts";
 import { Op, opByDescription, isOpSymbol } from 'db-env';
-import { debugCollector, DEBUG_LIMITS } from "./core/debug/collector.js";
+import { debugCollector, DEBUG_LIMITS } from "./core/debug/collector.ts";
 import { tenantLogs } from "./core/logging/debugger-logs.ts";
-import { frameworkStatus } from "./core/debug/status.js";
-import { testRuns, listTestFiles, testsAllowed, TEST_SUITES } from "./core/debug/test-runner.js";
+import { frameworkStatus } from "./core/debug/status.ts";
+import { testRuns, listTestFiles, testsAllowed, TEST_SUITES } from "./core/debug/test-runner.ts";
 
 import {
   DOC_STATUS,

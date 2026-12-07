@@ -43,7 +43,10 @@ export function tenantNames() {
   });
 }
 
-/** { "Alfra.dev": "alfra" } → { "alfra.dev": "alfra" }; drops empty entries. */
+/**
+ * { "Alfra.dev": "alfra" } → { "alfra.dev": "alfra" }; drops empty entries.
+ * @returns {Record<string, string>}
+ */
 function normalizeSites(sites) {
   const out = {};
   for (const [domain, app] of Object.entries(sites || {})) {

@@ -11,8 +11,8 @@
  * Debugger's secret scrubbing.
  */
 
-import { tenantRegistry } from '../server/tenant-registry.js';
-import { scrubText, clip } from '../debug/redact.js';
+import { tenantRegistry } from '../server/tenant-registry.ts';
+import { scrubText, clip } from '../debug/redact.ts';
 import { lineState, readTail, readStreams, groupLines, coreLogFiles, levelOf, CONTINUATION_RE } from './tenant-log.ts';
 import type { GroupedLine, LogLevel, Stream } from './tenant-log.ts';
 

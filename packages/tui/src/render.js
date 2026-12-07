@@ -544,7 +544,7 @@ function renderLogs(lines, width, height) {
     // Keep the app's own ANSI when the line fits; drop it when truncating
     // (slicing mid-escape corrupts the frame).
     const body = plain.length > room ? plain.slice(0, room) : e.text;
-    // "[tenant] " stamp (core/server/tenant-log-prefix.js) in the tenant's color.
+    // "[tenant] " stamp (core/server/tenant-log-prefix.ts) in the tenant's color.
     const stamp = e.t ? `[${e.t}] ` : "";
     if (stamp && plain.startsWith(stamp)) {
       lines.push(` ${time}${pfx}${nameColor(e.t)}[${e.t}]${A.reset} ${color}${body.slice(stamp.length)}${A.reset}`);

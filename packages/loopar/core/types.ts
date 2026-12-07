@@ -46,7 +46,32 @@ export interface LooparRequest extends IncomingMessage {
   __CONTROLLER__?: any;
   /** Memo of the signed-in user's name for this request. */
   __authUserName__?: string | null;
+  /** The Debugger's entry for this request (core/debug/collector.ts), when debugging is on. */
+  __DEBUG__?: any;
+  /** express-session's session, when a route mounts it. */
+  session?: Record<string, any> & { destroy?(callback: (err?: unknown) => void): void };
 }
+
+/** A tenant this core serves, as the registry resolves it from the Host (core/server/tenant-registry.ts). */
+export interface TenantEntry {
+  name: string;
+  // The registry always sets these; code that runs work for a tenant by name
+  // (realtime checks, jobs) builds an entry with the name alone.
+  domain?: string;
+  status?: string;
+  suspended?: boolean;
+  restoredAt?: string | null;
+  /** The web app a site domain renders (multi-site), when the Host is one of the tenant's websites. */
+  webApp?: string | null;
+}
+
+/** What the request's AsyncLocalStorage holds (core/server/router/request-context.ts). */
+export interface RequestStore {
+  req?: LooparRequest;
+  res?: LooparResponse;
+  tenant?: TenantEntry;
+}
+
 
 /** An Express response (the members the framework uses). */
 export interface LooparResponse extends ServerResponse {
@@ -113,7 +138,8 @@ export interface EntityRef {
   __FIELD_META__: Record<string, FieldMeta>;
   /** Names of its form_table fields (rows live in the child entity's table). */
   __FORM_TABLE_FIELDS__: string[];
-  __TRANSLATABLE__: unknown;
+  /** Names of the fields marked translatable. */
+  __TRANSLATABLE__: string[];
   /** Stored computed fields: { field: formula }. */
   __FORMULAS__: Record<string, string>;
   /** Virtual fields: { field: formula | null }. */
@@ -136,8 +162,8 @@ export interface FieldMeta {
 export interface TenantConfig {
   name: string;
   domain: string;
-  /** Extra websites of the tenant (multi-site). */
-  sites: Array<Record<string, any>>;
+  /** Extra websites of the tenant (multi-site): domain → web app it renders. */
+  sites: Record<string, string>;
   redirects: Record<string, string>;
   status: string;
   online: boolean;

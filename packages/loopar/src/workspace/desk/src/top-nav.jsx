@@ -17,7 +17,7 @@ const DESK_TRAIL_SLOT = "desk-trail"
  */
 export function TopNav() {
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 w-full border-b bg-muted/70 dark:bg-black/60 backdrop-blur-sm">
       <div className="flex h-header-height items-center gap-2 pr-2 sm:justify-between">
         {/* One row, left to right: logo = launcher › app (below lg: the drawer) › the document's breadcrumbs. */}
         <div className="flex shrink-0 items-center gap-1 pl-2">

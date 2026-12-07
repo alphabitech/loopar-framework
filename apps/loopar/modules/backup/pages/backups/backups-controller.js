@@ -8,7 +8,7 @@ import { PageController, loopar } from 'loopar';
 import {
   fetchBackup, deleteBackup, importBackup, startBackupJob, startRestoreJob, backupJob, isRestoring,
   gdriveAuthUrl, gdriveExchangeCode, parseBackupName, inspectBackup,
-} from 'loopar/core/backup/index.js';
+} from 'loopar/core/backup/index';
 import { backupSettings, saveSettingsFields, tenantName } from '../../backup-service.js';
 import { pageData } from '../../backup-page-data.js';
 

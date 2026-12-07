@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { pipeline } from "node:stream/promises";
-import { encryptFile, decryptStream, isEncryptedFile, verifyPassphrase } from "../../packages/loopar/core/backup/crypto.js";
+import { encryptFile, decryptStream, isEncryptedFile, verifyPassphrase } from "../../packages/loopar/core/backup/crypto.ts";
 
 let dir;
 before(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "loopar-bkcrypto-")); });

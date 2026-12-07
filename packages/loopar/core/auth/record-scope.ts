@@ -1,6 +1,6 @@
 'use strict';
 
-import { getRequest } from '../server/router/request-context.js';
+import { getRequest } from '../server/router/request-context.ts';
 
 /**
  * Owner filter for a list of `entityName`, bound to the CURRENT REQUEST.

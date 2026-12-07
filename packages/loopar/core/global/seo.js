@@ -12,7 +12,7 @@ import { loopar, fileManager } from 'loopar';
 import { getCompany } from './company.js';
 import { parsePageSeo } from './page-seo.js';
 import { localizePath, splitLanguagePrefix } from './i18n.js';
-import { siteLanguages, siteDefaultLanguage } from '../server/i18n.js';
+import { siteLanguages, siteDefaultLanguage } from '../server/i18n.ts';
 import { VALID_WORKSPACES } from './router-utils.js';
 
 const COLLECTION_ELEMENTS = ['collection', 'collection_view'];

@@ -1,10 +1,10 @@
 'use strict';
 
 import {KnexORM, addQueryProbe} from 'db-env';
-import { debugCollector } from './debug/collector.js';
-import { installTenantLogPrefix, onTenantLog } from './server/tenant-log-prefix.js';
+import { debugCollector } from './debug/collector.ts';
+import { installTenantLogPrefix, onTenantLog } from './server/tenant-log-prefix.ts';
 import { debuggerRowsOf } from './logging/debugger-logs.ts';
-import { testRuns } from './debug/test-runner.js';
+import { testRuns } from './debug/test-runner.ts';
 import sha1 from "sha1";
 import * as Helpers from "./global/helper.js";
 import * as dateUtils from "./global/date-utils.js";
@@ -13,10 +13,10 @@ import Auth from './auth/Auth.ts';
 import { Document } from './loopar/document.js';
 import { listFilters, listPage, listSort } from './document/list-state.js';
 import { tailwinInit } from './loopar/tailwindbase.js';
-import { Server } from './server/server.js';
-import { warmAndSignalReady } from './server/warm-boot.js';
+import { Server } from './server/server.ts';
+import { warmAndSignalReady } from './server/warm-boot.ts';
 import { fileManage } from './file-manage.js';
-import { cookieManager, sessionManager, getTenant, getRequest, requestContext } from './server/router/request-context.js';
+import { cookieManager, sessionManager, getTenant, getRequest, requestContext } from './server/router/request-context.ts';
 import { markdownRenderer } from "markdown";
 import {EmailService} from "./email.js"
 import { cacheManager } from './cache/cache-manager.ts';
@@ -666,6 +666,7 @@ export async function startCore() {
  * Get-or-create an initialized instance for a tenant (plug it into the core),
  * deduping concurrent callers so two simultaneous first-requests don't
  * double-init. This is how a tenant "connects" to the running core.
+ * @returns {Promise<Loopar>}
  */
 export async function getOrCreateTenantInstance(tenantId, { appsBasePath } = {}) {
   // In-flight FIRST. `init()` registers the instance in `instances` on its

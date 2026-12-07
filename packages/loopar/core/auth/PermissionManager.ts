@@ -648,7 +648,7 @@ class PermissionManagerClass {
     return false;
   }
 
-  invalidate(username) {
+  invalidate(username?: string | null) {
     if (username) {
       this.#store().delete(username);
       this.#denied().delete(username);

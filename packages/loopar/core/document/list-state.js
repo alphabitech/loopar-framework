@@ -1,6 +1,6 @@
 'use strict';
 
-import { getRequest } from '../server/router/request-context.js';
+import { getRequest } from '../server/router/request-context.ts';
 import { parseSort } from '../global/list-settings.js';
 import { REPORT_PARAMS } from '../global/list-report.js';
 

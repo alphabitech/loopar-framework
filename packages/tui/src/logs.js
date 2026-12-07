@@ -2,7 +2,7 @@
  * Logs — realtime log stream, pm2-logs style. Shown by the LOGS tab (the
  * whole server) and, filtered to one tenant, by the "Logs" sub-tab of the
  * Tenants panel (`embedded`). The core stamps a tenant's lines with
- * "[<tenant>] " (core/server/tenant-log-prefix.js); continuation lines (a
+ * "[<tenant>] " (core/server/tenant-log-prefix.ts); continuation lines (a
  * stack trace) belong to the line above them. Scopes:
  */
 import fs from "fs";

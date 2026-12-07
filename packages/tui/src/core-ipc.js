@@ -1,6 +1,6 @@
 /**
  * Ask the running core to do something (pm2 process messages) — see
- * packages/loopar/core/backup/ipc.js for the other end. Uses its own pm2
+ * packages/loopar/core/backup/ipc.ts for the other end. Uses its own pm2
  * client so connecting/disconnecting here never drops the Logs tab's bus.
  */
 import "loopar/bin/pm2-home";

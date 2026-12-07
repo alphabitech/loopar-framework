@@ -1,15 +1,15 @@
 'use strict'
 
 import { pathToFileURL } from 'node:url';
-import { buildId } from "../server/build-info.js";
+import { buildId } from "../server/build-info.ts";
 import AuthController from "../auth/AuthController.ts";
 import { signWorkspaceToken } from "../auth/workspace-token.ts";
 import { loopar, fileManager, PermissionManager, sidebarDashboards } from "loopar";
-import { shouldServeProduction } from "../server/runtime-mode.js";
+import { shouldServeProduction } from "../server/runtime-mode.ts";
 import { kioskHeadTags } from "../global/kiosk-manifest.js";
 import { activeAnnouncement } from "../global/announcements.js";
 import { seoMeta, organizationJsonLd } from "../global/seo.js";
-import { requestLanguage, clientI18nPayload, contentLanguages, siteLanguages, siteDefaultLanguage, translateRecord, loadRegional, availableLanguages } from "../server/i18n.js";
+import { requestLanguage, clientI18nPayload, contentLanguages, siteLanguages, siteDefaultLanguage, translateRecord, loadRegional, availableLanguages } from "../server/i18n.ts";
 import { localizePath, splitLanguagePrefix } from "../global/i18n.js";
 import { readDeskPins } from "../document/desk-pins.js";
 import { companyMark } from "../global/company.js";

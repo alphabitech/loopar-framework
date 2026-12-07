@@ -1,5 +1,5 @@
 import { applyContentLayer, translationLayer } from '../global/i18n-content.js';
-import { requestLanguage, siteDefaultLanguage } from '../server/i18n.js';
+import { requestLanguage, siteDefaultLanguage } from '../server/i18n.ts';
 import { DEFAULT_LANGUAGE } from '../global/i18n.js';
 
 /** Builders whose content is website text (base language: the site's default). */

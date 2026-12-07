@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { noWebsitePage, noWebsiteStatus } from "../../packages/loopar/core/server/no-website-page.js";
+import { noWebsitePage, noWebsiteStatus } from "../../packages/loopar/core/server/no-website-page.ts";
 
 test("no website: the root is fine (200), any other public path is a 404", () => {
   assert.equal(noWebsiteStatus("/"), 200);

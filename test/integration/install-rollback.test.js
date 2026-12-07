@@ -22,7 +22,7 @@ import { bootTestTenant, ADMIN } from "loopar/testing";
 const root = process.cwd();
 const { default: Installer } = await import(path.join(root, "apps", "loopar", "installer.js"));
 const { SystemValidation } = await import(
-  path.join(root, "packages", "loopar", "core", "server", "router", "router-utils.js")
+  path.join(root, "packages", "loopar", "core", "server", "router", "router-utils.ts")
 );
 
 const name = `__loopar_rollback_${process.pid}__`;

@@ -4,7 +4,7 @@
  * (`?v=<stamp>`) can be cached for good and still never shows a stale logo or
  * image — a changed file is a new URL for browsers and CDNs alike.
  *
- *   - Server: resolved per request (core/server/assets-version.js registers
+ *   - Server: resolved per request (core/server/assets-version.ts registers
  *     the resolver).
  *   - Browser: the page carries `window.__LOOPAR_ASSETS_V__`, the stamp the
  *     server rendered with, so SSR and hydration print the same URLs.

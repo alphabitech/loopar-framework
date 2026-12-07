@@ -79,7 +79,7 @@ export function coreConfig() {
     instances: 1,
     // Zero-downtime reload: PM2 keeps the old worker serving until the new
     // one sends process.send('ready') — after it listens and has warmed the
-    // active tenants (see core/server/warm-boot.js). listen_timeout caps the
+    // active tenants (see core/server/warm-boot.ts). listen_timeout caps the
     // wait if a tenant hangs; kill_timeout lets the old worker drain.
     wait_ready: true,
     // Every log line carries its time (ms): the TUI merges stdout and stderr

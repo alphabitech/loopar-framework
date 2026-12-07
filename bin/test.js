@@ -10,7 +10,7 @@
  *   yarn test -- --test-name-pattern=invoice   # anything after `--` goes to node --test
  *
  * Same file discovery as the TUI and the Debugger
- * (packages/loopar/core/debug/test-runner.js).
+ * (packages/loopar/core/debug/test-runner.ts).
  */
 import { spawn } from "node:child_process";
 import { listTestFiles, selectTestFiles } from "loopar/core/debug/test-runner";

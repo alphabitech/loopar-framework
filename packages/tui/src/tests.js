@@ -2,7 +2,7 @@
  * Tests tab — run the repo's node:test suite from the TUI and follow it live.
  *
  * Same runner as the Debugger page and /api/Debugger/runTests
- * (packages/loopar/core/debug/test-runner.js): a child `node --test` with an
+ * (packages/loopar/core/debug/test-runner.ts): a child `node --test` with an
  * NDJSON reporter, parsed into counts, per-file status and failures with
  * their assertion diff. The run keeps going if you switch tabs; leaving the
  * TUI stops it.

@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import * as tar from "tar";
-import { extractBackup } from "../../packages/loopar/core/backup/engine.js";
-import { checkedDdl } from "../../packages/loopar/core/backup/database.js";
+import { extractBackup } from "../../packages/loopar/core/backup/engine.ts";
+import { checkedDdl } from "../../packages/loopar/core/backup/database.ts";
 
 /** Archives that didn't come from this server: what extraction lets through. */
 let dir;
