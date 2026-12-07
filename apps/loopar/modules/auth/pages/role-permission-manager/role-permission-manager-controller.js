@@ -38,7 +38,7 @@ async function getActions() {
 
 /**
  * The catalog the signed-in user may hand out: what they hold themselves
- * (auth/grant-guard.js). The rest isn't shown at all — not even as a
+ * (auth/grant-guard.ts). The rest isn't shown at all — not even as a
  * disabled cell: someone who can't give it needn't know it exists.
  */
 async function grantableActions() {
@@ -181,7 +181,7 @@ export default class RolePermissionManagerController extends PageController {
 
   /**
    * Changes go through #mutate: one transaction (a refused row halfway —
-   * auth/grant-guard.js — leaves nothing half done), and what a ROLE gives
+   * auth/grant-guard.ts — leaves nothing half done), and what a ROLE gives
    * is edited only by who may edit roles (`update` on Role): a role reaches
    * everyone who holds it.
    */
@@ -636,7 +636,7 @@ export default class RolePermissionManagerController extends PageController {
     }));
 
     // Only who the signed-in user may manage: roles and users within their
-    // reach (auth/grant-guard.js), never themselves.
+    // reach (auth/grant-guard.ts), never themselves.
     const actor = grantActor();
     let roleList = out, userList = users.filter(u => u.name !== "Administrator");
     if (actor) {

@@ -2,8 +2,8 @@
 
 import { pathToFileURL } from 'node:url';
 import { buildId } from "../server/build-info.js";
-import AuthController from "../auth/AuthController.js";
-import { signWorkspaceToken } from "../auth/workspace-token.js";
+import AuthController from "../auth/AuthController.ts";
+import { signWorkspaceToken } from "../auth/workspace-token.ts";
 import { loopar, fileManager, PermissionManager, sidebarDashboards } from "loopar";
 import { shouldServeProduction } from "../server/runtime-mode.js";
 import { kioskHeadTags } from "../global/kiosk-manifest.js";
@@ -15,6 +15,8 @@ import { readDeskPins } from "../document/desk-pins.js";
 import { companyMark } from "../global/company.js";
 import { assetsVersion, versioned } from "../global/assets-version.js";
 import fs from 'fs';
+import type { EntityRef } from '../types.ts';
+import type { ControllerProps } from '../auth/AuthController.ts';
 
 /** Builders whose documents are not desk destinations (controllers, print formats). */
 const NON_DESK_BUILDERS = new Set(['Controller Builder', 'Print Format Builder']);
@@ -59,17 +61,17 @@ const relevanceCache = new WeakMap();
  * at the entity, +1 per connection it holds (child tables included); 0 if unconnected.
  * → { [entity name, lowercased]: score }, cached per refs build.
  */
-function entityRelevance(refs) {
+function entityRelevance(refs: Record<string, EntityRef>): Record<string, number> {
   const cached = relevanceCache.get(refs);
   if (cached) return cached;
 
-  const key = (name) => String(name ?? '').toLowerCase();
-  const connections = (ref) => Object.values(ref?.__FIELD_META__ || {})
+  const key = (name: unknown) => String(name ?? '').toLowerCase();
+  const connections = (ref: EntityRef | undefined) => Object.values(ref?.__FIELD_META__ || {})
     .filter(m => m.element === 'connection' && m.options && key(m.options) !== key(ref.__NAME__));
 
   const byName = Object.fromEntries(Object.values(refs).map(ref => [key(ref.__NAME__), ref]));
-  const score = {};
-  const add = (name, n = 1) => { score[name] = (score[name] || 0) + n; };
+  const score: Record<string, number> = {};
+  const add = (name: string, n = 1) => { score[name] = (score[name] || 0) + n; };
 
   for (const ref of Object.values(refs)) {
     for (const m of connections(ref)) add(key(m.options));
@@ -92,7 +94,7 @@ function moduleDestinations(username, websiteApps) {
   const can = (doc, action) => PermissionManager.can(doc, action, username);
   const refs = loopar.getRefs() || {};
   const relevance = entityRelevance(refs);
-  const byModule = {};
+  const byModule: Record<string, any[]> = {};
   for (const ref of Object.values(refs)) {
     const dest = deskDestination(ref, can, websiteApps);
     if (dest) (byModule[String(ref.__MODULE__ ?? '').toLowerCase()] ??= []).push(dest);
@@ -129,17 +131,39 @@ function withDestinations(module, byModule) {
   return { ...module, docs, sections, direct: all.length === 1 ? all[0].link : null };
 }
 
+/** What a workspace renders with: its menus, languages and site (the desk, the web, the portal). */
+interface WorkspacePayload {
+  name: string;
+  user: unknown;
+  menu_data?: unknown;
+  /** Pages the user pinned to the shortcuts menu (null: never saved). */
+  desk_pins?: unknown;
+  /** Base + extra languages of the tenant's websites. */
+  content_languages?: { base: string; languages: string[] };
+  ui_languages?: string[];
+  installed_apps?: string[];
+  has_website?: boolean;
+  brand_mark?: unknown;
+  web_app?: unknown;
+  site_languages?: unknown;
+  announcement?: unknown;
+  seo?: unknown;
+}
+
 export default class WorkspaceController extends AuthController {
-  constructor(props) {
+  /** Data of the workspace's own document, when it renders one. */
+  declare __DATA__?: unknown;
+
+  constructor(props: ControllerProps) {
     super(props);
     Object.assign(this, props);
   }
 
   async getWorkspace(workspace = this.workspace) {
-    const meta = {};
+    const meta: Record<string, unknown> = {};
     meta.action = this.action;
 
-    const WORKSPACE = {
+    const WORKSPACE: WorkspacePayload = {
       name: workspace,
       user: loopar.currentUser,
     }
@@ -217,9 +241,15 @@ export default class WorkspaceController extends AuthController {
       ///await this.beforeAction();
     }
     
-    global.File = class SimulatedFile {
-      constructor(buffer, fileName, options = {}) {
-        this.buffer = Buffer.from(buffer);
+    // SSR has no File: components that build one get a Buffer-backed stand-in.
+    (globalThis as { File?: unknown }).File = class SimulatedFile {
+      declare buffer: Buffer;
+      declare name: string;
+      declare size: number;
+      declare type: string;
+
+      constructor(buffer: ArrayBuffer | Buffer | string | ArrayLike<number>, fileName?: string, options: { filename?: string; contentType?: string } = {}) {
+        this.buffer = Buffer.from(buffer as Parameters<typeof Buffer.from>[0]);
         this.name = fileName || options.filename || 'untitled.txt';
         this.size = this.buffer.length;
         this.type = options.contentType || 'application/octet-stream';
@@ -286,7 +316,7 @@ export default class WorkspaceController extends AuthController {
     HTML = await render(url, __META__, this.req, this.res, permissions);
 
     __META__.csrfToken = userData?.csrfToken ?? null;
-    // Signed workspace identity (see core/auth/workspace-token.js). The
+    // Signed workspace identity (see core/auth/workspace-token.ts). The
     // workspace of a real navigation IS trustworthy (it came from the URL of
     // this GET) — sign it so the client can prove its browsing context on
     // every subsequent RPC via the X-Workspace-Token header.
@@ -459,7 +489,7 @@ export default class WorkspaceController extends AuthController {
     return {
       groups,
       // `/portal` opens the portal home page (apps/loopar web module) when installed.
-      home: loopar.getRef('Portal Home', false) ? { label: 'Home', link: '/portal' } : null,
+      home: loopar.getRef('Portal Home') ? { label: 'Home', link: '/portal' } : null,
       profile: { label: 'Profile', link: '/portal/Profile/update' },
     };
   }

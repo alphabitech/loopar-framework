@@ -23,7 +23,7 @@ import { isAuditableEntity, AUDIT_COLUMN_NAMES, orderChildRows } from "../global
 import { migrateChildPositions } from "../global/child-position-migration.js";
 import { migrateElementsInDatabase } from "../global/element-migration.js";
 import { loadAppElements } from "../global/app-elements.js";
-import {PermissionManager} from "../auth/PermissionManager.js"
+import {PermissionManager} from "../auth/PermissionManager.ts"
 import fs, { existsSync, readdirSync, readFileSync } from "fs";
 
 import inflection from "inflection";

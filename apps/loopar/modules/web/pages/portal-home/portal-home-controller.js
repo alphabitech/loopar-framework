@@ -11,7 +11,7 @@ const STATUS_FIELD = 'status';
 /**
  * Portal home (`/portal`): the signed-in user's own documents, one card per
  * entity the user may list with scope 'portal' (records of the subjects the
- * user belongs to, see core/auth/portal-scope.js) or 'own'.
+ * user belongs to, see core/auth/portal-scope.ts) or 'own'.
  *
  * Nothing to configure: an app shows a document here by granting the portal
  * role `list` on it. Each row opens the customer-facing print format when the

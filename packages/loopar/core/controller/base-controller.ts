@@ -1,16 +1,16 @@
 'use strict'
 
 import { loopar, DOC_STATUS, coerceDocStatus } from "loopar";
-import { PermissionManager, SCOPE } from "../auth/PermissionManager.js";
-import CoreController from './core-controller.js';
+import { PermissionManager, SCOPE } from "../auth/PermissionManager.ts";
+import CoreController from './core-controller.ts';
 import { workspaceServesWebPages } from '../global/router-utils.js';
 import { printPayload } from '../document/print-format.js';
 import { renameEntity } from '../document/entity-rename.js';
 import { readRuntimeMode } from '../server/runtime-mode.js';
 import { applyTransition, workflowFor } from '../document/workflow.js';
 import { applyLifecycle } from '../document/document-lifecycle.js';
-import { policyMapOf, currentActor } from '../auth/field-access.js';
-import { hasFreshStepUp, clearStepUp, STEP_UP_REQUIRED_CODE } from '../auth/step-up.js';
+import { policyMapOf, currentActor } from '../auth/field-access.ts';
+import { hasFreshStepUp, clearStepUp, STEP_UP_REQUIRED_CODE } from '../auth/step-up.ts';
 import { canWriteFromInput, WRITE_POLICY } from '../global/field-policy.js';
 import { parseReportSpec } from '../global/list-report.js';
 import { isComputedField, formulaRefs, refKey } from '../global/formula.js';
@@ -19,6 +19,8 @@ import { toCsv, csvFileName } from '../global/csv.js';
 import { importRecords } from '../document/list-import.js';
 import { bulkUpdateRecords, bulkTransitionRecords } from '../document/list-bulk.js';
 import { titleize } from "inflection";
+import { addComment } from '../document/comment.js';
+import type { EntityRef } from '../types.ts';
 
 const HISTORY_TABLE = 'Document History';
 const COMMENT_TABLE = 'Comment';
@@ -38,6 +40,11 @@ function commenterName(row) {
 }
 
 export default class BaseController extends CoreController {
+  /** `?preloaded=true`: answer with the document's values, not a render (see each action). */
+  declare preloaded?: boolean | string;
+  /** Owner of the history feed when it isn't the request's document (see historyTarget). */
+  declare documentHistory?: string;
+
   defaultAction = 'list';
   hasSidebar = true;
   static enabledActions = []
@@ -46,7 +53,7 @@ export default class BaseController extends CoreController {
    * The list page. Its views (List, Grid, Board, Calendar, Report) are the
    * same page seen another way; the ones that need data of another shape read
    * it from their own action: `board`, `calendar`, `report` (authorized by
-   * the `list` grant, auth/permission-aliases.js). `export` and `import` move
+   * the `list` grant, auth/permission-aliases.ts). `export` and `import` move
    * the list's records out of and into a file, each with its own grant.
    */
   async actionList() {
@@ -54,7 +61,7 @@ export default class BaseController extends CoreController {
     const data = loopar.getQ(this.document);
 
     // Scope 'own' is applied by the model (BaseDocument.getList via
-    // auth/record-scope.js), so a controller overriding this action can't skip it.
+    // auth/record-scope.ts), so a controller overriding this action can't skip it.
     const list = await loopar.getList(this.document, { data, q: (data && Object.keys(data).length > 0) ? data : null });
 
     if(this.preloaded == true) {
@@ -74,7 +81,7 @@ export default class BaseController extends CoreController {
    * starts the record on those dates (the entity's calendar fields only).
    */
   #prefillDates(document) {
-    const calendar = document.__ENTITY__?.__REF__?.__CALENDAR__ || loopar.getRef(document.__ENTITY__?.name, false)?.__CALENDAR__;
+    const calendar = document.__ENTITY__?.__REF__?.__CALENDAR__ || loopar.getRef(document.__ENTITY__?.name)?.__CALENDAR__;
     if (!calendar) return;
     const value = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$/;
     for (const name of [calendar.start, calendar.end, calendar.allDay].filter(Boolean)) {
@@ -89,7 +96,7 @@ export default class BaseController extends CoreController {
 
   /** "New child" from the tree: `create?<parent field>=<record>` starts the record under it. */
   #prefillParent(document) {
-    const tree = document.__ENTITY__?.__REF__?.__TREE__ || loopar.getRef(document.__ENTITY__?.name, false)?.__TREE__;
+    const tree = document.__ENTITY__?.__REF__?.__TREE__ || loopar.getRef(document.__ENTITY__?.name)?.__TREE__;
     const field = tree && document.fields?.[tree.parent];
     const input = String(this.query?.[tree?.parent] ?? '').trim();
     if (!field || !input || field.value) return;
@@ -246,7 +253,7 @@ export default class BaseController extends CoreController {
       entity = meta.options;
     }
 
-    const ref = loopar.getRef(entity) || {};
+    const ref = (loopar.getRef(entity) || {}) as Partial<EntityRef>;
     const formulas = {
       ...(ref.__FORMULAS__ || {}),
       ...Object.fromEntries(Object.entries(ref.__VIRTUAL__ || {}).filter(([, formula]) => formula)),
@@ -401,7 +408,7 @@ export default class BaseController extends CoreController {
         // with this URL. Meta that depends on the record travels with the
         // data: the workflow (state + available transitions) and, for
         // records whose fields lock per record (contact forms), the structure.
-        const submittable = !!loopar.getRef(this.document, false)?.is_submittable;
+        const submittable = !!loopar.getRef(this.document)?.is_submittable;
         const recordMeta = (await workflowFor(this.document)) || typeof document.lockedFields === 'function' || submittable
           ? await document.__meta__()
           : null;
@@ -505,7 +512,7 @@ export default class BaseController extends CoreController {
   /** A record of a plain entity, viewed in the portal by a user who may print it. */
   #portalPrintable() {
     if (this.req?.__WORKSPACE_NAME__ !== 'portal') return false;
-    const ref = loopar.getRef(this.document, false);
+    const ref = loopar.getRef(this.document);
     if (!ref || (ref.__ENTITY__ || 'Entity') !== 'Entity' || ref.is_single || ref.is_builder) return false;
     return PermissionManager.scope(this.document, 'print', loopar.auth.user()) !== null;
   }
@@ -632,14 +639,21 @@ export default class BaseController extends CoreController {
    *
    * @returns {{ rows: object[], pagination: { hasMore: boolean, next: { beforeAudit: number|null, beforeComment: number|null } } }}
    */
-  async fetchFeed(documentName, {
+  async fetchFeed(documentName: string, {
     audit = true, comments = true, onlyApproved = false, includeEvents = true,
     cursor = {}, limit,
+  }: {
+    audit?: boolean;
+    comments?: boolean;
+    onlyApproved?: boolean;
+    includeEvents?: boolean;
+    cursor?: { beforeAudit?: number | string | null; beforeComment?: number | string | null };
+    limit?: number | string;
   } = {}) {
     const target = this.commentTarget();
-    const size = Math.min(Math.max(parseInt(limit) || FEED_PAGE, 1), FEED_PAGE_MAX);
-    const beforeAudit = parseInt(cursor.beforeAudit) || null;
-    const beforeComment = parseInt(cursor.beforeComment) || null;
+    const size = Math.min(Math.max(parseInt(String(limit)) || FEED_PAGE, 1), FEED_PAGE_MAX);
+    const beforeAudit = parseInt(String(cursor.beforeAudit)) || null;
+    const beforeComment = parseInt(String(cursor.beforeComment)) || null;
 
     const db = (table) => loopar.db.qx()(table);
     const older = (qb, id) => (id ? qb.where('id', '<', id) : qb);
@@ -724,14 +738,14 @@ export default class BaseController extends CoreController {
    * users.
    * Query: { documentName, limit?, beforeAudit?, beforeComment? }   (documentHistory: optional owner override)
    */
-  async actionHistory(q, documentHistory) {
+  async actionHistory(q?: Record<string, any>, documentHistory?: string) {
     q ??= this.query || {};
     this.documentHistory = documentHistory || this.document;
 
     const documentName = q.documentName ? String(q.documentName).trim() : null;
     if (!documentName) return { rows: [], pagination: {} };
 
-    // `history` is granted with `view` (auth/permission-aliases.js), narrowed
+    // `history` is granted with `view` (auth/permission-aliases.ts), narrowed
     // like it: the record comes in the query, not as `name`, so the
     // ownership / portal check the authorization does for `name` is done here.
     // (Not when another owner anchors the feed: its controller checked.)
@@ -744,7 +758,7 @@ export default class BaseController extends CoreController {
       if (allowed === false) loopar.throw({ code: 403, message: 'You do not have permission over this record' });
     }
 
-    const ref = loopar.getRef?.(this.document) || {};
+    const ref = (loopar.getRef?.(this.document) || {}) as Partial<EntityRef>;
     return await this.fetchFeed(documentName, {
       audit: !!ref.enable_history,
       comments: !!ref.enable_comments,
@@ -763,7 +777,7 @@ export default class BaseController extends CoreController {
     const documentName = q.documentName ? String(q.documentName).trim() : null;
     if (!documentName) return { rows: [], pagination: {} };
 
-    const ref = loopar.getRef?.(this.document) || {};
+    const ref = (loopar.getRef?.(this.document) || {}) as Partial<EntityRef>;
     if (!ref.enable_comments) return { rows: [], pagination: {} };
 
     return await this.fetchFeed(documentName, {
@@ -781,7 +795,7 @@ export default class BaseController extends CoreController {
   async actionAddComment() {
     const d = this.data || {};
     const target = this.commentTarget();
-    const ref = loopar.getRef?.(target) || {};
+    const ref = (loopar.getRef?.(target) || {}) as Partial<EntityRef>;
     if (!ref.enable_comments) loopar.throw({ status: 403, title: 'Forbidden', message: 'Comments are not enabled for this document' });
 
     const documentName = d.documentName ? String(d.documentName).trim() : null;
@@ -799,7 +813,7 @@ export default class BaseController extends CoreController {
     const status = isGuest ? DOC_STATUS.PENDING : DOC_STATUS.APPROVED;
     const commentDocument = d.document === HISTORY_TABLE ? HISTORY_TABLE : target;
 
-    const name = await loopar.comments.add({
+    const name = await addComment(loopar, {
       document: commentDocument,
       documentName,
       comment,

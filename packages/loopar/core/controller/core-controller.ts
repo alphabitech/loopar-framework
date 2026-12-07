@@ -2,18 +2,49 @@
 
 import { __ } from '../global/i18n.js';
 import express from "express";
-import AuthController from "../auth/AuthController.js";
+import AuthController from "../auth/AuthController.ts";
 import { loopar } from "loopar";
 import { titleize } from "inflection";
 import {merge} from "es-toolkit/object";
 
+/** A toast the client shows with a response. */
+export interface Notify { type?: string; message?: string }
+
+/** Options of success() / error(): extra keys travel in the response; `notify: false` sends no toast. */
+export type ResponseOptions = { notify?: Notify | false; [key: string]: unknown };
+
+/** A response of success() / error(). */
+export type ActionResponse = {
+  status: number;
+  message: string;
+  notify?: Notify;
+  [key: string]: unknown;
+};
+
 export default class CoreController extends AuthController {
+  /** Folder of the entity (client views live in its `client/`). */
+  declare controllerPath?: string;
+  /**
+   * Client entry and view of the response (see clientEntry): set by an
+   * action when they differ from what the action implies.
+   */
+  declare entry?: string;
+  declare client?: string;
+
+  // Query params of the select/search action (actionSearch).
+  declare module?: string;
+  declare q?: string;
+  declare page?: number | string;
+  declare limit?: number | string;
+  declare filter_field?: string;
+  declare filter_value?: unknown;
+  declare group_by?: string;
+  declare filters?: unknown;
+  declare source_entity?: string;
+  declare parent_field?: string;
+
   defaultImporterFiles = ['index', 'form'];
   response = {};
-
-  hasData() {
-    return Object.keys(this.data || {}).length > 0;
-  }
 
   exposeClientFiles() {
     loopar.server.use(express.static(loopar.makePath(loopar.pathRoot, this.controllerPath, "client")));
@@ -47,14 +78,20 @@ export default class CoreController extends AuthController {
     return await this[action]();
   }
 
-  async notFound({code = 404, title = "Not Found", description = "The page you are looking for does not exist"} = {}) {
+  /**
+   * The Error document: `{ code, title, description }`, or
+   * `notFound(title, description)` / `notFound(description)`.
+   */
+  async notFound(options: { code?: number | string; title?: string; description?: string } | string = {}, detail?: string) {
     const doc = await loopar.newDocument("Error");
     const document = await doc.__meta__();
-    
-    if(typeof arguments[0] === 'string') {
+
+    let { code = 404, title = "Not Found", description = "The page you are looking for does not exist" } =
+      typeof options === 'string' ? {} : options;
+    if (typeof options === 'string') {
       code = "404";
-      title = !arguments[1] ? "Not Found" : arguments[0];
-      description = arguments[1] || arguments[0];
+      title = !detail ? "Not Found" : options;
+      description = detail || options;
     }
 
     document.data = {
@@ -117,8 +154,8 @@ export default class CoreController extends AuthController {
    * `success` with `data.message || data`, and a message would replace the
    * payload (redirect, name) for callers that read it.
    */
-  redirect(url = null, { hard = false, notify = null } = {}) {
-    const response = { redirect: url, hardRedirect: hard };
+  redirect(url: string | null = null, { hard = false, notify = null }: { hard?: boolean; notify?: string | Notify | null } = {}) {
+    const response: { redirect: string | null; hardRedirect: boolean; notify?: Notify } = { redirect: url, hardRedirect: hard };
     if (notify) {
       response.notify = typeof notify === "string"
         ? { type: "success", message: __(notify) }
@@ -262,11 +299,11 @@ export default class CoreController extends AuthController {
    * Build a standard success response.
    * Always emits a `notify` (toast) by default; pass `notify: false` to suppress.
    */
-  async success(message, options = {}) {
+  async success(message?: string, options: ResponseOptions = {}): Promise<ActionResponse> {
     const { notify, ...rest } = options;
     const text = __(message || "Success");
 
-    const response = {
+    const response: ActionResponse = {
       status: 200,
       success: true,
       message: text,
@@ -287,14 +324,14 @@ export default class CoreController extends AuthController {
    * Build a standard error response.
    * Always emits a `notify` (toast) by default; pass `notify: false` to suppress.
    */
-  async error(message, options = {}, status) {
+  async error(message?: string, options: ResponseOptions = {}, status?: number): Promise<ActionResponse> {
     const { notify, ...rest } = options;
     const text = __(message || "Error");
 
-    const response = {
+    const response: ActionResponse = {
       status: status || 500,
       code: rest.code || 'INTERNAL_ERROR',
-      title: __(rest.title || 'Error'),
+      title: __(String(rest.title || 'Error')),
       message: text,
       ...rest,
     };

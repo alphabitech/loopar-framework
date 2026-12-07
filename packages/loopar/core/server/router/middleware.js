@@ -4,12 +4,12 @@ import path from 'pathe';
 import { loopar } from '../../loopar.js';
 import { RouterUtils } from './router-utils.js';
 import { safeReturnPath } from '../../global/router-utils.js';
-import { verifyWorkspaceToken } from '../../auth/workspace-token.js';
+import { verifyWorkspaceToken } from '../../auth/workspace-token.ts';
 import { getTenant } from './request-context.js';
-import WorkspaceController from '../../controller/workspace-controller.js';
+import WorkspaceController from '../../controller/workspace-controller.ts';
 import { getHttpError } from '../../global/http-errors.js';
 import { mayReadPrivateFile } from '../../global/private-files.js';
-import BaseController from '../../controller/base-controller.js';
+import BaseController from '../../controller/base-controller.ts';
 import { merge } from 'es-toolkit/object';
 import rateLimit from 'express-rate-limit';
 import { RedisStore as RateLimitRedisStore } from 'rate-limit-redis';
@@ -19,7 +19,7 @@ import { parse as parseUrl } from 'node:url';
 import { normalizeLanguage } from '../../global/i18n.js';
 import { siteLanguages, siteDefaultLanguage, resolveUserLanguage } from '../i18n.js';
 import { learnInternalNetwork, clientIp, isControlPlaneTenant } from '../../global/internal-networks.js';
-import { PermissionManager } from '../../auth/PermissionManager.js';
+import { PermissionManager } from '../../auth/PermissionManager.ts';
 import { systemPolicy } from '../../global/system-policy.js';
 
 export class Middleware {

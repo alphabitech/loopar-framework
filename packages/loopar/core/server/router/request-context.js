@@ -31,8 +31,9 @@ export function getContext() {
 }
 
 /**
- * Get the tenant resolved for the current request.
- * @returns {{ name: string, domain: string, port: number|null } | undefined}
+ * Get the tenant resolved for the current request (`webApp`: the website
+ * the domain serves, when it is a site domain).
+ * @returns {{ name: string, domain: string, port: number|null, webApp?: object|null } | undefined}
  */
 export function getTenant() {
   return getContext()?.tenant;
@@ -40,7 +41,7 @@ export function getTenant() {
 
 /**
  * Get the current request object
- * @returns {Object | undefined}
+ * @returns {import('../../types.ts').LooparRequest | undefined}
  */
 export function getRequest() {
   return getContext()?.req;
@@ -48,7 +49,7 @@ export function getRequest() {
 
 /**
  * Get the current response object
- * @returns {Object | undefined}
+ * @returns {import('../../types.ts').LooparResponse | undefined}
  */
 export function getResponse() {
   return getContext()?.res;

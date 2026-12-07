@@ -1,8 +1,9 @@
 'use strict'
 
-import SingleConrtroller from './single-controller.js';
+import SingleConrtroller from './single-controller.ts';
 import { loopar } from "loopar";
 import { findFormNode, formFields, scopedErrors, pickPayload, botContext, verifyCaptcha } from '../document/web-form.js';
+import type { EntityRef } from '../types.ts';
 
 /**
  * Best-effort geo lookup. Hardened on purpose:
@@ -174,7 +175,7 @@ export default class PageController extends SingleConrtroller {
     const documentName = this.document;
     if (!documentName) return { rows: [], pagination: {} };
 
-    const ref = loopar.getRef?.("Page Builder") || {};
+    const ref = (loopar.getRef?.("Page Builder") || {}) as Partial<EntityRef>;
     if (!ref.enable_comments) return { rows: [], pagination: {} };
 
     return await this.fetchFeed(documentName, {

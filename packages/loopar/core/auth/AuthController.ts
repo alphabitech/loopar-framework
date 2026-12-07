@@ -1,12 +1,47 @@
 import { loopar, PermissionManager, CREATED_BY_COLUMN } from "loopar";
-import { SCOPE, isReadOnlyWrite } from "./PermissionManager.js";
-import { isSourceLockedAction, sourceLockedMessage } from "./source-lock.js";
-import { portalIdentity, portalCondition, isPortalRecord, portalFieldOf } from "./portal-scope.js";
-import { validateCsrfToken } from './csrf.js';
-import { permissionActionOf } from './permission-aliases.js';
+import { SCOPE, isReadOnlyWrite } from "./PermissionManager.ts";
+import { isSourceLockedAction, sourceLockedMessage } from "./source-lock.ts";
+import { portalIdentity, portalCondition, isPortalRecord, portalFieldOf } from "./portal-scope.ts";
+import { validateCsrfToken } from './csrf.ts';
+import { permissionActionOf } from './permission-aliases.ts';
 import { workspaceCapabilities, workspaceRequiresAuth, getWorkspaceName, workspaceServesWebPages } from "../global/router-utils.js";
+import type { LooparRequest, LooparResponse, SessionUser } from "../types.ts";
+
+/**
+ * What the router hands every controller (constructor props): the request,
+ * its route params (document, action, name), its data, and the query
+ * params, which also land on the controller as properties (`this.q`,
+ * `this.page`…) unless they would shadow a method.
+ */
+export interface ControllerProps {
+  req?: LooparRequest;
+  res?: LooparResponse;
+  method?: string;
+  document?: string;
+  action?: string;
+  name?: string;
+  query?: Record<string, any>;
+  data?: Record<string, any>;
+  body?: Record<string, any>;
+  [param: string]: unknown;
+}
 
 export default class AuthController {
+  declare req: LooparRequest;
+  declare res: LooparResponse;
+  /** HTTP method of the request. */
+  declare method: string;
+  /** Request data (form fields / JSON body, files resolved). */
+  declare data: Record<string, any>;
+  declare body: Record<string, any>;
+  /** Actions that skip the permission check (static `freeActions` of the class). */
+  declare freeActions?: string[];
+  /** Workspace of the request (desk, web, portal…). */
+  declare workspace?: string;
+  /** The parsed request URL. */
+  declare dictUrl?: { pathname: string; search?: string | null; query?: string | null };
+  declare pathname?: string;
+
   async validateCsrf() {
     if (this.method === 'GET') return true;
 
@@ -52,45 +87,44 @@ export default class AuthController {
   // defines one, otherwise it is a plain 404 like any missing action.
 
   /** Static, inherited list: `static revokedPublicActions = ['connect']`. */
-  static revokedPublicActions = [];
+  static revokedPublicActions: string[] = [];
 
   /** Override for state-dependent revocation (call super and extend). */
-  revokedPublicActions() {
-    return this.constructor.revokedPublicActions || [];
+  revokedPublicActions(): string[] {
+    return (this.constructor as typeof AuthController).revokedPublicActions || [];
   }
 
-  isRevokedPublicAction(action) {
+  isRevokedPublicAction(action: unknown) {
     const a = String(action ?? '').toLowerCase();
     return this.revokedPublicActions().some((r) => String(r).toLowerCase() === a);
   }
 
-  #document = null;
-  #action = null;
-  #name = null;
-  #query = {}
+  #document: string | null = null;
+  #action: string | null = null;
+  #name: string | null = null;
+  #query: Record<string, any> = {}
 
-  constructor(props) {
+  constructor(props: ControllerProps = {}) {
     Object.assign(this, props);
   }
 
   set document(document) {this.#document = document}
-  get document() {return this.#document}
+  get document(): string | null {return this.#document}
   set query(query){this.#query = query}
-  get query(){return this.#query || {}}
+  get query(): Record<string, any> {return this.#query || {}}
   set action(action){this.#action = action}
-  get action(){return this.#action};
+  get action(): string | null {return this.#action};
   set name(name){this.#name = name};
-  get name(){ return this.#name}
+  get name(): string | null { return this.#name}
 
-  __execute() {
-    const action = this.action;
-    const data = this.data;
+  /** Does the request carry data (a save, not opening a form)? */
+  hasData() {
+    return Object.keys(this.data || {}).length > 0;
+  }
 
-    if (this.publicActions.includes(action)) {
-      this.__login(action, data);
-    } else {
-      this.__logout();
-    }
+  /** Does this controller define `method`? */
+  #defines(method: string) {
+    return typeof (this as unknown as Record<string, unknown>)[method] === 'function';
   }
 
   // ---- Ownership (record-level scope) --------------------------------------
@@ -102,7 +136,7 @@ export default class AuthController {
   // request). Lists are narrowed by `ownerFilters()` in BaseController.
 
   /** Column that identifies the owner. Override per entity. */
-  static ownerField = CREATED_BY_COLUMN;
+  static ownerField: string = CREATED_BY_COLUMN;
 
   /**
    * Actions of this controller authorized with the grant of another one
@@ -110,16 +144,16 @@ export default class AuthController {
    * e.g. `static permissionAliases = { layers: 'list' }` — the data a view
    * of the list needs is read with `list`. Like those, never granted alone.
    */
-  static permissionAliases = {};
+  static permissionAliases: Record<string, string> = {};
 
   /** The action whose grant authorizes this request's action. */
-  permissionAction(action = this.action) {
-    const own = this.constructor.permissionAliases || {};
+  permissionAction(action = this.action): string {
+    const own = (this.constructor as typeof AuthController).permissionAliases || {};
     return own[String(action ?? '').toLowerCase()] || permissionActionOf(action);
   }
 
-  get ownerField() {
-    return this.constructor.ownerField || CREATED_BY_COLUMN;
+  get ownerField(): string {
+    return (this.constructor as typeof AuthController).ownerField || CREATED_BY_COLUMN;
   }
 
   /** Effective scope for this request: 'all' | 'own' | 'portal' | null. */
@@ -145,14 +179,14 @@ export default class AuthController {
 
   // ---- Portal scope ---------------------------------------------------------
   // A grant with scope 'portal' reaches only the records of the subjects the
-  // portal user belongs to (auth/portal-scope.js; an installed app provides
+  // portal user belongs to (auth/portal-scope.ts; an installed app provides
   // what a subject is). The record says whose it is through `portalField`.
 
   /** Column that links a record to its subject. Null: the provider's field. Override per entity. */
-  static portalField = null;
+  static portalField: string | null = null;
 
-  get portalField() {
-    return this.constructor.portalField || null;
+  get portalField(): string | null {
+    return (this.constructor as typeof AuthController).portalField || null;
   }
 
   /** Filter to narrow a list to the user's subjects. Override for compound rules. */
@@ -164,7 +198,7 @@ export default class AuthController {
    * Does record `name` belong to one of the user's subjects? Override for
    * compound rules. Null when the record doesn't exist.
    */
-  async isPortalRecord(name, user = loopar.auth.user()) {
+  async isPortalRecord(name: string, user = loopar.auth.user()) {
     return await isPortalRecord(this.document, name, await portalIdentity(user), this.portalField);
   }
 
@@ -172,7 +206,7 @@ export default class AuthController {
    * Is `user` the owner of record `name`? Override for compound rules.
    * Returns null when the record doesn't exist so the action can 404 as usual.
    */
-  async isOwner(name, user = loopar.auth.user()) {
+  async isOwner(name: string, user = loopar.auth.user()): Promise<boolean | null> {
     const row = await loopar.db.getRow(this.document, name, [this.ownerField]);
     if (!row) return null;
     const owner = row[this.ownerField];
@@ -180,7 +214,7 @@ export default class AuthController {
   }
 
   /** Record names targeted by this request (single `name`, or bulk `names`). */
-  #targetNames() {
+  #targetNames(): string[] {
     if (this.name) return [this.name];
     const raw = this.body?.names ?? this.data?.names;
     if (Array.isArray(raw)) return raw;
@@ -191,7 +225,7 @@ export default class AuthController {
     return [];
   }
 
-  async #assertOwnership(user) {
+  async #assertOwnership(user: SessionUser) {
     for (const name of this.#targetNames()) {
       const owns = await this.isOwner(name, user.name);
       if (owns === false) {
@@ -203,7 +237,7 @@ export default class AuthController {
     }
   }
 
-  async #assertPortal(user) {
+  async #assertPortal(user: SessionUser) {
     for (const name of this.#targetNames()) {
       if (await this.isPortalRecord(name, user.name) === false) {
         loopar.throw({ code: 403, message: 'You do not have permission over this record' });
@@ -224,17 +258,17 @@ export default class AuthController {
 
   /** `update` with no data: opening the record's form, not saving it. */
   #isOpeningToEdit() {
-    return String(this.action).toLowerCase() === 'update' && !this.hasData() && typeof this.actionView === 'function';
+    return String(this.action).toLowerCase() === 'update' && !this.hasData() && this.#defines('actionView');
   }
 
   /** A plain GET of `update` (opening the record, not saving it). */
   #canDowngradeToView() {
     return String(this.action).toLowerCase() === 'update'
       && String(this.method || 'GET').toUpperCase() === 'GET'
-      && typeof this.actionView === 'function';
+      && this.#defines('actionView');
   }
 
-  async isAuthorized(user) {
+  async isAuthorized(user: SessionUser) {
     // App source in production (entities, builders, App, Module): no one
     // changes it from the desk, the Administrator included. Opening a record
     // to edit shows it read-only; any other write is refused.
@@ -314,7 +348,7 @@ export default class AuthController {
     const cap = workspaceCapabilities(workspace);
 
     const isApi = workspace === 'api';
-    const resolve = (message, url) => loopar.throw(
+    const resolve = (message: string, url?: string | null) => loopar.throw(
       message,
       isApi ? null : (url || '/auth/login')
     );
@@ -395,6 +429,9 @@ export default class AuthController {
 
   static GET_UNSAFE_ACTIONS = new Set(['delete', 'bulkdelete', 'changeprotected']);
 
+  /** Actions of this controller that change state: refused over GET, like GET_UNSAFE_ACTIONS. */
+  static postOnlyActions: string[] = [];
+
   /**
    * On GET/HEAD, block the state-changing actions above. This closes the
    * CSRF-via-GET hole on BOTH channels (navigation `/desk/...` and the RPC
@@ -406,7 +443,7 @@ export default class AuthController {
     if (method !== 'GET' && method !== 'HEAD') return;
 
     const action = String(this.action || '').toLowerCase();
-    const postOnly = (this.constructor?.postOnlyActions || []).map(a => String(a).toLowerCase());
+    const postOnly = ((this.constructor as typeof AuthController).postOnlyActions || []).map(a => String(a).toLowerCase());
     if (!AuthController.GET_UNSAFE_ACTIONS.has(action) && !postOnly.includes(action)) return;
 
     loopar.throw({

@@ -9,7 +9,7 @@
 
 import { loopar, getTenantInstance, getOrCreateTenantInstance, evictTenantInstance } from '../loopar.js';
 import { hookManager } from '../HookManager.js';
-import { PermissionManager } from '../auth/PermissionManager.js';
+import { PermissionManager } from '../auth/PermissionManager.ts';
 import { requestContext } from '../server/router/request-context.js';
 import { tenantRegistry } from '../server/tenant-registry.js';
 import { createBackup, restoreBackup, listLocalBackups } from './engine.js';

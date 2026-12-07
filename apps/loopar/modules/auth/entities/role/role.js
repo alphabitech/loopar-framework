@@ -31,7 +31,7 @@ export default class Role extends BaseDocument {
             loopar.throw('Role name "Administrator" is reserved for the Administrator account.');
         }
         // A role that gives more than the editor holds is out of their reach
-        // (auth/grant-guard.js); the includes are checked row by row there.
+        // (auth/grant-guard.ts); the includes are checked row by row there.
         if (!this.__IS_NEW__) await assertRoleReach(this.name);
         const rows = rowsOf(await this.includes);
         const seen = new Set();

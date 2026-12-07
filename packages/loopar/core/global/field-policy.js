@@ -30,7 +30,7 @@
  *                        aborts the save, whatever path brought the value.
  *
  * Pure module (no `loopar` import) so it is unit-testable; the loopar-aware
- * wrappers live in core/auth/field-access.js.
+ * wrappers live in core/auth/field-access.ts.
  */
 
 export const WRITE_POLICY = Object.freeze({

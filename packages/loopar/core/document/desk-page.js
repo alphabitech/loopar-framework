@@ -10,7 +10,7 @@
  */
 import { loopar } from '../loopar.js';
 import { fileManage } from '../file-manage.js';
-import { PermissionManager, SCOPE } from '../auth/PermissionManager.js';
+import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { isAuditableEntity, CREATED_BY_COLUMN } from '../global/audit.js';
 import { matchRecords } from './base-document.js';
 import { setupChecklist, recentDocuments, deskGreeting, systemStats, activityFeed } from './desk-home.js';

@@ -47,12 +47,11 @@ export class Document extends Console {
   }
 
   /**
-   * 
-   * @param {*} document DocumentType name
-   * @param {*} name Document name
-   * @param {*} data
-   * @param {*} ifNotFound
-   * @returns 
+   * A document of `document`: the record `name`, or the single document.
+   * @param {string} document Entity name
+   * @param {string|null} [name] Record name (omit for single documents)
+   * @param {object|null} [data] Values to set on it
+   * @param {{ ifNotFound?: any, parse?: boolean, requestContext?: object|null }} [options]
    */
   async getDocument(document, name, data = null, { ifNotFound = 'throw', parse = false, requestContext = null } = {}) {
     return await documentManage.getDocument(document, name, data, { ifNotFound, parse, requestContext });

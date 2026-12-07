@@ -36,7 +36,7 @@ async function signedUser(user) {
 
 /** Whoever may list an entity may read and keep views of its list. */
 async function assertCanList(entity, user) {
-  const { PermissionManager } = await import('../auth/PermissionManager.js');
+  const { PermissionManager } = await import('../auth/PermissionManager.ts');
   if (!PermissionManager.scope(entity, 'list', user)) {
     loopar.throw({ code: 403, message: 'You do not have permission to perform this action' });
   }
@@ -203,7 +203,7 @@ export async function scheduleSavedView(name, { schedule, to } = {}, user = loop
 
 /** The owner may list and export every record of the entity. */
 async function mayEmail(entity, user) {
-  const { PermissionManager, SCOPE } = await import('../auth/PermissionManager.js');
+  const { PermissionManager, SCOPE } = await import('../auth/PermissionManager.ts');
   return PermissionManager.scope(entity, 'list', user) === SCOPE.ALL && PermissionManager.scope(entity, 'export', user) === SCOPE.ALL;
 }
 

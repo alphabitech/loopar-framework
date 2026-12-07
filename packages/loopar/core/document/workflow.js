@@ -1,7 +1,7 @@
 'use strict';
 
 import { loopar } from '../loopar.js';
-import { PermissionManager } from '../auth/PermissionManager.js';
+import { PermissionManager } from '../auth/PermissionManager.ts';
 import { Op } from 'db-env';
 import { orderChildRows } from '../global/audit.js';
 import { isSubmittable, submitDocument, cancelDocument, withLifecycle } from './document-lifecycle.js';

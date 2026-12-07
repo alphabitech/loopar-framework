@@ -27,7 +27,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { loopar } from '../loopar.js';
-import { PermissionManager, SCOPE } from './PermissionManager.js';
+import { PermissionManager, SCOPE } from './PermissionManager.ts';
 import { CREATED_BY_COLUMN } from '../global/audit.js';
 
 const ADMIN = 'Administrator';
@@ -49,7 +49,7 @@ export function grantActor() {
 
 const refuse = (message) => loopar.throw({ code: 403, title: 'Not allowed', message });
 const isTrue = (v) => [1, '1', true, 'true'].includes(v);
-const splitKey = (key) => { const i = key.lastIndexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
+const splitKey = (key: string): [string, string] => { const i = key.lastIndexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
 
 /** Does `actor` hold every grant of `username`? */
 export async function userWithinReach(actor, username) {

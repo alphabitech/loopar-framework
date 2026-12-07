@@ -97,7 +97,7 @@ export function debugEnabled() {
 }
 
 /**
- * Source lock (see core/auth/source-lock.js): in production the documents that
+ * Source lock (see core/auth/source-lock.ts): in production the documents that
  * are app source (entities, builders, App, Module, App Manager git actions)
  * can't be changed from the desk, not even by the Administrator. On by default
  * in production, off in development; `"sourceLock": false` in config/core.json

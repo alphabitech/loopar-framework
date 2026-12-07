@@ -29,7 +29,7 @@ export function policyMapOf(entity) {
   return loopar.getRef(name)?.__WRITE_POLICY__ || {};
 }
 
-const needsRoles = (map) => Object.values(map).some((rule) => rule.roles?.length);
+const needsRoles = (map: Record<string, { roles?: string[] }>) => Object.values(map).some((rule) => rule.roles?.length);
 
 /**
  * The acting user: { user, isAdmin, roles }. Roles are read only when a rule

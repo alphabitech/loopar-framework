@@ -20,7 +20,7 @@ const isDeskUser = (row) => !!row && String(row.user_type || 'System') !== 'Web'
 
 /** The user limit of a tenant, or null when it has none. */
 export function userLimit(tenantName = loopar.tenantId) {
-  const n = parseInt(tenant.readTenant(tenantName)?.limits?.users, 10);
+  const n = parseInt(String(tenant.readTenant(tenantName)?.limits?.users ?? ''), 10);
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 

@@ -50,10 +50,11 @@ export function AppCrumb() {
         aria-label={toggle}
         aria-expanded={!!openNav}
         title={`${toggle} (Ctrl/Cmd+B)`}
-        className={CHIP}
+        className={cn(CHIP, "relative overflow-hidden border pr-5")}
       >
         <AppMark app={activeApp} />
         <span className="truncate">{__(appLabel(activeApp))}</span>
+        <SidebarWedge app={activeApp} open={!!openNav} />
       </button>
     );
   }
@@ -72,6 +73,23 @@ export function AppCrumb() {
       </button>
       {open && <AppPanel app={activeApp} setOpen={setOpen} />}
     </>
+  );
+}
+
+/**
+ * The sidebar's state on the chip's right edge: a horizontal triangle the
+ * chip's full height — its vertex points left while the sidebar is open (a
+ * click collapses it), right while it is collapsed (a click expands it). It
+ * takes the app icon's color, so the chip keeps a single accent.
+ */
+function SidebarWedge({ app, open }) {
+  const iconColor = tileColor(app).split(" ").filter((c) => !c.startsWith("bg-")).join(" ");
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("absolute inset-y-0 right-0 w-2.5 bg-current opacity-80 transition-[clip-path] duration-200 ease-out motion-reduce:transition-none", iconColor)}
+      style={{ clipPath: open ? "polygon(100% 0, 0 50%, 100% 100%)" : "polygon(0 0, 100% 50%, 0 100%)" }}
+    />
   );
 }
 

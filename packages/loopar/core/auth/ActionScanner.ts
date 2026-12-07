@@ -1,6 +1,6 @@
 import { loopar } from "loopar";
 import { fileManage } from "../file-manage.js";
-import { PERMISSION_ALIASES } from "./permission-aliases.js";
+import { PERMISSION_ALIASES } from "./permission-aliases.ts";
 
 // Actions authorized by another action's grant are not grantable themselves:
 // the framework's aliases and the controller's own (`static permissionAliases`).
@@ -18,7 +18,7 @@ export class ActionScanner {
   
       if (!ControllerClass) return [];
   
-      const candidates = loopar.extractControllerMethods(ControllerClass, null, documentName);
+      const candidates = loopar.extractControllerMethods(ControllerClass, null);
   
       if (candidates.length === 0) return [];
   

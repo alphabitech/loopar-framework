@@ -102,7 +102,7 @@ function normalize(name, c = {}) {
     // Set when a backup was restored over this tenant: a core still holding
     // the old instance re-initializes it (core/backup).
     restoredAt: c.restoredAt || null,
-    // Caps of the workspace ({ users, domain_suffix }): see core/auth/tenant-limits.js.
+    // Caps of the workspace ({ users, domain_suffix }): see core/auth/tenant-limits.ts.
     limits: normalizeLimits(c.limits),
     // Data integrity: "strict" (default) or "warn" — see core/global/integrity-mode.js.
     integrity: normalizeIntegrity(c.integrity),
@@ -199,7 +199,7 @@ export function assertDomainLimit(current, next) {
  * rather than limping along on old .env values.
  *
  * Returns null only when the tenant folder itself doesn't exist.
- * @returns {{name,domain,status,online,jwtSecret,cloud}|null}
+ * @returns {import('../../core/types.ts').TenantConfig | null}
  */
 export function readTenant(name) {
   if (!name || !existsSync(tenantDir(name))) return null;

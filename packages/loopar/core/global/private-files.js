@@ -3,8 +3,8 @@
 import fs from 'fs';
 import path from 'pathe';
 import { loopar } from '../loopar.js';
-import { PermissionManager } from '../auth/PermissionManager.js';
-import { portalIdentity, isPortalRow } from '../auth/portal-scope.js';
+import { PermissionManager } from '../auth/PermissionManager.ts';
+import { portalIdentity, isPortalRow } from '../auth/portal-scope.ts';
 
 /**
  * Private files (file fields flagged `private`) and the record they belong to.

@@ -606,7 +606,7 @@ export default abstract class Core {
     const ref = loopar.getRef?.(name);
     if (!ref) return false;
 
-    return ref.is_audited === 1 || ref.is_audited === true;
+    return ref.is_audited === 1;
   }
 
   async alterTable(literalName, fields, existingFields, entityMeta = null) {

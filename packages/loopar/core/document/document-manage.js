@@ -8,7 +8,7 @@ import { loopar } from '../loopar.js';
 import { fileManage } from "../file-manage.js";
 import { parseDocStructure } from "./tools.js";
 import { elementsDict } from '../global/element-definition.js';
-import { guardConstructorInput, trustedInput } from '../auth/field-access.js';
+import { guardConstructorInput, trustedInput } from '../auth/field-access.ts';
 
 class DocumentManage {
   constructor(props) {

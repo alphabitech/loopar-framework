@@ -56,7 +56,7 @@ export default class UserController extends BaseController {
 
   /**
    * The user list hides accounts above the actor (any permission they lack,
-   * auth/grant-guard.js); a grant with scope 'own' narrows it further to the
+   * auth/grant-guard.ts); a grant with scope 'own' narrows it further to the
    * accounts they created. Who holds *:* sees everyone. Not for `search`:
    * picking a user in a connection field (an assignee, an owner) needs them.
    */
@@ -119,7 +119,7 @@ export default class UserController extends BaseController {
   /**
    * POST User/resendInvitation?name=<user> — emails a fresh invitation to an
    * account that hasn't chosen its password yet (the previous link stops
-   * working). Granted with `update` on User (auth/permission-aliases.js).
+   * working). Granted with `update` on User (auth/permission-aliases.ts).
    */
   async actionResendInvitation() {
     if (!this.name) loopar.throw('User is required.');
@@ -147,7 +147,7 @@ export default class UserController extends BaseController {
   /**
    * POST User/changeName?name=<user> body { new_name } — corrects the user
    * name of an account whose invitation is still pending (User.rename).
-   * Granted with `update` on User (auth/permission-aliases.js). The answer
+   * Granted with `update` on User (auth/permission-aliases.ts). The answer
    * carries no `message` (http.jsx would keep only that).
    */
   async actionChangeName() {

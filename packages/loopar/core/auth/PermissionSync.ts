@@ -1,4 +1,4 @@
-import { ActionScanner } from './ActionScanner.js';
+import { ActionScanner } from './ActionScanner.ts';
 
 /**
  * Reconcile the CATALOG rows of `Permission` (relation IS NULL) with the
@@ -17,8 +17,8 @@ export async function PermissionSync(loopar){
     null
   )).filter(isCatalog);
 
-  const codeSet = new Set();
-  const dbMap = new Map();
+  const codeSet = new Set<string>();
+  const dbMap = new Map<string, string>();
 
   for (const { document, action } of codeMap) {
     codeSet.add(`${document}:${action}`);

@@ -64,7 +64,7 @@ export default class User extends BaseDocument {
     }
 
     // An account with permissions beyond the editor's is out of their reach
-    // (auth/grant-guard.js): they could take it over, or lock it out.
+    // (auth/grant-guard.ts): they could take it over, or lock it out.
     if (!this.__IS_NEW__) await assertUserReach(this.name);
 
     await super.validate();

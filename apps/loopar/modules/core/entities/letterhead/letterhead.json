@@ -5,7 +5,7 @@
   "is_single": 0,
   "is_static": 0,
   "is_virtual": 0,
-  "include_in_installer": 1,
+  "include_in_installer": 0,
   "is_child": 0,
   "is_builder": 0,
   "enable_history": 0,

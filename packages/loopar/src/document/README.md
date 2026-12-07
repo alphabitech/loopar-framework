@@ -145,7 +145,7 @@ shape from their own action, with the list's filters:
 | Report | `{Entity}/report?report=…&report_values=…` | `global/list-report.js` |
 
 `board`, `calendar` and `report` are authorized by the `list` grant and narrowed to the same
-records (`core/auth/permission-aliases.js`). The view type is remembered per user, except
+records (`core/auth/permission-aliases.ts`). The view type is remembered per user, except
 Report, which lives in the URL so it can be shared:
 `/desk/Invoice/list?report=customer,due_date.month&report_values=sum.total&report_chart=bar`.
 

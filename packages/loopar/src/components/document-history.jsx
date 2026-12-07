@@ -274,7 +274,7 @@ export default function DocumentHistory({
 
   const commentsOnly = enableComments && !enableHistory;
   // The desk feed is read with the record (`history` is granted with `view`,
-  // auth/permission-aliases.js); writing and moderating need their own grants.
+  // auth/permission-aliases.ts); writing and moderating need their own grants.
   // Websites serve the public comments to anyone.
   const deskFeed = !isWeb && !historyApi && !commentApi;
   const canRead = !deskFeed || award(document, "view");

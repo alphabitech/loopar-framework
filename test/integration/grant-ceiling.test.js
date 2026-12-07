@@ -4,7 +4,7 @@ import { loopar, PermissionManager, requestContext, withSystemGrants } from "loo
 import { bootTestTenant } from "loopar/testing";
 
 /**
- * Grant ceiling (core/auth/grant-guard.js): nobody gives more than they
+ * Grant ceiling (core/auth/grant-guard.ts): nobody gives more than they
  * hold, nothing on themselves, nothing on someone above them. Enforced on
  * the ORM writes of Permission / User Role / Role Include, so direct
  * insertRow/deleteWhere calls are checked like model saves.

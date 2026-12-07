@@ -25,7 +25,14 @@ export const takeQuietComment = (name) => quiet.delete(name);
  *
  * @returns {Promise<string|null>} the new comment's name, or null if invalid.
  */
-async function add(loopar, {
+/**
+ * Add a comment to a record. Returns its name, or null when something required is missing.
+ * @param {object} loopar
+ * @param {{ document: string, documentName: string, comment: string, parent?: string|null, status?: number|string,
+ *   guest_name?: string|null, guest_email?: string|null, notify?: boolean }} options
+ * @returns {Promise<string|null>}
+ */
+export async function addComment(loopar, {
   document,
   documentName,
   comment,
@@ -61,7 +68,7 @@ async function add(loopar, {
 
 export function setupComments(loopar) {
   loopar.comments = {
-    add: (opts) => add(loopar, opts),
+    add: (opts) => addComment(loopar, opts),
     STATUS: DOC_STATUS,
   };
 }

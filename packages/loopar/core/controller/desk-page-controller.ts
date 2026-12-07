@@ -1,6 +1,6 @@
 'use strict'
 
-import SingleController from './single-controller.js';
+import SingleController from './single-controller.ts';
 import { deskElementData } from '../document/desk-page.js';
 
 /**

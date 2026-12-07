@@ -124,13 +124,14 @@ function flattenSchema(nodes) {
  * COLLECTION (a generic data-backed gallery) gets its detail item or its
  * paginated list — driven by `requestContext` from the current request.
  *
- * @param {Array}  doc_structure
+ * @param {Array|string} doc_structure
  * @param {boolean} renderMarkdown
  * @param {string} document_name
  * @param {Object} [requestContext]
  * @param {string} [requestContext.slug]
  * @param {string} [requestContext.app]
  * @param {Object} [requestContext.query]
+ * @param {string} [app] App whose elements resolve the structure
  */
 export const parseDocStructure = async (
   doc_structure,

@@ -97,11 +97,16 @@ export class Core extends Builder {
     return (["Page", "Form", "Report", "View", "Controller", "Print Format", "Desk Page"].includes(ENT.type) || ENT.is_single) ? 1 : 0;
   }
 
+  /** @returns {import('../types.ts').EntityRef | null} */
   getRef(entity) {
     return this.__REFS__[this.utils.toEntityKey(entity)] || null;
   }
   
-  getRefs(app, alls = false) {
+  /**
+   * Refs of the installed apps (or of `app`; every app's with `alls`), keyed by entity key.
+   * @returns {Record<string, import('../types.ts').EntityRef>}
+   */
+  getRefs(app = null, alls = false) {
     if (app) {
       const appKey = inflection.transform(app, ['capitalize', 'dasherize']).toLowerCase();
       return this.__REFS_BY_APP__[appKey] || {};

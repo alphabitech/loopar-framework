@@ -1,8 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { loopar } from '../loopar.js';
-import { CSRF_COOKIE_NAME, generateCsrfToken } from './csrf.js';
+import { CSRF_COOKIE_NAME, generateCsrfToken } from './csrf.ts';
 import { getRequest, getTenant } from '../server/router/request-context.js';
 import { setLanguageCookie } from '../server/i18n.js';
+import type { CookieOptions, LooparResponse, SessionUser } from '../types.ts';
+import type { JwtPayload } from 'jsonwebtoken';
 
 const getJWTSecret = () => loopar.jwtSecret;
 const REFRESH_THRESHOLD = 1800;
@@ -12,18 +14,18 @@ const CSRF_COOKIE_MS = 24 * 60 * 60 * 1000;
 /** "Keep me signed in": a persistent cookie + a long-lived, sliding token. */
 const REMEMBER_DAYS = 30;
 const DAY_S = 24 * 60 * 60;
-const tokenTtl = (remember) => (remember ? `${REMEMBER_DAYS}d` : '1d');
+const tokenTtl = (remember: boolean) => (remember ? `${REMEMBER_DAYS}d` : '1d');
 /**
  * Without `remember` the cookies have no maxAge: they die with the browser.
  * With it they persist; the token is re-issued at most once a day so an
  * active user stays signed in, and an idle one expires after REMEMBER_DAYS.
  */
-const sessionCookieOpts = (httpOnly, remember) => ({
+const sessionCookieOpts = (httpOnly: boolean, remember: boolean): CookieOptions => ({
   httpOnly, path: '/', ...(remember ? { maxAge: REMEMBER_DAYS * DAY_S * 1000 } : {}),
 });
-const refreshThreshold = (remember) => (remember ? (REMEMBER_DAYS - 1) * DAY_S : REFRESH_THRESHOLD);
+const refreshThreshold = (remember: boolean) => (remember ? (REMEMBER_DAYS - 1) * DAY_S : REFRESH_THRESHOLD);
 
-function setCsrfCookie(token) {
+function setCsrfCookie(token: string | undefined) {
   if (!token) return;
   loopar.cookie.set(CSRF_COOKIE_NAME, token, {
     httpOnly: false,
@@ -32,11 +34,18 @@ function setCsrfCookie(token) {
   });
 }
 
+/** The session of a tenant: JWT cookie, "logged" flag cookie and CSRF cookie. */
 export default class Auth {
-  #disabledCache = new Map();
+  declare tenantId: string;
+  /** httpOnly cookie holding the JWT. */
+  declare tokenName: string;
+  /** Readable flag cookie: a session exists (the client shows the desk). */
+  declare loggedCookieName: string;
+
+  #disabledCache = new Map<string, boolean>();
   #disabledHookBound = false;
 
-  constructor(tenantId, getUser) {
+  constructor(tenantId: string) {
     this.tenantId = tenantId;
     this.tokenName = `loopar_token_${tenantId}`;
     this.loggedCookieName = `logged_${tenantId}`;
@@ -50,7 +59,7 @@ export default class Auth {
     loopar.hook("User", "afterDelete", drop);
   }
 
-  async disabledUser(user_id) {
+  async disabledUser(user_id: string): Promise<boolean> {
     if ((!loopar.__installed__ || loopar.installing) || (user_id === "Administrator")) return false;
 
     this.#bindDisabledInvalidation();
@@ -64,7 +73,7 @@ export default class Auth {
     return disabled;
   }
 
-  async getUser(user_id=null) {
+  async getUser(user_id: string | null = null) {
     if (!loopar.__installed__ && loopar.installing) {
       return {
         name: "Administrator"
@@ -87,54 +96,24 @@ export default class Auth {
     }
   }
 
-  async killSession(res) {
+  /**
+   * Clear the session cookies (token, logged flag, CSRF) on the current
+   * response, and on `res` when given.
+   */
+  async killSession(res?: LooparResponse): Promise<null> {
     // Nothing to clear (an anonymous visit): sending expired cookies anyway
     // made every public page set cookies, so no cache could keep it.
-    const has = (name) => {
+    const has = (name: string) => {
       try { return loopar.cookie.get(name) != null; } catch { return true; }
     };
-    if (![this.tokenName, this.loggedCookieName, CSRF_COOKIE_NAME].some(has)) return null;
+    const names = [this.tokenName, this.loggedCookieName, CSRF_COOKIE_NAME];
+    if (!names.some(has)) return null;
 
-    const optsExpire = { httpOnly: true, path: '/', expires: new Date(0) };
-
-    try {
-      if (loopar.cookie && typeof loopar.cookie.remove === 'function') {
-        await loopar.cookie.remove(this.tokenName).catch(() => {});
-        await loopar.cookie.remove(this.loggedCookieName).catch(() => {});
-      }
-    } catch (e) {}
-
-    try {
-      if (res && loopar.cookie && typeof loopar.cookie.remove === 'function') {
-        await loopar.cookie.remove(res, this.tokenName).catch(() => {});
-        await loopar.cookie.remove(res, this.loggedCookieName).catch(() => {});
-      }
-    } catch (e) {}
-
-    try {
-      if (loopar.cookie && typeof loopar.cookie.set === 'function') {
-        await loopar.cookie.set(this.tokenName, '', optsExpire).catch(() => {});
-        await loopar.cookie.set(this.loggedCookieName, '', optsExpire).catch(() => {});
-        if (res) {
-          await loopar.cookie.set(res, this.tokenName, '', optsExpire).catch(() => {});
-          await loopar.cookie.set(res, this.loggedCookieName, '', optsExpire).catch(() => {});
-        }
-      }
-    } catch (e) {}
-
-    try {
-      if (res && typeof res.clearCookie === 'function') {
-        res.clearCookie(this.tokenName, { path: '/' });
-        res.clearCookie(this.loggedCookieName, { path: '/' });
-        res.clearCookie(CSRF_COOKIE_NAME, { path: '/' });
-      }
-    } catch (e) {}
-
-    try {
-      if (loopar.cookie?.remove) {
-        loopar.cookie.remove(CSRF_COOKIE_NAME, { path: '/' });
-      }
-    } catch (e) {}
+    for (const name of names) {
+      try { loopar.cookie.remove(name, { path: '/' }); } catch { /* no response in context */ }
+      try { res?.clearCookie?.(name, { path: '/' }); } catch { /* headers already sent */ }
+    }
+    return null;
   }
 
   async logout() {
@@ -142,7 +121,7 @@ export default class Auth {
     return this.killSession();
   }
 
-  user(){
+  user(): string | null {
     const req = getRequest();
     if (req && '__authUserName__' in req) return req.__authUserName__;
 
@@ -150,7 +129,7 @@ export default class Auth {
       const token = loopar.cookie.get(this.tokenName);
       if (!token) return null;
       try {
-        const userData = jwt.verify(token, getJWTSecret(), { ignoreExpiration: true });
+        const userData = jwt.verify(token, getJWTSecret(), { ignoreExpiration: true }) as JwtPayload;
         return userData?.name ?? null;
       } catch (error) {
         return null;
@@ -162,13 +141,13 @@ export default class Auth {
     return name;
   }
 
-  async award(award=true) {
+  async award(award = true): Promise<SessionUser | null> {
     const token = loopar.cookie.get(this.tokenName);
     
     if (!token) return this.killSession();
 
     try {
-      const userData = jwt.verify(token, getJWTSecret(), { ignoreExpiration: true });
+      const userData = jwt.verify(token, getJWTSecret(), { ignoreExpiration: true }) as JwtPayload & SessionUser;
 
       if (!userData) return this.killSession();
 
@@ -179,7 +158,7 @@ export default class Auth {
 
       const remember = !!userData.remember;
       if (exp - now < refreshThreshold(remember) || !userData.csrfToken) {
-        const payload = {
+        const payload: SessionUser = {
           name: userData.name,
           email: userData.email,
           avatar: userData.avatar,
@@ -199,7 +178,7 @@ export default class Auth {
         return payload;
       }
 
-      const session = {
+      const session: SessionUser = {
         name: userData.name,
         email: userData.email,
         avatar: userData.avatar,
@@ -225,7 +204,7 @@ export default class Auth {
    * oracle about which accounts exist or what type they are.
    * Public so a login flow can run it BEFORE a second-factor challenge.
    */
-  assertLoginAllowed(user) {
+  assertLoginAllowed(user: { user_type?: string } | null | undefined) {
     if (getTenant()?.webApp && user?.user_type !== 'Web') {
       this.killSession();
       loopar.throw({ code: 401, title: 'Login Error', message: 'Invalid user or password' });
@@ -236,10 +215,10 @@ export default class Auth {
    * `mfa`: the session was opened after a verified second factor.
    * `remember`: "Keep me signed in" — persistent cookie, 30-day sliding token.
    */
-  login(user, { mfa = false, remember = false } = {}) {
+  login(user: { name: string; email?: string; profile_picture?: string; user_type?: string; language?: string }, { mfa = false, remember = false } = {}): SessionUser {
     this.assertLoginAllowed(user);
 
-    const payload = {
+    const payload: SessionUser = {
       name: user.name,
       email: user.email,
       avatar: user.name.substring(0, 1).toUpperCase(),
@@ -263,7 +242,7 @@ export default class Auth {
     return payload;
   }
 
-  validateTenant(userData) {
+  validateTenant(userData: { tenant?: string }): boolean {
     if (userData.tenant && userData.tenant !== this.tenantId) {
       console.warn(`[Auth] Token tenant mismatch: expected ${this.tenantId}, got ${userData.tenant}`);
       return false;

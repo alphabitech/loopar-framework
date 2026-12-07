@@ -14,7 +14,7 @@
  *  - activity_feed: what the rest of the team changed lately.
  */
 import { loopar } from '../loopar.js';
-import { PermissionManager, SCOPE } from '../auth/PermissionManager.js';
+import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { getCompany } from '../global/company.js';
 import { debugCollector } from '../debug/collector.js';
 

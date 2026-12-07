@@ -1,9 +1,10 @@
 'use strict';
 
 import { Op } from "db-env";
+import type { EntityRef } from '../types.ts';
 import { loopar } from "loopar";
-import { ActionScanner } from "./ActionScanner.js";
-import { isSourceLockedAction, sourceLockedKeys } from "./source-lock.js";
+import { ActionScanner } from "./ActionScanner.ts";
+import { isSourceLockedAction, sourceLockedKeys } from "./source-lock.ts";
 
 /**
  * Process-wide singleton, but the CORE model runs one process for every tenant,
@@ -25,7 +26,7 @@ import { isSourceLockedAction, sourceLockedKeys } from "./source-lock.js";
  *              BaseController.ownerField). Ownership never grants by itself:
  *              the action grant is required first, `own` only narrows it.
  *   portal   → only records of the subjects (e.g. customers) the portal user
- *              belongs to (see auth/portal-scope.js). Narrows like `own`.
+ *              belongs to (see auth/portal-scope.ts). Narrows like `own`.
  * When the same key is granted twice (user + role, two roles) the widest wins;
  * between the two narrowing scopes, `portal` wins over `own`.
  */
@@ -46,7 +47,7 @@ export const normalizeScope = s => {
 const storedScope = s => {
   const v = String(s ?? '').trim().toLowerCase();
   if (!v) return SCOPE.ALL;
-  if (Object.values(SCOPE).includes(v)) return v;
+  if ((Object.values(SCOPE) as string[]).includes(v)) return v;
   console.warn(`[permissions] unknown scope "${s}" ignored (grant skipped)`);
   return null;
 };
@@ -63,9 +64,9 @@ export function isReadOnlyWrite(document, action) {
 
 class PermissionManagerClass {
   // tenant -> Map(username -> Map(permKey -> scope))
-  #storesByTenant = new Map();
+  #storesByTenant = new Map<string, Map<string, Map<string, string>>>();
   // tenant -> Map(username -> Set(permKey))
-  #deniedByTenant = new Map();
+  #deniedByTenant = new Map<string, Map<string, Set<string>>>();
   // tenant -> Set(permKey)
   #publicByTenant = new Map();
   // tenant -> string[]
@@ -259,7 +260,7 @@ class PermissionManagerClass {
    * Effective scope for (document, action, user): 'all' | 'own' | 'portal' | null.
    * null = not permitted. Administrator and public actions are always 'all'.
    */
-  scope(document, action, username, { includePublic = true } = {}) {
+  scope(document: string, action: string, username?: string | null, { includePublic = true } = {}): string | null {
     username = username ?? loopar.auth.user() ?? 'Guest';
     if (isReadOnlyWrite(document, action)) return null;
     // App source in production: refused for everyone (see source-lock.js).
@@ -371,7 +372,7 @@ class PermissionManagerClass {
 
   /**
    * Does `username` hold (document, action) at least at `scope`? What a
-   * grant ceiling compares (auth/grant-guard.js): nobody gives more than
+   * grant ceiling compares (auth/grant-guard.ts): nobody gives more than
    * they have. A concrete key is resolved like any permission check
    * (wildcards, roles, denies, restricted actions); a wildcard
    * (`*`, `App:x`, `Module:x`, action `*`) only by an equal or wider
@@ -546,7 +547,7 @@ class PermissionManagerClass {
     const cached = this.#linkMapByTenant.get(t);
     if (cached && cached.refs === refs) return cached.links;
 
-    const direct = (ref) => {
+    const direct = (ref: EntityRef | undefined) => {
       const out = { links: new Set(), children: new Set() };
       for (const meta of Object.values(ref?.__FIELD_META__ ?? {})) {
         if (!meta?.options) continue;
@@ -683,7 +684,7 @@ class PermissionManagerClass {
       { relation: 'User', relation_name: username, deny: 1 }
     );
 
-    const deniedSet = new Set(
+    const deniedSet = new Set<string>(
       userDenies.map(r => this.#buildKey(r.document, r.action))
     );
 
@@ -811,9 +812,9 @@ class PermissionManagerClass {
     const isAdmin = username === 'Administrator';
     const grants = isAdmin ? null : this.#expandAppGrants(this.#store().get(username) ?? new Map());
 
-    const scopes = {};
+    const scopes: Record<string, string> = {};
     if (grants) {
-      for (const [k, s] of grants) if (s !== SCOPE.ALL) scopes[k] = s;
+      for (const [k, s] of grants as Map<string, string>) if (s !== SCOPE.ALL) scopes[k] = s;
     }
 
     return {

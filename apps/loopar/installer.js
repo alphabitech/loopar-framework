@@ -55,7 +55,7 @@ export default class Installer extends CoreInstaller {
       includes: ["Desk User"],
       grants: [
         // update also covers the invitation actions and correcting an invited
-        // user's name (auth/permission-aliases.js).
+        // user's name (auth/permission-aliases.ts).
         // Only the accounts this user created ('own'); search stays whole so
         // user pickers (assignee, owner…) keep working.
         { document: "User", action: "create" },

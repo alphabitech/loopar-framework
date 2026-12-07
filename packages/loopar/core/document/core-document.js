@@ -19,8 +19,8 @@ import { formulaRefValues } from './formula-refs.js';
 import { acceptsFile } from '../global/file-accept.js';
 import { purgePrivateFiles } from '../global/private-files.js';
 import { guardedChanges, comparable, GUARDED_POLICIES, WRITE_POLICY } from '../global/field-policy.js';
-import { policyMapOf, lockStructure } from '../auth/field-access.js';
-import { isSourceLocked } from '../auth/source-lock.js';
+import { policyMapOf, lockStructure } from '../auth/field-access.ts';
+import { isSourceLocked } from '../auth/source-lock.ts';
 import { geoFields, addressText, coordinatesOf, samePlace, roundCoordinate } from '../global/geo.js';
 
 const isTrue = (v) => [1, '1', true, 'true'].includes(v);

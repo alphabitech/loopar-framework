@@ -39,7 +39,7 @@ async function pages(options) {
 
 before(async () => {
   t = await bootTestTenant();
-  ({ default: BaseController } = await import(`${process.cwd()}/packages/loopar/core/controller/base-controller.js`));
+  ({ default: BaseController } = await import(`${process.cwd()}/packages/loopar/core/controller/base-controller.ts`));
   await t.run(async () => {
     // 12 events and 5 root comments interleaved in time, plus threads.
     for (let i = 1; i <= 12; i++) await event(`ev-${i}`, i * 10);

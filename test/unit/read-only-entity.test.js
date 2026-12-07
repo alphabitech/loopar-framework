@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { isReadOnlyWrite } from "../../packages/loopar/core/auth/PermissionManager.js";
+import { isReadOnlyWrite } from "../../packages/loopar/core/auth/PermissionManager.ts";
 
 const refs = { "Webhook Event": { read_only: 1 }, Customer: { read_only: 0 } };
 

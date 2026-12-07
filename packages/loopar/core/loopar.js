@@ -9,7 +9,7 @@ import sha1 from "sha1";
 import * as Helpers from "./global/helper.js";
 import * as dateUtils from "./global/date-utils.js";
 import { simpleGit } from 'simple-git';
-import Auth from './auth/Auth.js';
+import Auth from './auth/Auth.ts';
 import { Document } from './loopar/document.js';
 import { listFilters, listPage, listSort } from './document/list-state.js';
 import { tailwinInit } from './loopar/tailwindbase.js';
@@ -24,7 +24,7 @@ import { RealtimeManager } from './realtime/RealtimeManager.ts';
 import { HookManager } from "./HookManager.js";
 import { setupDocumentHistory } from "./document/document-history.js";
 import { setupReferentialIntegrity } from "./document/referential-integrity.js";
-import { setupGrantGuard } from "./auth/grant-guard.js";
+import { setupGrantGuard } from "./auth/grant-guard.ts";
 import { setupDocumentLifecycle } from "./document/document-lifecycle.js";
 import { setupComments } from "./document/comment.js";
 import { setupNotifications } from "./global/notifications.js";
@@ -61,7 +61,7 @@ export class Loopar extends Document {
     // Lifecycle first: a locked record is refused before its references are read.
     setupDocumentLifecycle(KnexORM);
     setupReferentialIntegrity(KnexORM);
-    // Nobody gives roles or grants beyond their own (auth/grant-guard.js).
+    // Nobody gives roles or grants beyond their own (auth/grant-guard.ts).
     setupGrantGuard(KnexORM);
     setupComments(this);
     setupNotifications(this);

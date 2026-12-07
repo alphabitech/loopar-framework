@@ -707,7 +707,8 @@ export class KnexORM extends Connector {
   async hasEntity(constructor, document) {
     if (!constructor) {
       const ref   = loopar.getRef(document);
-      constructor = ref?.__REF__?.name || "Entity";
+      // The entity whose table holds `document`'s definition (Entity, Page, a builder…).
+      constructor = ref?.__ENTITY__ || "Entity";
     }
     return (await this.count(constructor, { name: document })) > 0;
   }

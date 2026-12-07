@@ -75,7 +75,7 @@ export async function importRecords(entity, { records = [], mode = 'insert', dry
   }
   if (!IMPORT_MODES.includes(mode)) mode = 'insert';
 
-  const { PermissionManager, SCOPE } = await import('../auth/PermissionManager.js');
+  const { PermissionManager, SCOPE } = await import('../auth/PermissionManager.ts');
   const createScope = PermissionManager.scope(entity, 'create', user);
   const updateScope = mode === 'upsert' ? PermissionManager.scope(entity, 'update', user) : null;
 

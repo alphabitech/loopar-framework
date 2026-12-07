@@ -21,20 +21,20 @@ import ContactFormBase from "./core/document/contact-form-base.js";
 import { namingSeriesError } from "./core/document/naming-series.js";
 import { invalidateWorkflows, workflowFor, applyTransition, backfillInitialState } from "./core/document/workflow.js";
 import { grantWorkflowRoles, revokeWorkflowRoles, restrictWorkflowRoles, shapeWorkflow } from "./core/document/workflow-roles.js";
-import BaseContactFormController from "./core/controller/base-contact-form-controller.js";
-import BaseController from "./core/controller/base-controller.js";
+import BaseContactFormController from "./core/controller/base-contact-form-controller.ts";
+import BaseController from "./core/controller/base-controller.ts";
 import { readListSettings, writeListSettings } from "./core/document/list-settings.js";
 import { readDeskPins, writeDeskPins } from "./core/document/desk-pins.js";
 import { deskBadges } from "./core/document/desk-badges.js";
 import { listSavedViews, writeSavedView, deleteSavedView, scheduleSavedView, sendScheduledViews } from "./core/document/saved-views.js";
 import { importRecords } from "./core/document/list-import.js";
-import SingleController from "./core/controller/single-controller.js";
-import PageController from "./core/controller/page-controller.js";
-import ViewController from "./core/controller/view-controller.js";
-import ReportController from "./core/controller/report-controller.js";
-import FormController from "./core/controller/form-controller.js";
-import PrintFormatController from "./core/controller/print-format-controller.js";
-import DeskPageController from "./core/controller/desk-page-controller.js";
+import SingleController from "./core/controller/single-controller.ts";
+import PageController from "./core/controller/page-controller.ts";
+import ViewController from "./core/controller/view-controller.ts";
+import ReportController from "./core/controller/report-controller.ts";
+import FormController from "./core/controller/form-controller.ts";
+import PrintFormatController from "./core/controller/print-format-controller.ts";
+import DeskPageController from "./core/controller/desk-page-controller.ts";
 import { listDeskPages, deskHomes } from "./core/document/desk-page.js";
 import { chartData, getChart, dashboardItems, dashboardItemData, sidebarDashboards } from "./core/document/dashboard-data.js";
 import { listPrintFormats, getPrintFormat, getLetterhead, printSnapshot, snapshotHTML } from "./core/document/print-format.js";
@@ -70,22 +70,22 @@ export {
   portalCondition,
   portalFieldOf,
   isPortalRecord,
-} from "./core/auth/portal-scope.js";
-export { SCOPE, normalizeScope } from "./core/auth/PermissionManager.js";
+} from "./core/auth/portal-scope.ts";
+export { SCOPE, normalizeScope } from "./core/auth/PermissionManager.ts";
 export { sourceLockEnabled } from "./core/config/core-config.ts";
 export { optimizeImage } from "./core/global/storage/image-optimize.js";
 export { deleteRecords, withoutReferenceChecks, connectedDocuments } from "./core/document/referential-integrity.js";
 export { renameRecord } from "./core/document/record-rename.js";
-export { withSystemGrants, grantActor, assertUserReach, assertRoleReach, userWithinReach, roleWithinReach } from "./core/auth/grant-guard.js";
+export { withSystemGrants, grantActor, assertUserReach, assertRoleReach, userWithinReach, roleWithinReach } from "./core/auth/grant-guard.ts";
 export { integrityMode, INTEGRITY } from "./core/global/integrity-mode.js";
 export { LIFECYCLE, isSubmittable, lifecycleStatus, withLifecycle, submitDocument, cancelDocument, amendDocument, copyDocument, versionName, syncLifecycleStatus } from "./core/document/document-lifecycle.js";
 export { syncForeignKeys, dropForeignKeys } from "./core/document/foreign-keys.js";
-export { userLimit, deskUserCount, assertUserLimit, tenantUserUsage } from "./core/auth/tenant-limits.js";
-export { sanitizeInput, trustedInput, isTrustedInput, policyMapOf, currentActor, lockStructure } from "./core/auth/field-access.js";
+export { userLimit, deskUserCount, assertUserLimit, tenantUserUsage } from "./core/auth/tenant-limits.ts";
+export { sanitizeInput, trustedInput, isTrustedInput, policyMapOf, currentActor, lockStructure } from "./core/auth/field-access.ts";
 export { WRITE_POLICY, writePolicyMap, filterInput } from "./core/global/field-policy.js";
 export { isVirtualField, isComputedField, virtualFields, virtualFormulaIssue, applyVirtualFormulas } from "./core/global/formula.js";
 export { formulaRefValues, formulaRefIssues } from "./core/document/formula-refs.js";
-export { markStepUp, hasFreshStepUp, clearStepUp, requireStepUp, stepUpLocked, registerStepUpFailure, markOauthProof, takeOauthProof, STEP_UP_REQUIRED_CODE } from "./core/auth/step-up.js";
+export { markStepUp, hasFreshStepUp, clearStepUp, requireStepUp, stepUpLocked, registerStepUpFailure, markOauthProof, takeOauthProof, STEP_UP_REQUIRED_CODE } from "./core/auth/step-up.ts";
 export { connectionFromInstallData } from "./core/global/install-connection.js";
 export { inferParentFilter, findFieldMeta, parseFilters } from "./core/document/parent-filter.js";
 export {
@@ -141,9 +141,9 @@ import {
   pruneDocStructure,
   getNodeKey
 } from './core/global/prune-doc-structure.js';
-import {PermissionManager} from './core/auth/PermissionManager.js'
+import {PermissionManager} from './core/auth/PermissionManager.ts'
 import {tenant} from './bin/tenant/tenant-builder.js';
-import { ActionScanner } from "./core/auth/ActionScanner.js";
+import { ActionScanner } from "./core/auth/ActionScanner.ts";
 import { Op, opByDescription, isOpSymbol } from 'db-env';
 import { debugCollector, DEBUG_LIMITS } from "./core/debug/collector.js";
 import { tenantLogs } from "./core/logging/debugger-logs.ts";

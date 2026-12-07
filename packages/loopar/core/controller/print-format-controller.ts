@@ -1,8 +1,8 @@
 'use strict'
 
-import BaseController from './base-controller.js';
+import BaseController from './base-controller.ts';
 import { loopar } from "loopar";
-import { PermissionManager } from "../auth/PermissionManager.js";
+import { PermissionManager } from "../auth/PermissionManager.ts";
 import { getPrintFormat, printPayload } from "../document/print-format.js";
 
 /**

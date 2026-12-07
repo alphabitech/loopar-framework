@@ -7,7 +7,7 @@ import { loopar } from '../loopar.js';
 import { Op } from 'db-env';
 import { multipleValues } from '../global/element-definition.js';
 import { CREATED_BY_COLUMN } from '../global/audit.js';
-import { requestOwnerFilter } from '../auth/record-scope.js';
+import { requestOwnerFilter } from '../auth/record-scope.ts';
 import { clampPage, isListTarget } from './list-state.js';
 import { readListSettings } from './list-settings.js';
 import { isListableField, MAX_SORT_FIELDS } from '../global/list-settings.js';
@@ -470,7 +470,7 @@ export default class BaseDocument extends CoreDocument {
       listFields.push('is_single');
     }
 
-    // Scope 'own' (auth/record-scope.js): narrows rows AND the count so
+    // Scope 'own' (auth/record-scope.ts): narrows rows AND the count so
     // pagination matches. Only when this entity is the one the request targets.
     const scoped = unscoped ? null : await requestOwnerFilter(this.__ENTITY__.name);
     const condition = combineSConditions(this.buildCondition(q, columns), filters, scoped);

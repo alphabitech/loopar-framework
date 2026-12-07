@@ -152,7 +152,7 @@ export async function dashboardItemData(item, user = loopar.auth.user()) {
  */
 export async function sidebarDashboards(user = loopar.auth.user()) {
   if (!loopar.getRef("Dashboard", false)) return {};
-  const { PermissionManager } = await import('../auth/PermissionManager.js');
+  const { PermissionManager } = await import('../auth/PermissionManager.ts');
   if (!PermissionManager.can("Dashboard", "view", user)) return {};
 
   const out = {};

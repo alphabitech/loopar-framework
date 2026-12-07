@@ -1,6 +1,6 @@
 'use strict'
 
-import BaseController from './base-controller.js';
+import BaseController from './base-controller.ts';
 
 export default class SingleController extends BaseController {
    client="view";

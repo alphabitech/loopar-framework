@@ -440,6 +440,9 @@ class InstallerBuilder {
     // to this.app via the pre-resolved appField. Use liveDoc.rawValues()
     // for parity with buildDocuments — derived/computed fields included.
     for (const entity of this.foreignIncluded) {
+      // getEntities() reads every app on disk; an app this tenant doesn't
+      // have installed has no table here, and so no records to collect.
+      if (!(await loopar.db.hasEntity(entity.__ENTITY__, entity.__NAME__))) continue;
       const records = await loopar.db.getAll(entity.__NAME__, ["*"], {
         [entity.appField]: this.app
       });

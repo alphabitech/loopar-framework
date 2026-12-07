@@ -18,7 +18,7 @@ import { REPORT_PARAMS } from '../global/list-report.js';
  * report it shows (global/list-report.js). A data action with parameters of
  * its own (board, calendar…) leaves them out with `exclude`.
  *
- * Like the owner scope (auth/record-scope.js), the state applies only to the
+ * Like the owner scope (auth/record-scope.ts), the state applies only to the
  * entity the request targets: any other list read inside the same request
  * (a history table, a card of a desk page…) starts clean on page 1.
  */

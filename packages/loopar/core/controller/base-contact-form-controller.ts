@@ -1,10 +1,10 @@
 'use strict'
 
-import BaseController from './base-controller.js';
+import BaseController from './base-controller.ts';
 import { loopar } from '../loopar.js';
 import { botContext, verifyCaptcha } from '../document/web-form.js';
 import { CONTACT_FORM_ENVELOPE } from '../document/contact-form-base.js';
-import { PermissionManager } from '../auth/PermissionManager.js';
+import { PermissionManager } from '../auth/PermissionManager.ts';
 
 const isTrue = v => [1, '1', true, 'true'].includes(v);
 
@@ -126,7 +126,7 @@ export default class BaseContactFormController extends BaseController {
   }
 
   getClientIP() {
-    return this.req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ||
+    return String(this.req?.headers?.['x-forwarded-for'] ?? '').split(',')[0]?.trim() ||
            this.req?.headers?.['x-real-ip'] ||
            this.req?.ip ||
            this.req?.socket?.remoteAddress ||

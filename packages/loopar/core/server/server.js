@@ -21,7 +21,7 @@ import { buildIdMiddleware, buildEndpoint, previousAssetsMiddleware, isBuildAsse
 import { debugCollector } from "../debug/collector.js";
 import { isRestoring, maintenanceReason, unplugTenant } from "../backup/core-ops.js";
 import { installBackupIpc } from "../backup/ipc.js";
-import { PermissionManager } from "../auth/PermissionManager.js";
+import { PermissionManager } from "../auth/PermissionManager.ts";
 
 /** What a tenant closed for maintenance answers (see backup/core-ops.js). */
 const MAINTENANCE_NOTICES = {

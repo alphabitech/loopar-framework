@@ -103,13 +103,9 @@ class _RealtimeManager {
   }
 
   emit(siteName: string, channel: string, event: string, payload?: unknown) {
-    const ns = this.namespace(siteName);
-
-    if (!ns) {
-      console.warn(`[Realtime] namespace ${siteName} not found`);
-      return;
-    }
-    ns.to(channel).emit(event, payload);
+    // A tenant's namespace is created by its first socket connection: until
+    // someone opens it in a browser there is nobody to tell, which is normal.
+    this.namespace(siteName)?.to(channel).emit(event, payload);
   }
 
   /** Is anyone in `channel` of this tenant? (lets producers skip work nobody watches) */

@@ -95,7 +95,7 @@ export function forgetPortalIdentity() {
  * Identity of the logged-in user, or a user-facing error when nobody is
  * signed in (401) or the user is not linked to any subject (403).
  */
-export async function requirePortalIdentity({ message } = {}) {
+export async function requirePortalIdentity({ message }: { message?: string } = {}) {
   const user = loopar.auth.user();
   if (!user) loopar.throw({ code: 401, message: "Sign in to see your account." });
   const identity = await portalIdentity(user);
@@ -112,7 +112,7 @@ export async function requirePortalIdentity({ message } = {}) {
  * Column of `entity` that links it to a subject: `name` for the subject
  * entity itself, `field` (or the provider's field) for any other.
  */
-export async function portalFieldOf(entity, field) {
+export async function portalFieldOf(entity: string, field?: string | null): Promise<string> {
   const provider = await portalProvider();
   if (provider?.subjectEntity && entity === provider.subjectEntity) return "name";
   return field || provider?.field || NOBODY;

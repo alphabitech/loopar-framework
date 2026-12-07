@@ -34,7 +34,7 @@ import { DOC_STATUS, coerceDocStatus, AMENDED_FROM_COLUMN, AUDIT_COLUMN_SET, CHI
 import { multipleValues } from '../global/element-definition.js';
 import { violation } from '../global/integrity-mode.js';
 import { linkIndex, referenceChecksOff, connectedDocuments } from './referential-integrity.js';
-import { PermissionManager } from '../auth/PermissionManager.js';
+import { PermissionManager } from '../auth/PermissionManager.ts';
 
 export const LIFECYCLE = Object.freeze({ DRAFT: 'Draft', SUBMITTED: 'Submitted', CANCELLED: 'Cancelled' });
 const COLORS = { Draft: 'gray', Submitted: 'blue', Cancelled: 'red' };

@@ -1,13 +1,14 @@
 'use strict'
 
 import { __ } from '../global/i18n.js';
-import BaseController from './base-controller.js';
+import BaseController from './base-controller.ts';
 import { loopar } from "loopar";
 import {parseDocStructure} from '../document/tools.js';
 import { resolvePageSeo, pageSeoTags } from '../global/page-seo.js';
 import { translationLayer } from '../global/i18n-content.js';
 import { requestLanguage, siteDefaultLanguage } from '../server/i18n.js';
 import { siteOrigin } from '../global/seo.js';
+import type { EntityRef } from '../types.ts';
 
 /**
  * Head tags of a website page, in the language of the request: its `seo`
@@ -36,6 +37,19 @@ function pageSeo(page, req) {
     : null;
   const seo = resolvePageSeo(page?.seo, layer);
   return { seo, tags: pageSeoTags(seo, { origin: siteOrigin(req) }) };
+}
+
+/**
+ * What parseDocStructure reports back about a detail route (`/<page>/<slug>`):
+ * whether a collection matched the slug, and the record's title and SEO.
+ */
+interface DetailRequestContext {
+  slug: string | null;
+  app: string | null;
+  query: Record<string, any>;
+  _anyDetailMatched?: boolean;
+  _detailTitle?: string;
+  _detailSeo?: { title?: string; description?: string; [key: string]: unknown };
 }
 
 export default class SingleController extends BaseController {
@@ -79,7 +93,7 @@ export default class SingleController extends BaseController {
       });
     }
 
-    const requestContext = {
+    const requestContext: DetailRequestContext = {
       slug: detailSlug,
       app: webApp?.name || null,
       query: this.query || {},
@@ -169,7 +183,7 @@ export default class SingleController extends BaseController {
       detailSlug = action;
     }
 
-    const requestContext = {
+    const requestContext: DetailRequestContext = {
       slug: detailSlug,
       app: webApp?.name || null,
       query: this.query || {},
@@ -184,14 +198,14 @@ export default class SingleController extends BaseController {
       });
     }
 
-    const pageRef = loopar.getRef(document.__ENTITY__?.name) || {};
+    const pageRef = (loopar.getRef(document.__ENTITY__?.name) || {}) as Partial<EntityRef>;
     const head = pageSeo(document.__ENTITY__, this.req);
 
     return await this.render({
       Entity: {
         name: document.__ENTITY__?.name,
         // The desk trail (app › module › page) places the page by its module.
-        module: document.__ENTITY__?.module || pageRef.module || pageRef.__MODULE__ || null,
+        module: document.__ENTITY__?.module || pageRef.__MODULE__ || null,
         background_image: document.__ENTITY__?.background_image,
         doc_structure: document.__ENTITY__?.doc_structure || "[{}]",
         enable_history: loopar.utils.trueToBinary(pageRef.enable_history),

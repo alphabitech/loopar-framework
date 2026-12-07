@@ -55,7 +55,7 @@ function permissionScope(document, action) {
 
   if (_publicSet.has(key)) return 'all';
   // Denied wins over the Administrator too: the server denies app-source
-  // writes to everyone in production (core/auth/source-lock.js).
+  // writes to everyone in production (core/auth/source-lock.ts).
   if (_deniedSet.has(key)) return null;
   if (_permSet === null) return 'all';          // Administrator
 

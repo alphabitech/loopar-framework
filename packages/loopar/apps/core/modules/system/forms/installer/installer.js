@@ -7,7 +7,7 @@ import { dropForeignKeys, syncForeignKeys } from "../../../../../../core/documen
 // Progress for a background job (App Manager); no-ops outside one.
 import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../../core/jobs/jobs.ts";
 import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.js";
-import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.js";
+import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.ts";
 import { recordInstall, forgetInstall } from "./app-source.js";
 import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents, assertAppLibraries } from "./template.js";
 
@@ -110,7 +110,7 @@ export default class Installer extends BaseDocument {
    * Documents the app shows to portal users. When declared, the convention
    * adds "<App> Portal": view/list/search on each of them with scope 'portal',
    * so a portal user only ever reaches the records of the subjects it belongs
-   * to (auth/portal-scope.js). Each document must carry the portal provider's
+   * to (auth/portal-scope.ts). Each document must carry the portal provider's
    * link column (or override `portalField`/`portalCondition` in its
    * controller). Writes are granted explicitly in `static roles`.
    */
