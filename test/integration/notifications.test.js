@@ -51,7 +51,7 @@ const q = () => loopar.db.qx();
 
 /** Records the realtime events emitted while `fn` runs (at the socket layer). */
 async function capture(fn) {
-  const { RealtimeManager } = await import(`${process.cwd()}/packages/loopar/core/realtime/RealtimeManager.js`);
+  const { RealtimeManager } = await import(`${process.cwd()}/packages/loopar/core/realtime/RealtimeManager.ts`);
   const events = [];
   const original = RealtimeManager.emit;
   RealtimeManager.emit = (site, room, action, payload) => { events.push({ room, action, payload }); };

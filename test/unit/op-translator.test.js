@@ -1,8 +1,8 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import knex from "knex";
-import { Op } from "../../packages/db-env/database/core/shared/operators.js";
-import { applyCondition } from "../../packages/db-env/database/core/knex/op-translator.js";
+import { Op } from "../../packages/db-env/database/core/shared/operators.ts";
+import { applyCondition } from "../../packages/db-env/database/core/knex/op-translator.ts";
 
 /** Op conditions → SQL, run against an in-memory SQLite table. */
 let db;

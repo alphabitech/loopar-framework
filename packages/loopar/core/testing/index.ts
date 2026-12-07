@@ -25,6 +25,48 @@ import {
   requestContext,
 } from "loopar";
 
+/**
+ * A field of a test entity: a full element node ({ element, data, elements })
+ * or the shorthand { name, element = "input", ...data }.
+ */
+export interface TestField {
+  name?: string;
+  element?: string;
+  data?: Record<string, any>;
+  elements?: TestField[];
+  [prop: string]: any;
+}
+
+/** A test entity: its fields, extra files of its folder, and entity JSON props. */
+export interface TestEntity {
+  fields?: TestField[];
+  doc_structure?: unknown;
+  /** Extra files of the entity's folder: { "probe-item.api.ts": "export const …" }. */
+  files?: Record<string, string>;
+  data_kind?: string;
+  is_child?: number | boolean;
+  [prop: string]: any;
+}
+
+export interface BootOptions {
+  name?: string;
+  /** Apps to install after `loopar` (from apps/). */
+  apps?: string[];
+  /** Entities of a throwaway app for this run. */
+  entities?: Record<string, TestEntity> | null;
+  /** Files of the throwaway app's folder (hooks, its own installer). */
+  appFiles?: Record<string, string> | null;
+}
+
+export interface TestTenant {
+  name: string;
+  /** Run `fn` inside the tenant (its request context); returns what `fn` returns. */
+  run<T>(fn: () => T): T;
+  /** Name of the throwaway app holding `entities` (null without them). */
+  app: string | null;
+  teardown(): Promise<void>;
+}
+
 export const ADMIN = Object.freeze({
   company: "Loopar Test",
   email: "admin@loopar.test",
@@ -37,7 +79,7 @@ export const TEST_APP_PATTERN = /^loopar-test-\d+$/;
 /** Name of the throwaway app of this test process (bootTestTenant({ entities })). */
 export const testAppName = () => `loopar-test-${process.pid}`;
 
-const toFolder = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const toFolder = (name: string) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 /**
  * Turn a field list into an entity doc_structure. A field is either a full
@@ -46,15 +88,15 @@ const toFolder = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+
  * the list declares one; a child entity (`isChild`) also gets the
  * parent_id / parent_document columns its rows are saved with.
  */
-export function entityStructure(fields = [], { isChild = false } = {}) {
+export function entityStructure(fields: TestField[] = [], { isChild = false } = {}) {
   let n = 0;
-  const node = (f) => {
+  const node = (f: TestField): TestField => {
     if (f && f.data) return { node: `t${++n}`, ...f, elements: (f.elements || []).map(node) };
     const { element = "input", elements, ...data } = f;
     return { node: `t${++n}`, element, data: { label: data.name, ...data }, ...(elements ? { elements: elements.map(node) } : {}) };
   };
-  const has = (field, list = fields) => list.some((f) => (f.data?.name ?? f.name) === field || has(field, f.elements || []));
-  const list = [
+  const has = (field: string, list: TestField[] = fields): boolean => list.some((f) => (f.data?.name ?? f.name) === field || has(field, f.elements || []));
+  const list: TestField[] = [
     ...(isChild && !has("parent_id") ? [{ name: "parent_id", type: "INTEGER", hidden: 1 }] : []),
     ...(isChild && !has("parent_document") ? [{ name: "parent_document", type: "VARCHAR", hidden: 1 }] : []),
     ...(has("name") ? [] : [{ name: "name", label: "Name", type: "VARCHAR", required: 1, unique: 1, in_list_view: 1, searchable: 1, ...(isChild ? { hidden: 1 } : {}) }]),
@@ -70,10 +112,10 @@ export function entityStructure(fields = [], { isChild = false } = {}) {
  * ({ "probe-item.api.js": "export const …" }, or .ts); `appFiles` go to the app's own
  * folder ({ "clear-data.js": "…" }, or an "installer.js"/"installer.ts" of its own). Returns the app name.
  */
-export function writeTestApp(root, name, entities, appFiles = {}) {
+export function writeTestApp(root: string, name: string, entities: Record<string, TestEntity> | null, appFiles: Record<string, string> = {}): string {
   const appDir = path.join(root, "apps", name);
   fs.rmSync(appDir, { recursive: true, force: true });
-  const documents = {
+  const documents: Record<string, Record<string, unknown>> = {
     "Entity:Module": { __app__: "loopar" },
     "Entity:App": { __app__: "loopar" },
     [`App:${name}`]: { name, description: "Throwaway app of a test run", version: "0.0.1", autor: ADMIN.email, has_website: 0 },
@@ -122,7 +164,7 @@ export function writeTestApp(root, name, entities, appFiles = {}) {
  * One tenant per test file (node:test runs files in separate processes, so
  * the names carry the pid).
  */
-export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, apps = [], entities = null, appFiles = null } = {}) {
+export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, apps = [], entities = null, appFiles = null }: BootOptions = {}): Promise<TestTenant> {
   const root = process.cwd();
   const site = path.join(root, "sites", name);
   if (!findSource(path.join(root, "apps", "loopar", "installer"))) {
@@ -139,7 +181,7 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
     JSON.stringify({ dialect: "sqlite", connection: {}, database: `db_${name}` }),
   );
 
-  const run = (fn) => requestContext.run({ tenant: { name } }, fn);
+  const run = <T,>(fn: () => T): T => requestContext.run({ tenant: { name } }, fn);
 
   const cleanup = () => {
     // Retries: SQLite may still be releasing its journal right after destroy().

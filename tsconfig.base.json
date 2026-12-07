@@ -1,0 +1,37 @@
+{
+  // Shared options (`yarn typecheck`): nothing is compiled. Node runs .ts by
+  // stripping types and Vite transforms .ts/.tsx for the client, so every
+  // option keeps the code runnable as written:
+  //   - erasableSyntaxOnly: no enum / namespace / parameter properties.
+  //   - verbatimModuleSyntax: type-only imports say `import type`.
+  //   - allowImportingTsExtensions: server imports name the real file
+  //     (`./invoice.ts`), as Node requires.
+  // JavaScript takes part in module resolution but is not checked
+  // (checkJs: false) while the code moves to TypeScript.
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "jsx": "react-jsx",
+    "strict": false,
+    "types": [
+      "node"
+    ]
+  }
+}

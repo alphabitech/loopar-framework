@@ -13,11 +13,33 @@ import path from 'pathe';
 
 const CONFIG_PATH = path.join(process.cwd(), 'config', 'core.json');
 
-let _cache = null;
+/** config/core.json — every key optional (env vars and defaults fill in). */
+export interface CoreConfigFile {
+  port?: number | string;
+  host?: string;
+  nodeEnv?: string;
+  debug?: boolean | string | number;
+  sourceLock?: boolean | string | number;
+  instances?: number | string;
+  socketCorsOrigin?: string;
+  redis?: { host?: string; port?: number | string; password?: string; ttlPermissions?: number | string };
+  caddy?: { acmeEmail?: string };
+  cloud?: { verifierUrl?: string; claimSecret?: string };
+  [key: string]: unknown;
+}
 
-function load() {
+export interface RedisConfig {
+  host: string | null;
+  port: number;
+  password: string | null;
+  ttlPermissions: number;
+}
+
+let _cache: CoreConfigFile | null = null;
+
+function load(): CoreConfigFile {
   if (_cache) return _cache;
-  let file = {};
+  let file: CoreConfigFile = {};
   try {
     file = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) || {};
   } catch {
@@ -31,10 +53,10 @@ function load() {
 export function reloadCoreConfig() { _cache = null; }
 
 /** Merge a patch into config/core.json and persist it (one-level merge for redis/caddy/cloud). */
-export function setCoreConfig(patch = {}) {
+export function setCoreConfig(patch: CoreConfigFile = {}): CoreConfigFile {
   const current = load();
   const next = { ...current, ...patch };
-  for (const k of ['redis', 'caddy', 'cloud']) {
+  for (const k of ['redis', 'caddy', 'cloud'] as const) {
     if (patch[k] && typeof patch[k] === 'object') {
       next[k] = { ...(current[k] || {}), ...patch[k] };
     }
@@ -46,12 +68,12 @@ export function setCoreConfig(patch = {}) {
 }
 
 /** Set the core mode (development | production) and persist it. */
-export function setCoreMode(mode) {
+export function setCoreMode(mode: string): CoreConfigFile {
   const m = String(mode).toLowerCase() === 'production' ? 'production' : 'development';
   return setCoreConfig({ nodeEnv: m });
 }
 
-const pick = (v, ...fallbacks) => (v !== undefined && v !== null ? v : fallbacks.find(f => f !== undefined && f !== null));
+const pick = (v: any, ...fallbacks: any[]): any => (v !== undefined && v !== null ? v : fallbacks.find(f => f !== undefined && f !== null));
 
 /** Core HTTP port — every tenant domain routes here via Caddy. */
 export function corePort() {
@@ -97,7 +119,7 @@ export function coreHost() {
 }
 
 /** Shared cache (Redis) config — one store, keyed per tenant. */
-export function redisConfig() {
+export function redisConfig(): RedisConfig {
   const r = load().redis || {};
   const host = pick(r.host, process.env.REDIS_HOST, null);
   return {
@@ -128,8 +150,8 @@ export function cloudConfig() {
  * Flattened env map injected at spawn (PM2) — the single point that turns
  * config/core.json into the process.env.* the runtime reads.
  */
-export function coreEnvVars() {
-  const env = {
+export function coreEnvVars(): Record<string, string | boolean> {
+  const env: Record<string, string | boolean> = {
     NODE_ENV: coreEnv(),
     PORT: String(corePort()),
     HOST: coreHost(),

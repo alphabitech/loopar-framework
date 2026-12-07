@@ -1,0 +1,80 @@
+{
+  // Client code (Vite): same aliases as packages/vite-env/vite.config.js;
+  // `loopar` is the client entry, src/loopar.jsx. core/global is shared
+  // with the client (@global) and checked here.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "loopar": [
+        "./packages/loopar/src/loopar.jsx"
+      ],
+      "@loopar/document/*": [
+        "./packages/loopar/src/document/*"
+      ],
+      "@loopar/form/*": [
+        "./packages/loopar/src/document/form/*"
+      ],
+      "@loopar/list/*": [
+        "./packages/loopar/src/document/list/*"
+      ],
+      "@loopar/page/*": [
+        "./packages/loopar/src/document/page/*"
+      ],
+      "@loopar/print/*": [
+        "./packages/loopar/src/document/print/*"
+      ],
+      "@loopar/*": [
+        "./packages/loopar/src/*"
+      ],
+      "@cn/*": [
+        "./packages/shadcn/src/*"
+      ],
+      "@app/*": [
+        "./app/*"
+      ],
+      "@global/*": [
+        "./packages/loopar/core/global/*"
+      ],
+      "@workspace/*": [
+        "./packages/loopar/src/workspace/*"
+      ],
+      "@context/*": [
+        "./packages/loopar/src/context/*"
+      ],
+      "@services/*": [
+        "./packages/loopar/services/*"
+      ],
+      "@@*": [
+        "./packages/loopar/src/*",
+        "./packages/loopar/src/components/*"
+      ],
+      "@*": [
+        "./packages/loopar/src/components/*"
+      ]
+    }
+  },
+  "include": [
+    "packages/loopar/src/**/*.ts",
+    "packages/loopar/src/**/*.tsx",
+    "packages/loopar/core/global/**/*.ts",
+    "packages/shadcn/**/*.ts",
+    "packages/shadcn/**/*.tsx",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "apps/**/*.tsx",
+    "apps/*/modules/**/client/**/*.ts",
+    "apps/*/elements/**/*.ts",
+    "packages/loopar/types/**/*.d.ts"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "**/uploads",
+    "build",
+    "backups",
+    "sites",
+    "dev-databases",
+    "_to_delete",
+    "apps/loopar-test-*"
+  ]
+}

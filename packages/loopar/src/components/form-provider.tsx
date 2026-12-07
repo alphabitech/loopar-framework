@@ -80,7 +80,7 @@ export type LooparFormImperativeApi = {
 };
 
 
-const FILE_ELEMENTS = new Set([IMAGE_INPUT, FILE_INPUT]);
+const FILE_ELEMENTS = new Set<string>([IMAGE_INPUT, FILE_INPUT]);
 
 /**
  * Explicit blank value per writable field. Used by `clear()`: resetting with

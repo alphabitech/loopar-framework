@@ -10,7 +10,7 @@ import path from 'pathe';
 import { tenant, getTenantData, RESERVED_TENANT_NAMES } from './tenant-builder.js';
 import CaddyManager from './caddy-manager.js';
 import http from 'node:http';
-import { corePort, coreHost } from '../../core/config/core-config.js';
+import { corePort, coreHost } from '../../core/config/core-config.ts';
 import knexFactory from 'knex';
 import { readDbConfig, dialectOf } from '../../core/backup/database.js';
 

@@ -14,22 +14,22 @@ export class Console extends Core {
   }
 
 
-  printMessage() {
+  printMessage(...args) {
     console.log(`__________________________________________________________`);
-    console.log(...arguments);
+    console.log(...args);
     console.log(`***********************************************************\n`);
   }
 
-  printSuccess() {
+  printSuccess(...args) {
     console.log("\x1b[32m__________________________________________________________");
-    console.log(...arguments);
+    console.log(...args);
     console.log(`\x1b[32m***********************************************************`);
     console.log("\x1b[0m", "");
   }
 
-  printError() {
+  printError(...args) {
     console.log("\x1b[31m__________________________________________________________");
-    console.error(...arguments);
+    console.error(...args);
     console.log(`\x1b[31m***********************************************************`);
     console.log("\x1b[0m", "");
   }

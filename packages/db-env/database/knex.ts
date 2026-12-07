@@ -10,13 +10,16 @@ import {
   AUDIT_COLUMN_SET,
 } from "loopar";
 import EventEmitter from "events";
-import Connector from "./core/knex/connector.js";
-import { safeDefaultForType } from "./core/knex/core.js";
-import { applyCondition } from "./core/knex/op-translator.js";
+import Connector from "./core/knex/connector.ts";
+import { safeDefaultForType } from "./core/knex/core.ts";
+import { applyCondition } from "./core/knex/op-translator.ts";
+import type { DeleteRowOptions, Pagination, Row, UpdateRowOptions } from "./types.ts";
 
 const isAuditColumnName = f => AUDIT_COLUMN_SET.has(f);
 
 export class KnexORM extends Connector {
+  /** Set by setPage(); makePagination() falls back to defaults. */
+  declare pagination: Pagination | undefined;
   executionTimeInsertedIds = {};
 
   static _bus = new EventEmitter();
@@ -241,7 +244,7 @@ export class KnexORM extends Connector {
     return isAuditableEntity(loopar.getRef?.(document));
   }
 
-  async insertRow(document, data = {}, isSingle = false) {
+  async insertRow(document, data: Row = {}, isSingle = false) {
     data = this.getParseData(data);
 
     if (!isSingle) {
@@ -291,7 +294,7 @@ export class KnexORM extends Connector {
           .first();
 
         if (stale) {
-          const restorePayload = { ...data, __deleted_at__: null };
+          const restorePayload: Row = { ...data, __deleted_at__: null };
           delete restorePayload.id;
           await this.qx()(document).where({ id: stale.id }).update(restorePayload);
           data.id = stale.id;
@@ -406,9 +409,9 @@ export class KnexORM extends Connector {
    * `options.expectedVersion`: the `__version__` the caller read. The row is
    * written only if it still has it (409 otherwise); every write adds one.
    */
-  async updateRow(document, name, data = {}, options = {}) {
+  async updateRow(document, name, data: Row = {}, options: UpdateRowOptions | boolean = {}) {
     // Older callers pass `is_single` here: only an options object counts.
-    const { expectedVersion = null } = (options && typeof options === "object") ? options : {};
+    const { expectedVersion = null }: UpdateRowOptions = (options && typeof options === "object") ? options : {};
     data = this.getParseData(data);
     delete data.id;
     delete data[VERSION_COLUMN];
@@ -472,7 +475,7 @@ export class KnexORM extends Connector {
     return row ? Number(row[VERSION_COLUMN]) : null;
   }
 
-  async deleteRow(document, name, opts = {}) {
+  async deleteRow(document, name, opts: DeleteRowOptions | boolean = {}) {
     if (typeof opts === "boolean") opts = { force: !opts };
     const { force = false } = opts;
 

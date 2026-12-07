@@ -24,10 +24,46 @@ import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+
+/** A dictionary file: text → translation, plus the MACHINE_KEY list. */
+export type Dictionary = Record<string, string | string[]>;
+
+export type EntryStatus = "translated" | "missing" | "inherited" | "orphan";
+
+export interface Suggestion { from: string; translation: string; score: number }
+
+export interface CatalogEntry {
+  key: string;
+  translation: string;
+  status: EntryStatus;
+  sources: string[];
+  provider: string | null;
+  machine?: boolean;
+  suggestion?: Suggestion;
+}
+
+export interface Catalog { target: string; lang: string; file: string; entries: CatalogEntry[] }
+
+export interface TargetPaths {
+  codeRoots: string[];
+  definitionRoots: string[];
+  appRoot: string | null;
+  file: string | undefined;
+}
+
+/** The parts of an app's installer.json the catalog reads. */
+interface InstallerFile {
+  documents?: Record<string, {
+    description?: string;
+    requires?: string;
+    menu_items?: Array<{ link?: string; router_only?: string | number | boolean }>;
+    menu_actions?: Array<{ label?: string }>;
+  }>;
+}
 const LANGUAGE_RE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/;
 const MAX_SOURCES = 5;
 
-export const isLanguageCode = (code) => typeof code === "string" && LANGUAGE_RE.test(code);
+export const isLanguageCode = (code: unknown): code is string => typeof code === "string" && LANGUAGE_RE.test(code);
 
 /**
  * Reserved key of a dictionary: the texts whose translation came from the
@@ -36,7 +72,7 @@ export const isLanguageCode = (code) => typeof code === "string" && LANGUAGE_RE.
 export const MACHINE_KEY = "__machine__";
 
 /** Keys of `dict` marked as unreviewed machine translations. */
-export const machineKeys = (dict) => new Set(Array.isArray(dict?.[MACHINE_KEY]) ? dict[MACHINE_KEY] : []);
+export const machineKeys = (dict: Dictionary | null | undefined): Set<string> => new Set<string>(Array.isArray(dict?.[MACHINE_KEY]) ? dict[MACHINE_KEY] : []);
 
 function loadBabel() {
   const parser = require("@babel/parser");
@@ -45,7 +81,7 @@ function loadBabel() {
 }
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "uploads", "public", "translations", "test", "tests"]);
-function walk(dir, out = []) {
+function walk(dir: string, out: string[] = []): string[] {
   let entries = [];
   try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
   for (const e of entries) {
@@ -58,7 +94,7 @@ function walk(dir, out = []) {
 }
 
 /** Paths of a target: where its code and definitions live and its dictionary file. */
-export function targetPaths(root, target, lang) {
+export function targetPaths(root: string, target: string, lang?: string): TargetPaths {
   const frameworkRoot = path.join(root, "packages/loopar");
   if (target === "framework") {
     return {
@@ -72,7 +108,7 @@ export function targetPaths(root, target, lang) {
   return { codeRoots: [appRoot], definitionRoots: [appRoot], appRoot, file: lang && path.join(appRoot, "translations", `${lang}.json`) };
 }
 
-export function readDictionary(file) {
+export function readDictionary(file: string | undefined): Dictionary {
   try {
     const d = JSON.parse(fs.readFileSync(file, "utf8"));
     return d && typeof d === "object" && !Array.isArray(d) ? d : {};
@@ -82,7 +118,7 @@ export function readDictionary(file) {
 }
 
 /** Sorted, pretty, stable: dictionaries are meant to be reviewed in diffs. */
-export function writeDictionary(file, dict) {
+export function writeDictionary(file: string, dict: Dictionary) {
   const machine = [...machineKeys(dict)].filter((k) => typeof dict[k] === "string" && dict[k]).sort();
   const keys = Object.keys(dict).filter((k) => k !== MACHINE_KEY).sort((a, b) => a.localeCompare(b, "en"));
   const sorted = Object.fromEntries(keys.map((k) => [k, dict[k]]));
@@ -111,7 +147,7 @@ const TRUE = [1, "1", true, "true"];
  * Strings a target introduces: Map<text, { sources: string[] }>, sources
  * relative to `root` ("apps/gym/modules/…/member.json").
  */
-export function collectStrings(root, target) {
+export function collectStrings(root: string, target: string): Map<string, { sources: string[] }> {
   const { codeRoots, definitionRoots, appRoot } = targetPaths(root, target);
   const { parse, traverse } = loadBabel();
   const keys = new Map();
@@ -204,7 +240,7 @@ export function collectStrings(root, target) {
   if (appRoot) {
     const rel = path.relative(root, path.join(appRoot, "installer.json"));
     try {
-      const installer = JSON.parse(fs.readFileSync(path.join(appRoot, "installer.json"), "utf8"));
+      const installer: InstallerFile = JSON.parse(fs.readFileSync(path.join(appRoot, "installer.json"), "utf8"));
       for (const [key, doc] of Object.entries(installer.documents || {})) {
         if (key.startsWith("Module:") || key.startsWith("App:")) add(doc?.description, rel);
         if (key.startsWith("App:")) {
@@ -219,7 +255,7 @@ export function collectStrings(root, target) {
 }
 
 /** Apps a target builds on: the framework, the core app, and its `requires` (transitively). */
-export function dependenciesOf(root, target) {
+export function dependenciesOf(root: string, target: string): string[] {
   if (target === "framework") return [];
   const deps = ["framework"];
   if (target !== "loopar") deps.push("loopar");
@@ -229,7 +265,7 @@ export function dependenciesOf(root, target) {
     const app = queue.shift();
     let requires = "";
     try {
-      const installer = JSON.parse(fs.readFileSync(path.join(root, "apps", app, "installer.json"), "utf8"));
+      const installer: InstallerFile = JSON.parse(fs.readFileSync(path.join(root, "apps", app, "installer.json"), "utf8"));
       requires = Object.entries(installer.documents || {}).find(([k]) => k === `App:${app}`)?.[1]?.requires || "";
     } catch { /* none */ }
     for (const dep of String(requires).split(/[\s,]+/).filter(Boolean)) {
@@ -240,8 +276,8 @@ export function dependenciesOf(root, target) {
 }
 
 /** { text: { translation, provider } } of every dependency of `target` in `lang`. */
-export function inheritedTranslations(root, target, lang) {
-  const out = {};
+export function inheritedTranslations(root: string, target: string, lang: string): Record<string, { translation: string; provider: string }> {
+  const out: Record<string, { translation: string; provider: string }> = {};
   for (const dep of dependenciesOf(root, target)) {
     const dict = readDictionary(targetPaths(root, dep, lang).file);
     for (const [k, v] of Object.entries(dict)) if (typeof v === "string" && v) out[k] = { translation: v, provider: dep };
@@ -251,7 +287,7 @@ export function inheritedTranslations(root, target, lang) {
 
 // ---- suggestions for edited source texts --------------------------------------
 
-const bigrams = (s) => {
+const bigrams = (s: string): Map<string, number> => {
   const t = ` ${s.toLowerCase().replace(/\s+/g, " ")} `;
   const out = new Map();
   for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); out.set(g, (out.get(g) || 0) + 1); }
@@ -259,7 +295,7 @@ const bigrams = (s) => {
 };
 
 /** Dice coefficient of two strings (0..1). */
-export function similarity(a, b) {
+export function similarity(a: string, b: string): number {
   if (a === b) return 1;
   const A = bigrams(a), B = bigrams(b);
   let inter = 0, size = 0;
@@ -273,8 +309,8 @@ export function similarity(a, b) {
  * used — usually the old wording of the same text), when close enough:
  * { newKey: { from: oldKey, translation, score } }.
  */
-export function suggestFromOrphans(missing, orphans, threshold = 0.6) {
-  const out = {};
+export function suggestFromOrphans(missing: string[], orphans: Array<[string, string]>, threshold = 0.6): Record<string, Suggestion> {
+  const out: Record<string, Suggestion> = {};
   for (const key of missing) {
     let best = null;
     for (const [old, translation] of orphans) {
@@ -292,22 +328,22 @@ export function suggestFromOrphans(missing, orphans, threshold = 0.6) {
  *   status: "translated" | "missing" | "inherited" (a dependency translates
  *   it) | "orphan" (translated here, no longer used)
  */
-export function buildCatalog(root, target, lang) {
+export function buildCatalog(root: string, target: string, lang: string): Catalog {
   const strings = collectStrings(root, target);
   const { file } = targetPaths(root, target, lang);
   const own = readDictionary(file);
   const machine = machineKeys(own);
   const inherited = inheritedTranslations(root, target, lang);
 
-  const entries = [];
-  const missing = [];
+  const entries: CatalogEntry[] = [];
+  const missing: string[] = [];
   for (const [key, { sources }] of strings) {
     const mine = own[key];
     if (typeof mine === "string" && mine) entries.push({ key, translation: mine, status: "translated", sources, provider: target, ...(machine.has(key) ? { machine: true } : {}) });
     else if (inherited[key]) entries.push({ key, translation: inherited[key].translation, status: "inherited", sources, provider: inherited[key].provider });
     else { entries.push({ key, translation: "", status: "missing", sources, provider: null }); missing.push(key); }
   }
-  const orphans = Object.entries(own).filter(([k, v]) => k !== MACHINE_KEY && !strings.has(k) && typeof v === "string" && v);
+  const orphans = Object.entries(own).filter((e): e is [string, string] => e[0] !== MACHINE_KEY && !strings.has(e[0]) && typeof e[1] === "string" && !!e[1]);
   for (const [key, translation] of orphans) entries.push({ key, translation, status: "orphan", sources: [], provider: target });
 
   const suggestions = suggestFromOrphans(missing, orphans);
@@ -321,11 +357,11 @@ export function buildCatalog(root, target, lang) {
  * adds new keys empty (not inherited ones), drops orphans when `prune`.
  * Returns counts.
  */
-export function syncDictionary(root, target, lang, { prune = false } = {}) {
+export function syncDictionary(root: string, target: string, lang: string, { prune = false }: { prune?: boolean } = {}) {
   const catalog = buildCatalog(root, target, lang);
   const { file } = targetPaths(root, target, lang);
   const own = readDictionary(file);
-  const next = {};
+  const next: Dictionary = {};
   let added = 0;
   for (const e of catalog.entries) {
     if (e.status === "inherited") continue;
@@ -335,7 +371,7 @@ export function syncDictionary(root, target, lang, { prune = false } = {}) {
   }
   next[MACHINE_KEY] = [...machineKeys(own)];
   writeDictionary(file, next);
-  const count = (s) => catalog.entries.filter((e) => e.status === s).length;
+  const count = (s: EntryStatus) => catalog.entries.filter((e) => e.status === s).length;
   return {
     file: catalog.file, added, strings: catalog.entries.filter((e) => e.status !== "orphan").length,
     missing: count("missing"), inherited: count("inherited"), orphans: count("orphan"),

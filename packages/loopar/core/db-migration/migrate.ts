@@ -31,7 +31,30 @@ import { loopar } from '../loopar.js';
 import { fileManage } from '../file-manage.js';
 import { coerceDocStatus } from '../global/audit.js';
 import { syncForeignKeys, dropForeignKeys } from '../document/foreign-keys.js';
-import { liveSource, tablesOf, family } from './portable.js';
+import { liveSource, tablesOf, family } from './portable.ts';
+import type { CopySource } from './portable.ts';
+
+/** Where a tenant's database goes: engine, server connection, database name. */
+export interface MigrationTargetConfig {
+  dialect: string;
+  connection?: Record<string, any>;
+  database?: string;
+}
+
+/** A target column with what the copy needs to convert values. */
+interface TargetColumn {
+  name: string;
+  type: string;
+  nullable: boolean;
+  maxLength: number | null;
+  hasDefault: boolean;
+}
+
+/** A value the target can't store as it is. */
+export interface MigrationIssue { table: string; column: string; row: unknown; value: unknown; problem: string }
+
+type Step = (step: string) => void;
+type Warn = (warning: string) => void;
 
 /** Engines a tenant can be moved to. */
 export const MIGRATION_TARGETS = ['postgres', 'mysql', 'mariadb'];
@@ -41,15 +64,15 @@ const MAX_PARAMS = 20_000;   // bind parameters per INSERT (PG caps at 65535)
 const READ_BATCH = 1_000;
 
 
-const migrationError = (message, extra = {}) => Object.assign(new Error(message), extra);
+const migrationError = (message: string, extra: { status?: number; issues?: MigrationIssue[] } = {}) => Object.assign(new Error(message), extra);
 
 /* ------------------------------------------------------------------ tables */
 
 /** Tables of a target database (KnexORM). */
-const listTables = (orm) => tablesOf(orm.knex, orm.dialect);
+const listTables = (orm: KnexORM) => tablesOf(orm.knex, orm.dialect);
 
 /** Target columns with what the copy needs to convert values: type, length, nullability, default. */
-async function targetColumns(orm, table) {
+async function targetColumns(orm: KnexORM, table: string): Promise<TargetColumn[]> {
   const scope = family(orm.dialect) === 'mysql' ? 'DATABASE()' : 'current_schema()';
   const rows = await orm.raw(
     `SELECT column_name, data_type, is_nullable, character_maximum_length, column_default
@@ -94,8 +117,8 @@ function addGenericColumn(table, column) {
  * table isn't an entity table (no ref, single/virtual entity, or a record
  * that can't be loaded).
  */
-async function entityFor(table, warn) {
-  const ref = loopar.getRef(table, false);
+async function entityFor(table: string, warn: Warn) {
+  const ref = loopar.getRef(table);
   if (!ref || ref.is_single || ref.is_virtual) return null;
   try {
     const doc = await loopar.getDocument(ref.__ENTITY__ || 'Entity', ref.__NAME__ || table, null, { ifNotFound: null });
@@ -108,7 +131,7 @@ async function entityFor(table, warn) {
   }
 }
 
-async function buildStructure({ source, target, tables, created, onStep, warn }) {
+async function buildStructure({ source, target, tables, created, onStep, warn }: { source: CopySource; target: KnexORM; tables: string[]; created: string[]; onStep: Step; warn: Warn }) {
   const generic = [];
   for (const [i, table] of tables.entries()) {
     onStep(`structure ${i + 1}/${tables.length}`);
@@ -162,21 +185,21 @@ const FALSE_WORDS = new Set(['0', 'false', 'f', 'no', 'n', 'off']);
 /** Largest value of the integer types narrower than SQLite's (64-bit) INTEGER. */
 const INT_MAX = { integer: 2147483647, int: 2147483647, mediumint: 8388607, smallint: 32767 };
 
-const isTextType = (t) => !INT_TYPES.test(t) && !NUM_TYPES.test(t) && t !== 'boolean' && t !== 'date'
+const isTextType = (t: string) => !INT_TYPES.test(t) && !NUM_TYPES.test(t) && t !== 'boolean' && t !== 'date'
   && !DATETIME_TYPES.test(t) && !TIME_TYPES.test(t) && !/^jsonb?$/.test(t) && !BINARY_TYPES.test(t);
 
 class Invalid extends Error {}
-const invalid = (why) => { throw new Invalid(why); };
+const invalid = (why: string): never => { throw new Invalid(why); };
 
 /** Dates stored as numbers (Knex on SQLite writes Date objects as epoch milliseconds). */
-const fromEpoch = (n) => new Date(Math.abs(n) < 1e11 ? n * 1000 : n);
+const fromEpoch = (n: number) => new Date(Math.abs(n) < 1e11 ? n * 1000 : n);
 
 /**
  * `value` converted to what `col` accepts. Throws Invalid when it can't be
  * done without changing the data. An empty string in a non-text column is
  * the "no value" SQLite let through: it becomes NULL.
  */
-export function convertValue(value, col) {
+export function convertValue(value: unknown, col: Pick<TargetColumn, 'name' | 'type' | 'maxLength'>): unknown {
   if (value === null || value === undefined) return null;
   const t = col.type;
   const isText = isTextType(t);
@@ -244,7 +267,7 @@ const sample = (v) => {
 
 const DOC_STATUS = '__document_status__';
 
-async function copyTable({ source, target, table, onStep, issues, warn }) {
+async function copyTable({ source, target, table, onStep, issues, warn }: { source: CopySource; target: KnexORM; table: string; onStep: Step; issues: MigrationIssue[]; warn: Warn }) {
   const cols = await targetColumns(target, table);
   const byName = new Map(cols.map((c) => [c.name.toLowerCase(), c]));
   // Columns the target has and the source doesn't (framework columns a fresh
@@ -253,8 +276,8 @@ async function copyTable({ source, target, table, onStep, issues, warn }) {
   const total = await source.count(table);
   const perInsert = Math.max(1, Math.min(500, Math.floor(MAX_PARAMS / Math.max(1, cols.length))));
 
-  const tableIssues = [];
-  const report = (issue) => {
+  const tableIssues: MigrationIssue[] = [];
+  const report = (issue: MigrationIssue) => {
     tableIssues.push(issue);
     if (issues.length < MAX_ISSUES) issues.push(issue);
   };
@@ -350,7 +373,7 @@ async function copyTable({ source, target, table, onStep, issues, warn }) {
  * their own ids, which a Postgres sequence doesn't see (MySQL's
  * AUTO_INCREMENT follows inserts by itself).
  */
-async function resetSequences(target, table) {
+async function resetSequences(target: KnexORM, table: string) {
   if (family(target.dialect) !== 'postgres') return;
   const quoted = `"${table.replaceAll('"', '""')}"`;
   const [row] = target.unwrapRawRows(await target.knex.raw('SELECT pg_get_serial_sequence(?, ?) AS seq', [quoted, 'id']));
@@ -363,7 +386,7 @@ async function resetSequences(target, table) {
 
 /* --------------------------------------------------------------- target */
 
-async function databaseExists(orm) {
+async function databaseExists(orm: KnexORM): Promise<boolean> {
   const f = family(orm.dialect);
   const sql = f === 'postgres'
     ? 'SELECT 1 FROM pg_database WHERE datname = ?'
@@ -372,7 +395,7 @@ async function databaseExists(orm) {
   return rows.length > 0;
 }
 
-const sameDatabase = (a, b) => {
+const sameDatabase = (a: MigrationTargetConfig, b: MigrationTargetConfig) => {
   if (family(a.dialect) !== family(b.dialect)) return false;
   const ca = a.connection || {}, cb = b.connection || {};
   return String(ca.host || 'localhost') === String(cb.host || 'localhost')
@@ -384,7 +407,7 @@ const sameDatabase = (a, b) => {
  * The db.config a migration writes: engine, server connection and database.
  * `database` is generated (db_<16 hex>, like a new install) when not given.
  */
-export function targetConfig({ dialect, connection = {}, database } = {}) {
+export function targetConfig({ dialect, connection = {}, database }: Partial<MigrationTargetConfig> = {}): Required<MigrationTargetConfig> {
   dialect = String(dialect || '').toLowerCase();
   if (!MIGRATION_TARGETS.includes(dialect)) {
     throw migrationError(`A tenant can be moved to ${MIGRATION_TARGETS.join(', ')} — not "${dialect || '?'}".`, { status: 400 });
@@ -406,10 +429,19 @@ export function targetConfig({ dialect, connection = {}, database } = {}) {
  * db.config points to the target when it ends (the previous one is kept as
  * db.config.previous.json); the caller re-initializes the tenant.
  */
-export async function migrateDatabase({ target: targetCfg, from = null, test = false, apply = true, onStep = () => {} } = {}) {
+export async function migrateDatabase({ target: targetCfg, from = null, test = false, apply = true, onStep = () => {} }: {
+  target: Partial<MigrationTargetConfig>;
+  /** Where the records come from: the tenant's database (null) or an export. */
+  from?: CopySource | null;
+  /** Copy, check and drop again: nothing changes. */
+  test?: boolean;
+  /** Point the tenant at the new database (false: the caller does it). */
+  apply?: boolean;
+  onStep?: Step;
+}) {
   // `from`: where the records come from — the tenant's own database (a move
   // to another engine), or a database export (restoring a backup in
-  // Loopar's format: see portable.js). The tenant's entities shape the target
+  // Loopar's format: see portable.ts). The tenant's entities shape the target
   // either way.
   const source = from || liveSource(loopar.db);
   const sourceCfg = structuredClone(loopar.getDbConfig() || {});
@@ -418,12 +450,12 @@ export async function migrateDatabase({ target: targetCfg, from = null, test = f
   if (!loopar.__installed__) throw migrationError('Only an installed, up-to-date tenant can be migrated: open it once so it runs its pending update.', { status: 409 });
   if (!from && sameDatabase(sourceCfg, cfg)) throw migrationError('The target is the database the tenant already uses.', { status: 400 });
 
-  const warnings = [];
-  const issues = [];
-  const warn = (w) => warnings.push(w);
+  const warnings: string[] = [];
+  const issues: MigrationIssue[] = [];
+  const warn: Warn = (w) => { warnings.push(w); };
   const target = new KnexORM(cfg);
   let createdDatabase = false;
-  const createdTables = [];
+  const createdTables: string[] = [];
 
   const cleanUp = async () => {
     try {

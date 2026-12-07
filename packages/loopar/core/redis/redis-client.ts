@@ -1,7 +1,8 @@
 'use strict';
 
 import Redis from 'ioredis';
-import { redisConfig } from '../config/core-config.js';
+import type { RedisOptions } from 'ioredis';
+import { redisConfig } from '../config/core-config.ts';
 
 /**
  * Shared Redis client factory for the core (the "generator"). Redis is the
@@ -12,7 +13,7 @@ import { redisConfig } from '../config/core-config.js';
  */
 
 /** True when a Redis host is configured (config/core.json -> redis, or env). */
-export function redisEnabled() {
+export function redisEnabled(): boolean {
   return !!redisConfig().host;
 }
 
@@ -21,7 +22,7 @@ export function redisEnabled() {
  * Callers needing their own connection (socket.io pub + sub, rate-limit) call
  * this independently.
  */
-export function createRedisClient(overrides = {}) {
+export function createRedisClient(overrides: RedisOptions = {}): Redis | null {
   const c = redisConfig();
   if (!c.host) return null;
   const client = new Redis({

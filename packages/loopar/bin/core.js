@@ -6,7 +6,7 @@
  * Every tenant domain routes here via Caddy's catch-all.
  */
 import "./check-node.js";
-import { coreEnvVars } from "../core/config/core-config.js";
+import { coreEnvVars } from "../core/config/core-config.ts";
 
 // process.env follows config/core.json (each value already falls back to the
 // inherited env when the file doesn't set it). Always applied: a PM2 restart

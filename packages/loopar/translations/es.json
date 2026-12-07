@@ -61,7 +61,6 @@
   "Browser error detected:": "Error del navegador detectado:",
   "Building the Automated Future": "Construyendo el futuro automatizado",
   "Bulk Remove": "Quitar en lote",
-  "call. Existing data is preserved.": "llamada. Los datos existentes se conservan.",
   "Cancel": "Cancelar",
   "Change": "Cambiar",
   "Check for typos in the component name or import path": "Revisa si hay errores de escritura en el nombre del componente o en la ruta de importación",
@@ -275,7 +274,6 @@
   "Password": "Contraseña",
   "Pending": "Pendiente",
   "Pending only": "Solo pendientes",
-  "pending restore": "restauración pendiente",
   "Pick a date": "Elige una fecha",
   "Pick a date & time": "Elige una fecha y hora",
   "Pick a Time": "Elige una hora",
@@ -293,7 +291,6 @@
   "Print format": "Formato de impresión",
   "Profile": "Perfil",
   "Prompt copied to clipboard": "Prompt copiado al portapapeles",
-  "queued": "en cola",
   "Rating must be between 1 and 5.": "La calificación debe estar entre 1 y 5.",
   "Recent": "Reciente",
   "Redo (Ctrl+Shift+Z)": "Rehacer (Ctrl+Shift+Z)",
@@ -316,7 +313,6 @@
   "Reply": "Responder",
   "Restore": "Restaurar",
   "Restore anyway": "Restaurar de todos modos",
-  "Restore column to field structure": "Restaurar la columna a la estructura de campos",
   "Review not found.": "Reseña no encontrada.",
   "Review submitted. It will appear once approved.": "Reseña enviada. Aparecerá una vez aprobada.",
   "review_id is required.": "review_id es obligatorio.",
@@ -436,7 +432,6 @@
   "What it can include": "Qué puede incluir",
   "Where this workspace stores its data. Nothing is saved until you install.": "Dónde guarda sus datos este espacio de trabajo. No se guarda nada hasta que instales.",
   "will be permanently removed from": "se quitará permanentemente de",
-  "will be re-added to the field structure on the next": "se volverá a agregar a la estructura de campos en el próximo",
   "Works with any OpenAI-compatible provider (OpenAI, Anthropic, Google, Ollama...)": "Funciona con cualquier proveedor compatible con OpenAI (OpenAI, Anthropic, Google, Ollama...)",
   "Workspace name": "Nombre del espacio de trabajo",
   "Written in {0}. Visitors of the site in another language see these texts; empty ones fall back to the original.": "Escrito en {0}. Los visitantes del sitio en otro idioma ven estos textos; los vacíos muestran el original.",
@@ -689,5 +684,6 @@
   "This map has more records than it can show ({0}). Add filters to see the rest.": "Este mapa tiene más registros de los que puede mostrar ({0}). Agrega filtros para ver el resto.",
   "None of these records has a place on the map yet.": "Ninguno de estos registros tiene ubicación en el mapa todavía.",
   "{0} on the map": "{0} en el mapa",
-  "{0} without a place": "{0} sin ubicación"
+  "{0} without a place": "{0} sin ubicación",
+  "To bring a column back, add a field with the same name in the designer: the column and its data are reused.": "Para recuperar una columna, añade en el designer un campo con el mismo nombre: se reutilizan la columna y sus datos."
 }

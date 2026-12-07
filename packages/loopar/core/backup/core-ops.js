@@ -14,8 +14,8 @@ import { requestContext } from '../server/router/request-context.js';
 import { tenantRegistry } from '../server/tenant-registry.js';
 import { createBackup, restoreBackup, listLocalBackups } from './engine.js';
 import { readSettingsBare } from './settings.js';
-import { migrateDatabase, MIGRATION_TARGETS } from '../db-migration/migrate.js';
-import { fileSource } from '../db-migration/portable.js';
+import { migrateDatabase, MIGRATION_TARGETS } from '../db-migration/migrate.ts';
+import { fileSource } from '../db-migration/portable.ts';
 import { clearData, checkClear } from '../document/clear-data.js';
 
 const maintenance = new Map(); // tenant → why it is closed ('restore' | 'migrate')

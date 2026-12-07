@@ -68,5 +68,4 @@ export default class EntityController extends BaseController {
   async actionDropColumn() { 
     return await loopar.db.dropOrphanColumn(this.name, this.column); 
   }
-  async actionRestoreColumn()  { return await loopar.db.restoreOrphanColumn(this.name, this.column); }
 }

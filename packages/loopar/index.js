@@ -72,7 +72,7 @@ export {
   isPortalRecord,
 } from "./core/auth/portal-scope.js";
 export { SCOPE, normalizeScope } from "./core/auth/PermissionManager.js";
-export { sourceLockEnabled } from "./core/config/core-config.js";
+export { sourceLockEnabled } from "./core/config/core-config.ts";
 export { optimizeImage } from "./core/global/storage/image-optimize.js";
 export { deleteRecords, withoutReferenceChecks, connectedDocuments } from "./core/document/referential-integrity.js";
 export { renameRecord } from "./core/document/record-rename.js";
@@ -146,7 +146,7 @@ import {tenant} from './bin/tenant/tenant-builder.js';
 import { ActionScanner } from "./core/auth/ActionScanner.js";
 import { Op, opByDescription, isOpSymbol } from 'db-env';
 import { debugCollector, DEBUG_LIMITS } from "./core/debug/collector.js";
-import { tenantLogs } from "./core/logging/debugger-logs.js";
+import { tenantLogs } from "./core/logging/debugger-logs.ts";
 import { frameworkStatus } from "./core/debug/status.js";
 import { testRuns, listTestFiles, testsAllowed, TEST_SUITES } from "./core/debug/test-runner.js";
 

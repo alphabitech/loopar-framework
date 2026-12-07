@@ -28,11 +28,13 @@ const TX_STATES = Symbol("db.transactions");
  * email delivery, an un-awaited task) has its own: it never joins, nor ends,
  * a transaction it did not open.
  */
-const txScope = new AsyncLocalStorage();
+const txScope = new AsyncLocalStorage<Map<Core, TxState>>();
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { orphanManager } from "./orphan-manager.js";
-import { wireQueryProbes } from "./query-probes.js";
+import type { Knex } from "knex";
+import type { DbConfig, EntityMeta, HttpError, Row, TxState } from "../../types.ts";
+import { orphanManager } from "./orphan-manager.ts";
+import { wireQueryProbes } from "./query-probes.ts";
 
 /** Format key a field's column is built with (data.format/type → element default → data). */
 /** Default (precision, scale) of the fixed-precision formats — those of COLUMN_FORMATS' `sql`. */
@@ -189,7 +191,13 @@ function coerceValueForColumn(value, colMeta) {
   return value;
 }
 
-export default class Core {
+export default abstract class Core {
+  declare customConfig: DbConfig | null;
+  declare transactionStack: unknown[];
+  /** Server-level connection (CREATE/DROP DATABASE), opened lazily by Connector. */
+  declare _coreConnection: Knex | null;
+  abstract get coreConnection(): Knex;
+
   #tableColumnsCache = new Map();
   #knex = null;
   #savepointSeq = 0;
@@ -260,7 +268,6 @@ export default class Core {
   async getOrphanColumns(document) { return orphanManager.getOrphanColumns(this, document); }
   async releaseOrphanColumn(document, col) { return orphanManager.releaseOrphanColumn(this, document, col); }
   async dropOrphanColumn(document, col) { return orphanManager.dropOrphanColumn(this, document, col); }
-  async restoreOrphanColumn(document, col) { return orphanManager.restoreOrphanColumn(this, document, col); }
 
   async alterSchema() {
     if (this.isSQLiteLike) return;
@@ -467,7 +474,7 @@ export default class Core {
    *   for a freshly-installed entity (its ref isn't built until the next
    *   buildRefs). Without this, createTable on install skips audit cols.
    */
-  async makeTable(name, fields, opts = {}) {
+  async makeTable(name, fields, opts: { entityMeta?: EntityMeta | null } = {}) {
     const entityMeta = opts.entityMeta || null;
     this.invalidateColumnsCache(name);
     if (await this.hasTable(name)) {
@@ -559,7 +566,7 @@ export default class Core {
 
   /** Child tables (form-table rows) carry CHILD_POSITION_COLUMN. */
   #isChildTable(name, entityMeta = null) {
-    const flag = entityMeta ? entityMeta.is_child : loopar.getRef?.(name, false)?.is_child;
+    const flag = entityMeta ? entityMeta.is_child : loopar.getRef?.(name)?.is_child;
     return flag === 1 || flag === true || flag === "1";
   }
 
@@ -681,7 +688,7 @@ export default class Core {
       const needsCreated = !existingByName.has("__created_at__");
       const needsUpdated = !existingByName.has("__updated_at__");
       if (needsCreated || needsUpdated) {
-        const updates = {};
+        const updates: Row = {};
         if (needsCreated) updates.__created_at__ = this.qx().fn.now();
         if (needsUpdated) updates.__updated_at__ = this.qx().fn.now();
         await this.qx()(literalName).update(updates);
@@ -991,7 +998,7 @@ export default class Core {
     }
 
     if (problems.length) {
-      const err = new Error(`${problems.join("<br/>")}<br/>Fix or clear those values first, or keep the current format.`);
+      const err: HttpError = new Error(`${problems.join("<br/>")}<br/>Fix or clear those values first, or keep the current format.`);
       err.status = 400;
       err.code = 400;
       err.title = "Can't change the column type";

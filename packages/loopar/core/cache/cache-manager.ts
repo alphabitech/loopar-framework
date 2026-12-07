@@ -1,13 +1,20 @@
-import { RedisStore } from "./redis-store.js";
-import { MemoryStore } from "./cache-store.js";
-import { redisConfig } from "../config/core-config.js";
+import { RedisStore } from "./redis-store.ts";
+import { MemoryStore } from "./cache-store.ts";
+import { redisConfig } from "../config/core-config.ts";
+import type { CacheStore } from "./cache-store.ts";
+
+/** The part of the loopar instance the cache reads: which tenant a key belongs to. */
+interface TenantSource {
+  tenantId?: string | null;
+  requestTenantId?: string | null;
+}
 
 class CacheManager {
-  #store = null;
-  #looparRef = null;
-  #fallbackSite = null;
+  #store: CacheStore | null = null;
+  #looparRef: TenantSource | null = null;
+  #fallbackSite: string | null = null;
 
-  async initialize(loopar) {
+  async initialize(loopar: TenantSource) {
     // The store is process-wide and its keys are already namespaced per
     // tenant (see #key), so build it ONCE. In shared-process mode every
     // tenant instance calls initialize(); the first builds the store, the
@@ -57,16 +64,16 @@ class CacheManager {
     return this.#looparRef?.requestTenantId ?? this.#fallbackSite;
   }
 
-  #key(type) {
+  #key(type: string) {
     return `${this.#site()}:${type}`;
   }
 
-  async getPermissions(username) {
+  async getPermissions(username: string): Promise<Set<string> | null> {
     const raw = await this.#store.hget(this.#key("permissions"), username);
     return raw ? new Set(JSON.parse(raw)) : null;
   }
 
-  async setPermissions(username, permSet) {
+  async setPermissions(username: string, permSet: Iterable<string>) {
     await this.#store.hset(
       this.#key("permissions"),
       username,
@@ -74,7 +81,7 @@ class CacheManager {
     );
   }
 
-  async invalidatePermissions(username) {
+  async invalidatePermissions(username?: string | null) {
     if (username) {
       await this.#store.hdel(this.#key("permissions"), username);
     } else {
@@ -82,12 +89,12 @@ class CacheManager {
     }
   }
 
-  async getSession(sessionId) {
+  async getSession(sessionId: string) {
     const raw = await this.#store.hget(this.#key("sessions"), sessionId);
     return raw ? JSON.parse(raw) : null;
   }
 
-  async setSession(sessionId, data, ttl) {
+  async setSession(sessionId: string, data: unknown, ttl?: number) {
     await this.#store.hset(
       this.#key("sessions"),
       sessionId,
@@ -96,7 +103,7 @@ class CacheManager {
     if (ttl) await this.#store.expire(this.#key("sessions"), ttl);
   }
 
-  async deleteSession(sessionId) {
+  async deleteSession(sessionId: string) {
     await this.#store.hdel(this.#key("sessions"), sessionId);
   }
 }

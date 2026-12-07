@@ -24,7 +24,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { coreEnv } from '../config/core-config.js';
+import { coreEnv } from '../config/core-config.ts';
 
 const REPORTER = fileURLToPath(new URL('./test-reporter.js', import.meta.url));
 

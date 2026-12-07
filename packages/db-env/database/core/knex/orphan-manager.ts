@@ -145,38 +145,6 @@ export class OrphanManager {
     }
   }
 
-  async restoreOrphanColumn(orm, document, columnName) {
-    await this.assertOrphan(orm, document, columnName);
-
-    const dbFields = await orm.getTableDescription(document);
-    const meta = dbFields.find(f => f.name.toLowerCase() === columnName.toLowerCase());
-
-    if (!meta) {
-      throw new Error(`[OrphanManager] Column "${columnName}" not found in DB for "${document}"`);
-    }
-
-    const restoredField = {
-      element: "input",
-      data: {
-        name: meta.name,
-        label: meta.name.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()),
-        required: !meta.nullable ? 1 : 0,
-        in_list_view: 0,
-        format: this.sqlTypeToLooparlFormat(meta.type),
-        ...(meta.default !== null && meta.default !== undefined
-          ? { default_value: meta.default }
-          : {}),
-      },
-    };
-
-    await loopar.db.restoreOrphanField(document, restoredField);
-    orm.invalidateColumnsCache(document);
-
-    //console.log(`[OrphanManager] Queued restore of "${columnName}" into "${document}"`);
-
-    return restoredField;
-  }
-
   async reconcile(orm, tableName, orphans) {
     for (const orphan of orphans) {
       if (orm.isMySQLLike) {
@@ -356,20 +324,6 @@ export class OrphanManager {
     return cols;
   }
 
-  sqlTypeToLooparlFormat(rawType) {
-    const t = (rawType || "").toUpperCase();
-    if (t.includes("INT")) return "INTEGER";
-    if (t.includes("FLOAT") || t.includes("REAL")) return "FLOAT";
-    if (t.includes("DOUBLE")) return "DOUBLE";
-    if (t.includes("DECIMAL") || t.includes("NUMERIC")) return "DECIMAL";
-    if (t.includes("BOOL")) return "BOOLEAN";
-    if (t.includes("DATE") && t.includes("TIME")) return "DATETIME";
-    if (t.includes("DATE")) return "DATE";
-    if (t.includes("TIME")) return "TIME";
-    if (t.includes("JSON")) return "JSON";
-    if (t.includes("TEXT")) return "TEXT";
-    return "VARCHAR";
-  }
 }
 
 export const orphanManager = new OrphanManager();

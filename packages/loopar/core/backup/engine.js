@@ -241,7 +241,7 @@ export async function createBackup({ root = process.cwd(), tenant, kind = 'manua
         framework: frameworkInfo(root),
         apps: await appVersions(root, tenant),
         // format: native (the engine's own dump; restores on the same engine, with `requires`)
-        // or loopar (core/db-migration/portable.js; restores on any engine, needs nothing).
+        // or loopar (core/db-migration/portable.ts; restores on any engine, needs nothing).
         database: { dialect: db.dialect, format: db.format, requires: db.requires, file: `database/${db.file}`, size: dbSize, sha256: dbSha },
         files: { included: !!settings.include_files },
         // The backup the state being saved descends from (see HEAD).

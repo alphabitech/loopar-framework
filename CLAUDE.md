@@ -49,4 +49,17 @@ coexist:
 - New `.ts` code must run as written: Node strips types, nothing compiles
   it. No `enum`/`namespace`/parameter properties, `import type` for types,
   relative imports with their real extension (`./invoice.ts`).
-  `yarn typecheck` checks the `.ts`/`.tsx` files (it doesn't block running).
+  Classes declare the fields they assign with `declare` (`declare name: string;`),
+  never as plain class fields: a plain field would reset what the base
+  constructor set.
+- `yarn typecheck` checks the `.ts`/`.tsx` files (it doesn't block running)
+  with two projects: `tsconfig.server.json` (`loopar` = index.js) and
+  `tsconfig.client.json` (`loopar` = src/loopar.jsx, Vite aliases).
+- Runtime globals (element constants like `INPUT`, `fieldHasColumn`…) are
+  typed in `packages/loopar/types/globals.d.ts`; regenerate it with
+  `yarn types:globals` after adding an element.
+- Migrated so far: `packages/db-env` (shared ORM types in
+  `database/types.ts`) and `packages/loopar/core/` config, cache, redis,
+  i18n, jobs, logging, realtime, testing, db-migration. A migrated core
+  folder also gets its `./core/<folder>/*` → `.ts` entry in the `exports`
+  of packages/loopar/package.json.

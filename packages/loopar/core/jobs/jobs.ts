@@ -27,25 +27,80 @@
 
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { RealtimeManager } from '../realtime/RealtimeManager.js';
+import { RealtimeManager } from '../realtime/RealtimeManager.ts';
 import { loopar } from '../loopar.js';
 import { debugCollector } from '../debug/collector.js';
+
+export type JobState = 'queued' | 'running' | 'completed' | 'failed';
+
+export interface JobLogLine { t: number; level: string; message: string }
+
+export interface JobProgress { done: number; total: number; label?: string }
+
+/** A job record, as kept in memory. */
+export interface Job {
+  id: string;
+  kind: string;
+  title: string;
+  key: string | null;
+  tenant: string | null;
+  user: string | null;
+  meta: unknown;
+  state: JobState;
+  step: string | null;
+  progress: JobProgress | null;
+  percent: number | null;
+  range: [number, number] | null;
+  span?: [number, number];
+  result: unknown;
+  error: string | null;
+  errorLink?: { label: string; to: string };
+  log: JobLogLine[];
+  sentLines: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  lastEmit?: number;
+  emitTimer?: ReturnType<typeof setTimeout> | null;
+  onceResults?: Map<string, unknown>;
+}
+
+/** What starts a job: `key` is a lock per tenant (one running job per key). */
+export interface JobSpec {
+  kind: string;
+  title?: string;
+  key?: string | null;
+  meta?: unknown;
+}
+
+/** The controls a running job reports through (startJob's `run(ctl)`, trackJob). */
+export interface JobControls {
+  id: string;
+  start(): void;
+  step(message: unknown, percent?: number | null): void;
+  span(from: number, to: number): void;
+  once<T>(key: string, fn: () => T | Promise<T>): Promise<T>;
+  range(from: number, to: number): void;
+  log(message: unknown, level?: string): void;
+  progress(done: number, total: number, label?: string | null): void;
+  finish(result?: unknown): void;
+  fail(error: unknown): void;
+}
 
 const MAX_LOG = 2000;
 const KEEP_FINISHED = 20;
 const EMIT_EVERY_MS = 150;
 const ACTION = 'job';
 
-const jobs = new Map();
-const jobContext = new AsyncLocalStorage();
+const jobs = new Map<string, Job>();
+const jobContext = new AsyncLocalStorage<JobControls>();
 // The exclusive (keyed) job running in each tenant: where reports land if
 // some library along the way drops the async context.
-const activeByTenant = new Map();
+const activeByTenant = new Map<string | null, JobControls>();
 
 const now = () => Date.now();
 
 /** What the client sees of a job. */
-export function publicJob(job, { withLog = true } = {}) {
+export function publicJob(job: Job | null, { withLog = true } = {}) {
   if (!job) return null;
   const { id, kind, title, tenant, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta } = job;
   return {
@@ -54,7 +109,7 @@ export function publicJob(job, { withLog = true } = {}) {
   };
 }
 
-function emitNow(job, { trace = false } = {}) {
+function emitNow(job: Job, { trace = false } = {}) {
   job.lastEmit = now();
   job.emitTimer && clearTimeout(job.emitTimer);
   job.emitTimer = null;
@@ -76,7 +131,7 @@ function emitNow(job, { trace = false } = {}) {
 }
 
 /** Progress events are throttled; state changes and the end are sent at once. */
-function emit(job, { force = false } = {}) {
+function emit(job: Job, { force = false } = {}) {
   if (force) return emitNow(job, { trace: true });
   if (now() - (job.lastEmit || 0) >= EMIT_EVERY_MS) return emitNow(job);
   if (!job.emitTimer) job.emitTimer = setTimeout(() => emitNow(job), EMIT_EVERY_MS);
@@ -89,7 +144,7 @@ function prune() {
   for (const job of finished.slice(KEEP_FINISHED)) jobs.delete(job.id);
 }
 
-function addLine(job, message, level = 'info') {
+function addLine(job: Job, message: unknown, level = 'info') {
   const text = String(message ?? '').trim();
   if (!text) return;
   job.log.push({ t: now(), level, message: text });
@@ -101,7 +156,7 @@ function addLine(job, message, level = 'info') {
 }
 
 /** Overall percent: clamped to 0-99 while running, and never back. */
-function setPercent(job, value) {
+function setPercent(job: Job, value: unknown) {
   let raw = Number(value) || 0;
   // Inside a span (one part of a bigger job), 0-100 maps onto that part.
   if (job.span) raw = job.span[0] + ((job.span[1] - job.span[0]) * raw) / 100;
@@ -110,8 +165,8 @@ function setPercent(job, value) {
 }
 
 /** A job record for work that runs elsewhere (a child process): see trackJob. */
-function createJob({ kind, title, key = null, tenant, user, meta = null }) {
-  const job = {
+function createJob({ kind, title, key = null, tenant, user, meta = null }: JobSpec & { tenant?: string | null; user?: string | null }): Job {
+  const job: Job = {
     id: crypto.randomUUID(),
     kind, title: title || kind, key,
     tenant: tenant ?? loopar.tenantId ?? null,
@@ -134,7 +189,7 @@ function createJob({ kind, title, key = null, tenant, user, meta = null }) {
   return job;
 }
 
-function runningWithKey(tenant, key) {
+function runningWithKey(tenant: string | null, key: string | null): Job | null {
   if (!key) return null;
   for (const job of jobs.values()) {
     if (job.tenant === tenant && job.key === key && ['queued', 'running'].includes(job.state)) return job;
@@ -143,7 +198,7 @@ function runningWithKey(tenant, key) {
 }
 
 /** Controls for a job's lifecycle (used by startJob and by external runners). */
-function controls(job) {
+function controls(job: Job): JobControls {
   return {
     id: job.id,
     start() {
@@ -174,7 +229,7 @@ function controls(job) {
     async once(key, fn) {
       job.onceResults ||= new Map();
       if (!job.onceResults.has(key)) job.onceResults.set(key, fn());
-      return await job.onceResults.get(key);
+      return await (job.onceResults.get(key) as ReturnType<typeof fn>);
     },
     range(from, to) {
       job.range = [Number(from) || 0, Number(to) || 0];
@@ -201,9 +256,10 @@ function controls(job) {
       job.finishedAt = now();
       emit(job, { force: true });
     },
-    fail(error) {
+    fail(failure) {
+      const error = failure as { message?: string; link?: { label?: string; to?: string } } | null;
       job.state = 'failed';
-      job.error = error?.message || String(error || 'Failed');
+      job.error = error?.message || String(failure || 'Failed');
       // Where to go from here, when the failure names it ({ label, to }).
       if (error?.link?.to) job.errorLink = { label: String(error.link.label || error.link.to), to: String(error.link.to) };
       addLine(job, job.error, 'error');
@@ -218,7 +274,7 @@ function controls(job) {
  * request's async context (tenant, user) carries over to the job.
  * Returns the public job (or the running one with the same `key`).
  */
-export function startJob({ kind, title, key = null, meta = null, run }) {
+export function startJob({ kind, title, key = null, meta = null, run }: JobSpec & { run: (ctl: JobControls) => unknown }) {
   const tenant = loopar.tenantId ?? null;
   const running = runningWithKey(tenant, key);
   if (running) return { ...publicJob(running), alreadyRunning: true };
@@ -251,24 +307,24 @@ export function startJob({ kind, title, key = null, meta = null, run }) {
  * A job whose work runs outside this process' async flow (e.g. a spawned
  * build). The caller drives it: start / log / step / progress / finish / fail.
  */
-export function trackJob({ kind, title, key = null, meta = null }) {
+export function trackJob({ kind, title, key = null, meta = null }: JobSpec) {
   const job = createJob({ kind, title, key, meta });
   return { job: publicJob(job), ...controls(job) };
 }
 
-export function getJob(id) {
+export function getJob(id: string): Job | null {
   return jobs.get(id) || null;
 }
 
 /** Jobs of a tenant (optionally of one user), newest first. */
-export function listJobs({ tenant = loopar.tenantId, user = null, active = false } = {}) {
+export function listJobs({ tenant = loopar.tenantId, user = null, active = false }: { tenant?: string | null; user?: string | null; active?: boolean } = {}): Job[] {
   return [...jobs.values()]
     .filter((j) => j.tenant === tenant && (!user || j.user === user) && (!active || ['queued', 'running'].includes(j.state)))
     .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
 }
 
 /** May `user` follow this job? Its owner, or the Administrator, in the same tenant. */
-export function canSeeJob(job, { tenant = loopar.tenantId, user = loopar.auth?.user?.() } = {}) {
+export function canSeeJob(job: Job | null, { tenant = loopar.tenantId, user = loopar.auth?.user?.() }: { tenant?: string | null; user?: string | null } = {}): boolean {
   return !!job && job.tenant === tenant && (job.user === user || user === 'Administrator');
 }
 
@@ -282,15 +338,15 @@ export function currentJobInfo() {
 }
 debugCollector.setJobResolver(currentJobInfo);
 
-export const currentJob = () =>
+export const currentJob = (): JobControls | null =>
   jobContext.getStore() || activeByTenant.get(loopar.tenantId ?? null) || null;
-export const jobStep = (message, percent) => currentJob()?.step(message, percent);
-export const jobRange = (from, to) => currentJob()?.range(from, to);
-export const jobLog = (message, level) => currentJob()?.log(message, level);
-export const jobProgress = (done, total, label) => currentJob()?.progress(done, total, label);
-export const jobSpan = (from, to) => currentJob()?.span(from, to);
+export const jobStep = (message: unknown, percent?: number | null) => currentJob()?.step(message, percent);
+export const jobRange = (from: number, to: number) => currentJob()?.range(from, to);
+export const jobLog = (message: unknown, level?: string) => currentJob()?.log(message, level);
+export const jobProgress = (done: number, total: number, label?: string | null) => currentJob()?.progress(done, total, label);
+export const jobSpan = (from: number, to: number) => currentJob()?.span(from, to);
 /** `fn` once per job; outside a job it always runs. */
-export const jobOnce = async (key, fn) => {
+export const jobOnce = async <T>(key: string, fn: () => T | Promise<T>): Promise<T> => {
   const job = currentJob();
   return job ? await job.once(key, fn) : await fn();
 };

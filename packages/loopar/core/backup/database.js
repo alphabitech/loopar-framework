@@ -134,7 +134,7 @@ export async function dumpDatabase(root, tenant, outDir, { format = 'auto', onSt
   const chosen = chooseFormat(dialect, format);
 
   if (chosen === 'loopar') {
-    const { exportDatabase } = await import('../db-migration/portable.js');
+    const { exportDatabase } = await import('../db-migration/portable.ts');
     const knex = openKnex(root, tenant, { readonly: true });
     try {
       await exportDatabase(knex, dialect, path.join(outDir, 'loopar'), { onStep });

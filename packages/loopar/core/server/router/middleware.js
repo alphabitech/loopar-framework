@@ -13,7 +13,7 @@ import BaseController from '../../controller/base-controller.js';
 import { merge } from 'es-toolkit/object';
 import rateLimit from 'express-rate-limit';
 import { RedisStore as RateLimitRedisStore } from 'rate-limit-redis';
-import { redisEnabled, createRedisClient } from '../../redis/redis-client.js';
+import { redisEnabled, createRedisClient } from '../../redis/redis-client.ts';
 import { debugCollector } from '../../debug/collector.js';
 import { parse as parseUrl } from 'node:url';
 import { normalizeLanguage } from '../../global/i18n.js';

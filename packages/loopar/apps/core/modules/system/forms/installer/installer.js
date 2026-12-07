@@ -5,7 +5,7 @@ import BaseDocument from "../../../../../../core/document/base-document.js";
 import { readRenameRecords, applyRenameToDatabase } from "../../../../../../core/document/entity-rename.js";
 import { dropForeignKeys, syncForeignKeys } from "../../../../../../core/document/foreign-keys.js";
 // Progress for a background job (App Manager); no-ops outside one.
-import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../../core/jobs/jobs.js";
+import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../../core/jobs/jobs.ts";
 import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.js";
 import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.js";
 import { recordInstall, forgetInstall } from "./app-source.js";

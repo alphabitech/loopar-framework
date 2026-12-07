@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lineState, parseLine, readStreams, groupLines } from "../../packages/loopar/core/logging/tenant-log.js";
-import { debuggerRowsOf } from "../../packages/loopar/core/logging/debugger-logs.js";
+import { lineState, parseLine, readStreams, groupLines } from "../../packages/loopar/core/logging/tenant-log.ts";
+import { debuggerRowsOf } from "../../packages/loopar/core/logging/debugger-logs.ts";
 
 const known = ["gym", "tester"];
 

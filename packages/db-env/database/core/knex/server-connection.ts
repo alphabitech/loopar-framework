@@ -6,13 +6,14 @@
  * They never target the tenant's own database.
  */
 import knex from "knex";
+import type { DbConfig } from "../../types.ts";
 
 export const DEFAULT_PORTS = { mysql: 3306, mariadb: 3306, postgres: 5432, mssql: 1433 };
 
 const isSQLite = (dialect) => /sqlite/i.test(dialect || "");
 
 /** knex options for a server-level connection of `config` ({ dialect, connection }). */
-export function serverConnectionOptions(config = {}) {
+export function serverConnectionOptions(config: DbConfig = {}) {
   const dialect = config.dialect || "";
   const connection = { ...(config.connection || {}) };
   if (!connection.port && DEFAULT_PORTS[dialect]) connection.port = DEFAULT_PORTS[dialect];
@@ -43,7 +44,7 @@ export function serverConnectionOptions(config = {}) {
  * it always can.
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
-export async function testServerConnection(config = {}) {
+export async function testServerConnection(config: DbConfig = {}) {
   if (isSQLite(config.dialect)) return { ok: true };
   if (!config.dialect) return { ok: false, error: "No database engine selected." };
 

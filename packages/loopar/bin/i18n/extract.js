@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Adds the strings an app (or the framework) introduces to its dictionary,
- * with an empty translation (see core/i18n/catalog.js):
+ * with an empty translation (see core/i18n/catalog.ts):
  *
  *   yarn i18n:extract <app|framework> <lang> [--prune]
  *
@@ -13,7 +13,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { syncDictionary, isLanguageCode } from "../../core/i18n/catalog.js";
+import { syncDictionary, isLanguageCode } from "../../core/i18n/catalog.ts";
 
 const [target, lang, ...flags] = process.argv.slice(2);
 const root = process.cwd();

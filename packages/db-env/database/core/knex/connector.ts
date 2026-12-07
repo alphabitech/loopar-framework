@@ -18,8 +18,8 @@
 
 import { loopar, fileManage } from "loopar";
 import knex from "knex";
-import Core from "./core.js";
-import { serverConnectionOptions } from "./server-connection.js";
+import Core from "./core.ts";
+import { serverConnectionOptions } from "./server-connection.ts";
 
 
 /** IANA zone of this process (TZ or the system's), or null when unusable in SQL. */

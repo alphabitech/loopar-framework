@@ -9,7 +9,7 @@
  * is left as is.
  *
  * EVERY line of a multi-line message gets the stamp, so each line in the
- * files says whose it is (core/logging/tenant-log.js reads them).
+ * files says whose it is (core/logging/tenant-log.ts reads them).
  *
  * Listeners (onTenantLog) get each tenant message as written — the desk
  * Debugger streams them live, so its Logs show exactly what the files hold.

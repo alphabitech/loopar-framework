@@ -1,0 +1,37 @@
+{
+  // Server code: `loopar` is packages/loopar/index.js (what Node loads).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "loopar": [
+        "./packages/loopar/index.js"
+      ]
+    }
+  },
+  "include": [
+    "packages/db-env/**/*.ts",
+    "packages/loopar/core/**/*.ts",
+    "packages/loopar/bin/**/*.ts",
+    "packages/loopar/apps/**/*.ts",
+    "packages/loopar/*.ts",
+    "packages/tui/**/*.ts",
+    "bin/**/*.ts",
+    "test/**/*.ts",
+    "apps/**/*.ts",
+    "packages/loopar/types/**/*.d.ts"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "**/uploads",
+    "build",
+    "backups",
+    "sites",
+    "dev-databases",
+    "_to_delete",
+    "apps/loopar-test-*",
+    "apps/*/modules/**/client/**",
+    "apps/*/elements/**",
+    "packages/loopar/core/global/**"
+  ]
+}

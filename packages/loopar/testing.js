@@ -1,2 +1,2 @@
-// Test helpers for the framework's and the apps' tests: see core/testing/index.js.
-export * from "./core/testing/index.js";
+// Test helpers for the framework's and the apps' tests: see core/testing/index.ts.
+export * from "./core/testing/index.ts";

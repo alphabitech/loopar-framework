@@ -3,7 +3,7 @@
 import {KnexORM, addQueryProbe} from 'db-env';
 import { debugCollector } from './debug/collector.js';
 import { installTenantLogPrefix, onTenantLog } from './server/tenant-log-prefix.js';
-import { debuggerRowsOf } from './logging/debugger-logs.js';
+import { debuggerRowsOf } from './logging/debugger-logs.ts';
 import { testRuns } from './debug/test-runner.js';
 import sha1 from "sha1";
 import * as Helpers from "./global/helper.js";
@@ -19,8 +19,8 @@ import { fileManage } from './file-manage.js';
 import { cookieManager, sessionManager, getTenant, getRequest, requestContext } from './server/router/request-context.js';
 import { markdownRenderer } from "markdown";
 import {EmailService} from "./email.js"
-import { cacheManager } from './cache/cache-manager.js';
-import { RealtimeManager } from './realtime/RealtimeManager.js';
+import { cacheManager } from './cache/cache-manager.ts';
+import { RealtimeManager } from './realtime/RealtimeManager.ts';
 import { HookManager } from "./HookManager.js";
 import { setupDocumentHistory } from "./document/document-history.js";
 import { setupReferentialIntegrity } from "./document/referential-integrity.js";

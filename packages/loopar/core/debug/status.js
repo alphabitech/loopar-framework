@@ -13,11 +13,11 @@ import fs from 'fs';
 import os from 'os';
 import path from 'pathe';
 import { loopar } from '../loopar.js';
-import { coreEnv, corePort } from '../config/core-config.js';
+import { coreEnv, corePort } from '../config/core-config.ts';
 import { shouldServeProduction, distIsReady } from '../server/runtime-mode.js';
 import { buildId } from '../server/build-info.js';
 import { getTenant } from '../server/router/request-context.js';
-import { redisEnabled } from '../redis/redis-client.js';
+import { redisEnabled } from '../redis/redis-client.ts';
 import { debugCollector } from './collector.js';
 import { listLocalBackups } from '../backup/engine.js';
 

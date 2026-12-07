@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildCatalog, syncDictionary, dependenciesOf, similarity, suggestFromOrphans } from "../../packages/loopar/core/i18n/catalog.js";
+import { buildCatalog, syncDictionary, dependenciesOf, similarity, suggestFromOrphans } from "../../packages/loopar/core/i18n/catalog.ts";
 import { compactTranslations, entryState, makeEntry, applyContentLayer, contentTextProps } from "../../packages/loopar/core/global/i18n-content.js";
 
 function fixture() {
@@ -71,7 +71,7 @@ test("content entries keep the source they were translated from", () => {
 });
 
 test("machine translations are kept marked in the dictionary", async () => {
-  const { writeDictionary, readDictionary, machineKeys, MACHINE_KEY } = await import("../../packages/loopar/core/i18n/catalog.js");
+  const { writeDictionary, readDictionary, machineKeys, MACHINE_KEY } = await import("../../packages/loopar/core/i18n/catalog.ts");
   const root = fixture();
   const file = path.join(root, "apps/shop/translations/es.json");
   writeDictionary(file, { Order: "Pedido", State: "", [MACHINE_KEY]: ["Order", "State", "Gone"] });

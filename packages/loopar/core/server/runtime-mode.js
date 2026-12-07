@@ -1,7 +1,7 @@
 
 import fs from 'fs';
 import path from 'pathe';
-import { coreEnv } from '../config/core-config.js';
+import { coreEnv } from '../config/core-config.ts';
 
 /**
  * Runtime mode is a CORE-level setting now (config/core.json → nodeEnv), not

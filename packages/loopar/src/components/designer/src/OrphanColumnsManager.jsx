@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Trash2,
   Unlock,
-  RotateCcw,
   RefreshCw,
   Database,
   CheckCircle2,
@@ -12,20 +11,17 @@ import {
   Info,
   Clock,
   ShieldOff,
-  ShieldCheck,
 } from "lucide-react";
 import { __ } from "@global/i18n";
 
 const COLUMN_STATES = {
   ORPHAN: "orphan",
   RELEASED: "released",
-  RESTORED: "restored",
 };
 
 const ACTIONS = {
   RELEASE: "release",
   DROP: "drop",
-  RESTORE: "restore",
 };
 
 
@@ -45,15 +41,6 @@ function StatusBadge({ col }) {
                        bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
         <ShieldOff size={11} />
         {__("released")}
-      </span>
-    );
-  }
-  if (col.state === COLUMN_STATES.RESTORED) {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded
-                       bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-        <ShieldCheck size={11} />
-        {__("pending restore")}
       </span>
     );
   }
@@ -113,17 +100,6 @@ const CONFIRM_CONFIG = {
       </>
     ),
   },
-  [ACTIONS.RESTORE]: {
-    icon:       <RotateCcw size={36} className="text-blue-500" />,
-    title:      "Restore column to structure?",
-    body: (col) => (
-      <>
-        <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">{col.name}</code>
-        {" "}{__("will be re-added to the field structure on the next")}{" "}
-        <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">makeTable</code> {__("call. Existing data is preserved.")}
-      </>
-    ),
-  },
 };
 
 
@@ -174,52 +150,35 @@ function ColumnRow({ col, onAction }) {
       </td>
 
       <td className="py-3 pl-3 pr-4">
-        {col.state === COLUMN_STATES.RESTORED ? (
-          <span className="text-xs text-zinc-400 italic">{__("queued")}</span>
-        ) : (
-          <div className="flex items-center gap-1.5 justify-end">
-            <button
-              disabled={col.state === COLUMN_STATES.RELEASED}
-              title={__("Release constraints (NOT NULL, UNIQUE)")}
-              onClick={() => onAction(ACTIONS.RELEASE, col)}
-              className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg
-                         border border-amber-200 dark:border-amber-900/60
-                         text-amber-700 dark:text-amber-400
-                         hover:bg-amber-50 dark:hover:bg-amber-900/20
-                         disabled:opacity-30 disabled:cursor-not-allowed
-                         transition-colors"
-            >
-              <Unlock size={12} />
-              {__("Release")}
-            </button>
+        <div className="flex items-center gap-1.5 justify-end">
+          <button
+            disabled={col.state === COLUMN_STATES.RELEASED}
+            title={__("Release constraints (NOT NULL, UNIQUE)")}
+            onClick={() => onAction(ACTIONS.RELEASE, col)}
+            className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg
+                       border border-amber-200 dark:border-amber-900/60
+                       text-amber-700 dark:text-amber-400
+                       hover:bg-amber-50 dark:hover:bg-amber-900/20
+                       disabled:opacity-30 disabled:cursor-not-allowed
+                       transition-colors"
+          >
+            <Unlock size={12} />
+            {__("Release")}
+          </button>
 
-            <button
-              title={__("Restore column to field structure")}
-              onClick={() => onAction(ACTIONS.RESTORE, col)}
-              className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg
-                         border border-blue-200 dark:border-blue-900/60
-                         text-blue-700 dark:text-blue-400
-                         hover:bg-blue-50 dark:hover:bg-blue-900/20
-                         transition-colors"
-            >
-              <RotateCcw size={12} />
-              {__("Restore")}
-            </button>
-
-            <button
-              title={__("Drop column permanently from the table")}
-              onClick={() => onAction(ACTIONS.DROP, col)}
-              className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg
-                         border border-red-200 dark:border-red-900/60
-                         text-red-600 dark:text-red-400
-                         hover:bg-red-50 dark:hover:bg-red-900/20
-                         transition-colors"
-            >
-              <Trash2 size={12} />
-              {__("Drop")}
-            </button>
-          </div>
-        )}
+          <button
+            title={__("Drop column permanently from the table")}
+            onClick={() => onAction(ACTIONS.DROP, col)}
+            className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg
+                       border border-red-200 dark:border-red-900/60
+                       text-red-600 dark:text-red-400
+                       hover:bg-red-50 dark:hover:bg-red-900/20
+                       transition-colors"
+          >
+            <Trash2 size={12} />
+            {__("Drop")}
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -229,7 +188,6 @@ const FILTERS = [
   { key: "all", label: "All" },
   { key: COLUMN_STATES.ORPHAN, label: "Active orphans" },
   { key: COLUMN_STATES.RELEASED, label: "Released" },
-  { key: COLUMN_STATES.RESTORED, label: "Restored" },
 ];
 
 function FilterBar({ active, counts, onChange }) {
@@ -322,20 +280,6 @@ export function OrphanColumnsManager({
         /* await onDrop?.(col);
         setCols((prev) => prev.filter((c) => c._id !== col._id));
         loopar.notify(`Column "${col.name}" dropped permanently`) */
-
-      } else if (action === ACTIONS.RESTORE) {
-        loopar.call("Entity", "restoreColumn", {
-          query: { name: document, column: col.name },
-          success: () => {
-            loopar.notify(`"${col.name}" queued for restore`)
-            loadColumns()
-          }
-        })
-        /* await onRestore?.(col);
-        setCols((prev) =>
-          prev.map((c) => c._id === col._id ? { ...c, state: COLUMN_STATES.RESTORED } : c)
-        );
-        loopar.notify(`"${col.name}" queued for restore`) */
       }
     } catch (err) {
       loopar.notify(err?.message || "Operation failed", "error")
@@ -452,7 +396,8 @@ export function OrphanColumnsManager({
         {cols.length > 0 && (
           <p className="text-[11px] text-zinc-400 dark:text-zinc-600 leading-relaxed">
             {__("Orphan columns are detected automatically during")}{" "}
-            <code className="font-mono">makeTable</code>{__(". Dropped columns cannot be recovered — ensure you have a database backup before dropping.")}
+            <code className="font-mono">makeTable</code>{__(". Dropped columns cannot be recovered — ensure you have a database backup before dropping.")}{" "}
+            {__("To bring a column back, add a field with the same name in the designer: the column and its data are reused.")}
           </p>
         )}
       </div>

@@ -32,7 +32,7 @@
 import util from 'node:util';
 import crypto from 'node:crypto';
 import { requestContext } from '../server/router/request-context.js';
-import { debugEnabled } from '../config/core-config.js';
+import { debugEnabled } from '../config/core-config.ts';
 import { redactBindings, redactObject, redactUrl, scrubText, pickHeaders, clip } from './redact.js';
 import { parseStack, originOf, codeFrame, callSite } from './trace.js';
 
@@ -270,7 +270,7 @@ export class DebugCollector {
 
   /**
    * Stream a log row to the tenant's Debugger watchers. The rows come from
-   * what the core writes to its log files (core/logging/debugger-logs.js), so
+   * what the core writes to its log files (core/logging/debugger-logs.ts), so
    * the live Logs and their history (actionLogs) are one source.
    */
   publishLog(tenant, row) {

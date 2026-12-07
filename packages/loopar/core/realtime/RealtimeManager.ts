@@ -1,8 +1,35 @@
 import { Server } from "socket.io";
+import type { Namespace, ServerOptions, Socket } from "socket.io";
+import type { Server as HttpServer } from "node:http";
 import jwt from "jsonwebtoken";
+import type { JwtPayload } from "jsonwebtoken";
 
-function parseCookies(rawCookie = "") {
-  const out = {};
+export interface RealtimeAttachOptions extends Partial<ServerOptions> {
+  /** Legacy pinned tenant id (unused by the tenant-less core). */
+  tenantId?: string;
+  /** Legacy pinned-tenant secret resolver (fallback). */
+  getJwtSecret?: () => string;
+  /** Per-namespace secret resolver: each `/{tenant}` signs with its OWN secret. */
+  getJwtSecretFor?: (siteName: string) => string | null;
+  /** The session cookie's name for a tenant. */
+  getTokenNameFor?: (siteName: string) => string | null;
+  /** Namespace gate: accept only namespaces of tenants this host serves. */
+  isKnownTenant?: (siteName: string) => boolean;
+  /** Permission check for restricted channels (`debug`, `doc:`): synchronous, false on doubt. */
+  canJoin?: (siteName: string, channel: string, userId: string) => boolean;
+}
+
+/** What a socket carries after the auth middleware. */
+interface SocketData {
+  siteName: string;
+  userId: string | null;
+  user: JwtPayload | null;
+}
+
+type RealtimeSocket = Socket<any, any, any, SocketData>;
+
+function parseCookies(rawCookie = ""): Record<string, string> {
+  const out: Record<string, string> = {};
   if (!rawCookie) return out;
   for (const part of rawCookie.split(";")) {
     const idx = part.indexOf("=");
@@ -17,6 +44,15 @@ function parseCookies(rawCookie = "") {
 }
 
 class _RealtimeManager {
+  declare io: Server | null;
+  declare _namespaces: Map<string, Namespace>;
+  declare _tenantId: string | null;
+  declare _getJwtSecret: RealtimeAttachOptions["getJwtSecret"] | null;
+  declare _getJwtSecretFor: RealtimeAttachOptions["getJwtSecretFor"] | null;
+  declare _getTokenNameFor: RealtimeAttachOptions["getTokenNameFor"] | null;
+  declare _isKnownTenant: RealtimeAttachOptions["isKnownTenant"] | null;
+  declare _canJoin: RealtimeAttachOptions["canJoin"] | null;
+
   constructor() {
     this.io = null;
     this._namespaces = new Map();
@@ -24,19 +60,8 @@ class _RealtimeManager {
     this._getJwtSecret = null;
   }
 
-  /**
-   * @param {import("http").Server} httpServer
-   * @param {object} options
-   * @param {string} [options.tenantId]  Legacy pinned tenant id (unused by the tenant-less core).
-   * @param {() => string} [options.getJwtSecret]  Legacy pinned-tenant secret resolver (fallback).
-   * @param {(siteName: string) => string|null} [options.getJwtSecretFor]
-   *   Per-namespace secret resolver — each `/{tenant}` signs with its OWN secret.
-   * @param {(siteName: string) => boolean} [options.isKnownTenant]
-   *   Namespace gate: accept only namespaces of tenants this host serves.
-   * @param {(siteName: string, channel: string, userId: string) => boolean} [options.canJoin]
-   *   Permission check for restricted channels (`debug`): synchronous, false on doubt.
-   */
-  attach(httpServer, options = {}) {
+  /** Attach Socket.IO to the core's HTTP server: one namespace per tenant (`/<tenant>`). */
+  attach(httpServer: HttpServer, options: RealtimeAttachOptions = {}) {
     if (this.io) return this;
 
     const { tenantId, getJwtSecret, getJwtSecretFor, getTokenNameFor, isKnownTenant, canJoin, ...ioOptions } = options;
@@ -59,9 +84,9 @@ class _RealtimeManager {
 
     const dynamicNs = this.io.of(/^\/[a-zA-Z0-9_-]+$/);
 
-    dynamicNs.use((socket, next) => this._authMiddleware(socket, next));
+    dynamicNs.use((socket: RealtimeSocket, next) => this._authMiddleware(socket, next));
 
-    dynamicNs.on("connection", (socket) => {
+    dynamicNs.on("connection", (socket: RealtimeSocket) => {
       const siteName = socket.data.siteName;
       if (!this._namespaces.has(siteName)) {
         this._namespaces.set(siteName, socket.nsp);
@@ -73,11 +98,11 @@ class _RealtimeManager {
     return this;
   }
 
-  namespace(siteName) {
+  namespace(siteName: string): Namespace | undefined {
     return this._namespaces.get(siteName);
   }
 
-  emit(siteName, channel, event, payload) {
+  emit(siteName: string, channel: string, event: string, payload?: unknown) {
     const ns = this.namespace(siteName);
 
     if (!ns) {
@@ -88,18 +113,18 @@ class _RealtimeManager {
   }
 
   /** Is anyone in `channel` of this tenant? (lets producers skip work nobody watches) */
-  hasListeners(siteName, channel) {
+  hasListeners(siteName: string, channel: string): boolean {
     const ns = this.namespace(siteName);
     return !!ns?.adapter?.rooms?.get(channel)?.size;
   }
 
-  broadcast(siteName, event, payload) {
+  broadcast(siteName: string, event: string, payload?: unknown) {
     if (!this.io) return;
     const ns = this.namespace(siteName);
-    ns.emit(event, payload);
+    ns?.emit(event, payload);
   }
 
-  _authMiddleware(socket, next) {
+  _authMiddleware(socket: RealtimeSocket, next: (err?: Error) => void) {
     const siteName = socket.nsp.name.slice(1);
 
     // Accept a namespace only if this host serves that tenant (isKnownTenant
@@ -124,7 +149,8 @@ class _RealtimeManager {
 
     if (token && secret) {
       try {
-        const userData = jwt.verify(token, secret);
+        const verified = jwt.verify(token, secret);
+        const userData = typeof verified === "object" ? verified : null;
         if (userData && (!userData.tenant || userData.tenant === siteName || userData.tenant === authId)) {
           socket.data.userId = userData.name || null;
           socket.data.user = userData;
@@ -137,7 +163,7 @@ class _RealtimeManager {
     next();
   }
 
-  _onConnection(socket, siteName) {
+  _onConnection(socket: RealtimeSocket, siteName: string) {
     const userId = socket.data.userId;
     console.log(`[Realtime] connected  site=${siteName}  socket=${socket.id}  user=${userId ?? "guest"}`);
 
@@ -145,7 +171,7 @@ class _RealtimeManager {
       socket.join(`user:${userId}`);
     }
 
-    socket.on("join", (channels) => {
+    socket.on("join", (channels: string | string[]) => {
       const list = Array.isArray(channels) ? channels : [channels];
       list.forEach((ch) => {
         if (this._isAllowedChannel(ch, socket)) {
@@ -157,7 +183,7 @@ class _RealtimeManager {
       });
     });
 
-    socket.on("leave", (channels) => {
+    socket.on("leave", (channels: string | string[]) => {
       const list = Array.isArray(channels) ? channels : [channels];
       list.forEach((ch) => socket.leave(ch));
     });
@@ -167,7 +193,7 @@ class _RealtimeManager {
     });
   }
 
-  _isAllowedChannel(channel, socket) {
+  _isAllowedChannel(channel: string, socket: RealtimeSocket): boolean {
     if (channel === "__global__") return true;
 
     // Restricted channels: an authenticated user the tenant allows (the

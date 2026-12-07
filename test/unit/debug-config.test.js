@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // core-config reads <cwd>/config/core.json once: each case runs in a child
 // process inside a temp dir holding the core.json under test.
-const CONFIG = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../packages/loopar/core/config/core-config.js")).href;
+const CONFIG = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../packages/loopar/core/config/core-config.ts")).href;
 
 function debugEnabledWith(coreJson, env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loopar-cfg-"));

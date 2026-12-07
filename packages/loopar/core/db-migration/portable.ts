@@ -2,7 +2,7 @@
 
 /**
  * Loopar's own, engine-independent database format, and the two ends a copy
- * of a tenant's database reads from (core/db-migration/migrate.js):
+ * of a tenant's database reads from (core/db-migration/migrate.ts):
  *
  *   - liveSource(orm): a database the tenant can reach (migrating to another
  *     engine reads the tenant's own database through it);
@@ -29,12 +29,41 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import type { Knex } from 'knex';
+import type { KnexORM } from 'db-env';
+
+type Row = Record<string, any>;
+
+/** A column as the copy describes it. */
+export interface SourceColumn { name: string; type: string; nullable: boolean; primary?: boolean }
+
+/** Per-column counters an export keeps (so a restore can check fit without reading the rows). */
+export interface ColumnStats { nulls: number; empties: number; extreme: number }
+
+export interface ExportedTable { name: string; file: string; rows: number; columns: SourceColumn[]; stats: Record<string, ColumnStats> }
+
+/** schema.json of an export. */
+export interface ExportSchema { format: string; version: number; dialect: string; exportedAt: string; tables: ExportedTable[] }
+
+/** What a copy reads from: a live database or an export folder. */
+export interface CopySource {
+  kind: 'database' | 'file';
+  dialect: string;
+  exportedAt?: string;
+  tables(): Promise<string[]>;
+  describe(table: string): Promise<SourceColumn[]>;
+  count(table: string): Promise<number>;
+  countEmpty(table: string, column: string, isText: boolean): Promise<number>;
+  extreme(table: string, column: string): Promise<number>;
+  /** Rows in batches of `size`, in a stable order. */
+  batches(table: string, size?: number): AsyncGenerator<Row[]>;
+}
 
 export const PORTABLE_FORMAT = 'loopar-db';
 export const PORTABLE_VERSION = 1;
 const READ_BATCH = 1_000;
 
-export const family = (dialect) => {
+export const family = (dialect: unknown): string => {
   const d = String(dialect || '').toLowerCase();
   if (/sqlite/.test(d)) return 'sqlite';
   if (/mysql|mariadb/.test(d)) return 'mysql';
@@ -42,10 +71,10 @@ export const family = (dialect) => {
   return d;
 };
 
-const rowsOf = (result) => Array.isArray(result) ? (Array.isArray(result[0]) ? result[0] : result) : (result?.rows ?? []);
+const rowsOf = (result: any): any[] => Array.isArray(result) ? (Array.isArray(result[0]) ? result[0] : result) : (result?.rows ?? []);
 
 /** Base tables of a database, sorted (`q`: a Knex instance or transaction). */
-export async function tablesOf(q, dialect) {
+export async function tablesOf(q: Knex | Knex.Transaction, dialect: string): Promise<string[]> {
   const f = family(dialect);
   const sql = f === 'sqlite'
     ? "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
@@ -56,7 +85,7 @@ export async function tablesOf(q, dialect) {
 }
 
 /** Columns of a table as the copy describes them: { name, type, nullable, primary }. */
-async function columnsOf(q, table) {
+async function columnsOf(q: Knex | Knex.Transaction, table: string): Promise<SourceColumn[]> {
   const info = await q(table).columnInfo();
   return Object.entries(info).map(([name, c]) => {
     const type = String(c.type || '').toLowerCase();
@@ -69,10 +98,10 @@ async function columnsOf(q, table) {
   });
 }
 
-const isEmptyText = (v) => typeof v === 'string' && v.trim() === '';
+const isEmptyText = (v: unknown) => typeof v === 'string' && v.trim() === '';
 
-const encode = (row) => {
-  const out = {};
+const encode = (row: Row): Row => {
+  const out: Row = {};
   for (const [k, v] of Object.entries(row)) {
     out[k] = Buffer.isBuffer(v) ? { $b64: v.toString('base64') }
       : v instanceof Date ? { $date: Number.isNaN(v.getTime()) ? null : v.toISOString() }
@@ -81,8 +110,8 @@ const encode = (row) => {
   return out;
 };
 
-const decode = (row) => {
-  const out = {};
+const decode = (row: Row): Row => {
+  const out: Row = {};
   for (const [k, v] of Object.entries(row)) {
     if (v && typeof v === 'object' && '$b64' in v) out[k] = Buffer.from(v.$b64, 'base64');
     else if (v && typeof v === 'object' && '$date' in v) out[k] = v.$date === null ? null : new Date(v.$date);
@@ -97,10 +126,10 @@ const decode = (row) => {
  * the tenant keeps working.
  * @returns {Promise<{ tables: number, rows: number }>}
  */
-export async function exportDatabase(knex, dialect, dir, { onStep = () => {} } = {}) {
+export async function exportDatabase(knex: Knex, dialect: string, dir: string, { onStep = () => {} }: { onStep?: (step: string) => void } = {}): Promise<{ tables: number; rows: number }> {
   await fs.promises.mkdir(dir, { recursive: true });
   const f = family(dialect);
-  const schema = { format: PORTABLE_FORMAT, version: PORTABLE_VERSION, dialect: f, exportedAt: new Date().toISOString(), tables: [] };
+  const schema: ExportSchema = { format: PORTABLE_FORMAT, version: PORTABLE_VERSION, dialect: f, exportedAt: new Date().toISOString(), tables: [] };
   let total = 0;
 
   await knex.transaction(async (trx) => {
@@ -112,10 +141,10 @@ export async function exportDatabase(knex, dialect, dir, { onStep = () => {} } =
       onStep(`export ${i + 1}/${tables.length} ${table}`);
       const columns = await columnsOf(trx, table);
       const hasId = columns.some((c) => c.name === 'id');
-      const stats = Object.fromEntries(columns.map((c) => [c.name, { nulls: 0, empties: 0, extreme: 0 }]));
+      const stats: Record<string, ColumnStats> = Object.fromEntries(columns.map((c) => [c.name, { nulls: 0, empties: 0, extreme: 0 }]));
       const file = `t${i}.ndjson`;
       const out = fs.createWriteStream(path.join(dir, file));
-      const write = (line) => new Promise((resolve) => { if (out.write(line)) resolve(); else out.once('drain', resolve); });
+      const write = (line: string) => new Promise<void>((resolve) => { if (out.write(line)) resolve(); else out.once('drain', resolve); });
 
       let rows = 0;
       try {
@@ -141,7 +170,7 @@ export async function exportDatabase(knex, dialect, dir, { onStep = () => {} } =
           if (batch.length < READ_BATCH) break;
         }
       } finally {
-        await new Promise((resolve) => out.end(resolve));
+        await new Promise<void>((resolve) => out.end(resolve));
       }
       schema.tables.push({ name: table, file, rows, columns, stats });
       total += rows;
@@ -153,10 +182,10 @@ export async function exportDatabase(knex, dialect, dir, { onStep = () => {} } =
 }
 
 /** Reads the schema of an exported database (throws when `dir` isn't one). */
-export function readExport(dir) {
+export function readExport(dir: string): ExportSchema {
   const file = path.join(dir, 'schema.json');
   if (!fs.existsSync(file)) throw new Error('The backup has no Loopar database export (schema.json).');
-  const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const schema: ExportSchema = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (schema.format !== PORTABLE_FORMAT) throw new Error('The backup\'s database export is not in Loopar\'s format.');
   if (Number(schema.version) > PORTABLE_VERSION) throw new Error(`The backup's database export is version ${schema.version}; this server reads up to ${PORTABLE_VERSION}. Update Loopar first.`);
   for (const t of schema.tables) {
@@ -176,8 +205,8 @@ export function readExport(dir) {
  */
 
 /** A live database (KnexORM). */
-export function liveSource(orm) {
-  const order = async (table, q) => {
+export function liveSource(orm: KnexORM): CopySource {
+  const order = async (table: string, q: Knex.QueryBuilder) => {
     const cols = await orm.getTableDescription(table);
     if (cols.some((c) => String(c.name).toLowerCase() === 'id')) return q.orderBy('id');
     return family(orm.dialect) === 'sqlite' ? q.orderByRaw('rowid') : q;
@@ -207,10 +236,10 @@ export function liveSource(orm) {
 }
 
 /** A database exported with exportDatabase (a folder). */
-export function fileSource(dir) {
+export function fileSource(dir: string): CopySource {
   const schema = readExport(dir);
   const byName = new Map(schema.tables.map((t) => [t.name, t]));
-  const table = (name) => {
+  const table = (name: string): ExportedTable => {
     const t = byName.get(name);
     if (!t) throw new Error(`The export has no table "${name}".`);
     return t;
@@ -229,7 +258,7 @@ export function fileSource(dir) {
     extreme: async (name, column) => table(name).stats?.[column]?.extreme ?? 0,
     async *batches(name, size = READ_BATCH) {
       const lines = readline.createInterface({ input: fs.createReadStream(path.join(dir, table(name).file)), crlfDelay: Infinity });
-      let batch = [];
+      let batch: Row[] = [];
       for await (const line of lines) {
         if (!line.trim()) continue;
         batch.push(decode(JSON.parse(line)));

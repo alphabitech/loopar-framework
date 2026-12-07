@@ -13,7 +13,7 @@ import { requestContext } from './router/request-context.js';
 import { tenantRegistry } from './tenant-registry.js';
 import { shouldServeProduction } from './runtime-mode.js';
 import http from "http";
-import { RealtimeManager } from "../realtime/RealtimeManager.js";
+import { RealtimeManager } from "../realtime/RealtimeManager.ts";
 import { kioskManifest } from "../global/kiosk-manifest.js";
 import { robotsTxt, sitemapXml } from "../global/seo.js";
 import { installAssetsVersion } from "./assets-version.js";

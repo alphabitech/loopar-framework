@@ -1,7 +1,7 @@
 'use strict';
 
 import { loopar, tenant } from "loopar";
-import { sourceLockEnabled } from "../config/core-config.js";
+import { sourceLockEnabled } from "../config/core-config.ts";
 
 /**
  * Source lock.

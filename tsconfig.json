@@ -1,76 +1,10 @@
 {
-  // Type checking only (`yarn typecheck`): nothing is compiled. Node runs
-  // .ts by stripping types and Vite transforms .ts/.tsx for the client, so
-  // every option here keeps the code runnable as written:
-  //   - erasableSyntaxOnly: no enum / namespace / parameter properties
-  //     (syntax Node can't just erase).
-  //   - verbatimModuleSyntax: type-only imports must say `import type`
-  //     (Node erases them; a plain import of a type would fail at runtime).
-  //   - allowImportingTsExtensions: server imports name the real file
-  //     (`./invoice.ts`), as Node requires.
-  // JavaScript files take part in module resolution but are not checked
-  // (checkJs: false) while the code moves to TypeScript.
-  "compilerOptions": {
-    "target": "esnext",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "allowJs": true,
-    "checkJs": false,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-    "resolveJsonModule": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "jsx": "react-jsx",
-    "strict": false,
-    "types": ["node"],
-
-    // Same aliases as packages/vite-env/vite.config.js (client code).
-    // `loopar` here is the CLIENT entry (src/loopar.jsx); server code
-    // importing `loopar` gets index.js at runtime — to be split when the
-    // server moves to TypeScript.
-    "paths": {
-      "loopar": ["./packages/loopar/src/loopar.jsx"],
-      "@loopar/document/*": ["./packages/loopar/src/document/*"],
-      "@loopar/form/*": ["./packages/loopar/src/document/form/*"],
-      "@loopar/list/*": ["./packages/loopar/src/document/list/*"],
-      "@loopar/page/*": ["./packages/loopar/src/document/page/*"],
-      "@loopar/print/*": ["./packages/loopar/src/document/print/*"],
-      "@loopar/*": ["./packages/loopar/src/*"],
-      "@cn/*": ["./packages/shadcn/src/*"],
-      "@app/*": ["./app/*"],
-      "@global/*": ["./packages/loopar/core/global/*"],
-      "@workspace/*": ["./packages/loopar/src/workspace/*"],
-      "@context/*": ["./packages/loopar/src/context/*"],
-      "@services/*": ["./packages/loopar/services/*"],
-      "@@*": ["./packages/loopar/src/*", "./packages/loopar/src/components/*"],
-      "@*": ["./packages/loopar/src/components/*"]
-    }
-  },
-  "include": [
-    "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "apps/**/*.ts",
-    "apps/**/*.tsx",
-    "app/**/*.ts",
-    "app/**/*.tsx",
-    "bin/**/*.ts",
-    "test/**/*.ts"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "**/dist",
-    "**/uploads",
-    "build",
-    "backups",
-    "sites",
-    "dev-databases",
-    "_to_delete",
-    "apps/loopar-test-*"
+  // Solution file for editors: each file belongs to the server or the client
+  // project (`loopar` means index.js on the server, src/loopar.jsx in the
+  // browser). `yarn typecheck` checks both.
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.server.json" },
+    { "path": "./tsconfig.client.json" }
   ]
 }

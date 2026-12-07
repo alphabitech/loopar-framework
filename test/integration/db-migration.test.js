@@ -12,7 +12,7 @@ import {
 } from "loopar";
 import knexFactory from "knex";
 import { bootTestTenant } from "loopar/testing";
-import { convertValue, migrateDatabase } from "../../packages/loopar/core/db-migration/migrate.js";
+import { convertValue, migrateDatabase } from "../../packages/loopar/core/db-migration/migrate.ts";
 import { startMigrationJob, backupJob } from "../../packages/loopar/core/backup/core-ops.js";
 
 const PG = process.env.LOOPAR_TEST_PG ? JSON.parse(process.env.LOOPAR_TEST_PG) : null;
