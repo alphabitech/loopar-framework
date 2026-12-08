@@ -3,6 +3,7 @@
 import fs from 'fs';
 import path from 'path';
 import { BaseDocument, loopar, fileManage, tenant } from 'loopar';
+import { getBuildPending } from '../../build-service.js';
 import { statusApp, getRemoteUrl } from './git-actions.js';
 import { librariesState } from 'loopar/core/document/app-libraries';
 import { headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source';
@@ -139,6 +140,8 @@ export default class AppManager extends BaseDocument {
       rows: pageRows,
       dependencies: AppManager.graph(all),
       // Where code work (git, versions, Get App) runs: the other tenants point there.
+      // Code waiting for a full build (pulls, versions…): the control plane's banner.
+      build_pending: getBuildPending(loopar.pathRoot),
       control_plane: tenant.controlPlaneTenants().map((name) => ({
         name, domain: tenant.readTenant(name)?.domain || `${name}.localhost`,
       })),

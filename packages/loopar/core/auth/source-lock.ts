@@ -45,7 +45,7 @@ const EXTRA_ALLOWED = {
  * are development work and stay locked everywhere.
  */
 const CONTROL_PLANE_ALLOWED = {
-  appmanager: new Set(["pull", "clone", "publishdemo", "switchversion", "libraries", "remove"]),
+  appmanager: new Set(["pull", "clone", "publishdemo", "switchversion", "libraries", "remove", "build", "buildpending"]),
 };
 
 /**
@@ -59,7 +59,7 @@ const CONTROL_PLANE_ALLOWED = {
 const OWNER_ONLY = {
   appmanager: new Set([
     "pull", "clone", "publishdemo", "switchversion", "versions", "libraries", "remove",
-    "commit", "push", "discard", "publish", "gitaccounts", "diff", "newmigration",
+    "build", "buildpending", "commit", "push", "discard", "publish", "gitaccounts", "diff", "newmigration",
   ]),
 };
 
@@ -69,7 +69,7 @@ const CLIENT_DENIED_ACTIONS = [
   "changeprotected", "transition", "bulktransition",
 ];
 const CLIENT_DENIED_EXTRA = {
-  appmanager: ["pull", "clone", "publishdemo", "switchversion", "libraries", "remove", "commit", "push", "discard", "publish"],
+  appmanager: ["pull", "clone", "publishdemo", "switchversion", "libraries", "remove", "build", "commit", "push", "discard", "publish"],
 };
 
 const normDoc = (d) => String(d ?? "").toLowerCase().replaceAll(" ", "");

@@ -10,6 +10,8 @@
  */
 
 import { spawn } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 import { trackJob } from 'loopar/core/jobs/jobs';
 
 const queue = [];
@@ -17,6 +19,53 @@ let current = null;
 let child = null;
 let history = [];
 let emitFn = null;
+
+// ---- Pending build ----------------------------------------------------------
+// Code that reached the apps folder (a pull, a version switch, an app's
+// libraries or its removal) is not built on the spot: a full build takes
+// minutes and several apps are usually brought in one after the other. Each
+// change is recorded here instead (config/build-pending.json, per server) and
+// the App Manager asks for one build; a successful full build clears what was
+// recorded before it started.
+
+let pendingRoot = null;
+const pendingFile = (root) => path.join(root, 'config', 'build-pending.json');
+
+/** What changed since the last full build: [{ app, reason, at }], oldest first. */
+export function getBuildPending(root = pendingRoot) {
+  if (!root) return [];
+  pendingRoot = root;
+  try {
+    const data = JSON.parse(fs.readFileSync(pendingFile(root), 'utf8'));
+    return Array.isArray(data?.entries) ? data.entries : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePending(root, entries) {
+  const file = pendingFile(root);
+  if (!entries.length) {
+    try { fs.unlinkSync(file); } catch {}
+    return;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ entries }, null, 2), 'utf8');
+}
+
+/** Record that `app`'s code changed and the server needs a full build. */
+export function markBuildPending(root, { app, reason }) {
+  const entries = getBuildPending(root).filter((e) => e.app !== app);
+  entries.push({ app, reason, at: Date.now() });
+  writePending(root, entries);
+  emit();
+}
+
+/** A full build that started at `since` succeeded: what was recorded before it is built. */
+function clearBuildPending(root, since) {
+  const left = getBuildPending(root).filter((e) => e.at > since);
+  writePending(root, left);
+}
 
 export function setEmitter(fn) {
   if (typeof fn === 'function') emitFn = fn;
@@ -29,6 +78,7 @@ export function snapshot() {
   return {
     build: current ? plain(current) : { state: 'idle' },
     queue: queue.map((j) => ({ id: j.id, scope: j.scope })),
+    pending: getBuildPending(),
   };
 }
 
@@ -103,6 +153,8 @@ function runNext() {
 
   const finish = (patch) => {
     if (patch.state === 'completed') {
+      // A full build covers every change recorded before it started.
+      if (!isInstall && !isActivate && job.scope === 'all') clearBuildPending(job.cwd, current.startedAt);
       tracked?.finish({ exitCode: patch.exitCode ?? 0 });
       // What follows a successful job (e.g. a build after an app's libraries).
       try { job.onSuccess?.(); } catch (e) { console.error(`[${tag}] after-success step failed:`, e); }
@@ -149,7 +201,7 @@ export function enqueueBuild({ scope = 'all', cwd, initiator } = {}) {
     }
   }
 
-  const tracked = trackJob({ kind: 'build', title: scope === 'all' ? 'Build' : `Build ${scope}` });
+  const tracked = trackJob({ kind: 'build', title: scope === 'all' ? 'Build' : `Build ${scope}`, meta: { scope } });
   const job = { id: tracked.id, scope, cwd, initiator, tracked };
   queue.push(job);
   emit();

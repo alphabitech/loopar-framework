@@ -6,7 +6,7 @@ import { SystemController, loopar } from 'loopar';
 import { pullApp, pushApp, commitApp, discardApp, publishApp, statusApp, getDiff, cloneRepo, switchVersion, getCwdForApp } from './git-actions.js';
 import { listVersions, headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 import { onOwnerTenant } from 'loopar/core/auth/source-lock';
-import { enqueueBuild, enqueueInstall, setEmitter } from '../../build-service.js';
+import { enqueueBuild, enqueueInstall, setEmitter, markBuildPending, getBuildPending, getBuildStatus } from '../../build-service.js';
 import { librariesState, prepareLibrariesInstall, markLibrariesInstalled } from 'loopar/core/document/app-libraries';
 import { removeAppFromServer } from './app-removal.js';
 import { listGitAccounts } from './git-accounts.js';
@@ -139,7 +139,7 @@ export default class AppManagerController extends SystemController {
       onSuccess: () => {
         markLibrariesInstalled(appName);
         if (!prepared.hasClient) return;
-        enqueueBuild({ scope: 'all', cwd: loopar.pathRoot, initiator: loopar.tenantId });
+        markBuildPending(loopar.pathRoot, { app: appName, reason: 'libraries' });
       },
     });
     if (!q.queued) {
@@ -151,7 +151,7 @@ export default class AppManagerController extends SystemController {
       prepared.shadowing.length
         ? `${prepared.shadowing.join(', ')} also ${prepared.shadowing.length > 1 ? 'exist' : 'exists'} in the framework: the app gets its own copy (a peerDependency may have been meant).`
         : '',
-      prepared.hasClient ? 'A full build follows the install.' : 'Reload the core to use them on the server.',
+      prepared.hasClient ? 'Then build (App Manager asks for it) so they reach the browser.' : 'Reload the core to use them on the server.',
     ].filter(Boolean);
 
     return { job: q.job, libraries: prepared.libraries, notes };
@@ -173,7 +173,7 @@ export default class AppManagerController extends SystemController {
       run: async () => {
         const result = await removeAppFromServer(appName);
         // Its client code leaves the bundle.
-        if (result.hadClient) enqueueBuild({ scope: 'all', cwd: loopar.pathRoot, initiator: loopar.tenantId });
+        if (result.hadClient) markBuildPending(loopar.pathRoot, { app: appName, reason: 'removed' });
         jobStep(`${appName} removed from the server`);
         return { app: appName, action: 'remove' };
       },
@@ -284,7 +284,7 @@ export default class AppManagerController extends SystemController {
       ? ` ${result.files_changed} file(s) changed.`
       : ' Already up to date.';
 
-    const buildNote = this.#buildIfChanged(result);
+    const buildNote = this.#pendingIfChanged(app_name, result, 'pull');
 
     return await this.success(result, {
       notify: {
@@ -294,20 +294,34 @@ export default class AppManagerController extends SystemController {
     });
   }
 
-  /** New code on disk (pull, version switch): a full build, unless turned off. Returns the note. */
-  #buildIfChanged(result) {
-    const buildOnPull = !['0', 'false'].includes(String(process.env.LOOPAR_BUILD_ON_PULL ?? '1'));
+  /**
+   * New code on disk (pull, version switch): recorded as waiting for a build,
+   * not built on the spot — the App Manager asks for one build once the apps
+   * are in. Returns the note.
+   */
+  #pendingIfChanged(appName, result, reason) {
     const changed = result.files_changed > 0 || result.needs_restart;
-    if (!buildOnPull || !changed) return '';
+    if (!changed) return '';
+    markBuildPending(loopar.pathRoot, { app: appName, reason });
+    result.build_pending = true;
+    return ' Build when your apps are in.';
+  }
 
-    const q = enqueueBuild({
-      scope: 'all',
-      cwd: loopar.pathRoot,
-      initiator: loopar.tenantId,
-    });
-    result.build_queued = q.queued;
-    result.build_job = q.job || null;
-    return q.queued ? ' Full build started.' : ' A build is already in progress.';
+  /** What changed since the last full build, and the build running now (the App Manager's banner). */
+  async actionBuildPending() {
+    await this.assertCanManageInstalls();
+    const { build } = getBuildStatus();
+    return { pending: getBuildPending(loopar.pathRoot), build };
+  }
+
+  /** One full build for everything pulled since the last one (server owner's tenant, source-lock). */
+  async actionBuild() {
+    await this.assertCanManageInstalls();
+    const q = enqueueBuild({ scope: 'all', cwd: loopar.pathRoot, initiator: loopar.tenantId });
+    if (!q.queued && q.reason === 'ALREADY_RUNNING') {
+      loopar.throw({ status: 409, title: 'Build', message: 'A full build is already running.' });
+    }
+    return { job: q.job || null };
   }
 
   /**
@@ -350,7 +364,7 @@ export default class AppManagerController extends SystemController {
     if (!target) loopar.throw({ status: 400, title: 'Versions', message: 'Choose a version.' });
 
     const result = await switchVersion(app_name, String(target));
-    const buildNote = this.#buildIfChanged(result);
+    const buildNote = this.#pendingIfChanged(app_name, result, 'version');
     const alignNote = result.needs_restart
       ? ` Then align this site's database with ${result.pinned ? 'Rollback / Update' : 'Update'} (v${result.version}).`
       : '';

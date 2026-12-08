@@ -627,7 +627,6 @@ function switchVersion(app, target) {
     ok: () => {
       loopar.call('App Manager', 'switchVersion', { body: { app_name: app.name, target }, query: { app_name: app.name } })
         .then((r) => {
-          if (r?.build_job) openJobProgress(r.build_job, { entity: 'App Manager' });
           setTimeout(() => loopar.refresh(), 600);
         })
         .catch(() => {}); // error already toasted by http.jsx
@@ -684,7 +683,6 @@ function sendAppAction(appName, action, optsOrSlide = false) {
     if (!GIT_VERBS.includes(verb)) return;
     result.then((r) => {
       // A pull that changed files starts a build: its output is a job too.
-      if (r?.build_job) openJobProgress(r.build_job, { entity: 'App Manager' });
       setTimeout(() => loopar.refresh(), 600);
     }).catch(() => {});
   };
@@ -992,6 +990,81 @@ export const config = {
   },
 };
 
+const PENDING_REASON = { pull: 'pulled', version: 'version changed', libraries: 'libraries', removed: 'removed' };
+
+/**
+ * Code brought to the server (pulls, versions, libraries, removals) waits for
+ * one full build instead of building after each app: this banner lists what
+ * changed and starts the build. Control plane only (the server builds once
+ * for every site); it goes away when a full build succeeds.
+ */
+function BuildPendingBanner() {
+  const { ctrl } = useList();
+  const pending = ctrl?.Document?.build_pending || [];
+  const [running, setRunning] = useState(null);
+  const allowed = canDo('build');
+
+  // A full build already running when the page opens (started earlier, or from the Tenant Manager).
+  useEffect(() => {
+    if (!allowed) return;
+    loopar.call('App Manager', 'buildPending', { freeze: false, notifyError: false })
+      .then((r) => {
+        const b = r?.build;
+        if (b?.state === 'running' && b.scope === 'all' && b.id) {
+          setRunning({ id: b.id, kind: 'build', title: 'Build', state: 'running', meta: { scope: 'all' } });
+        }
+      })
+      .catch(() => {});
+  }, [allowed]);
+
+  // A full build that ends (from here or the Tenant Manager): read the list again.
+  useJobEvents((event) => {
+    // Full builds only (an app's libraries install is a 'build' job too).
+    if (event?.kind !== 'build' || event?.meta?.scope !== 'all') return;
+    if (isActiveJob(event)) return setRunning(event);
+    setRunning(null);
+    if (event.state === 'completed') loopar.refresh({ freeze: false });
+  });
+
+  if (!allowed || (!pending.length && !running)) return null;
+
+  const build = () => {
+    loopar.call('App Manager', 'build', { freeze: false })
+      .then((r) => {
+        if (!r?.job) return;
+        setRunning(r.job);
+        openJobProgress(r.job, { entity: 'App Manager' });
+      })
+      .catch(() => {}); // error already toasted by http.jsx
+  };
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm ring-1 ring-inset ring-amber-500/25">
+      <TriangleAlertIcon className="h-4 w-4 flex-shrink-0 text-amber-500" />
+      <div className="min-w-0 flex-1">
+        <span className="font-medium text-amber-500">{__("Needs a build")}</span>
+        {pending.length > 0 && (
+          <span className="text-muted-foreground">
+            {' · '}{pending.map((p) => `${p.app} (${__(PENDING_REASON[p.reason] || p.reason)})`).join(', ')}
+          </span>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {__("Bring in every app first, then build once: the build applies them to every site on this server.")}
+        </p>
+      </div>
+      {running ? (
+        <Button size="sm" variant="secondary" className="h-8" onClick={() => openJobProgress(running, { entity: 'App Manager' })}>
+          <Loader2Icon className="mr-1.5 h-4 w-4 animate-spin" /> {__("Building…")}
+        </Button>
+      ) : (
+        <Button size="sm" className="h-8 bg-amber-500 text-white hover:bg-amber-500/80" onClick={build}>
+          <RefreshCcwDotIcon className="mr-1.5 h-4 w-4" /> {__("Build now")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** On a tenant that isn't the control plane: where code work happens instead. */
 function ControlPlaneNote() {
   const { ctrl } = useList();
@@ -1015,6 +1088,7 @@ export default function AppManagerList() {
   return (
     <ListLayout actions={actions()} gridTemplate={gridTemplate} gridMinWidth="24rem">
       <ControlPlaneNote />
+      <BuildPendingBanner />
       <ActiveJobs />
     </ListLayout>
   );
