@@ -9,8 +9,8 @@
  * MySQL and Postgres, and dashboards read bounded data (MAX_ROWS). The time
  * buckets are the ones list reports use (global/date-buckets.js).
  */
-import { loopar } from '../loopar.js';
-import { fileManage } from '../file-manage.js';
+import { loopar } from '../loopar.ts';
+import { fileManage } from '../file-manage.ts';
 import { scopedQuery, aggregate } from './desk-page.ts';
 import { isoDay, dayOf, bucketOf, nextBucket } from '../global/date-buckets.js';
 

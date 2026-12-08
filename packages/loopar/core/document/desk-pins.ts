@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 /**
  * Per-user pins of the desk shortcuts menu (top bar grid): one `Desk Pin`

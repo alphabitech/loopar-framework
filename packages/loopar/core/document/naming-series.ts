@@ -1,4 +1,4 @@
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 /**
  * Naming series: sequential, human-readable document names (CLI-0001).

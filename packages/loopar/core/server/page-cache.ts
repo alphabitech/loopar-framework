@@ -2,7 +2,7 @@
 
 import crypto from 'crypto';
 import { KnexORM } from 'db-env';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { shouldServeProduction } from './runtime-mode.ts';
 import { assetsVersion } from '../global/assets-version.js';
 import { browserLanguage } from './i18n.ts';

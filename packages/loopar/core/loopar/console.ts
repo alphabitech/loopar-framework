@@ -1,6 +1,6 @@
-import {Core} from "./core.js";
+import {Core} from "./core.ts";
 
-export class Console extends Core { 
+export abstract class Console extends Core {
   async log(...args) {
     console.log(...args);
   }

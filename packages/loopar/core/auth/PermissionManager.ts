@@ -569,7 +569,7 @@ class PermissionManagerClass {
         seen.add(r.__NAME__);
         const { links: l, children } = direct(r);
         l.forEach(e => found.add(e));
-        children.forEach(c => queue.push(loopar.getRef(c)));
+        children.forEach(c => queue.push(loopar.getRef(c as string)));
       }
       found.delete(ref.__NAME__);
       if (found.size) links.set(this.#buildKey(ref.__NAME__, '').slice(0, -1), found);

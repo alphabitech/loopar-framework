@@ -21,8 +21,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { loopar } from '../loopar.js';
-import { fileManage } from '../file-manage.js';
+import { loopar } from '../loopar.ts';
+import { fileManage } from '../file-manage.ts';
 
 const ID_START = /[A-Za-z_]/;
 

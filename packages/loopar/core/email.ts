@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { loopar, getOrCreateTenantInstance } from './loopar.js';
+import { loopar, getOrCreateTenantInstance } from './loopar.ts';
 import { shouldRunJobs } from './config/core-config.ts';
 import { tenant } from '../bin/tenant/tenant-builder.js';
 import { requestContext } from './server/router/request-context.ts';
@@ -31,6 +31,22 @@ export const bumpInheritedEmail = () => { inheritedVersion++; };
  * The notification address of the workspace's record (Tenant Manager) wins
  * over every other one; inherited mail falls back to the domain's mailbox.
  */
+/** One email: send() delivers it now, the queue later. */
+export interface MailMessage {
+  to: string | string[];
+  subject: string;
+  html?: string;
+  text?: string;
+  attachments?: { filename?: string; content?: unknown; path?: string; [key: string]: unknown }[];
+  cc?: string | string[];
+  bcc?: string | string[];
+  replyTo?: string;
+  /** The web app the email speaks for (its sender, its branding). */
+  app?: string;
+  /** Keep it in the outgoing log (default true). */
+  record?: boolean;
+}
+
 export class EmailService {
   transporter = null;
   settings = null;
@@ -208,7 +224,7 @@ export class EmailService {
    * Settings to send with: the account of `app` (default: the website domain
    * serving this request) when there is one, else Email Settings.
    */
-  async resolve(app = loopar.requestSite) {
+  async resolve(app: string | null | undefined = loopar.requestSite) {
     const account = await this.accountFor(app);
     if (account) return this.mergeAccount(account);
     const own = await this.getSettings();
@@ -248,7 +264,7 @@ export class EmailService {
     };
   }
 
-  async getTransporter(settings, force) {
+  async getTransporter(settings, force = false) {
     if (settings?.account) {
       if (!this.transporters.has(settings.account) || force) {
         this.transporters.set(settings.account, nodemailer.createTransport(this.buildTransportOptions(settings)));
@@ -295,10 +311,8 @@ export class EmailService {
 
   /**
    * Sends one email immediately (no queue).
-   * @param {{ to: string|string[], subject: string, html?: string, text?: string, attachments?: object[],
-   *   cc?: string|string[], bcc?: string|string[], replyTo?: string, app?: string, record?: boolean }} message
    */
-  async send({ to, subject, html, text, attachments = [], cc, bcc, replyTo, app = loopar.requestSite, record = true }) {
+  async send({ to, subject, html, text, attachments = [], cc, bcc, replyTo, app = loopar.requestSite, record = true }: MailMessage) {
     if (!record) return await this.deliver({ to, subject, html, text, attachments, cc, bcc, replyTo, app });
 
     try {
@@ -341,7 +355,7 @@ export class EmailService {
     }
   }
 
-  async deliver({ to, subject, html, text, attachments = [], cc, bcc, replyTo, app }) {
+  async deliver({ to, subject, html, text, attachments = [], cc, bcc, replyTo, app }: MailMessage): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const settings = await this.resolve(app);
     const transporter = await this.getTransporter(settings);
 
@@ -451,7 +465,7 @@ export class EmailService {
    * `maxAttempts` is reached) and `onFailed(message)` lets the caller note it
    * on its own record. Throws only when the email can't be queued.
    */
-  async sendLater({ onFailed = null, ...email }) {
+  async sendLater({ onFailed = null, ...email }: { onFailed?: ((message: string) => unknown) | null } & Parameters<EmailService['queue']>[0]) {
     const queued = await this.queue(email);
     if (!queued.success) throw new Error(queued.error || 'The email could not be queued');
 
@@ -624,7 +638,7 @@ export class EmailService {
   }
 
   async getQueueStats() {
-    const stats = {};
+    const stats: Record<string, number> = {};
     
     for (const status of ['Pending', 'Processing', 'Sent', 'Failed', 'Cancelled']) {
       stats[status.toLowerCase()] = await loopar.db.count('Email Queue', { status });
@@ -636,7 +650,7 @@ export class EmailService {
   }
 
   async retryFailed(ids = null) {
-    const filter = { status: 'Failed' };
+    const filter: Record<string, unknown> = { status: 'Failed' };
 
     if (ids && ids.length) {
       filter.name = ids;

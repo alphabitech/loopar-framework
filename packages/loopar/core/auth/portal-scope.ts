@@ -5,7 +5,7 @@ import { pathToFileURL } from "url";
 import { Op } from "db-env";
 import { loopar } from "loopar";
 import { getRequest } from "../server/router/request-context.ts";
-import { findSource } from "../source-files.js";
+import { findSource } from "../source-files.ts";
 
 /*
  * Portal identity and the 'portal' permission scope.

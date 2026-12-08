@@ -7,8 +7,8 @@
  * polling.
  */
 
-import { loopar, getTenantInstance, getOrCreateTenantInstance, evictTenantInstance } from '../loopar.js';
-import { hookManager } from '../HookManager.js';
+import { loopar, getTenantInstance, getOrCreateTenantInstance, evictTenantInstance } from '../loopar.ts';
+import { hookManager } from '../HookManager.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { requestContext } from '../server/router/request-context.ts';
 import { tenantRegistry } from '../server/tenant-registry.ts';
@@ -17,7 +17,7 @@ import { readSettingsBare } from './settings.ts';
 import { migrateDatabase, MIGRATION_TARGETS } from '../db-migration/migrate.ts';
 import { fileSource } from '../db-migration/portable.ts';
 import { clearData, checkClear } from '../document/clear-data.ts';
-import type { Loopar } from '../loopar.js';
+import type { Loopar } from '../loopar.ts';
 import type { OnStep } from './engine.ts';
 import type { BackupSettings } from './settings.ts';
 

@@ -36,9 +36,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { renameFieldReferencesInDatabase } from './field-rename.ts';
-import { GENERATED_SOURCE_EXTENSION, stripSourceExtension } from '../source-files.js';
+import { GENERATED_SOURCE_EXTENSION, stripSourceExtension } from '../source-files.ts';
 
 export const MIGRATIONS_TABLE = 'loopar_app_migrations';
 const FILE_RE = /^(\d{4})-[a-z0-9][a-z0-9-]*\.(ts|js)$/;

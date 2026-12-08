@@ -3,7 +3,7 @@
 import cookieParser from "cookie-parser";
 import { express as useragent } from "express-useragent";
 import express from "express";
-import { loopar, getOrCreateTenantInstance, getTenantInstance } from "../loopar.js";
+import { loopar, getOrCreateTenantInstance, getTenantInstance } from "../loopar.ts";
 import Router from "./router/router.ts";
 import path from "pathe";
 import compression from 'compression';
@@ -24,7 +24,7 @@ import { installBackupIpc } from "../backup/ipc.ts";
 import { PermissionManager } from "../auth/PermissionManager.ts";
 import type { Server as HttpServer } from "node:http";
 import type { ViteDevServer } from "vite";
-import type { Loopar } from "../loopar.js";
+import type { Loopar } from "../loopar.ts";
 
 /** Why a request for a tenant can't be served (thrown by the tenant resolution, answered with a 503 page). */
 /** A tenant's instance, stamped with the restore it was built from (see #resolveRequestTenant). */

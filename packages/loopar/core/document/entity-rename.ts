@@ -24,9 +24,9 @@
  */
 import fs from "fs";
 import path from "pathe";
-import { loopar } from "../loopar.js";
-import { fileManage } from "../file-manage.js";
-import { findSource } from "../source-files.js";
+import { loopar } from "../loopar.ts";
+import { fileManage } from "../file-manage.ts";
+import { findSource } from "../source-files.ts";
 
 /** Keys whose string value may be an entity name, in JSON (doc_structure, installer data). */
 const JSON_NAME_KEYS = new Set(["options", "entity", "for_entity", "page", "document", "parent_document"]);

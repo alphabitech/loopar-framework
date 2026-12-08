@@ -3,9 +3,10 @@ import inflection, { titleize, singularize } from "inflection";
 import { elementsDict } from "loopar";
 import fs from "fs";
 import path from "pathe";
-import { fileManage } from "../file-manage.js";
-import { findSource } from "../source-files.js";
-import { Builder } from "./builder.js";
+import { fileManage } from "../file-manage.ts";
+import { findSource } from "../source-files.ts";
+import { Builder } from "./builder.ts";
+import type { EntityRef } from "../types.ts";
 
 // Folders already reported: getEntities() runs on every refs rebuild.
 const reportedEntityFolders = new Set();
@@ -27,7 +28,7 @@ function reportInvalidEntityFolder(folder, name, root) {
   console.warn(`[entities] ${path.relative(root, folder)} is not a valid entity: it has ${found} but no ${name}.json — ignored`);
 }
 
-export class Core extends Builder {
+export abstract class Core extends Builder {
   getApps() {
     const baseApps = this.getDirList(this.makePath(this.pathRoot, "apps")).map(app => {
       return {
@@ -63,7 +64,7 @@ export class Core extends Builder {
           const entities = this.getDirList(entitiesRoot);
 
           entities.forEach(entity => {
-            let data = this.getFile(this.makePath(entitiesRoot, entity.name, entity.name) + ".json");
+            let data: any = this.getFile(this.makePath(entitiesRoot, entity.name, entity.name) + ".json");
 
             if (data) {
               data = this.utils.isJSON(data) ? JSON.parse(data) : null;
@@ -93,20 +94,18 @@ export class Core extends Builder {
     }, []);
   }
 
-  entityIsSingle(ENT) {
+  entityIsSingle(ENT): 0 | 1 {
     return (["Page", "Form", "Report", "View", "Controller", "Print Format", "Desk Page"].includes(ENT.type) || ENT.is_single) ? 1 : 0;
   }
 
-  /** @returns {import('../types.ts').EntityRef | null} */
-  getRef(entity) {
+  getRef(entity: string): EntityRef | null {
     return this.__REFS__[this.utils.toEntityKey(entity)] || null;
   }
   
   /**
    * Refs of the installed apps (or of `app`; every app's with `alls`), keyed by entity key.
-   * @returns {Record<string, import('../types.ts').EntityRef>}
    */
-  getRefs(app = null, alls = false) {
+  getRefs(app: string | null = null, alls = false): Record<string, EntityRef> {
     if (app) {
       const appKey = inflection.transform(app, ['capitalize', 'dasherize']).toLowerCase();
       return this.__REFS_BY_APP__[appKey] || {};
@@ -134,7 +133,7 @@ export class Core extends Builder {
     return this.getTypes()[type];
   }
 
-  getTypes(app) {
+  getTypes(app?: string) {
     const types = this.__TYPES__;
 
     if (app) {

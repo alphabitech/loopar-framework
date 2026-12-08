@@ -11,7 +11,7 @@
  * under it.
  */
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { tenant } from '../../bin/tenant/tenant-builder.js';
 import { requestContext } from '../server/router/request-context.ts';
 

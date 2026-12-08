@@ -16,7 +16,7 @@
  * or assign those fields after construction. Outside requests (jobs, CLI,
  * installer) constructor data is server code and is not filtered.
  */
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { getRequest } from '../server/router/request-context.ts';
 import { filterInput, renderLock } from '../global/field-policy.js';
 

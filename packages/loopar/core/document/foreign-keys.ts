@@ -28,7 +28,7 @@
  */
 
 import crypto from 'node:crypto';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { linkIndex, setEnforcedForeignKeys } from './referential-integrity.ts';
 import { isStrict } from '../global/integrity-mode.js';
 

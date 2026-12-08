@@ -1,7 +1,7 @@
 'use strict'
 
 import BaseDocument from './base-document.ts';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import mailchecker from 'mailchecker';
 
 const SPAM_THRESHOLD = 2;

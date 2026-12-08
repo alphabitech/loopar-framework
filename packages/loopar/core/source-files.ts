@@ -21,13 +21,13 @@ export const GENERATED_SOURCE_EXTENSION = 'js';
 export const SOURCE_FILE_RE = /\.(ts|tsx|js|jsx|mjs)$/;
 
 /** `name` without its source extension. */
-export const stripSourceExtension = (file) => String(file).replace(SOURCE_FILE_RE, '');
+export const stripSourceExtension = (file: string): string => String(file).replace(SOURCE_FILE_RE, '');
 
 /** Is `ext` ('js', '.ts', …) one of the convention source extensions? */
-export const isSourceExtension = (ext) => SOURCE_EXTENSIONS.includes(`.${String(ext).replace(/^\./, '')}`);
+export const isSourceExtension = (ext: string): boolean => SOURCE_EXTENSIONS.includes(`.${String(ext).replace(/^\./, '')}`);
 
 /** The existing source file for `basePath` (no extension), or null. */
-export function findSource(basePath) {
+export function findSource(basePath: string): string | null {
   for (const ext of SOURCE_EXTENSIONS) {
     const file = basePath + ext;
     if (fs.existsSync(file)) return file;
@@ -36,6 +36,6 @@ export function findSource(basePath) {
 }
 
 /** The existing source file for `basePath`, or the path a new one would get. */
-export function sourcePath(basePath) {
+export function sourcePath(basePath: string): string {
   return findSource(basePath) ?? `${basePath}.${GENERATED_SOURCE_EXTENSION}`;
 }

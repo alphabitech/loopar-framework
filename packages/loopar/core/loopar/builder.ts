@@ -4,7 +4,7 @@ import crypto from "crypto-js";
 import * as lucideIcons from 'lucide-react';
 import * as simpleIcons from 'simple-icons';
 
-import { fileManage } from "../file-manage.js";
+import { fileManage } from "../file-manage.ts";
 
 /**
  * The framework's own apps, always served: `core` (packages/loopar/apps —
@@ -32,8 +32,78 @@ import { tenant } from "../../bin/tenant/tenant-builder.js";
 import { pickWebApp } from '../global/web-app-pick.js';
 import { syncForeignKeys } from '../document/foreign-keys.ts';
 import { DATA_KINDS } from '../document/clear-data.ts';
+import type { KnexORM } from 'db-env';
+import type Auth from '../auth/Auth.ts';
+import type { EmailService } from '../email.ts';
+import type { Server } from '../server/server.ts';
+import type { StorageManager } from '../global/storage/index.js';
+import type * as Helpers from '../global/helper.js';
+import type * as DateUtils from '../global/date-utils.js';
+import type { EntityRef } from '../types.ts';
 
-export class Builder {
+/** What loopar.throw() takes: a message, or the error's parts. */
+export interface ThrowOptions {
+  code?: number | string;
+  status?: number;
+  title?: string;
+  message?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * The tenant instance, layer by layer: Builder (refs, environment) → Core
+ * (apps, entities, refs lookup) → Console → Document (documents, apis) →
+ * Loopar (the tenant: auth, db, mail, server…). Abstract: only Loopar is
+ * built; each layer may use what a later one defines, declared here.
+ */
+export abstract class Builder {
+  // ── Tenant state, set by Loopar (constructor and init) ──
+  declare ORM: typeof KnexORM;
+  declare db: KnexORM;
+  declare auth: Auth;
+  declare mail: EmailService;
+  declare storage: StorageManager;
+  declare tenantId: string;
+  /** sites/<tenant> */
+  declare tenantPath: string;
+  /** packages/loopar */
+  declare pathCore: string;
+  declare pathRoot: string;
+  /** "loopar-" + sha1(tenant) */
+  declare id: string;
+  declare appsBasePath: string | undefined;
+  declare utils: typeof Helpers;
+  declare dateUtils: typeof DateUtils;
+  declare systemSettings: Record<string, any> | undefined;
+  /** The web apps of the tenant's site domains, by app name (build()). */
+  declare webApps: Record<string, any> | undefined;
+  declare deskMenu: unknown[];
+
+  // ── Environment built here ──
+  declare DBInitialized: boolean;
+  declare DBServerInitialized: boolean;
+  declare __installed__: boolean;
+  declare __wasInstalled__: boolean;
+  declare _provisioningRetryBooted: boolean;
+  declare __TYPES__: Record<string, any>;
+  declare __REFS__: Record<string, EntityRef>;
+  declare __REFS_BY_APP__: Record<string, Record<string, EntityRef>>;
+  declare __INSTALLED_APPS__: Record<string, unknown> | undefined;
+
+  // ── Defined by later layers ──
+  abstract get server(): Server;
+  abstract set server(server: Server);
+  abstract get installingApp(): string | false;
+  abstract set installingApp(app: string | false);
+  abstract get installing(): boolean;
+  abstract get installedApps(): Record<string, unknown>;
+  abstract unsetApp(app: string): Promise<void>;
+  abstract throw(error: string | ThrowOptions, redirect?: string | null): never;
+  abstract getRef(entity: string): EntityRef | null;
+  abstract getRefs(app?: string | null, alls?: boolean): Record<string, EntityRef>;
+  abstract getEntities(appName?: string): any[];
+  abstract entityIsSingle(entity: unknown): 0 | 1;
+
   /**
    * installed-apps.json follows the App table (the source of truth): the
    * file drifted (apps uninstalled still listed, installed ones missing) and
@@ -299,7 +369,7 @@ export class Builder {
       }, []);
     };
   
-    const refIcons = {};
+    const refIcons: Record<string, { isSingle?: unknown; isVirtual?: unknown; fields: string[] }> = {};
     Object.values(refs).forEach(ref => {
       const docJson = fileManage.getConfigFile(
         ref.__NAME__.replaceAll(' ', '-').toLowerCase(),
@@ -491,7 +561,7 @@ export class Builder {
       await writeFile(data);
     }
 
-    const data = {
+    const data: Record<string, any> = {
       DBInitialized: this.DBInitialized,
       deskMenu: []
     };
@@ -647,8 +717,8 @@ export class Builder {
     if (data) {
       Object.assign(this, data);
     } else {
-      const globalConfig = fileManage.getConfigFile("redis.config", "config", {})
-      await this.loadConfig({...fileManage.getConfigFile('loopar.config', null, {}), ...globalConfig});
+      const globalConfig = fileManage.getConfigFile("redis.config", "config")
+      await this.loadConfig({...fileManage.getConfigFile('loopar.config'), ...globalConfig});
     }
   }
 
@@ -673,7 +743,7 @@ export class Builder {
     global.env = {};
 
     await this.writeDefaultSSettings();
-    env.looparConfig = fileManage.getConfigFile('loopar.config', null, {});
+    global.env.looparConfig = fileManage.getConfigFile('loopar.config');
   }
 
   async makeDefaultFolders() {

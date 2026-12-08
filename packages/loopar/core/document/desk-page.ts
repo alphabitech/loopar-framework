@@ -8,8 +8,8 @@
  * Pages are files (apps/<app>/modules/<module>/desk-pages/<page>/), so they
  * are read from refs + their JSON, like print formats.
  */
-import { loopar } from '../loopar.js';
-import { fileManage } from '../file-manage.js';
+import { loopar } from '../loopar.ts';
+import { fileManage } from '../file-manage.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { isAuditableEntity, CREATED_BY_COLUMN } from '../global/audit.js';
 import { matchRecords } from './base-document.ts';
@@ -23,7 +23,7 @@ export const DESK_DATA_ELEMENTS = new Set(["shortcut", "number_card", "quick_lis
 
 const truthy = (v) => loopar.utils.trueValue(v);
 
-function readPage(ref) {
+function readPage(ref): Record<string, any> | null {
   const cfg = fileManage.getConfigFile(ref.__NAME__, ref.__ROOT__);
   if (!cfg) return null;
   return { ...cfg, name: cfg.name || ref.__NAME__, __APP__: ref.__APP__ };

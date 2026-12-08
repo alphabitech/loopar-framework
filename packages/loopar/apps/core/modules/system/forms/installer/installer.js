@@ -119,7 +119,7 @@ export default class Installer extends BaseDocument {
   /** Modules this app ships (installer.json), with their description. */
   async #appModules() {
     let data = {};
-    try { data = await fileManage.getConfigFile('installer', loopar.makePath('apps', this.app_name), {}); } catch { /* no installer.json */ }
+    try { data = await fileManage.getConfigFile('installer', loopar.makePath('apps', this.app_name)); } catch { /* no installer.json */ }
     return Object.entries(data?.documents ?? {})
       .filter(([k, v]) => k.startsWith('Module:') && v && (!v.app_name || loopar.utils.compare(v.app_name, this.app_name)))
       .map(([k, v]) => ({ name: v.name || k.slice('Module:'.length), description: v.description || '' }));

@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { compileFormula, formulaRefs, refKey } from '../global/formula.js';
 
 /*

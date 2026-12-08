@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from "../loopar.js";
+import { loopar } from "../loopar.ts";
 import * as pure from "../global/parent-filter.js";
 
 /** Cascades and directory filters bound to the tenant's refs (global/parent-filter.js). */

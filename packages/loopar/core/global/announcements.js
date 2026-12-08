@@ -1,7 +1,7 @@
 'use strict';
 
 import { translateRecord } from '../server/i18n.ts';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 /** Cookie holding the announcement a visitor closed (its name). */
 export const ANNOUNCEMENT_DISMISSED_COOKIE = 'loopar_announcement_closed';

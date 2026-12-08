@@ -14,7 +14,7 @@
  *                 `name` UNIQUE key, which a foreign key needs, can't be added).
  */
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { multipleValues } from '../global/element-definition.js';
 import { linkIndex } from './referential-integrity.ts';
 

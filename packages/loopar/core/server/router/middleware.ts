@@ -1,7 +1,7 @@
 import fs from 'fs';
 import crypto from 'crypto';
 import path from 'pathe';
-import { loopar } from '../../loopar.js';
+import { loopar } from '../../loopar.ts';
 import { RouterUtils } from './router-utils.ts';
 import { safeReturnPath } from '../../global/router-utils.js';
 import { verifyWorkspaceToken } from '../../auth/workspace-token.ts';

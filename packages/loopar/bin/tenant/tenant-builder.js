@@ -109,7 +109,7 @@ function normalize(name, c = {}) {
     limits: normalizeLimits(c.limits),
     // Data integrity: "strict" (default) or "warn" — see core/global/integrity-mode.js.
     integrity: normalizeIntegrity(c.integrity),
-    // Outgoing mail inherited from the control plane (core/email.js):
+    // Outgoing mail inherited from the control plane (core/email.ts):
     // { notifyTo, senders: { <domain>: { user, password (encrypted), replyTo, connectedAt, source } } }.
     // Written by the control plane (Tenant Manager, Email Connect); the tenant never edits it.
     mail: normalizeMail(c.mail),

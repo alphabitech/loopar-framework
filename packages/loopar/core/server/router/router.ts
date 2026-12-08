@@ -1,9 +1,9 @@
 'use strict';
-import { loopar } from '../../loopar.js';
+import { loopar } from '../../loopar.ts';
 
 /** Page Builder page `/portal` opens (apps/loopar web module). */
 const PORTAL_HOME = 'Portal Home';
-import { fileManage } from "../../file-manage.js";
+import { fileManage } from "../../file-manage.ts";
 import multer from "multer";
 import { pageCacheMiddleware } from "../page-cache.ts";
 import { RouterUtils } from './router-utils.ts';

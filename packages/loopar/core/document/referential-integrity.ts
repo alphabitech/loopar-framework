@@ -29,7 +29,7 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { loopar } from "../loopar.js";
+import { loopar } from "../loopar.ts";
 import { multipleValues } from "../global/element-definition.js";
 import { violation } from "../global/integrity-mode.js";
 

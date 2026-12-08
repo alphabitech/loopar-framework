@@ -1,6 +1,6 @@
 import { translateRecord, translateRecords } from '../server/i18n.ts';
-import { fileManage } from "../file-manage.js";
-import { loopar } from "../loopar.js";
+import { fileManage } from "../file-manage.ts";
+import { loopar } from "../loopar.ts";
 import type { StructureNode } from "../types.ts";
 
 const CAROUSEL_LIKE_ELEMENTS = new Set([

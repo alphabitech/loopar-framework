@@ -46,9 +46,6 @@ export default class CoreController extends AuthController {
   defaultImporterFiles = ['index', 'form'];
   response = {};
 
-  exposeClientFiles() {
-    loopar.server.use(express.static(loopar.makePath(loopar.pathRoot, this.controllerPath, "client")));
-  }
 
 
   #actionMethod(action) {

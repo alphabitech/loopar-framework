@@ -22,7 +22,7 @@
  * change one, and each caller decides when that is allowed.
  */
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { linkIndex } from './referential-integrity.ts';
 import { existingForeignKeys, dropForeignKey, createForeignKey, supportsForeignKeys } from './foreign-keys.ts';
 import { multipleValues } from '../global/element-definition.js';

@@ -29,7 +29,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { DOC_STATUS, coerceDocStatus, AMENDED_FROM_COLUMN, AUDIT_COLUMN_SET, CHILD_POSITION_COLUMN } from '../global/audit.js';
 import { multipleValues } from '../global/element-definition.js';
 import { violation } from '../global/integrity-mode.js';

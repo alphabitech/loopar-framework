@@ -31,7 +31,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { tenant as tenantBuilder } from '../../bin/tenant/tenant-builder.js';
 
 const TTL_DAYS = 30;

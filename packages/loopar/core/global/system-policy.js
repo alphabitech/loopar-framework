@@ -6,7 +6,7 @@
  * here; `systemPolicy()` reads the current workspace's values.
  */
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 export const POLICY_DEFAULTS = Object.freeze({
   max_login_attempts: 15,

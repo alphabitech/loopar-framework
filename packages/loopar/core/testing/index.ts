@@ -16,7 +16,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { findSource, stripSourceExtension } from "../source-files.js";
+import { findSource, stripSourceExtension } from "../source-files.ts";
 import {
   loopar,
   tenant,

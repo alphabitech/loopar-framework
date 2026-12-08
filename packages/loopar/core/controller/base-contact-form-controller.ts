@@ -1,7 +1,7 @@
 'use strict'
 
 import BaseController from './base-controller.ts';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { botContext, verifyCaptcha } from '../document/web-form.ts';
 import { CONTACT_FORM_ENVELOPE } from '../document/contact-form-base.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';

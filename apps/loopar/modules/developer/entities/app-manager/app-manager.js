@@ -33,7 +33,7 @@ export default class AppManager extends BaseDocument {
 
     for (const dirent of await fs.promises.readdir(appsRoot, { withFileTypes: true })) {
       if (!dirent.isDirectory() || dirent.name.startsWith('.')) continue;
-      const installer = fileManage.getConfigFile('installer', loopar.makePath('apps', dirent.name), null);
+      const installer = fileManage.getConfigFile('installer', loopar.makePath('apps', dirent.name));
       const header = installer?.App;
       // A site created from a template is private to its tenant.
       if (!header?.name || belongsToOtherTenant(header)) continue;

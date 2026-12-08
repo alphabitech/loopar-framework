@@ -7,7 +7,7 @@ import {
   getOrCreateTenantInstance,
   getTenantInstance,
   evictTenantInstance,
-} from "./core/loopar.js";
+} from "./core/loopar.ts";
 import { tenantRegistry } from "./core/server/tenant-registry.ts";
 import {
   StorageDriver,
@@ -15,7 +15,7 @@ import {
   CloudinaryDriver,
 } from "./core/global/storage/index.js";
 import { documentManage } from "./core/document/document-manage.ts";
-import { fileManage } from "./core/file-manage.js";
+import { fileManage } from "./core/file-manage.ts";
 import fileManager from "./core/global/file-manager.js";
 import ContactFormBase from "./core/document/contact-form-base.ts";
 import { namingSeriesError } from "./core/document/naming-series.ts";

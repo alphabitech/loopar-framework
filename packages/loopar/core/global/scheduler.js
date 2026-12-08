@@ -1,11 +1,11 @@
 'use strict';
 
-import { findSource } from '../source-files.js';
+import { findSource } from '../source-files.ts';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import { tenantRegistry } from '../server/tenant-registry.ts';
 import { requestContext } from '../server/router/request-context.ts';
-import { loopar, getTenantInstance } from '../loopar.js';
+import { loopar, getTenantInstance } from '../loopar.ts';
 import { loadRegional } from '../server/i18n.ts';
 
 /**

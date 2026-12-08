@@ -537,8 +537,8 @@ export class KnexORM extends Connector {
     }
   }
 
-  async getParseDoc() {
-    return parseDocument(arguments[0], await this.getDoc(...arguments));
+  async getParseDoc(...args: unknown[]) {
+    return parseDocument(args[0], await this.getDoc(...args));
   }
 
   async getDoc(...args) {

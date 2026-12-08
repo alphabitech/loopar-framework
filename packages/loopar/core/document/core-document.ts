@@ -4,9 +4,9 @@ import { parseOptionLines, optionsForParent } from '../global/select-options.js'
 import { translateStructure } from '../global/i18n.js';
 import DynamicField from './dynamic-field.ts';
 import { inferParentFilter, parseFilters } from './parent-filter.ts';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { withoutReferenceChecks } from './referential-integrity.ts';
-import { fileManage } from '../file-manage.js';
+import { fileManage } from '../file-manage.ts';
 import { parseDocStructure, stripEphemeralDocStructure, injectCookieIndexes } from './tools.ts';
 import { FRAMEWORK_OWNED_COLUMN_NAMES, CHILD_POSITION_COLUMN, VERSION_COLUMN, orderChildRows } from '../global/audit.js';
 import { documentManage } from './document-manage.ts';

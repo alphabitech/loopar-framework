@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { LIST_CONTROL_PARAMS } from './list-state.ts';
 import { REPORT_PARAMS, parseReportSpec } from '../global/list-report.js';
 import { parseSort } from '../global/list-settings.js';

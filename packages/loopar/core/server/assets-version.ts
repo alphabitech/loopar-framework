@@ -2,7 +2,7 @@
 
 import fs from 'fs';
 import path from 'pathe';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { setAssetsVersionResolver } from '../global/assets-version.js';
 
 /** How long a tenant's stamp is reused before its folders are looked at again. */

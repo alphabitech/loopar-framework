@@ -7,7 +7,7 @@
  *
  * Fails closed: no session → no step-up.
  */
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 /** HTTP code the client reads as "ask for the password, then retry". */
 export const STEP_UP_REQUIRED_CODE = 428;

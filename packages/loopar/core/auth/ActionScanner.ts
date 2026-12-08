@@ -1,5 +1,5 @@
 import { loopar } from "loopar";
-import { fileManage } from "../file-manage.js";
+import { fileManage } from "../file-manage.ts";
 import { PERMISSION_ALIASES } from "./permission-aliases.ts";
 
 // Actions authorized by another action's grant are not grantable themselves:

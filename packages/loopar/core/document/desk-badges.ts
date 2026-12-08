@@ -2,9 +2,9 @@
 
 import path from 'path';
 import { pathToFileURL } from 'node:url';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { shouldServeProduction } from '../server/runtime-mode.ts';
-import { findSource } from '../source-files.js';
+import { findSource } from '../source-files.ts';
 
 /*
  * App badges of the desk launcher: a count on an app's tile that says what

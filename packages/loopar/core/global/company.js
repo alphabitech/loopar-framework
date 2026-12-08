@@ -7,7 +7,7 @@
  */
 
 import chroma from 'chroma-js';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { countryName as localizedCountryName } from './format.js';
 
 export const COMPANY = 'Company';

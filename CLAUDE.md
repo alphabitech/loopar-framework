@@ -40,7 +40,7 @@ coexist:
 - Files the framework loads by convention (entity model and controller,
   `<entity>.api`, `installer`, `jobs`, migrations) may be `.ts` or `.js`.
   Resolve them with `findSource()` / `sourcePath()` from
-  `packages/loopar/core/source-files.js` (or `fileManage.importClass()` with
+  `packages/loopar/core/source-files.ts` (or `fileManage.importClass()` with
   a path WITHOUT extension) — never build `${name}.js` by hand.
 - Client globs (`import.meta.glob`) take `{jsx,tsx}`.
 - Import the framework from apps without extension: `loopar/core/...`,
@@ -61,7 +61,9 @@ coexist:
 - Migrated so far: `packages/db-env` (shared ORM types in
   `database/types.ts`) and `packages/loopar/core/` config, cache, redis,
   i18n, jobs, logging, realtime, testing, db-migration, auth, controller,
-  server, backup, debug, document.
+  server, backup, debug, document, loopar (the tenant class: Builder → Core →
+  Console → Document → Loopar) and the core's root files (loopar, email,
+  file-manage, HookManager, source-files).
   Shared server types (LooparRequest, EntityRef, TenantConfig,
   SessionUser, TenantEntry, RequestStore…) live in `packages/loopar/core/types.ts`; JS files that
   hand data to TS code describe it with JSDoc (`@returns {import(...)}`). A migrated core

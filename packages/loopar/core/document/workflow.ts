@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { Op } from 'db-env';
 import { orderChildRows } from '../global/audit.js';

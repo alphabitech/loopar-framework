@@ -13,7 +13,7 @@
  *    only when its source is installed and the viewer may see it.
  *  - activity_feed: what the rest of the team changed lately.
  */
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { getCompany } from '../global/company.js';
 import { debugCollector } from '../debug/collector.ts';

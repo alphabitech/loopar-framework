@@ -1,7 +1,7 @@
 'use strict';
 
 import BaseDocument from './base-document.ts';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 /**
  * BaseStorage — the shared parent class for every provider-specific

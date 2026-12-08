@@ -2,7 +2,7 @@ import session from 'express-session';
 import { FileSessionStore } from './lib/FileSessionStorage.ts';
 import path from 'path';
 import crypto from 'node:crypto';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 /**
  * Tenant-scoped session middleware.

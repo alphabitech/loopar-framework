@@ -1,6 +1,6 @@
 'use strict'
 import { dataInterface } from '../global/element-definition.js';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { pruneDocStructure, liftKeyToNode } from '../global/prune-doc-structure.js';
 import type { StructureNode } from '../types.ts';
 

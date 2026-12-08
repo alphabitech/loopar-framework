@@ -1,10 +1,10 @@
 
-import { fileManage } from "../file-manage.js";
+import { fileManage } from "../file-manage.ts";
 import fs from 'fs'
 import path from "pathe";
 import { fileURLToPath } from "url";
 const tailwindClasses = {};
-import { loopar } from "../loopar.js";
+import { loopar } from "../loopar.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,7 +17,7 @@ const getCss =  () => {
   }
 }
 
-export async function setTailwindTemp(toElement, classes) {
+export async function setTailwindTemp(toElement?: string, classes?: string) {
   toElement && (tailwindClasses[toElement] = classes);
   let colector = "";
 

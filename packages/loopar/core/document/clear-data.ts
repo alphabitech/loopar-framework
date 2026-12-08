@@ -41,11 +41,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { linkIndex } from './referential-integrity.ts';
 import { existingForeignKeys, dropForeignKey, createForeignKey, supportsForeignKeys } from './foreign-keys.ts';
 import { seriesKeyPattern } from './naming-series.ts';
-import { findSource } from '../source-files.js';
+import { findSource } from '../source-files.ts';
 import { multipleValues } from '../global/element-definition.js';
 
 export const DATA_KINDS = ['config', 'master', 'transaction'];

@@ -21,9 +21,9 @@
  */
 
 import { once } from 'node:events';
-import { fileManage } from '../file-manage.js';
+import { fileManage } from '../file-manage.ts';
 import { requestContext } from './router/request-context.ts';
-import type { Loopar } from '../loopar.js';
+import type { Loopar } from '../loopar.ts';
 import type { EntityRef } from '../types.ts';
 import { tenantRegistry } from './tenant-registry.ts';
 

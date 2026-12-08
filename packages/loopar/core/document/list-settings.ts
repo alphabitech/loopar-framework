@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { getRequest } from '../server/router/request-context.ts';
 import { LIST_SETTING_ENTITY, listSettingName, normalizeListSettings } from '../global/list-settings.js';
 

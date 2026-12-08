@@ -1,7 +1,7 @@
 'use strict';
 
 import { KnexORM } from "db-env";
-import { loopar as current } from "../loopar.js";
+import { loopar as current } from "../loopar.ts";
 import { takeQuietComment } from "../document/comment.ts";
 
 /**

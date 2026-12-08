@@ -12,7 +12,7 @@
  *     still has to be cleaned up (see `yarn integrity <tenant>`).
  */
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { tenant } from '../../bin/tenant/tenant-builder.js';
 
 export const INTEGRITY = Object.freeze({ STRICT: 'strict', WARN: 'warn' });

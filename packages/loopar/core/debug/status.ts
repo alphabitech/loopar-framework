@@ -12,7 +12,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'pathe';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { coreEnv, corePort } from '../config/core-config.ts';
 import { shouldServeProduction, distIsReady } from '../server/runtime-mode.ts';
 import { buildId } from '../server/build-info.ts';

@@ -1,7 +1,7 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
-import { fileManage } from '../file-manage.js';
+import { loopar } from '../loopar.ts';
+import { fileManage } from '../file-manage.ts';
 import { getCompany } from '../global/company.js';
 import { elementsDict } from '../global/element-definition.js';
 import { printKind, formatPrintValue, isEmptyValue } from '../global/print-value.js';
@@ -11,7 +11,7 @@ const PRINT_FORMAT_TYPE = "Print Format";
 
 const truthy = (v) => loopar.utils.trueValue(v);
 
-function readFormat(ref) {
+function readFormat(ref): Record<string, any> | null {
   const cfg = fileManage.getConfigFile(ref.__NAME__, ref.__ROOT__);
   if (!cfg) return null;
   return { ...cfg, name: cfg.name || ref.__NAME__, __APP__: ref.__APP__ };

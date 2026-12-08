@@ -24,7 +24,7 @@
 import fs from 'fs';
 import crypto from 'crypto';
 import path from 'path';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 
 /** Never installed per app: one copy for the whole page. */
 const FRAMEWORK_SINGLETONS = ['react', 'react-dom', 'loopar'];

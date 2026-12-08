@@ -2,7 +2,7 @@
 
 import fs from 'fs';
 import path from 'pathe';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { portalIdentity, isPortalRow } from '../auth/portal-scope.ts';
 

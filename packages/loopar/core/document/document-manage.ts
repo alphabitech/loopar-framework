@@ -4,8 +4,8 @@ import { DEFAULT_LANGUAGE } from '../global/i18n.js';
 
 /** Builders whose content is website text (base language: the site's default). */
 const WEBSITE_BUILDERS = new Set(['Page Builder', 'Contact Form Builder']);
-import { loopar } from '../loopar.js';
-import { fileManage } from "../file-manage.js";
+import { loopar } from '../loopar.ts';
+import { fileManage } from "../file-manage.ts";
 import { parseDocStructure } from "./tools.ts";
 import { elementsDict } from '../global/element-definition.js';
 import { guardConstructorInput, trustedInput } from '../auth/field-access.ts';
@@ -17,7 +17,7 @@ class DocumentManage {
   }
 
   /** A record as a document; `ifNotFound`: 'throw' (default), 'new' (a new document), or the value to return. */
-  async getDocument(document: string, name?: string | null, data: Record<string, any> | null = null, {ifNotFound = 'throw', parse=false, requestContext=null}: { ifNotFound?: unknown; parse?: boolean; requestContext?: Record<string, unknown> | null } = {}) {
+  async getDocument(document: string, name?: string | null, data: Record<string, any> | null = null, {ifNotFound = 'throw', parse=false, requestContext=null}: { ifNotFound?: unknown; parse?: boolean; requestContext?: object | null } = {}) {
     const ENTITY = await this.#GET_ENTITY(document, requestContext);
     // Without a name a record can't be found: looking it up would return the
     // first row (opened as a new record, then saved as a duplicate).

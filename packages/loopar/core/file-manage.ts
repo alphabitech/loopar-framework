@@ -1,8 +1,8 @@
 import path from "pathe";
-import { loopar } from "./loopar.js";
+import { loopar } from "./loopar.ts";
 import fs, { access, existsSync } from 'fs';
 import { pathToFileURL } from 'url';
-import { findSource, isSourceExtension, sourcePath, SOURCE_FILE_RE, GENERATED_SOURCE_EXTENSION } from './source-files.js';
+import { findSource, isSourceExtension, sourcePath, SOURCE_FILE_RE, GENERATED_SOURCE_EXTENSION } from './source-files.ts';
 
 class FileManage {
   async makeFile(destiny, name, content, ext = 'js', replace = false) {
@@ -20,16 +20,16 @@ class FileManage {
       return;
     }
 
-    await new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       fs.mkdir(folderPath, { recursive: true }, (err) => {
-        if (err) return reject(new Error(err));
+        if (err) return reject(new Error(String(err)));
         resolve();
       });
     });
     
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       fs.writeFile(filePath, content, (err) => {
-        if (err) return reject(new Error(err));
+        if (err) return reject(new Error(String(err)));
         resolve();
       });
     });
@@ -95,7 +95,7 @@ class FileManage {
    * (`.../invoice`, `.../invoice-controller`): the `.ts` or `.js` that exists
    * is loaded (source-files.js).
    */
-  async importClass(fileRote, onError) {
+  async importClass(fileRote: string, onError?: ((error: unknown) => void) | false) {
     const isRelative = fileRote.startsWith('.');
     const moduleName = fileRote.split('/').pop().split('.')[0];
 
@@ -139,9 +139,9 @@ class FileManage {
   async makeFolder(...args) {
     const folderPath =  loopar.makePath(loopar.pathRoot, ...args);
 
-    return new Promise(resolve => {
+    return new Promise<void>(resolve => {
       fs.mkdir(folderPath, { recursive: true }, (err) => {
-        if (err) throw new Error(err);
+        if (err) throw new Error(String(err));
         resolve();
       });
     });
@@ -159,9 +159,10 @@ class FileManage {
   async deleteFolder(destiny, name) {
     const folderPath = loopar.makePath(loopar.pathRoot, destiny, name);
 
-    return new Promise(resolve => {
-      fs.rmdir(folderPath, { recursive: true }, (err) => {
-        if (err) throw new Error(err);
+    // fs.rmdir's `recursive` is deprecated (DEP0147): fs.rm removes a folder and its contents.
+    return new Promise<void>(resolve => {
+      fs.rm(folderPath, { recursive: true }, (err) => {
+        if (err) throw new Error(String(err));
         resolve();
       });
     });
@@ -191,12 +192,6 @@ export default class ${name}${_EXTENDS} {
     return await this.makeFile(destiny, name, classContent, ext);
   }
   
-toKebabCase(str) {
-  return inflection.dasherize(
-    inflection.underscore(str.trim().replace(/\s+/g, '_'))
-  );
-}
-
   fileName(name, ext = 'js') {
     return `${loopar.utils.lowercase(loopar.utils.decamelize(name, { separator: '-' }))}.${ext}`;
   }
@@ -209,7 +204,7 @@ toKebabCase(str) {
     return name.replace(/\s/g, '');
   }
 
-  getConfigFile(fileName, _path = null) {
+  getConfigFile(fileName: string, _path: string | null = null): Record<string, any> {
     // Outside a tenant there is no sites/<tenant>/config to read.
     if (!_path && !loopar.tenantId) return {};
     const pathFile = this.fileName((`./${_path || path.join("sites", loopar.tenantId, "config")}/${fileName}`), 'json');
@@ -233,7 +228,7 @@ toKebabCase(str) {
   }
 
   getAppData(appName) {
-    return this.getConfigFile("installer", loopar.makePath('apps', appName), null);
+    return this.getConfigFile("installer", loopar.makePath('apps', appName));
   }
 }
 

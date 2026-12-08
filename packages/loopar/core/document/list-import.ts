@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { CREATED_BY_COLUMN } from '../global/audit.js';
 import { isImportableField, importValue, MAX_IMPORT_ROWS, IMPORT_MODES } from '../global/list-import.js';
 

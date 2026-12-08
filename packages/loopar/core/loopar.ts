@@ -10,18 +10,19 @@ import * as Helpers from "./global/helper.js";
 import * as dateUtils from "./global/date-utils.js";
 import { simpleGit } from 'simple-git';
 import Auth from './auth/Auth.ts';
-import { Document } from './loopar/document.js';
+import { Document } from './loopar/document.ts';
+import type { ThrowOptions } from './loopar/builder.ts';
 import { listFilters, listPage, listSort } from './document/list-state.ts';
-import { tailwinInit } from './loopar/tailwindbase.js';
+import { tailwinInit } from './loopar/tailwindbase.ts';
 import { Server } from './server/server.ts';
 import { warmAndSignalReady } from './server/warm-boot.ts';
-import { fileManage } from './file-manage.js';
+import { fileManage } from './file-manage.ts';
 import { cookieManager, sessionManager, getTenant, getRequest, requestContext } from './server/router/request-context.ts';
 import { markdownRenderer } from "markdown";
-import {EmailService} from "./email.js"
+import {EmailService} from "./email.ts"
 import { cacheManager } from './cache/cache-manager.ts';
 import { RealtimeManager } from './realtime/RealtimeManager.ts';
-import { HookManager } from "./HookManager.js";
+import { HookManager } from "./HookManager.ts";
 import { setupDocumentHistory } from "./document/document-history.ts";
 import { setupReferentialIntegrity } from "./document/referential-integrity.ts";
 import { setupGrantGuard } from "./auth/grant-guard.ts";
@@ -39,18 +40,18 @@ import { __ } from './global/i18n.js';
 
 
 export class Loopar extends Document {
-  /** @type {string | false} The app being installed, or false. */
-  #installingApp = false;
+  /** The app being installed, or false. */
+  #installingApp: string | false = false;
   deskMenu = []
   pathRoot = process.cwd();
   markdownRenderer = markdownRenderer;
   renderMarkdownSSR
   utils = Helpers;
-  __INSTALLED_APPS__
+  __INSTALLED_APPS__ = undefined
   hookManager = new HookManager();
 
   constructor() {
-    super("Loopar");
+    super();
     
     this.ORM = KnexORM;
     this.dateUtils = dateUtils;
@@ -292,7 +293,8 @@ export class Loopar extends Document {
     return isEncryptedSecret(value);
   }
 
-  #server = {};
+  // The core's server, shared by every tenant instance (assigned at creation).
+  #server: Server = {} as Server;
 
   validateGitRepository(appName, repository) {
     if (!this.gitRepositoryIsValid(repository)) {
@@ -321,7 +323,7 @@ export class Loopar extends Document {
   }
 
   get cloudVerifier() {
-    let c = {};
+    let c: { verifierUrl?: string; verifierToken?: string } = {};
     try { c = tenant.readTenant(this.tenantId)?.cloud || {}; } catch { /* none */ }
     return { url: c.verifierUrl || null, token: c.verifierToken || null };
   }
@@ -345,7 +347,7 @@ export class Loopar extends Document {
   }
 
   /** Filters of `document`'s list, from the current request URL (see document/list-state.js). */
-  getQ(document, options){
+  getQ(document: string, options?: Record<string, unknown>){
     return listFilters(document, options);
   }
 
@@ -448,11 +450,11 @@ export class Loopar extends Document {
     return __(text, args);
   }
 
-  throw(error, redirect = null) {
+  throw(error: string | ThrowOptions, redirect: string | null = null): never {
     error = typeof error === 'string' ? { code: 400, message: error } : error
     // Static messages translate here; dynamic ones are passed already
     // translated by the caller: loopar.throw(__("{0} is required", [label])).
-    const err = new Error(__(error.message));
+    const err: Error & { status?: number; code?: number | string; title?: string; redirect?: string | null; hardRedirect?: boolean; expose?: boolean } = new Error(__(error.message));
     err.status = error.status;
     err.code = error.code;
     err.title = __(error.title);
@@ -520,7 +522,7 @@ export class Loopar extends Document {
    * driver is local) live side-by-side under this path so a single
    * directory tree contains everything Loopar knows about an asset.
    */
-  getAssetPath({ app, visibility = 'public' } = {}) {
+  getAssetPath({ app, visibility = 'public' }: { app?: string | null; visibility?: string } = {}) {
     const uploadPath = 'uploads';
     if (app && app.length > 0) {
       return this.makePath(this.pathRoot, 'apps', app, uploadPath, visibility);
@@ -536,11 +538,9 @@ export class Loopar extends Document {
    * Returns names without the "action" prefix, lowercased first char.
    * e.g. "actionCreate" → "create"
    *
-   * @param {Function} ControllerClass
-   * @returns {string[]}
    */
-  extractControllerMethods(ControllerClass, diff) {
-    const actions = new Set();
+  extractControllerMethods(ControllerClass, diff?: string): string[] {
+    const actions = new Set<string>();
     let proto = ControllerClass.prototype;
     let isOwner = true;
     let currentFilter = null;
@@ -588,16 +588,16 @@ export class Loopar extends Document {
   }
 }
 
-const instances = new Map();
-const initInFlight = new Map();
+const instances = new Map<string, Loopar>();
+const initInFlight = new Map<string, Promise<Loopar>>();
 const coreInstance = new Loopar();
 
-export function registerTenantInstance(tenantId, instance) {
+export function registerTenantInstance(tenantId: string, instance: Loopar) {
   instances.set(tenantId, instance);
 }
 
 /** Initialized instance for a tenant, or null (does not create). */
-export function getTenantInstance(tenantId) {
+export function getTenantInstance(tenantId: string): Loopar | null {
   // Still initializing → not usable yet (see getOrCreateTenantInstance).
   if (initInFlight.has(tenantId)) return null;
   return instances.get(tenantId) || null;
@@ -667,9 +667,8 @@ export async function startCore() {
  * Get-or-create an initialized instance for a tenant (plug it into the core),
  * deduping concurrent callers so two simultaneous first-requests don't
  * double-init. This is how a tenant "connects" to the running core.
- * @returns {Promise<Loopar>}
  */
-export async function getOrCreateTenantInstance(tenantId, { appsBasePath } = {}) {
+export async function getOrCreateTenantInstance(tenantId: string, { appsBasePath }: { appsBasePath?: string } = {}): Promise<Loopar> {
   // In-flight FIRST. `init()` registers the instance in `instances` on its
   // very first line — long before initialize() finishes — so looking at
   // `instances` first handed every concurrent request a HALF-initialized
@@ -711,7 +710,7 @@ export async function getOrCreateTenantInstance(tenantId, { appsBasePath } = {})
 }
 
 /** Unplug a tenant from the core (force a fresh re-init on next request). */
-export function evictTenantInstance(tenantId) {
+export function evictTenantInstance(tenantId: string) {
   return instances.delete(tenantId);
 }
 

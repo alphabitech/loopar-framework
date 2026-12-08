@@ -26,7 +26,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { PermissionManager, SCOPE } from './PermissionManager.ts';
 import { CREATED_BY_COLUMN } from '../global/audit.js';
 

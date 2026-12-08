@@ -1,6 +1,6 @@
 'use strict';
 
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { invalidateWorkflows } from './workflow.ts';
 
 const list = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);

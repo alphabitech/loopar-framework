@@ -1,7 +1,7 @@
 'use strict';
 
 import crypto from 'crypto';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { VALID_WORKSPACES } from '../global/router-utils.js';
 
 /**

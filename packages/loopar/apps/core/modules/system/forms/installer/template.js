@@ -90,7 +90,7 @@ export async function assertAppLibraries(appName) {
 /** installer.json header (`App`) of an app folder, or null. */
 export function readAppHeader(appName) {
   if (!appName || !fs.existsSync(appsDir(appName, "installer.json"))) return null;
-  return fileManage.getConfigFile("installer", loopar.makePath("apps", appName), {})?.App || null;
+  return fileManage.getConfigFile("installer", loopar.makePath("apps", appName))?.App || null;
 }
 
 export const isTemplateHeader = (header) => Number(header?.is_template) === 1;
@@ -187,7 +187,7 @@ export async function createSiteFromTemplate(template, siteName) {
   // tenant already has one of them (e.g. the template itself, or another site
   // made from it). Folders on disk that this tenant doesn't use don't count.
   const installed = new Set(Object.keys(loopar.installedApps || {}).map(a => a.toLowerCase()));
-  const inst = fileManage.getConfigFile("installer", loopar.makePath("apps", template), {});
+  const inst = fileManage.getConfigFile("installer", loopar.makePath("apps", template));
   const taken = Object.keys(inst.documents || {})
     .filter(k => k.startsWith("Page Builder:"))
     .map(k => k.slice("Page Builder:".length))

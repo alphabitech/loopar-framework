@@ -19,7 +19,7 @@ import fs from "node:fs";
 import { serverTimeZone } from "../global/wall-time.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
-import { loopar } from "../loopar.js";
+import { loopar } from "../loopar.ts";
 import { getRequest, getTenant } from "./router/request-context.ts";
 import { applyRecordLayer } from "../global/i18n-content.js";
 import { parseDocument } from "../document/tools.ts";

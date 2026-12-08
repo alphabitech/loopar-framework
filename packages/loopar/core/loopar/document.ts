@@ -2,14 +2,14 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import inflection from 'inflection';
 import { documentManage } from '../document/document-manage.ts';
-import { loopar } from '../loopar.js';
-import { Console } from './console.js';
-import { findSource } from '../source-files.js';
+import { loopar } from '../loopar.ts';
+import { Console } from './console.ts';
+import { findSource } from '../source-files.ts';
 
 const API_SUFFIX = '.api';
 const apiModules = new Map(); // base path (no extension) -> Promise<module namespace>
 
-export class Document extends Console {
+export abstract class Document extends Console {
   /**
    * What an entity exposes to other apps: the exports of `<entity>.api.ts`
    * (or `.js`) in the entity's own folder (`customer/customer.api.ts`).
@@ -47,23 +47,16 @@ export class Document extends Console {
   }
 
   /**
-   * A document of `document`: the record `name`, or the single document.
-   * @param {string} document Entity name
-   * @param {string|null} [name] Record name (omit for single documents)
-   * @param {object|null} [data] Values to set on it
-   * @param {{ ifNotFound?: any, parse?: boolean, requestContext?: object|null }} [options]
+   * A document of `document` (entity name): the record `name`, or the single
+   * document (no name). `data`: values to set on it. `ifNotFound`: 'throw'
+   * (default), 'new', or the value to return.
    */
-  async getDocument(document, name, data = null, { ifNotFound = 'throw', parse = false, requestContext = null } = {}) {
+  async getDocument(document: string, name?: string | null, data: Record<string, any> | null = null, { ifNotFound = 'throw', parse = false, requestContext = null }: { ifNotFound?: unknown; parse?: boolean; requestContext?: object | null } = {}) {
     return await documentManage.getDocument(document, name, data, { ifNotFound, parse, requestContext });
   }
 
-  /**
-   * 
-   * @param {*} document 
-   * @param {*} data 
-   * @returns 
-   */
-  async newDocument(document, data = {}) {
+  /** A new document of `document` (entity name), with `data` set on it. */
+  async newDocument(document: string, data: Record<string, any> | null = {}) {
     return await documentManage.newDocument(document, data);
   }
 

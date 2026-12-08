@@ -3,7 +3,7 @@
 import { inferParentFilter, parseFilters } from './parent-filter.ts';
 import { __ } from '../global/i18n.js';
 import CoreDocument from './core-document.ts';
-import { loopar } from '../loopar.js';
+import { loopar } from '../loopar.ts';
 import { Op } from 'db-env';
 import { multipleValues } from '../global/element-definition.js';
 import { CREATED_BY_COLUMN } from '../global/audit.js';
