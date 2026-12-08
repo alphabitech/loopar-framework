@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calendarFields, dayOf, isDay, addDays, occurrenceDays, frequencyOf, shiftWeekdays } from "../../packages/loopar/core/global/calendar.js";
+import { calendarFields, dayOf, isDay, addDays, occurrenceDays, frequencyOf, shiftWeekdays } from "../../packages/loopar/core/global/calendar.ts";
 
 const field = (name, element = "date", data = {}) => ({ element, data: { name, ...data } });
 const wrap = (...elements) => [{ element: "row", elements: [{ element: "col", elements }] }];

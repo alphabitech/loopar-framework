@@ -2,7 +2,7 @@
 
 import crypto from 'crypto';
 import { loopar } from '../loopar.ts';
-import { VALID_WORKSPACES } from '../global/router-utils.js';
+import { VALID_WORKSPACES } from '../global/router-utils.ts';
 
 /**
  * Signed workspace identity — same spirit as the CSRF double-submit token.

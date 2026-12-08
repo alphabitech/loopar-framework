@@ -7,12 +7,12 @@
  *
  * Grouping is done here, not in SQL: date bucketing differs between SQLite,
  * MySQL and Postgres, and dashboards read bounded data (MAX_ROWS). The time
- * buckets are the ones list reports use (global/date-buckets.js).
+ * buckets are the ones list reports use (global/date-buckets.ts).
  */
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
 import { scopedQuery, aggregate } from './desk-page.ts';
-import { isoDay, dayOf, bucketOf, nextBucket } from '../global/date-buckets.js';
+import { isoDay, dayOf, bucketOf, nextBucket } from '../global/date-buckets.ts';
 
 export const CHART_TYPES = ["bar", "line", "area", "donut"];
 const GRAINS = ["day", "week", "month", "year"];

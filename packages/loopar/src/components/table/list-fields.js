@@ -19,7 +19,7 @@ export function flatElements(structure) {
  * readable fields (`elements`: its structure, flat) and, when the table keeps
  * them (`recordDates`), the record dates.
  *
- * → [{ name, label, element, kind, format, data, virtual }]   kind: global/list-filters.js
+ * → [{ name, label, element, kind, format, data, virtual }]   kind: global/list-filters.ts
  *
  * `virtual` fields (computed on read, no column) show and add up in the
  * browser, but the server can't filter, sort, group or sum them.

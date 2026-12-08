@@ -1,9 +1,9 @@
 'use strict';
 
 import { loopar } from "../loopar.ts";
-import * as pure from "../global/parent-filter.js";
+import * as pure from "../global/parent-filter.ts";
 
-/** Cascades and directory filters bound to the tenant's refs (global/parent-filter.js). */
+/** Cascades and directory filters bound to the tenant's refs (global/parent-filter.ts). */
 const getRef = (name) => loopar.getRef(name);
 
 export const parseFilters = pure.parseFilters;

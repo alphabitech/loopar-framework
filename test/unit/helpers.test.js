@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   args, trueValue, trueToBinary, JSONparse, Capitalize, avatar, decamelize, toEntityKey, kebabToPascal,
-} from "../../packages/loopar/core/global/helper.js";
+} from "../../packages/loopar/core/global/helper.ts";
 
 test("args(): positional arguments map onto the schema", () => {
   assert.deepEqual(args(["document", "name", "fields"], ["User", "admin", ["email"]]),

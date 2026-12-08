@@ -1,8 +1,8 @@
 'use strict';
 
 import { getRequest } from '../server/router/request-context.ts';
-import { parseSort } from '../global/list-settings.js';
-import { REPORT_PARAMS } from '../global/list-report.js';
+import { parseSort } from '../global/list-settings.ts';
+import { REPORT_PARAMS } from '../global/list-report.ts';
 
 /**
  * List state (filters + page) lives in the URL of the request, never in the
@@ -11,11 +11,11 @@ import { REPORT_PARAMS } from '../global/list-report.js';
  *
  * Every query parameter that is not a control parameter is a filter candidate
  * (`BaseDocument.buildCondition` keeps only real fields of the entity, bare or
- * with an operator: `total.gte=1000`, see global/list-filters.js). Values
+ * with an operator: `total.gte=1000`, see global/list-filters.ts). Values
  * are read from the raw query string so "00123" stays a string.
  *
  * Control parameters are the ones of the list page itself: page, sort and the
- * report it shows (global/list-report.js). A data action with parameters of
+ * report it shows (global/list-report.ts). A data action with parameters of
  * its own (board, calendar…) leaves them out with `exclude`.
  *
  * Like the owner scope (auth/record-scope.ts), the state applies only to the

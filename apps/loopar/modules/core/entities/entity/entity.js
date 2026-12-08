@@ -427,7 +427,7 @@ export default class Entity extends BaseDocument {
     }
 
     // Other languages live in a hidden `translations` field (see
-    // global/i18n-content.js), edited from:
+    // global/i18n-content.ts), edited from:
     //   - a designer field (a layout): the designer's "Translations" tab and
     //     the element editor's "Languages";
     //   - translatable fields: the translate icon next to each label and the

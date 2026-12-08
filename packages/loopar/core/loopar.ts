@@ -6,8 +6,8 @@ import { installTenantLogPrefix, onTenantLog } from './server/tenant-log-prefix.
 import { debuggerRowsOf } from './logging/debugger-logs.ts';
 import { testRuns } from './debug/test-runner.ts';
 import sha1 from "sha1";
-import * as Helpers from "./global/helper.js";
-import * as dateUtils from "./global/date-utils.js";
+import * as Helpers from "./global/helper.ts";
+import * as dateUtils from "./global/date-utils.ts";
 import { simpleGit } from 'simple-git';
 import Auth from './auth/Auth.ts';
 import { Document } from './loopar/document.ts';
@@ -28,15 +28,15 @@ import { setupReferentialIntegrity } from "./document/referential-integrity.ts";
 import { setupGrantGuard } from "./auth/grant-guard.ts";
 import { setupDocumentLifecycle } from "./document/document-lifecycle.ts";
 import { setupComments } from "./document/comment.ts";
-import { setupNotifications } from "./global/notifications.js";
-import { StorageManager } from "./global/storage/index.js";
+import { setupNotifications } from "./global/notifications.ts";
+import { StorageManager } from "./global/storage/index.ts";
 import argon2 from 'argon2';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { tenant } from '../bin/tenant/tenant-builder.js';
-import { deriveSecretKey, encryptSecret, decryptSecret, isEncryptedSecret } from './global/secrets.js';
-import { migratePlaintextSecrets } from './global/secrets-migration.js';
-import { __ } from './global/i18n.js';
+import { deriveSecretKey, encryptSecret, decryptSecret, isEncryptedSecret } from './global/secrets.ts';
+import { migratePlaintextSecrets } from './global/secrets-migration.ts';
+import { __ } from './global/i18n.ts';
 
 
 export class Loopar extends Document {
@@ -263,7 +263,7 @@ export class Loopar extends Document {
   #secretKey = null;
 
   /**
-   * Per-tenant key for reversible field secrets (see global/secrets.js).
+   * Per-tenant key for reversible field secrets (see global/secrets.ts).
    * LOOPAR_SECRET_KEY (process env) takes precedence, salted per tenant;
    * otherwise a random key persisted in sites/<tenant>/config.json.
    * No in-process fallback: a key that changes on restart would make every
@@ -445,7 +445,7 @@ export class Loopar extends Document {
    *   code   — domain identifier ('GIT_ERROR', 'DIRTY', …) or legacy numeric code.
    *   title  — short label for the UI.
    */
-  /** Translates `text` into the request's language (see core/global/i18n.js). */
+  /** Translates `text` into the request's language (see core/global/i18n.ts). */
   __(text, args) {
     return __(text, args);
   }
@@ -648,7 +648,7 @@ export async function startCore() {
     .catch((err) => console.warn(`⚠️  Caddy bootstrap skipped: ${err.message}`));
 
   // Scheduled jobs of the apps (apps/<app>/jobs.js), per connected tenant.
-  import("./global/scheduler.js")
+  import("./global/scheduler.ts")
     .then(({ scheduler }) => scheduler.start())
     .catch((err) => console.warn(`⚠️  Scheduler not started: ${err.message}`));
 

@@ -15,7 +15,7 @@
  */
 import { loopar } from '../loopar.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
-import { getCompany } from '../global/company.js';
+import { getCompany } from '../global/company.ts';
 import { debugCollector } from '../debug/collector.ts';
 
 const SINGLE_VALUES = 'Document Single Values';

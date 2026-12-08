@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wallToInstant, instantToWall, formatInZone } from '../../packages/loopar/core/global/wall-time.js';
+import { wallToInstant, instantToWall, formatInZone } from '../../packages/loopar/core/global/wall-time.ts';
 
 const NY = 'America/New_York';
 

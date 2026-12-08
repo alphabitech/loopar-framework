@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Scheduled jobs of the loopar app (see core/global/scheduler.js).
+ * Scheduled jobs of the loopar app (see core/global/scheduler.ts).
  *
  * event-reminders — every 5 minutes; emails the reminders of the calendar
  * events that are due (Event.reminder).

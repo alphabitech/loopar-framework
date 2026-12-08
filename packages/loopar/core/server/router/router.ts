@@ -12,7 +12,7 @@ import { Middleware } from "./middleware.ts";
 import { requestContext } from './request-context.ts';
 import { loadRegional } from '../i18n.ts';
 import { noWebsitePage, noWebsiteStatus } from '../no-website-page.ts';
-import { systemPolicy, uploadProblem } from '../../global/system-policy.js';
+import { systemPolicy, uploadProblem } from '../../global/system-policy.ts';
 
 /**
  * Collects every plain-method name defined anywhere on a controller's

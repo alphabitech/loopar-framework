@@ -29,7 +29,7 @@ import { __ } from "@global/i18n";
 /**
  * Report view of a list: its records grouped by one or two fields, counted,
  * with numeric fields aggregated, a chart and the totals. The report is in
- * the URL next to the list's filters (global/list-report.js), so it can be
+ * the URL next to the list's filters (global/list-report.ts), so it can be
  * shared; its data comes from `{Entity}/report`. A group's count leads to
  * the records behind it. Print puts the chart and the table on a print sheet
  * (document/print/print.css): paper, or the browser's "Save as PDF".
@@ -59,7 +59,7 @@ const Spinner = () => (
   <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
 );
 
-/** A time bucket (global/date-buckets.js) as people read it. */
+/** A time bucket (global/date-buckets.ts) as people read it. */
 function bucketLabel(key, grain) {
   const locale = safeLocale(regional().locale);
   const text = (day, options) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...options }).format(new Date(`${day}T00:00:00Z`));

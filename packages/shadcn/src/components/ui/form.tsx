@@ -12,7 +12,7 @@ import {
 
 import { cn } from "@cn/lib/utils"
 import { Label } from "@cn/components/ui/label"
-// @ts-ignore — shared JS module (core/global/i18n.js)
+// @ts-ignore — shared JS module (core/global/i18n.ts)
 import { __ } from "@global/i18n"
 
 /** String children render in the page language; anything else as is. */

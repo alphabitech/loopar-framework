@@ -1,26 +1,26 @@
 'use strict'
 
 import { inferParentFilter, parseFilters } from './parent-filter.ts';
-import { __ } from '../global/i18n.js';
+import { __ } from '../global/i18n.ts';
 import CoreDocument from './core-document.ts';
 import { loopar } from '../loopar.ts';
 import { Op } from 'db-env';
-import { multipleValues } from '../global/element-definition.js';
-import { CREATED_BY_COLUMN } from '../global/audit.js';
+import { multipleValues } from '../global/element-definition.ts';
+import { CREATED_BY_COLUMN } from '../global/audit.ts';
 import { requestOwnerFilter } from '../auth/record-scope.ts';
 import { clampPage, isListTarget } from './list-state.ts';
 import { readListSettings } from './list-settings.ts';
-import { isListableField, MAX_SORT_FIELDS } from '../global/list-settings.js';
-import { parseFilterKey, normalizeFilter, matchFilter, filterKind, SYSTEM_DATE_FIELDS } from '../global/list-filters.js';
-import { reportValueKey, emptyGroup, mergeGroup, groupValues, DEFAULT_GRAIN } from '../global/list-report.js';
-import { dayOf, bucketOf } from '../global/date-buckets.js';
-import { parseOptionLines } from '../global/select-options.js';
-import { resolveColumnFormat } from '../global/element-definition.js';
-import { calendarFields, isDay } from '../global/calendar.js';
-import { treeFields } from '../global/tree.js';
-import { geoFields, coordinatesOf } from '../global/geo.js';
+import { isListableField, MAX_SORT_FIELDS } from '../global/list-settings.ts';
+import { parseFilterKey, normalizeFilter, matchFilter, filterKind, SYSTEM_DATE_FIELDS } from '../global/list-filters.ts';
+import { reportValueKey, emptyGroup, mergeGroup, groupValues, DEFAULT_GRAIN } from '../global/list-report.ts';
+import { dayOf, bucketOf } from '../global/date-buckets.ts';
+import { parseOptionLines } from '../global/select-options.ts';
+import { resolveColumnFormat } from '../global/element-definition.ts';
+import { calendarFields, isDay } from '../global/calendar.ts';
+import { treeFields } from '../global/tree.ts';
+import { geoFields, coordinatesOf } from '../global/geo.ts';
 import { workflowFor } from './workflow.ts';
-import { virtualDependencies } from '../global/formula.js';
+import { virtualDependencies } from '../global/formula.ts';
 
 /** The entity a select links to, or null for inline options. */
 function linkedEntity(options) {
@@ -300,7 +300,7 @@ export default class BaseDocument extends CoreDocument {
     return null;
   }
 
-  /** Condition of a filter with an operator (global/list-filters.js). */
+  /** Condition of a filter with an operator (global/list-filters.ts). */
   #operatorCondition({ field, op, value }, kind) {
     const textual = kind === "text" || kind === "choice";
     // SQL leaves NULL out of every negative comparison: "is not X" includes the empty ones.
@@ -326,7 +326,7 @@ export default class BaseDocument extends CoreDocument {
   /**
    * Condition of a list's filters. `q`: `{ field: value }` (the search form:
    * text contains, a choice matches, a switch only when on) and
-   * `{ "field.op": value }` (an operator: global/list-filters.js). Keys that
+   * `{ "field.op": value }` (an operator: global/list-filters.ts). Keys that
    * are not fields of the entity, or whose value doesn't fit, are removed
    * from `q`. `columns`: the table's column names, to accept record dates.
    */
@@ -787,7 +787,7 @@ export default class BaseDocument extends CoreDocument {
   /**
    * Calendar (data): the records of this entity by date, with the same
    * search (`q`) and owner scope as the list. The date fields come from the
-   * entity by convention (global/calendar.js).
+   * entity by convention (global/calendar.ts).
    *
    *   { from, to }      records whose range touches those days (at most `limit`)
    *   { unscheduled }   records without a start date, newest first, paged
@@ -832,7 +832,7 @@ export default class BaseDocument extends CoreDocument {
       if (!repeat) return touches(qb);
 
       // A recurring record that started earlier may repeat inside the window
-      // (until its last day): the client expands it (global/calendar.js).
+      // (until its last day): the client expands it (global/calendar.ts).
       const recurs = (w) => {
         w.whereNotNull(repeat.freq).whereNotIn(repeat.freq, ["", "None"]);
         if (repeat.until) w.where((u) => u.whereNull(repeat.until).orWhere(repeat.until, ">=", from));
@@ -869,7 +869,7 @@ export default class BaseDocument extends CoreDocument {
   /**
    * Tree (data): every record of this entity the user may list (at most
    * `limit`), with the columns of the list, for entities that nest by
-   * convention (global/tree.js). The tree always loads whole: with a search
+   * convention (global/tree.ts). The tree always loads whole: with a search
    * (`q`), `matches` names the records it finds and the client keeps them
    * with the ones above them.
    *
@@ -923,7 +923,7 @@ export default class BaseDocument extends CoreDocument {
   }
 
   /**
-   * Map (data): the records of this entity that have a place (global/geo.js),
+   * Map (data): the records of this entity that have a place (global/geo.ts),
    * with the same search (`q`) and owner scope as the list, at most `limit`.
    * `unplaced` counts the matching records without coordinates: they exist,
    * the map just can't show them.
@@ -1055,7 +1055,7 @@ export default class BaseDocument extends CoreDocument {
 
   /**
    * Report (data): this entity's records grouped and aggregated, with the
-   * same search (`q`) and owner scope as the list. See global/list-report.js.
+   * same search (`q`) and owner scope as the list. See global/list-report.ts.
    *
    *   groups   [{ field, grain }]   up to two fields; a date groups by `grain`
    *   values   [{ fn, field }]      sum | avg | min | max of numeric fields

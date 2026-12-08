@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOC_STATUS, DOC_STATUS_LABEL, coerceDocStatus, AUDIT_COLUMN_NAMES } from "../../packages/loopar/core/global/audit.js";
+import { DOC_STATUS, DOC_STATUS_LABEL, coerceDocStatus, AUDIT_COLUMN_NAMES } from "../../packages/loopar/core/global/audit.ts";
 
 test("coerceDocStatus() accepts numbers and names, defaults to ACTIVE", () => {
   assert.equal(coerceDocStatus(DOC_STATUS.DRAFT), DOC_STATUS.DRAFT);

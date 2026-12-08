@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acceptsFile } from "../../packages/loopar/core/global/file-accept.js";
+import { acceptsFile } from "../../packages/loopar/core/global/file-accept.ts";
 
 const file = (originalname, mimetype) => ({ originalname, mimetype });
 

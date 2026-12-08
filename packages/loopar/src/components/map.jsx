@@ -17,7 +17,7 @@ import { __ } from "@global/i18n";
  * On a page it shows the point its own data names (`latitude` / `longitude`;
  * the designer looks up `address` and lets the pin be dragged).
  *
- * In the form of an entity with a place (global/geo.js: fields `latitude`
+ * In the form of an entity with a place (global/geo.ts: fields `latitude`
  * and `longitude`) it shows the record's point and edits it: the pin can be
  * dragged, a click places it when there is none, and "Locate address" asks
  * the geocoder for the address typed in the form. Saving an address without

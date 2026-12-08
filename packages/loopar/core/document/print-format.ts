@@ -2,9 +2,9 @@
 
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
-import { getCompany } from '../global/company.js';
-import { elementsDict } from '../global/element-definition.js';
-import { printKind, formatPrintValue, isEmptyValue } from '../global/print-value.js';
+import { getCompany } from '../global/company.ts';
+import { elementsDict } from '../global/element-definition.ts';
+import { printKind, formatPrintValue, isEmptyValue } from '../global/print-value.ts';
 
 export const STANDARD_FORMAT = "standard";
 const PRINT_FORMAT_TYPE = "Print Format";

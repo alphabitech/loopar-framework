@@ -22,7 +22,7 @@ import { __ } from "@global/i18n";
 import { geoOf } from "./views";
 
 /**
- * Map view for entities with a place (global/geo.js): the list's records
+ * Map view for entities with a place (global/geo.ts): the list's records
  * where they are, with the list's search and filters (`{Entity}/map`).
  * Places that overlap are grouped until the map is close enough to tell
  * them apart. Clicking one shows what it is; from there the record opens in

@@ -17,7 +17,7 @@ import { titleFieldsOf } from "./list-columns.js";
 /**
  * Which columns the user sees in this list: the entity's list columns can be
  * hidden, any other plain field can be added. Saved per user
- * (global/list-settings.js).
+ * (global/list-settings.ts).
  */
 export function ListColumnsMenu() {
   const { baseColumns, Document, listSettings, saveListSettings } = useTable();

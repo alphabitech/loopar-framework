@@ -7,7 +7,7 @@ import { calendarOf } from "./views";
 import { REPORT_PARAMS } from "@global/list-report";
 
 /**
- * Calendar view of a list: the entity's records by date (global/calendar.js
+ * Calendar view of a list: the entity's records by date (global/calendar.ts
  * convention). The list of Events is the site's calendar: it also draws,
  * as layers, every other entity with date fields the user may see
  * (`Event/layers`). The calendar itself (calendar-board.jsx) loads on demand,

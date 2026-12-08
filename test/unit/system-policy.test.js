@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePolicy, passwordProblem, uploadProblem } from "../../packages/loopar/core/global/system-policy.js";
+import { normalizePolicy, passwordProblem, uploadProblem } from "../../packages/loopar/core/global/system-policy.ts";
 
 test("nothing saved: the defaults that were fixed in code before", () => {
   assert.deepEqual(normalizePolicy(), {

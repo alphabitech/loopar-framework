@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseReportSpec, formatReportSpec, emptyGroup, mergeGroup, groupValues, reportValueKey,
-} from "../../packages/loopar/core/global/list-report.js";
-import { bucketOf, nextBucket, bucketDays, dayOf } from "../../packages/loopar/core/global/date-buckets.js";
-import { toCsv, csvCell, csvFileName } from "../../packages/loopar/core/global/csv.js";
+} from "../../packages/loopar/core/global/list-report.ts";
+import { bucketOf, nextBucket, bucketDays, dayOf } from "../../packages/loopar/core/global/date-buckets.ts";
+import { toCsv, csvCell, csvFileName } from "../../packages/loopar/core/global/csv.ts";
 
 test("parseReportSpec(): groups (with grain), values and chart from the query", () => {
   assert.equal(parseReportSpec({}), null);
@@ -81,7 +81,7 @@ test("toCsv(): quoting, CRLF, BOM and formula text made inert", () => {
 });
 
 test("parseCsv(): the inverse of toCsv — quotes, line breaks, delimiters, BOM", async () => {
-  const { parseCsv } = await import("../../packages/loopar/core/global/csv.js");
+  const { parseCsv } = await import("../../packages/loopar/core/global/csv.ts");
   const matrix = [["Name", "Notes", "Total"], ["A, \"B\"", "line\nbreak", "10.5"], ["", "x", ""]];
   assert.deepEqual(parseCsv(toCsv(matrix)), matrix);
   // Spreadsheets in many locales write semicolons; tabs come from a paste.

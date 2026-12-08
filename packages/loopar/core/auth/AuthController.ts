@@ -4,7 +4,7 @@ import { isSourceLockedAction, sourceLockedMessage } from "./source-lock.ts";
 import { portalIdentity, portalCondition, isPortalRecord, portalFieldOf } from "./portal-scope.ts";
 import { validateCsrfToken } from './csrf.ts';
 import { permissionActionOf } from './permission-aliases.ts';
-import { workspaceCapabilities, workspaceRequiresAuth, getWorkspaceName, workspaceServesWebPages } from "../global/router-utils.js";
+import { workspaceCapabilities, workspaceRequiresAuth, getWorkspaceName, workspaceServesWebPages } from "../global/router-utils.ts";
 import type { LooparRequest, LooparResponse, SessionUser } from "../types.ts";
 
 /**

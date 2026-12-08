@@ -103,7 +103,8 @@ export interface SessionUser {
   iat?: number;
 }
 
-type Flag = 0 | 1;
+/** A switch as stored: 0/1, or a boolean in definitions written by hand. */
+type Flag = 0 | 1 | boolean;
 
 /**
  * What the framework knows of an entity at runtime (loopar.getRef): built

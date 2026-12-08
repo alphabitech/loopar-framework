@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isImportableField, matchImportColumn, importValue } from "../../packages/loopar/core/global/list-import.js";
+import { isImportableField, matchImportColumn, importValue } from "../../packages/loopar/core/global/list-import.ts";
 
 const field = (element, data = {}) => ({ element, data: { name: "f", label: "Field", ...data } });
 

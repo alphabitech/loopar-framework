@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { migrateDocStructure } from "../../packages/loopar/core/global/element-migration.js";
+import { migrateDocStructure } from "../../packages/loopar/core/global/element-migration.ts";
 
 test("title becomes heading: first is h1, the rest h2, display size kept", () => {
   const [out, changed] = migrateDocStructure([
@@ -70,7 +70,7 @@ test("subtitle, text_block_icon and card are merged into heading, feature_card a
 });
 
 test("translations follow renamed props", async () => {
-  const { migrateDocument } = await import("../../packages/loopar/core/global/element-migration.js");
+  const { migrateDocument } = await import("../../packages/loopar/core/global/element-migration.ts");
   const r = migrateDocument({
     doc_structure: JSON.stringify([
       { element: "text_block_icon", node: "t", data: { title: "Hi" } },
@@ -84,7 +84,7 @@ test("translations follow renamed props", async () => {
 });
 
 test("vocabulary: generic → div, label → title, subtitle → description, with translations", async () => {
-  const { migrateDocument } = await import("../../packages/loopar/core/global/element-migration.js");
+  const { migrateDocument } = await import("../../packages/loopar/core/global/element-migration.ts");
   const r = migrateDocument({
     doc_structure: [
       { element: "generic", node: "g", data: { tag: "p", inner_text: "Hi", label: "Generic1" } },
@@ -136,7 +136,7 @@ test("legacy field flags fold into write_policy; removed form elements are merge
 });
 
 test("Quill delta values become markdown", async () => {
-  const { quillDeltaToMarkdown } = await import("../../packages/loopar/core/global/element-migration.js");
+  const { quillDeltaToMarkdown } = await import("../../packages/loopar/core/global/element-migration.ts");
   const md = quillDeltaToMarkdown(JSON.stringify({ ops: [
     { insert: "Title" }, { insert: "\n", attributes: { header: 2 } },
     { insert: "Hello " }, { insert: "world", attributes: { bold: true } }, { insert: "\n" },

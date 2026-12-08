@@ -15,7 +15,7 @@ import {
   setDefaultParams,
   buildUrl,
   RouteParsing,
-} from '../../global/router-utils.js';
+} from '../../global/router-utils.ts';
 
 export {
   ASSET_EXTENSIONS,

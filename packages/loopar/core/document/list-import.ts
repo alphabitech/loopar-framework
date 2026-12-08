@@ -1,11 +1,11 @@
 'use strict';
 
 import { loopar } from '../loopar.ts';
-import { CREATED_BY_COLUMN } from '../global/audit.js';
-import { isImportableField, importValue, MAX_IMPORT_ROWS, IMPORT_MODES } from '../global/list-import.js';
+import { CREATED_BY_COLUMN } from '../global/audit.ts';
+import { isImportableField, importValue, MAX_IMPORT_ROWS, IMPORT_MODES } from '../global/list-import.ts';
 
 /**
- * Import of records into an entity (global/list-import.js). Every record goes
+ * Import of records into an entity (global/list-import.ts). Every record goes
  * through the document — field policy, validation, hooks, naming — exactly as
  * if a person had typed it in the form; rows fail on their own, the rest go in.
  */

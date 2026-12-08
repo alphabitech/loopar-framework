@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   WRITE_POLICY, fieldPolicy, fieldRoles, writePolicyMap, canWriteFromInput,
   filterInput, guardedChanges, renderLock, comparable,
-} from "../../packages/loopar/core/global/field-policy.js";
+} from "../../packages/loopar/core/global/field-policy.ts";
 
 const structure = [
   { element: "tabs", data: {}, elements: [

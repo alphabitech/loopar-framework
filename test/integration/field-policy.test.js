@@ -7,7 +7,7 @@ import {
 import { bootTestTenant } from "loopar/testing";
 
 /**
- * Field write policy (core/global/field-policy.js) on the real User entity:
+ * Field write policy (core/global/field-policy.ts) on the real User entity:
  *   layer A — sanitizeInput() drops what client input may not write;
  *   layer B — save() refuses changes to protected/system fields unless the
  *             server code authorize()s them.

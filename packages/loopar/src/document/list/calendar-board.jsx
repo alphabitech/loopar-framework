@@ -25,7 +25,7 @@ import { addDays, dayOf, diffDays, frequencyOf, occurrenceDays, shiftWeekdays } 
 
 /**
  * The calendar (FullCalendar): month, week, day and agenda over one or more
- * layers. A layer is an entity with date fields (global/calendar.js); its
+ * layers. A layer is an entity with date fields (global/calendar.ts); its
  * records come from `{Entity}/list?calendar=range`. Moving or resizing an
  * event is a plain `update` of the record's date fields; picking a slot or
  * an event opens the entity's own form in a modal.

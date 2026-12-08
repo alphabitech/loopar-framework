@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isPrivateIp, fetchPublicUrl } from "../../packages/loopar/core/global/storage/upload-guard.js";
+import { isPrivateIp, fetchPublicUrl } from "../../packages/loopar/core/global/storage/upload-guard.ts";
 
 test("isPrivateIp: IPv4-mapped IPv6 in dotted and hex form", () => {
   assert.equal(isPrivateIp("::ffff:127.0.0.1"), true);

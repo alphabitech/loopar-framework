@@ -15,7 +15,7 @@
  */
 
 import { loopar } from '../loopar.ts';
-import { multipleValues } from '../global/element-definition.js';
+import { multipleValues } from '../global/element-definition.ts';
 import { linkIndex } from './referential-integrity.ts';
 
 const SINGLE_VALUES = 'Document Single Values';

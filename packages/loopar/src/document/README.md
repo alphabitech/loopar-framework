@@ -142,7 +142,7 @@ shape from their own action, with the list's filters:
 |---|---|---|
 | Board | `{Entity}/board?board=<state>&page=N` | needs an active workflow |
 | Calendar | `{Entity}/calendar?cal_from=&cal_to=` · `?calendar=unscheduled&page=N` | needs a date field |
-| Report | `{Entity}/report?report=…&report_values=…` | `global/list-report.js` |
+| Report | `{Entity}/report?report=…&report_values=…` | `global/list-report.ts` |
 
 `board`, `calendar` and `report` are authorized by the `list` grant and narrowed to the same
 records (`core/auth/permission-aliases.ts`). The view type is remembered per user, except
@@ -152,7 +152,7 @@ Report, which lives in the URL so it can be shared:
 **Filters.** The search form writes bare filters (`?status=Open`: text contains, a choice
 matches). The filter panel (`@@table/ListFilters`) writes filters with an operator —
 `?total.gte=1000` `?due_date.between=2026-11-01..2026-11-30` `?status.in=Open,Paid`
-`?customer.empty=1` (`global/list-filters.js`). Every view applies both.
+`?customer.empty=1` (`global/list-filters.ts`). Every view applies both.
 
 **Totals and export.** A list with numeric columns carries `totals` (`{ field: sum }` over
 every record the filters match), drawn as the table's last row. `{Entity}/export` (its own
@@ -162,7 +162,7 @@ user's columns, the list's order.
 **Import.** `{Entity}/import` (its own `import` grant, plus `create` / `update` for what the
 rows do) takes a CSV's rows already mapped to fields (`@@table/ImportDialog`): validate
 without writing, then insert, or upsert by `name`. Every row is saved through its document
-and fails on its own (`core/document/list-import.ts`, `global/list-import.js`).
+and fails on its own (`core/document/list-import.ts`, `global/list-import.ts`).
 
 **Bulk actions.** On the selected records: `{Entity}/bulkUpdate` sets one field (the
 `update` grant), `{Entity}/bulkTransition` runs a workflow action (the `transition` grant) —

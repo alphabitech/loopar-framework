@@ -2,10 +2,10 @@
 
 import crypto from "node:crypto";
 import { loopar, fileManage, BaseController, PermissionManager, tenant } from "loopar";
-import { safeReturnPath } from "../../../../../../core/global/router-utils.js";
-import { isPrivateIp } from "../../../../../../core/global/storage/upload-guard.js";
+import { safeReturnPath } from "../../../../../../core/global/router-utils.ts";
+import { isPrivateIp } from "../../../../../../core/global/storage/upload-guard.ts";
 import { testServerConnection } from "db-env";
-import { connectionFromInstallData } from "../../../../../../core/global/install-connection.js";
+import { connectionFromInstallData } from "../../../../../../core/global/install-connection.ts";
 import { installSiteFromTemplate, defaultSiteName } from "../../forms/installer/template.js";
 import { startJob, getJob, publicJob, listJobs } from '../../../../../../core/jobs/jobs.ts';
 

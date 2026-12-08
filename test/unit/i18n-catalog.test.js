@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildCatalog, syncDictionary, dependenciesOf, similarity, suggestFromOrphans } from "../../packages/loopar/core/i18n/catalog.ts";
-import { compactTranslations, entryState, makeEntry, applyContentLayer, contentTextProps } from "../../packages/loopar/core/global/i18n-content.js";
+import { compactTranslations, entryState, makeEntry, applyContentLayer, contentTextProps } from "../../packages/loopar/core/global/i18n-content.ts";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "i18n-"));

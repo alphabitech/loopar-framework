@@ -2,10 +2,10 @@
 
 import { loopar } from '../loopar.ts';
 import { getRequest } from '../server/router/request-context.ts';
-import { LIST_SETTING_ENTITY, listSettingName, normalizeListSettings } from '../global/list-settings.js';
+import { LIST_SETTING_ENTITY, listSettingName, normalizeListSettings } from '../global/list-settings.ts';
 
 /**
- * Per-user list settings (global/list-settings.js), one `List View Setting`
+ * Per-user list settings (global/list-settings.ts), one `List View Setting`
  * record per user and entity. A tenant whose app doesn't have the entity yet
  * simply has no settings.
  */

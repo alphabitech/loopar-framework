@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   isListableField, parseSort, formatSort, normalizeListSettings, resolveListColumns, listColumnChoices, TITLE_COLUMN,
-} from "../../packages/loopar/core/global/list-settings.js";
+} from "../../packages/loopar/core/global/list-settings.ts";
 
 const field = (name, data = {}, element = "input") => ({ element, data: { name, ...data } });
 const names = (cols) => cols.map((c) => c.data.name);

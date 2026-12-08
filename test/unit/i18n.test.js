@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   __, interpolate, normalizeLanguage, baseLanguage, parseLanguageList,
   languageName, setI18nProvider, currentLanguage,
-} from "../../packages/loopar/core/global/i18n.js";
+} from "../../packages/loopar/core/global/i18n.ts";
 
 const withProvider = (language, messages, fn) => {
   const prev = globalThis.__LOOPAR_I18N_PROVIDER__;

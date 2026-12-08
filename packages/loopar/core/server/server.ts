@@ -14,8 +14,8 @@ import { tenantRegistry } from './tenant-registry.ts';
 import { shouldServeProduction } from './runtime-mode.ts';
 import http from "http";
 import { RealtimeManager } from "../realtime/RealtimeManager.ts";
-import { kioskManifest } from "../global/kiosk-manifest.js";
-import { robotsTxt, sitemapXml } from "../global/seo.js";
+import { kioskManifest } from "../global/kiosk-manifest.ts";
+import { robotsTxt, sitemapXml } from "../global/seo.ts";
 import { installAssetsVersion } from "./assets-version.ts";
 import { buildIdMiddleware, buildEndpoint, previousAssetsMiddleware, isBuildAsset, IMMUTABLE_CACHE } from "./build-info.ts";
 import { debugCollector } from "../debug/collector.ts";
@@ -258,7 +258,7 @@ export class Server extends Router {
   }
 
   async #exposePublicDirectories() {
-    // Stamp carried by public file URLs (?v=…), see global/assets-version.js.
+    // Stamp carried by public file URLs (?v=…), see global/assets-version.ts.
     installAssetsVersion();
 
     // Per-request theme (the host's web app theme, or the tenant's). First,
@@ -280,7 +280,7 @@ export class Server extends Router {
     });
 
     // robots.txt and sitemap.xml of the request's website, generated from its
-    // menu and published collection records (see global/seo.js).
+    // menu and published collection records (see global/seo.ts).
     const hasWebsite = () => loopar.requestTenantId && loopar.__installed__ && loopar.webApp?.name;
     server.get("/robots.txt", (req, res, next) => {
       if (!hasWebsite()) return next();

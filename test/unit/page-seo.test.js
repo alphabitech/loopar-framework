@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { migrateDocument, migrateDocStructure, SEO_NODE_KEY } from "../../packages/loopar/core/global/element-migration.js";
-import { pageSeoTags, resolvePageSeo, compactPageSeo, seoTexts, parseExtraTags } from "../../packages/loopar/core/global/page-seo.js";
+import { migrateDocument, migrateDocStructure, SEO_NODE_KEY } from "../../packages/loopar/core/global/element-migration.ts";
+import { pageSeoTags, resolvePageSeo, compactPageSeo, seoTexts, parseExtraTags } from "../../packages/loopar/core/global/page-seo.ts";
 
 const seoNode = (node, meta_name, options) => ({ node, element: "seo", data: { meta_name, options } });
 const LEGACY = [

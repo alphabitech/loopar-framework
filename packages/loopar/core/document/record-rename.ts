@@ -25,7 +25,7 @@
 import { loopar } from '../loopar.ts';
 import { linkIndex } from './referential-integrity.ts';
 import { existingForeignKeys, dropForeignKey, createForeignKey, supportsForeignKeys } from './foreign-keys.ts';
-import { multipleValues } from '../global/element-definition.js';
+import { multipleValues } from '../global/element-definition.ts';
 import { recordHistory, ACTIONS } from './document-history.ts';
 
 const SINGLE_VALUES = 'Document Single Values';

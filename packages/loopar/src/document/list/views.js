@@ -7,7 +7,7 @@ let last = { structure: null, calendar: null };
 let lastTree = { structure: null, tree: null };
 let lastGeo = { structure: null, geo: null };
 
-/** Calendar fields of a list Document (global/calendar.js convention), or null. */
+/** Calendar fields of a list Document (global/calendar.ts convention), or null. */
 export function calendarOf(Document) {
   const structure = Document?.Entity?.doc_structure || null;
   if (!structure) return null;
@@ -20,7 +20,7 @@ export function calendarOf(Document) {
  * parent field; Kanban needs an active workflow; Calendar needs a date
  * field; Map needs latitude and longitude fields. List, Grid, Tree, Kanban,
  * Calendar and Map are remembered per user; Report is in the URL (`?report=…`,
- * global/list-report.js), so a report can be shared.
+ * global/list-report.ts), so a report can be shared.
  * `custom`: views a list declares itself (view option `customViews`:
  * `{ Name: { icon, label, render(ctrl) } }`), listed before Report.
  */
@@ -35,7 +35,7 @@ export const listViews = (Document, custom = null) => [
   "Report",
 ];
 
-/** Tree fields of a list Document (global/tree.js convention), or null. */
+/** Tree fields of a list Document (global/tree.ts convention), or null. */
 export function treeOf(Document) {
   const structure = Document?.Entity?.doc_structure || null;
   if (!structure) return null;
@@ -43,7 +43,7 @@ export function treeOf(Document) {
   return lastTree.tree;
 }
 
-/** Place fields of a list Document (global/geo.js convention), or null. */
+/** Place fields of a list Document (global/geo.ts convention), or null. */
 export function geoOf(Document) {
   const structure = Document?.Entity?.doc_structure || null;
   if (!structure) return null;

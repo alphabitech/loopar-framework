@@ -30,7 +30,7 @@ function spaced(task) {
 
 /**
  * Maps — the map every `map` element draws and the geocoder that turns an
- * address into a point (core/global/geo.js).
+ * address into a point (core/global/geo.ts).
  * Usage: `(await loopar.getDocument('Maps')).geocode('12 Main St, Lynn, MA')`.
  * Without a geocoder URL nothing is looked up: points are placed by hand.
  */

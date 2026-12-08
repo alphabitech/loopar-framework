@@ -1,4 +1,4 @@
-import { GlobalEnvironment } from '../global/element-definition.js';
+import { GlobalEnvironment } from '../global/element-definition.ts';
 import path from "pathe";
 import crypto from "crypto-js";
 import * as lucideIcons from 'lucide-react';
@@ -13,32 +13,33 @@ import { fileManage } from "../file-manage.ts";
  * tenant can't even be installed: the Installer reads Entity's ref first.
  */
 const FRAMEWORK_APPS = new Set(["core", "loopar"]);
-import { elementsDict, elementsDefinition } from "../global/element-definition.js";
-import { formulaFields, virtualFields, isVirtualField, fetchIfEmptyFields } from "../global/formula.js";
-import { calendarFields } from "../global/calendar.js";
-import { treeFields } from "../global/tree.js";
-import { writePolicyMap } from "../global/field-policy.js";
+import { elementsDict, elementsDefinition } from "../global/element-definition.ts";
+import type { ElementDef } from "../global/element-definition.ts";
+import { formulaFields, virtualFields, isVirtualField, fetchIfEmptyFields } from "../global/formula.ts";
+import { calendarFields } from "../global/calendar.ts";
+import { treeFields } from "../global/tree.ts";
+import { writePolicyMap } from "../global/field-policy.ts";
 import { deskHomes, listDeskPages } from "../document/desk-page.ts";
-import { isAuditableEntity, AUDIT_COLUMN_NAMES, orderChildRows } from "../global/audit.js";
-import { migrateChildPositions } from "../global/child-position-migration.js";
-import { migrateElementsInDatabase } from "../global/element-migration.js";
-import { loadAppElements } from "../global/app-elements.js";
+import { isAuditableEntity, AUDIT_COLUMN_NAMES, orderChildRows } from "../global/audit.ts";
+import { migrateChildPositions } from "../global/child-position-migration.ts";
+import { migrateElementsInDatabase } from "../global/element-migration.ts";
+import { loadAppElements } from "../global/app-elements.ts";
 import {PermissionManager} from "../auth/PermissionManager.ts"
 import fs, { existsSync, readdirSync, readFileSync } from "fs";
 
 import inflection from "inflection";
 import { shouldRunJobs } from "../config/core-config.ts";
 import { tenant } from "../../bin/tenant/tenant-builder.js";
-import { pickWebApp } from '../global/web-app-pick.js';
+import { pickWebApp } from '../global/web-app-pick.ts';
 import { syncForeignKeys } from '../document/foreign-keys.ts';
 import { DATA_KINDS } from '../document/clear-data.ts';
 import type { KnexORM } from 'db-env';
 import type Auth from '../auth/Auth.ts';
 import type { EmailService } from '../email.ts';
 import type { Server } from '../server/server.ts';
-import type { StorageManager } from '../global/storage/index.js';
-import type * as Helpers from '../global/helper.js';
-import type * as DateUtils from '../global/date-utils.js';
+import type { StorageManager } from '../global/storage/index.ts';
+import type * as Helpers from '../global/helper.ts';
+import type * as DateUtils from '../global/date-utils.ts';
 import type { EntityRef } from '../types.ts';
 
 /** What loopar.throw() takes: a message, or the error's parts. */
@@ -139,7 +140,7 @@ export abstract class Builder {
         acc.concat(field, ...getFields(field.elements || [])), []);
 
       const declared = getFields(fields).filter(field => {
-        const def = elementsDict[field.element]?.def || {};
+        const def: Partial<ElementDef> = elementsDict[field.element]?.def || {};
         // Virtual fields have no column: they are listed in __VIRTUAL__.
         return def.isWritable && !!field.data.name && !isVirtualField(field.data);
       }).map(field => field.data.name);
@@ -162,7 +163,7 @@ export abstract class Builder {
         .map(field => field.data.name);
     }
   
-    // Fields with a value per website language (see global/i18n-content.js).
+    // Fields with a value per website language (see global/i18n-content.ts).
     const getTranslatableFields = (fields) => {
       const getAll = fields => fields.reduce((acc, field) =>
         acc.concat(field, ...getAll(field.elements || [])), []);
@@ -180,7 +181,7 @@ export abstract class Builder {
       const out = {};
       for (const field of getAll(fields)) {
         const data = field.data || {};
-        const def = elementsDict[field.element]?.def || {};
+        const def: Partial<ElementDef> = elementsDict[field.element]?.def || {};
         if (!data.name || !def.isWritable || isVirtualField(data)) continue;
         const firstLine = typeof data.options === "string" ? data.options.split(/\r?\n/)[0].trim() : "";
         out[data.name] = {
@@ -267,16 +268,16 @@ export abstract class Builder {
         // Stored computed fields: { fieldName: formula }, recomputed on every save.
         __FORMULAS__: Object.fromEntries(Object.entries(formulaFields(fields)).filter(([name]) => !(name in virtuals))),
         // Virtual fields: { fieldName: formula | null }, computed on every
-        // read and never stored (global/formula.js; model ones: static get<Field>(rows)).
+        // read and never stored (global/formula.ts; model ones: static get<Field>(rows)).
         __VIRTUAL__: virtuals,
         // Stored formulas that only fill their field while it is empty (editable).
         __FETCH_IF_EMPTY__: fetchIfEmptyFields(fields),
-        // Date fields the calendar draws this entity by (global/calendar.js), or null.
+        // Date fields the calendar draws this entity by (global/calendar.ts), or null.
         __CALENDAR__: calendarFields(fields),
-        // Parent field the tree nests this entity by (global/tree.js), or null.
+        // Parent field the tree nests this entity by (global/tree.ts), or null.
         __TREE__: treeFields(fields, doc.name),
         // Who may write each restricted field and through which path
-        // (see global/field-policy.js). Built from the entity JSON — server side.
+        // (see global/field-policy.ts). Built from the entity JSON — server side.
         __WRITE_POLICY__: writePolicyMap(fields),
       };
   
@@ -622,7 +623,7 @@ export abstract class Builder {
 
       const settings = await this.db.getDoc('System Settings');
       // System Settings' choice, or the first installed app with a website
-      // (global/web-app-pick.js): installing a site is enough to publish it.
+      // (global/web-app-pick.ts): installing a site is enough to publish it.
       let activeWebApp = settings.active_web_app || null;
       try {
         activeWebApp = pickWebApp(activeWebApp, await this.db.getAll('App', ['id', 'name', 'has_website']));

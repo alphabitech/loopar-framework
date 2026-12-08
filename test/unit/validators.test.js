@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dataInterface } from "../../packages/loopar/core/global/element-definition.js";
+import { dataInterface } from "../../packages/loopar/core/global/element-definition.ts";
 
 const check = (element, data, value) => dataInterface({ element, data }, value).validate();
 const input = (format, value, extra = {}) => check("input", { name: "amount", label: "Amount", format, ...extra }, value);

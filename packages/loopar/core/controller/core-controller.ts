@@ -1,6 +1,6 @@
 'use strict'
 
-import { __ } from '../global/i18n.js';
+import { __ } from '../global/i18n.ts';
 import express from "express";
 import AuthController from "../auth/AuthController.ts";
 import { loopar } from "loopar";

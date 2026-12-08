@@ -3,7 +3,7 @@ import { loopar, getOrCreateTenantInstance } from './loopar.ts';
 import { shouldRunJobs } from './config/core-config.ts';
 import { tenant } from '../bin/tenant/tenant-builder.js';
 import { requestContext } from './server/router/request-context.ts';
-import { getCompany } from './global/company.js';
+import { getCompany } from './global/company.ts';
 import { Op } from 'db-env';
 
 const isOn = (v) => [1, '1', true, 'true'].includes(v);

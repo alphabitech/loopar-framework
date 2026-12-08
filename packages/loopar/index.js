@@ -13,10 +13,10 @@ import {
   StorageDriver,
   LocalDriver,
   CloudinaryDriver,
-} from "./core/global/storage/index.js";
+} from "./core/global/storage/index.ts";
 import { documentManage } from "./core/document/document-manage.ts";
 import { fileManage } from "./core/file-manage.ts";
-import fileManager from "./core/global/file-manager.js";
+import fileManager from "./core/global/file-manager.ts";
 import ContactFormBase from "./core/document/contact-form-base.ts";
 import { namingSeriesError } from "./core/document/naming-series.ts";
 import { invalidateWorkflows, workflowFor, applyTransition, backfillInitialState } from "./core/document/workflow.ts";
@@ -38,12 +38,12 @@ import DeskPageController from "./core/controller/desk-page-controller.ts";
 import { listDeskPages, deskHomes } from "./core/document/desk-page.ts";
 import { chartData, getChart, dashboardItems, dashboardItemData, sidebarDashboards } from "./core/document/dashboard-data.ts";
 import { listPrintFormats, getPrintFormat, getLetterhead, printSnapshot, snapshotHTML } from "./core/document/print-format.ts";
-import { printKind, formatPrintValue } from "./core/global/print-value.js";
-import { getCompany, companyBrand, formatAddress, colorToHex } from "./core/global/company.js";
+import { printKind, formatPrintValue } from "./core/global/print-value.ts";
+import { getCompany, companyBrand, formatAddress, colorToHex } from "./core/global/company.ts";
 import SystemController from "./apps/core/modules/system/controllers/system/system-controller.js";
 import CoreInstaller from "./apps/core/modules/system/forms/installer/installer.js";
-import * as Helpers from "./core/global/helper.js";
-import { trackingSalt, clientIp, ipHash, networkKey, networkHash, learnInternalNetwork, isInternalNetwork, operatorIpHashes, isControlPlaneTenant } from "./core/global/internal-networks.js";
+import * as Helpers from "./core/global/helper.ts";
+import { trackingSalt, clientIp, ipHash, networkKey, networkHash, learnInternalNetwork, isInternalNetwork, operatorIpHashes, isControlPlaneTenant } from "./core/global/internal-networks.ts";
 import { getRequest, getResponse, requestContext } from "./core/server/router/request-context.ts";
 import {
   elementsNames,
@@ -58,10 +58,10 @@ import {
   LEGACY_TAG_TO_FORMAT,
   resolveColumnFormat,
   registerColumnFormat,
-} from "./core/global/element-definition.js";
-import { MetaComponents } from "./core/global/require-components.js";
-export {themes, showColors} from "./core/global/themes.js";
-export {generateThemeCSS, normalizeBrand, COMPANY_THEME} from "./core/global/theme-generator.js";
+} from "./core/global/element-definition.ts";
+import { MetaComponents } from "./core/global/require-components.ts";
+export {themes, showColors} from "./core/global/themes.ts";
+export {generateThemeCSS, normalizeBrand, COMPANY_THEME} from "./core/global/theme-generator.ts";
 export {
   portalIdentity,
   requirePortalIdentity,
@@ -73,20 +73,20 @@ export {
 } from "./core/auth/portal-scope.ts";
 export { SCOPE, normalizeScope } from "./core/auth/PermissionManager.ts";
 export { sourceLockEnabled } from "./core/config/core-config.ts";
-export { optimizeImage } from "./core/global/storage/image-optimize.js";
+export { optimizeImage } from "./core/global/storage/image-optimize.ts";
 export { deleteRecords, withoutReferenceChecks, connectedDocuments } from "./core/document/referential-integrity.ts";
 export { renameRecord } from "./core/document/record-rename.ts";
 export { withSystemGrants, grantActor, assertUserReach, assertRoleReach, userWithinReach, roleWithinReach } from "./core/auth/grant-guard.ts";
-export { integrityMode, INTEGRITY } from "./core/global/integrity-mode.js";
+export { integrityMode, INTEGRITY } from "./core/global/integrity-mode.ts";
 export { LIFECYCLE, isSubmittable, lifecycleStatus, withLifecycle, submitDocument, cancelDocument, amendDocument, copyDocument, versionName, syncLifecycleStatus } from "./core/document/document-lifecycle.ts";
 export { syncForeignKeys, dropForeignKeys } from "./core/document/foreign-keys.ts";
 export { userLimit, deskUserCount, assertUserLimit, tenantUserUsage } from "./core/auth/tenant-limits.ts";
 export { sanitizeInput, trustedInput, isTrustedInput, policyMapOf, currentActor, lockStructure } from "./core/auth/field-access.ts";
-export { WRITE_POLICY, writePolicyMap, filterInput } from "./core/global/field-policy.js";
-export { isVirtualField, isComputedField, virtualFields, virtualFormulaIssue, applyVirtualFormulas } from "./core/global/formula.js";
+export { WRITE_POLICY, writePolicyMap, filterInput } from "./core/global/field-policy.ts";
+export { isVirtualField, isComputedField, virtualFields, virtualFormulaIssue, applyVirtualFormulas } from "./core/global/formula.ts";
 export { formulaRefValues, formulaRefIssues } from "./core/document/formula-refs.ts";
 export { markStepUp, hasFreshStepUp, clearStepUp, requireStepUp, stepUpLocked, registerStepUpFailure, markOauthProof, takeOauthProof, STEP_UP_REQUIRED_CODE } from "./core/auth/step-up.ts";
-export { connectionFromInstallData } from "./core/global/install-connection.js";
+export { connectionFromInstallData } from "./core/global/install-connection.ts";
 export { inferParentFilter, findFieldMeta, parseFilters } from "./core/document/parent-filter.ts";
 export {
   __,
@@ -99,7 +99,7 @@ export {
   parseLanguageList,
   LANGUAGE_NAMES,
   DEFAULT_LANGUAGE,
-} from "./core/global/i18n.js";
+} from "./core/global/i18n.ts";
 export {
   getMessages,
   availableLanguages,
@@ -121,7 +121,7 @@ export {
   siteTimeZone,
   currentTimeZone,
 } from "./core/server/i18n.ts";
-export { wallToInstant, instantToWall, formatInZone, zoneName, serverTimeZone } from "./core/global/wall-time.js";
+export { wallToInstant, instantToWall, formatInZone, zoneName, serverTimeZone } from "./core/global/wall-time.ts";
 export {
   formatNumber,
   formatCurrency,
@@ -129,18 +129,18 @@ export {
   formatTime,
   formatDateTime,
   countryName as localizedCountryName,
-} from "./core/global/format.js";
+} from "./core/global/format.ts";
 export {
   applyContentLayer,
   applyRecordLayer,
   contentTexts,
   translationLayer,
-} from "./core/global/i18n-content.js";
+} from "./core/global/i18n-content.ts";
 import { parseDocument } from './core/document/tools.ts';
 import {
   pruneDocStructure,
   getNodeKey
-} from './core/global/prune-doc-structure.js';
+} from './core/global/prune-doc-structure.ts';
 import {PermissionManager} from './core/auth/PermissionManager.ts'
 import {tenant} from './bin/tenant/tenant-builder.js';
 import { ActionScanner } from "./core/auth/ActionScanner.ts";
@@ -168,7 +168,7 @@ import {
   isAuditableEntity,
   addAuditColumns,
   addPrimaryKey,
-} from './core/global/audit.js';
+} from './core/global/audit.ts';
 
 export {
   loopar,

@@ -1,6 +1,6 @@
 /**
  * loopar-aware side of the field write policy (pure rules in
- * global/field-policy.js): who the actor is, the entity's policy map, and the
+ * global/field-policy.ts): who the actor is, the entity's policy map, and the
  * input filter.
  *
  * Layer A is applied by the DOCUMENT, not by controllers: during an HTTP
@@ -18,7 +18,7 @@
  */
 import { loopar } from '../loopar.ts';
 import { getRequest } from '../server/router/request-context.ts';
-import { filterInput, renderLock } from '../global/field-policy.js';
+import { filterInput, renderLock } from '../global/field-policy.ts';
 
 const PASSWORD_MASK = '********';
 

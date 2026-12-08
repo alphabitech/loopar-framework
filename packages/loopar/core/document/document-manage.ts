@@ -1,13 +1,13 @@
-import { applyContentLayer, translationLayer } from '../global/i18n-content.js';
+import { applyContentLayer, translationLayer } from '../global/i18n-content.ts';
 import { requestLanguage, siteDefaultLanguage } from '../server/i18n.ts';
-import { DEFAULT_LANGUAGE } from '../global/i18n.js';
+import { DEFAULT_LANGUAGE } from '../global/i18n.ts';
 
 /** Builders whose content is website text (base language: the site's default). */
 const WEBSITE_BUILDERS = new Set(['Page Builder', 'Contact Form Builder']);
 import { loopar } from '../loopar.ts';
 import { fileManage } from "../file-manage.ts";
 import { parseDocStructure } from "./tools.ts";
-import { elementsDict } from '../global/element-definition.js';
+import { elementsDict } from '../global/element-definition.ts';
 import { guardConstructorInput, trustedInput } from '../auth/field-access.ts';
 import type { DocumentEntity } from '../types.ts';
 

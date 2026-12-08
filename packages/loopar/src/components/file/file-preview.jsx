@@ -1,4 +1,4 @@
-import fileManager, {getExtention} from "@global/file-manager.js";
+import fileManager, {getExtention} from "@global/file-manager";
 import { XIcon } from "lucide-react";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

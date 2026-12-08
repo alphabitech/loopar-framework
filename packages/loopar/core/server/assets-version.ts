@@ -3,7 +3,7 @@
 import fs from 'fs';
 import path from 'pathe';
 import { loopar } from '../loopar.ts';
-import { setAssetsVersionResolver } from '../global/assets-version.js';
+import { setAssetsVersionResolver } from '../global/assets-version.ts';
 
 /** How long a tenant's stamp is reused before its folders are looked at again. */
 const TTL_MS = 5000;

@@ -31,7 +31,7 @@ import { __ } from "@global/i18n";
 import { treeOf } from "./views";
 
 /**
- * Tree view for entities that nest (global/tree.js): the list's records as
+ * Tree view for entities that nest (global/tree.ts): the list's records as
  * an outline, each under the one its parent field names. The whole tree
  * loads at once (`{Entity}/tree`); branches fold, and what is folded is
  * remembered per user. Dropping a record on another hangs it from it (a

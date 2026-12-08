@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatNumber, formatCurrency, formatDate, formatDateTime, safeLocale } from "../../packages/loopar/core/global/format.js";
+import { formatNumber, formatCurrency, formatDate, formatDateTime, safeLocale } from "../../packages/loopar/core/global/format.ts";
 
 const en = { locale: "en-US", currency: "USD", timeZone: "America/New_York", dateFormat: "MM/DD/YYYY" };
 const es = { locale: "es-ES", currency: "EUR", timeZone: "Europe/Madrid", dateFormat: "DD/MM/YYYY" };

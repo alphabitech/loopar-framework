@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inferParentFilter, findFieldMeta, parseFilters } from "../../packages/loopar/core/global/parent-filter.js";
+import { inferParentFilter, findFieldMeta, parseFilters } from "../../packages/loopar/core/global/parent-filter.ts";
 
 const refs = {
   Address: { __FIELD_META__: {

@@ -8,7 +8,7 @@ import path from "node:path";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "loopar-mail-"));
 process.chdir(root);
 const { tenant, normalizeMail } = await import("../../packages/loopar/bin/tenant/tenant-builder.js");
-const { deriveSecretKey, decryptSecret } = await import("../../packages/loopar/core/global/secrets.js");
+const { deriveSecretKey, decryptSecret } = await import("../../packages/loopar/core/global/secrets.ts");
 const { EmailService } = await import("../../packages/loopar/core/email.ts");
 
 const sender = (user, extra = {}) => ({ user, password: "enc:v1:x", replyTo: `info@${user.split("@")[1]}`, connectedAt: "2026-11-30 00:00:00", ...extra });

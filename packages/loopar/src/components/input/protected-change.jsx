@@ -7,7 +7,7 @@ import { useWorkspace } from "@workspace/workspace-context";
 
 /**
  * Verified change of a `protected` field (write_policy, see
- * core/global/field-policy.js). The regular form shows the field read-only —
+ * core/global/field-policy.ts). The regular form shows the field read-only —
  * its save would drop the value anyway — and this dialog is the only way to
  * change it:
  *

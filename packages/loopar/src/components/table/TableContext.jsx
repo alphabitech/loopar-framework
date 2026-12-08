@@ -68,7 +68,7 @@ export const TableProvider = ({
   const isServerList = !!initialDocument?.pagination;
 
   /**
-   * The user's settings for this list (global/list-settings.js): column
+   * The user's settings for this list (global/list-settings.ts): column
    * order, hidden / extra columns, widths and sort. They come with the list
    * and are saved as the user changes them.
    */

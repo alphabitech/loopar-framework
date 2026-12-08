@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "loopar"; // load the framework first: db-env and loopar import each other
 import { SystemValidation } from "../../packages/loopar/core/server/router/router-utils.ts";
-import { connectionFromInstallData } from "../../packages/loopar/core/global/install-connection.js";
+import { connectionFromInstallData } from "../../packages/loopar/core/global/install-connection.ts";
 
 const tenant = (flags, dbConfig = {}) => ({ ...flags, getDbConfig: () => dbConfig });
 const INSTALL = "/loopar/system/install";

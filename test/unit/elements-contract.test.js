@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { elementsDefinition, dataInterface, multipleValues } from "../../packages/loopar/core/global/element-definition.js";
-import { sanitizeAttributes, isAllowedAttribute } from "../../packages/loopar/core/global/custom-attributes.js";
-import { evaluateCondition } from "../../packages/loopar/core/global/condition.js";
+import { elementsDefinition, dataInterface, multipleValues } from "../../packages/loopar/core/global/element-definition.ts";
+import { sanitizeAttributes, isAllowedAttribute } from "../../packages/loopar/core/global/custom-attributes.ts";
+import { evaluateCondition } from "../../packages/loopar/core/global/condition.ts";
 
 const COMPONENTS = path.resolve("packages/loopar/src/components");
 
@@ -45,7 +45,7 @@ test("length, pattern and percent constraints", () => {
 });
 
 test("static options: groups, parent cascade and multiple limits", async () => {
-  const { parseOptionLines, optionsForParent } = await import("../../packages/loopar/core/global/select-options.js");
+  const { parseOptionLines, optionsForParent } = await import("../../packages/loopar/core/global/select-options.ts");
   const options = parseOptionLines("# HN:Honduras\nTGU:Tegucigalpa\nSPS\n# US:United States\nBOS:Boston");
   assert.deepEqual(options.map((o) => [o.value, o.label, o.groupValue]), [["TGU", "Tegucigalpa", "HN"], ["SPS", "SPS", "HN"], ["BOS", "Boston", "US"]]);
   assert.deepEqual(optionsForParent(options, "US", true).map((o) => o.value), ["BOS"]);

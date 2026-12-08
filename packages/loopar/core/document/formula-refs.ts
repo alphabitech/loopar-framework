@@ -1,11 +1,11 @@
 'use strict';
 
 import { loopar } from '../loopar.ts';
-import { compileFormula, formulaRefs, refKey } from '../global/formula.js';
+import { compileFormula, formulaRefs, refKey } from '../global/formula.ts';
 
 /*
  * References in formulas: `link.field` reads `field` of the record the
- * `connection` field `link` points to (global/formula.js). The server
+ * `connection` field `link` points to (global/formula.ts). The server
  * resolves them — on save for a stored formula, on read for a virtual one —
  * with ONE query per connection field, whatever the number of rows.
  */

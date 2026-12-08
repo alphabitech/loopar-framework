@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {
   isVirtualField, isComputedField, virtualFields, virtualFormulaIssue,
   virtualDependencies, applyVirtualFormulas, formulaFields,
-} from "../../packages/loopar/core/global/formula.js";
-import { compileFormula, computeFormulas, formulaRefs, refKey, isFetchIfEmpty, fetchIfEmptyFields, formulasToApply } from "../../packages/loopar/core/global/formula.js";
-import { treeFields } from "../../packages/loopar/core/global/tree.js";
-import { isImportableField } from "../../packages/loopar/core/global/list-import.js";
+} from "../../packages/loopar/core/global/formula.ts";
+import { compileFormula, computeFormulas, formulaRefs, refKey, isFetchIfEmpty, fetchIfEmptyFields, formulasToApply } from "../../packages/loopar/core/global/formula.ts";
+import { treeFields } from "../../packages/loopar/core/global/tree.ts";
+import { isImportableField } from "../../packages/loopar/core/global/list-import.ts";
 
 const input = (name, extra = {}) => ({ element: "input", data: { name, ...extra } });
 

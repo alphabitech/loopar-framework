@@ -11,7 +11,7 @@
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
-import { isAuditableEntity, CREATED_BY_COLUMN } from '../global/audit.js';
+import { isAuditableEntity, CREATED_BY_COLUMN } from '../global/audit.ts';
 import { matchRecords } from './base-document.ts';
 import { setupChecklist, recentDocuments, deskGreeting, systemStats, activityFeed } from './desk-home.ts';
 

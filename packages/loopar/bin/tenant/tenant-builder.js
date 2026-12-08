@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import { existsSync, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import path from 'pathe';
 import crypto from 'node:crypto';
-import { deriveSecretKey, encryptSecret } from '../../core/global/secrets.js';
+import { deriveSecretKey, encryptSecret } from '../../core/global/secrets.ts';
 
 const SITES_DIR = path.join(process.cwd(), 'sites');
 
@@ -107,7 +107,7 @@ function normalize(name, c = {}) {
     restoredAt: c.restoredAt || null,
     // Caps of the workspace ({ users, domain_suffix }): see core/auth/tenant-limits.ts.
     limits: normalizeLimits(c.limits),
-    // Data integrity: "strict" (default) or "warn" — see core/global/integrity-mode.js.
+    // Data integrity: "strict" (default) or "warn" — see core/global/integrity-mode.ts.
     integrity: normalizeIntegrity(c.integrity),
     // Outgoing mail inherited from the control plane (core/email.ts):
     // { notifyTo, senders: { <domain>: { user, password (encrypted), replyTo, connectedAt, source } } }.

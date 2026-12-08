@@ -3,7 +3,7 @@
 import { loopar, DOC_STATUS, coerceDocStatus } from "loopar";
 import { PermissionManager, SCOPE } from "../auth/PermissionManager.ts";
 import CoreController from './core-controller.ts';
-import { workspaceServesWebPages } from '../global/router-utils.js';
+import { workspaceServesWebPages } from '../global/router-utils.ts';
 import { printPayload } from '../document/print-format.ts';
 import { renameEntity } from '../document/entity-rename.ts';
 import { readRuntimeMode } from '../server/runtime-mode.ts';
@@ -11,11 +11,11 @@ import { applyTransition, workflowFor } from '../document/workflow.ts';
 import { applyLifecycle } from '../document/document-lifecycle.ts';
 import { policyMapOf, currentActor } from '../auth/field-access.ts';
 import { hasFreshStepUp, clearStepUp, STEP_UP_REQUIRED_CODE } from '../auth/step-up.ts';
-import { canWriteFromInput, WRITE_POLICY } from '../global/field-policy.js';
-import { parseReportSpec } from '../global/list-report.js';
-import { isComputedField, formulaRefs, refKey } from '../global/formula.js';
+import { canWriteFromInput, WRITE_POLICY } from '../global/field-policy.ts';
+import { parseReportSpec } from '../global/list-report.ts';
+import { isComputedField, formulaRefs, refKey } from '../global/formula.ts';
 import { formulaRefValues } from '../document/formula-refs.ts';
-import { toCsv, csvFileName } from '../global/csv.js';
+import { toCsv, csvFileName } from '../global/csv.ts';
 import { importRecords } from '../document/list-import.ts';
 import { bulkUpdateRecords, bulkTransitionRecords } from '../document/list-bulk.ts';
 import { titleize } from "inflection";
@@ -234,7 +234,7 @@ export default class BaseController extends CoreController {
 
   /**
    * Live value of formulas that read a linked record (`link.field`, see
-   * global/formula.js): `{Entity}/formulaRefs` with `link` (a connection
+   * global/formula.ts): `{Entity}/formulaRefs` with `link` (a connection
    * field), `value` (the record it points to) and, for the rows of a child
    * table, `table` (the child table field). Answers only the fields this
    * entity's own formulas name — never any field the caller asks for.
@@ -294,7 +294,7 @@ export default class BaseController extends CoreController {
   /**
    * Report view (data): the list's records grouped and aggregated —
    * `{Entity}/report?report=status,due_date.month&report_values=sum.total`
-   * (global/list-report.js) plus the list's filters. Same permission, search
+   * (global/list-report.ts) plus the list's filters. Same permission, search
    * and owner scope as the list.
    */
   async actionReport() {

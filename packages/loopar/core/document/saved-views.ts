@@ -2,9 +2,9 @@
 
 import { loopar } from '../loopar.ts';
 import { LIST_CONTROL_PARAMS } from './list-state.ts';
-import { REPORT_PARAMS, parseReportSpec } from '../global/list-report.js';
-import { parseSort } from '../global/list-settings.js';
-import { toCsv, csvFileName } from '../global/csv.js';
+import { REPORT_PARAMS, parseReportSpec } from '../global/list-report.ts';
+import { parseSort } from '../global/list-settings.ts';
+import { toCsv, csvFileName } from '../global/csv.ts';
 
 /**
  * Saved views of a list: a name for what its URL holds (filters, sort,

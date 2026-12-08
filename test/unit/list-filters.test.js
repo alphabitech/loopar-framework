@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseFilterKey, filterKey, filterKind, operatorsFor, normalizeFilter, matchFilter, isNumericField,
-} from "../../packages/loopar/core/global/list-filters.js";
+} from "../../packages/loopar/core/global/list-filters.ts";
 
 const field = (element, data = {}) => ({ element, data: { name: "f", ...data } });
 const norm = (op, value, kind) => normalizeFilter({ field: "f", op, value, kind });

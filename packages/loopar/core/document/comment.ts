@@ -7,7 +7,7 @@ const COMMENT_TABLE = "Comment";
 /**
  * Comments written with `notify: false` (a record's own activity notes: "X
  * joined the meeting", "the meeting ended"): they stay in its history but
- * tell nobody. Read once by the notifications hook (global/notifications.js).
+ * tell nobody. Read once by the notifications hook (global/notifications.ts).
  */
 const quiet = new Set();
 export const takeQuietComment = (name) => quiet.delete(name);

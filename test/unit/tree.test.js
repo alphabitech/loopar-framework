@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { treeFields, buildTree, descendantsOf, canMoveUnder, withAncestors, flattenTree, branchTotals } from "../../packages/loopar/core/global/tree.js";
+import { treeFields, buildTree, descendantsOf, canMoveUnder, withAncestors, flattenTree, branchTotals } from "../../packages/loopar/core/global/tree.ts";
 
 const connection = (name, options, extra = {}) => ({ element: "connection", data: { name, options, ...extra } });
 

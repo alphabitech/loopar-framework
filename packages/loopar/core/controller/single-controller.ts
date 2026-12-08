@@ -1,13 +1,13 @@
 'use strict'
 
-import { __ } from '../global/i18n.js';
+import { __ } from '../global/i18n.ts';
 import BaseController from './base-controller.ts';
 import { loopar } from "loopar";
 import {parseDocStructure} from '../document/tools.ts';
-import { resolvePageSeo, pageSeoTags } from '../global/page-seo.js';
-import { translationLayer } from '../global/i18n-content.js';
+import { resolvePageSeo, pageSeoTags } from '../global/page-seo.ts';
+import { translationLayer } from '../global/i18n-content.ts';
 import { requestLanguage, siteDefaultLanguage } from '../server/i18n.ts';
-import { siteOrigin } from '../global/seo.js';
+import { siteOrigin } from '../global/seo.ts';
 import type { EntityRef } from '../types.ts';
 
 /**

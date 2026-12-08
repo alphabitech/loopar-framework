@@ -1,27 +1,27 @@
 'use strict'
-import { multipleValues } from '../global/element-definition.js';
-import { parseOptionLines, optionsForParent } from '../global/select-options.js';
-import { translateStructure } from '../global/i18n.js';
+import { multipleValues } from '../global/element-definition.ts';
+import { parseOptionLines, optionsForParent } from '../global/select-options.ts';
+import { translateStructure } from '../global/i18n.ts';
 import DynamicField from './dynamic-field.ts';
 import { inferParentFilter, parseFilters } from './parent-filter.ts';
 import { loopar } from '../loopar.ts';
 import { withoutReferenceChecks } from './referential-integrity.ts';
 import { fileManage } from '../file-manage.ts';
 import { parseDocStructure, stripEphemeralDocStructure, injectCookieIndexes } from './tools.ts';
-import { FRAMEWORK_OWNED_COLUMN_NAMES, CHILD_POSITION_COLUMN, VERSION_COLUMN, orderChildRows } from '../global/audit.js';
+import { FRAMEWORK_OWNED_COLUMN_NAMES, CHILD_POSITION_COLUMN, VERSION_COLUMN, orderChildRows } from '../global/audit.ts';
 import { documentManage } from './document-manage.ts';
-import { isHashedSecret } from '../global/secrets.js';
+import { isHashedSecret } from '../global/secrets.ts';
 import { nextSeriesName } from './naming-series.ts';
 import { guardWorkflowState, workflowFor, describeWorkflow } from './workflow.ts';
 import { isSubmittable, describeLifecycle, lockedFieldNames, submitDocument, cancelDocument, amendDocument, assertChildRowsWritable, LIFECYCLE } from './document-lifecycle.ts';
-import { computeFormulas, tableRows, applyVirtualFormulas, formulasToApply, virtualDependencies } from '../global/formula.js';
+import { computeFormulas, tableRows, applyVirtualFormulas, formulasToApply, virtualDependencies } from '../global/formula.ts';
 import { formulaRefValues } from './formula-refs.ts';
-import { acceptsFile } from '../global/file-accept.js';
-import { purgePrivateFiles } from '../global/private-files.js';
-import { guardedChanges, comparable, GUARDED_POLICIES, WRITE_POLICY } from '../global/field-policy.js';
+import { acceptsFile } from '../global/file-accept.ts';
+import { purgePrivateFiles } from '../global/private-files.ts';
+import { guardedChanges, comparable, GUARDED_POLICIES, WRITE_POLICY } from '../global/field-policy.ts';
 import { policyMapOf, lockStructure } from '../auth/field-access.ts';
 import { isSourceLocked } from '../auth/source-lock.ts';
-import { geoFields, addressText, coordinatesOf, samePlace, roundCoordinate } from '../global/geo.js';
+import { geoFields, addressText, coordinatesOf, samePlace, roundCoordinate } from '../global/geo.ts';
 import type { DocumentEntity, DocumentProps, EntityRef, StructureNode } from '../types.ts';
 
 const isTrue = (v: unknown) => [1, '1', true, 'true'].includes(v as any);
@@ -144,7 +144,7 @@ export default class CoreDocument {
   }
 
   /**
-   * Layer B of the field write policy (global/field-policy.js). An existing
+   * Layer B of the field write policy (global/field-policy.ts). An existing
    * record loaded from the database (`__ORIGINAL__`) may not change a
    * `protected` or `system` field unless authorize() cleared it — whatever
    * path brought the value (a controller doing `doc[field] = body.x`, a
@@ -396,7 +396,7 @@ export default class CoreDocument {
     }));
   }
 
-  /** Virtual fields of this entity: `{ fieldName: formula | null }` (global/formula.js). */
+  /** Virtual fields of this entity: `{ fieldName: formula | null }` (global/formula.ts). */
   virtualFieldMap(): Record<string, string | null> {
     return this.__ENTITY__?.__REF__?.__VIRTUAL__ || loopar.getRef(this.__ENTITY__?.name)?.__VIRTUAL__ || {};
   }
@@ -617,7 +617,7 @@ export default class CoreDocument {
   }
 
   /**
-   * Entities with a place (global/geo.js): the address fills the
+   * Entities with a place (global/geo.ts): the address fills the
    * coordinates. Looked up when the record has no point yet, or when its
    * address changed and nobody moved the point in the same save (a point
    * placed by hand is kept). A lookup that finds nothing changes nothing.

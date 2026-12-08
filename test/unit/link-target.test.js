@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isExternalTarget, safeTarget } from '../../packages/loopar/core/global/link-target.js';
+import { isExternalTarget, safeTarget } from '../../packages/loopar/core/global/link-target.ts';
 
 test('script and data schemes are never followed', () => {
   for (const to of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)',

@@ -5,7 +5,7 @@ import { useDocument } from "@loopar/document";
 import { useNamedFormValues } from "@form-context";
 import { FormLayout } from "@loopar/form";
 import { loopar } from "loopar";
-import fileManager from "@global/file-manager.js";
+import fileManager from "@global/file-manager";
 import { useEffect, useState } from "react";
 import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";

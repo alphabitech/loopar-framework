@@ -6,7 +6,7 @@
  * An Event may be related to any record through `document` / `document_name`
  * (the record it was scheduled from: a project, a quote, a member…). Apart
  * from Events, every entity with date fields shows on the calendar by
- * convention (packages/loopar/core/global/calendar.js) as a layer.
+ * convention (packages/loopar/core/global/calendar.ts) as a layer.
  */
 
 import { loopar, Op } from 'loopar';

@@ -1,8 +1,8 @@
 'use strict';
 
 import { Helpers, loopar } from "../../index.js";
-import { isEncryptedSecret } from '../global/secrets.js';
-import { getDateTime } from '../global/date-utils.js';
+import { isEncryptedSecret } from '../global/secrets.ts';
+import { getDateTime } from '../global/date-utils.ts';
 
 const isSecretValue = (v) => isEncryptedSecret(v) || (typeof v === 'string' && v.startsWith('$argon2'));
 

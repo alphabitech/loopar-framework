@@ -29,7 +29,7 @@ import crypto from 'node:crypto';
 import { KnexORM } from 'db-env';
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
-import { coerceDocStatus } from '../global/audit.js';
+import { coerceDocStatus } from '../global/audit.ts';
 import { syncForeignKeys, dropForeignKeys } from '../document/foreign-keys.ts';
 import { liveSource, tablesOf, family } from './portable.ts';
 import type { CopySource } from './portable.ts';

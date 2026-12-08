@@ -2,7 +2,7 @@
 
 import { loopar } from '../loopar.ts';
 import { importRecords } from './list-import.ts';
-import { isImportableField } from '../global/list-import.js';
+import { isImportableField } from '../global/list-import.ts';
 import { applyTransition } from './workflow.ts';
 
 /**

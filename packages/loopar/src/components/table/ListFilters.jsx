@@ -142,7 +142,7 @@ function ValueEditor({ row, field, onChange }) {
 }
 
 /**
- * Filters with an operator (global/list-filters.js) of the list: a funnel
+ * Filters with an operator (global/list-filters.ts) of the list: a funnel
  * button with the number of active ones and a panel to edit them — field,
  * operator, value. They live in the URL next to the search form's filters
  * (`?total.gte=1000&due_date.between=2026-11-01..2026-11-30`), so every view

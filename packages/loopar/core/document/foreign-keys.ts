@@ -30,7 +30,7 @@
 import crypto from 'node:crypto';
 import { loopar } from '../loopar.ts';
 import { linkIndex, setEnforcedForeignKeys } from './referential-integrity.ts';
-import { isStrict } from '../global/integrity-mode.js';
+import { isStrict } from '../global/integrity-mode.ts';
 
 export const FK_PREFIX = 'fk_';
 const STRUCTURE_TARGETS = new Set(['entity', 'module', 'module group', 'app', 'builder']);

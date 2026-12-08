@@ -1,5 +1,5 @@
 /**
- * Server side of the translation runtime (see core/global/i18n.js).
+ * Server side of the translation runtime (see core/global/i18n.ts).
  *
  * Dictionaries are flat JSON files, "English source" → "translation":
  *   packages/loopar/translations/<lang>.json   framework strings (src/, core/)
@@ -16,12 +16,12 @@
  * through the provider installed below.
  */
 import fs from "node:fs";
-import { serverTimeZone } from "../global/wall-time.js";
+import { serverTimeZone } from "../global/wall-time.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 import { loopar } from "../loopar.ts";
 import { getRequest, getTenant } from "./router/request-context.ts";
-import { applyRecordLayer } from "../global/i18n-content.js";
+import { applyRecordLayer } from "../global/i18n-content.ts";
 import { parseDocument } from "../document/tools.ts";
 import {
   DEFAULT_LANGUAGE,
@@ -29,7 +29,7 @@ import {
   normalizeLanguage,
   parseLanguageList,
   setI18nProvider,
-} from "../global/i18n.js";
+} from "../global/i18n.ts";
 
 /** Cookie holding the signed-in user's desk language (set at login / profile save). */
 export const LANGUAGE_COOKIE = "loopar-language";
@@ -336,7 +336,7 @@ export async function loadRegional() {
 
 /**
  * The business's time zone: the Company's `time_zone`, else the server's.
- * The zone `date_time` wall times are meant in (see core/global/wall-time.js).
+ * The zone `date_time` wall times are meant in (see core/global/wall-time.ts).
  */
 export async function siteTimeZone() {
   return (await loadRegional()).timeZone || serverTimeZone();

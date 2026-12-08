@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { KnexORM } from 'db-env';
 import { loopar } from '../loopar.ts';
 import { shouldServeProduction } from './runtime-mode.ts';
-import { assetsVersion } from '../global/assets-version.js';
+import { assetsVersion } from '../global/assets-version.ts';
 import { browserLanguage } from './i18n.ts';
 
 /**

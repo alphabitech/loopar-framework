@@ -16,7 +16,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /**
  * Import of records into the list from a CSV file (`{Entity}/import`,
- * global/list-import.js): pick the file, check which field each column
+ * global/list-import.ts): pick the file, check which field each column
  * fills, validate without writing, then import. Rows fail on their own; the
  * ones that failed can be downloaded, fixed and imported again.
  */

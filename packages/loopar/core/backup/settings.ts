@@ -13,7 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { deriveSecretKey, decryptSecret, isEncryptedSecret } from '../global/secrets.js';
+import { deriveSecretKey, decryptSecret, isEncryptedSecret } from '../global/secrets.ts';
 import { openKnex, siteDir } from './database.ts';
 
 export const SETTINGS_DOCUMENT = 'Backup Settings';

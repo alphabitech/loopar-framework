@@ -15,7 +15,7 @@
  *     points to it either waits and then fails, or commits before the check
  *     and is seen by it.
  *
- * In a tenant in "warn" integrity mode (core/global/integrity-mode.js) the
+ * In a tenant in "warn" integrity mode (core/global/integrity-mode.ts) the
  * refusals are only logged.
  *
  * The model keeps its own validation (validateLinkDocuments) for the form:
@@ -30,8 +30,8 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { loopar } from "../loopar.ts";
-import { multipleValues } from "../global/element-definition.js";
-import { violation } from "../global/integrity-mode.js";
+import { multipleValues } from "../global/element-definition.ts";
+import { violation } from "../global/integrity-mode.ts";
 
 const SKIP_SOURCES = new Set(["document history"]);
 const SINGLE_VALUES = "Document Single Values";

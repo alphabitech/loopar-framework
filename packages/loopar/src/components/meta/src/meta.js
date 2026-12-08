@@ -1,7 +1,7 @@
 import elementManage from "@@tools/element-manage";
 import { elementsDict } from "@global/element-definition";
 
-import fileManager from "@global/file-manager.js";
+import fileManager from "@global/file-manager";
 import {loopar} from "loopar";
 import {useMemo} from "react";
 import { preload } from "react-dom";

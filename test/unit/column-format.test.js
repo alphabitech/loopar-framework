@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "loopar";
-import { resolveColumnFormat } from "../../packages/loopar/core/global/element-definition.js";
+import { resolveColumnFormat } from "../../packages/loopar/core/global/element-definition.ts";
 
 const field = (data) => ({ element: "input", data });
 

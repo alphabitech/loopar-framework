@@ -3,11 +3,11 @@
 import { loopar } from '../loopar.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { Op } from 'db-env';
-import { orderChildRows } from '../global/audit.js';
+import { orderChildRows } from '../global/audit.ts';
 import { isSubmittable, submitDocument, cancelDocument, withLifecycle } from './document-lifecycle.ts';
 import type CoreDocument from './core-document.ts';
 
-/** loopar.notifications (global/notifications.js, set up on each tenant). */
+/** loopar.notifications (global/notifications.ts, set up on each tenant). */
 interface Notifications {
   send(options: Record<string, unknown>): Promise<unknown>;
   ownerOf(document: string, name: string): Promise<string | null>;

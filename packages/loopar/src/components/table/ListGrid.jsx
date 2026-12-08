@@ -40,7 +40,7 @@ export function ListGrid(props) {
   const customMappedColumns = useMemo(() => {
     const Entity = Document.Entity;
     const titleFields = titleFieldsOf(Entity);
-    // The user's columns: order, hidden and extra ones (global/list-settings.js).
+    // The user's columns: order, hidden and extra ones (global/list-settings.ts).
     const visible = resolveListColumns(baseColumns(), listSettings);
     const widths = listSettings?.widths || {};
     const nameVisible = visible.some((col) => col.data.name === "name");

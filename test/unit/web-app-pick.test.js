@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickWebApp } from "../../packages/loopar/core/global/web-app-pick.js";
+import { pickWebApp } from "../../packages/loopar/core/global/web-app-pick.ts";
 
 const apps = [
   { id: 1, name: "loopar", has_website: 0 },

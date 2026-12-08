@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { geoFields, addressText, coordinatesOf, roundCoordinate, samePlace } from "../../packages/loopar/core/global/geo.js";
+import { geoFields, addressText, coordinatesOf, roundCoordinate, samePlace } from "../../packages/loopar/core/global/geo.ts";
 
 const input = (name, extra = {}) => ({ element: "input", data: { name, ...extra } });
 

@@ -299,7 +299,7 @@ class Loopar {
     }
   }
 
-  /** Translates `text` into the page's language (see core/global/i18n.js). */
+  /** Translates `text` into the page's language (see core/global/i18n.ts). */
   __(text, args) {
     return __(text, args);
   }

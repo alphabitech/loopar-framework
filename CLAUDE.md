@@ -63,7 +63,9 @@ coexist:
   i18n, jobs, logging, realtime, testing, db-migration, auth, controller,
   server, backup, debug, document, loopar (the tenant class: Builder → Core →
   Console → Document → Loopar) and the core's root files (loopar, email,
-  file-manage, HookManager, source-files).
+  file-manage, HookManager, source-files) and `global` (helpers shared by
+  server and client; the client project in `tsconfig.client.json` lists the
+  shared ones by name, so a new browser-side global file must be added there).
   Shared server types (LooparRequest, EntityRef, TenantConfig,
   SessionUser, TenantEntry, RequestStore…) live in `packages/loopar/core/types.ts`; JS files that
   hand data to TS code describe it with JSDoc (`@returns {import(...)}`). A migrated core
