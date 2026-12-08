@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
 import { loopar } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant } from "loopar/testing";
 import { mayReadPrivateFile, purgePrivateFiles } from "loopar/core/global/private-files";
 
 /** Private files follow the record they belong to (see private-files.js). */
 let t;
-before(async () => { t = await bootTestTenant(); await t.run(keepInstallersUntouched); });
+before(async () => { t = await bootTestTenant(); });
 after(async () => { await t?.teardown(); });
 
 /** A private file on disk with its sidecar, owned by `owner`. */

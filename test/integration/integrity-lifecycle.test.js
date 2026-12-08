@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { loopar, DOC_STATUS, AMENDED_FROM_COLUMN } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant } from "loopar/testing";
 import { integrityReport, fixEmptyConnections } from "../../packages/loopar/core/document/integrity-report.ts";
 import { desiredForeignKeys, fkName } from "../../packages/loopar/core/document/foreign-keys.ts";
 import { resetIntegrityModeCache } from "../../packages/loopar/core/global/integrity-mode.ts";
@@ -19,8 +19,6 @@ let t;
 before(async () => {
   t = await bootTestTenant();
   await t.run(async () => {
-    // Saving installer records (Role, Letterhead…) must not rewrite apps/*/installer.json.
-    await keepInstallersUntouched();
     for (const name of ["P1", "P2"]) await loopar.db.insertRow("AI Provider", { name, api_key: "k" });
     await loopar.db.insertRow("AI Model", { name: "M1", ai_provider: "P1" });
   });

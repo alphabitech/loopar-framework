@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar, requestContext, BaseController, PermissionManager, SCOPE } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant } from "loopar/testing";
 
 /**
  * List filters with an operator, the Report view's data, list totals and the
@@ -37,7 +37,6 @@ before(async () => {
     },
   });
   await t.run(async () => {
-    await keepInstallersUntouched();
     await (await loopar.newDocument("Service Category", { name: "floors", title: "Floors" })).save();
     for (const [title, pricing_model, price, order, published] of SERVICES) {
       const slug = title.toLowerCase().replace(/[^a-z]/g, "");

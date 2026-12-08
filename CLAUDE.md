@@ -27,7 +27,7 @@ ignored by this monorepo. Its tests must travel with it:
 - A test that checks a framework mechanism *and* an app's use of it is split:
   the mechanism in `test/` (with test entities), the app's behavior in
   `apps/<app>/test/`.
-- Helpers come from `import { bootTestTenant, ADMIN, keepInstallersUntouched } from "loopar/testing";`
+- Helpers come from `import { bootTestTenant, ADMIN } from "loopar/testing";`
   — never from a relative path into the repo root.
 - Run: `yarn test` (all), `yarn test core`, `yarn test erp`, `yarn test erp --unit`.
   The TUI (Tests tab) and the Debugger find the same files.

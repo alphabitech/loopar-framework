@@ -1,11 +1,11 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant } from "loopar/testing";
 
 /** Legal Notice (web module): one address per app, dates kept by the model. */
 let t;
-before(async () => { t = await bootTestTenant(); await t.run(keepInstallersUntouched); });
+before(async () => { t = await bootTestTenant(); });
 after(async () => { await t?.teardown(); });
 
 const notice = (data) => loopar.newDocument("Legal Notice", { app: "loopar", ...data });

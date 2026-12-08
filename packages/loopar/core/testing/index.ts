@@ -216,6 +216,7 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
         const { default: AppInstaller } = await import(findSource(path.join(root, "apps", app, "installer")));
         await new AppInstaller({ app_name: app }).install();
       }
+      await keepRepoInstallers(testApp);
     });
   } catch (e) {
     // A failed boot leaves nothing behind (the test's after() has no tenant to tear down).
@@ -237,12 +238,16 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
 }
 
 /**
- * Saving a record that belongs to an app's installer (include_in_installer +
- * app) bumps that app and rewrites apps/<app>/installer.json from the tenant's
- * database — in a test tenant that would overwrite the repo's file. Tests that
- * save such records call this inside `t.run` first.
+ * Saving a record an app ships (include_in_installer + app: a Role, a
+ * Letterhead…) bumps that app and rewrites apps/<app>/installer.json from the
+ * tenant's database. A test tenant must never do that to the repo's apps: the
+ * test's records would ship to every site. Only the throwaway test app, which
+ * lives and dies with the run, keeps bumping.
  */
-export async function keepInstallersUntouched() {
+async function keepRepoInstallers(testApp: string | null) {
   const App = (await loopar.newDocument("App")).constructor;
-  App.prototype.bump = async () => true;
+  const bump = App.prototype.bump;
+  App.prototype.bump = async function (this: { name: string }, type: string) {
+    return this.name === testApp ? bump.call(this, type) : true;
+  };
 }

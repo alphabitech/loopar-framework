@@ -1,11 +1,11 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant } from "loopar/testing";
 
 /** Uploads are checked against their field on the server (Post.cover_image accepts image/*). */
 let t;
-before(async () => { t = await bootTestTenant(); await t.run(keepInstallersUntouched); });
+before(async () => { t = await bootTestTenant(); });
 after(async () => { await t?.teardown(); });
 
 const upload = (originalname, mimetype, body) => ({ originalname, mimetype, size: Buffer.byteLength(body), buffer: Buffer.from(body) });

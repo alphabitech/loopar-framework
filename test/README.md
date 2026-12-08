@@ -76,8 +76,8 @@ test("…", () => t.run(async () => {
   - `appFiles` go to the app's folder — a hook (`"clear-data.js"`) or an `"installer.js"` of its
     own (`static roles`, `moduleRoles`); `testAppName()` gives its name before the boot;
   - a workflow, settings or records are created in the test like any other document.
-- `keepInstallersUntouched()` — call inside `t.run` before saving records that belong to an
-  app's installer, so the test doesn't rewrite `apps/<app>/installer.json`.
+- A test tenant never rewrites a repo app's `apps/<app>/installer.json`: saving a record an
+  app ships (a Role, a Letterhead…) doesn't bump that app. Only the throwaway test app bumps.
 
 A test about a framework mechanism *and* an app's use of it is split: the mechanism here
 (with test entities), the app's behavior in `apps/<app>/test/`.

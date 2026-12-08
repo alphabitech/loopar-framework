@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant } from "loopar/testing";
 import Installer from "../../apps/loopar/installer.js";
 import { billingAccount, accountOf } from "../../apps/loopar/modules/stripe/stripe-accounts.js";
 
@@ -17,7 +17,6 @@ const OLD_TEST = "sk_test_" + "c".repeat(24);
 let t;
 before(async () => {
   t = await bootTestTenant();
-  await t.run(keepInstallersUntouched);
   await t.run(async () => {
     const q = () => loopar.db.qx();
     const put = async (document, field, value) =>

@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "7.9.45"
+    "version": "7.9.46"
   },
   "documents": {
     "Entity:Module": {
@@ -21,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "7.9.45",
+      "version": "7.9.46",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -357,132 +357,6 @@
         }
       ]
     },
-    "Role:GC Letters": {
-      "name": "GC Letters",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:GC Companies": {
-      "name": "GC Companies",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Inc Base": {
-      "name": "Inc Base",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Inc Middle": {
-      "name": "Inc Middle",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": [
-        {
-          "parent_document": "Role",
-          "name": "Vm4QlX9ujr9p6ds",
-          "role": "Inc Base",
-          "__position__": 0
-        }
-      ]
-    },
-    "Role:Inc Top": {
-      "name": "Inc Top",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": [
-        {
-          "parent_document": "Role",
-          "name": "Dx9w6tT915hcoj0",
-          "role": "Inc Middle",
-          "__position__": 0
-        }
-      ]
-    },
-    "Role:Late Base": {
-      "name": "Late Base",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Late Top": {
-      "name": "Late Top",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": [
-        {
-          "parent_document": "Role",
-          "name": "I78Q3TD7UOVHBAP",
-          "role": "Late Base",
-          "__position__": 0
-        }
-      ]
-    },
-    "Role:Drop Base": {
-      "name": "Drop Base",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Drop Top": {
-      "name": "Drop Top",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Cycle A": {
-      "name": "Cycle A",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Cycle B": {
-      "name": "Cycle B",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": [
-        {
-          "parent_document": "Role",
-          "name": "rZqW1hnAO7XIjUB",
-          "role": "Cycle A",
-          "__position__": 0
-        }
-      ]
-    },
-    "Role:Auth Readers": {
-      "name": "Auth Readers",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Link Readers": {
-      "name": "Link Readers",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
-    "Role:Link Portal": {
-      "name": "Link Portal",
-      "app": "loopar",
-      "is_system_role": 0,
-      "disabled": 0,
-      "includes": []
-    },
     "Entity:Permission": {
       "__root__": "/apps/loopar/modules/auth/entities/permission"
     },
@@ -723,20 +597,6 @@
     "Entity:Resources": "link",
     "Entity:Module": "link",
     "Role:User Manager": "link",
-    "Role:GC Letters": "link",
-    "Role:GC Companies": "link",
-    "Role:Inc Base": "link",
-    "Role:Inc Middle": "link",
-    "Role:Inc Top": "link",
-    "Role:Late Base": "link",
-    "Role:Late Top": "link",
-    "Role:Drop Base": "link",
-    "Role:Drop Top": "link",
-    "Role:Cycle A": "link",
-    "Role:Cycle B": "link",
-    "Role:Auth Readers": "link",
-    "Role:Link Readers": "link",
-    "Role:Link Portal": "link",
     "Entity:Permission": "link",
     "Entity:User Role": "link",
     "Entity:Review": "link",

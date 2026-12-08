@@ -2,11 +2,11 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { loopar, getCompany, getLetterhead, colorToHex, formatAddress } from "loopar";
-import { bootTestTenant, ADMIN, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant, ADMIN } from "loopar/testing";
 
 /** Company: the tenant's identity, seeded by the installer and read by prints and themes. */
 let t;
-before(async () => { t = await bootTestTenant(); await t.run(keepInstallersUntouched); });
+before(async () => { t = await bootTestTenant(); });
 after(async () => { await t?.teardown(); });
 
 const company = () => loopar.getDocument("Company");

@@ -6,7 +6,7 @@ import {
 } from "loopar";
 import { bulkUpdateRecords, bulkTransitionRecords } from "../../packages/loopar/core/document/list-bulk.ts";
 import { scheduledEmailDue, emailRecipients } from "../../packages/loopar/core/document/saved-views.ts";
-import { bootTestTenant, keepInstallersUntouched } from "loopar/testing";
+import { bootTestTenant } from "loopar/testing";
 
 /** Import of records (Service), saved views of a list and bulk actions (a test entity with a workflow for transitions). */
 let t;
@@ -22,7 +22,6 @@ before(async () => {
     },
   });
   await t.run(async () => {
-    await keepInstallersUntouched();
     await (await loopar.newDocument("Service Category", { name: "floors", title: "Floors" })).save();
     await (await loopar.newDocument("Service", { name: "sanding", app: "loopar", title: "Sanding", slug: "sanding", price: 100, order: 1 })).save();
   });
