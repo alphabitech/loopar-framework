@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import iconManager from "./icon-manager";
 
-export function useDynamicIcon(icon) {
+export function useDynamicIcon(icon?) {
   const value = icon?.value;
   const formattedValue = icon?.formattedValue;
 

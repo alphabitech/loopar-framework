@@ -101,10 +101,10 @@ export function evaluateCondition(condition, values: Record<string, any> = {}) {
 }
 
 /** Fields a condition reads (left side of comparisons and lone fields). */
-export function extractFieldNames(condition) {
+export function extractFieldNames(condition): string[] {
   let tokens;
   try { tokens = tokenize(condition); } catch { return []; }
-  const fields = new Set();
+  const fields = new Set<string>();
   tokens.forEach((t, i) => {
     const prev = tokens[i - 1];
     if (t.type === "id" && !(prev?.type === "op" && COMPARE.has(prev.value))) fields.add(t.value);

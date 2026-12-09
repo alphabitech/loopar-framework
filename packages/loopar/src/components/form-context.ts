@@ -13,6 +13,8 @@ export interface LooparFormDocRef {
   Form?: UseFormReturn<FieldValues>;
   /** In real documents this is often a subset of `FormState` or a custom map. */
   formFields?: unknown;
+  /** The document's meta (Entity, data) when the form belongs to a document view. */
+  Document?: any;
 }
 
 export type LooparBaseFormContext = UseFormReturn<FieldValues> & {

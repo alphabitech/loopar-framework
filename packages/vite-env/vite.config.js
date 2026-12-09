@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react';
-import { readdirSync, readFileSync, lstatSync, realpathSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
+import { clientAliases, real } from './aliases.js';
 import { createRequire } from 'module';
 import { resolve } from 'pathe';
 import { compression, defineAlgorithm } from 'vite-plugin-compression2';
@@ -18,14 +19,6 @@ const hasReactCompiler = (() => {
   try { createRequire(import.meta.url).resolve('oxc-transform-react'); return true; } catch { return false; }
 })();
 
-// Workspace packages are symlinked into node_modules. Aliases must point at
-// their REAL folder: for an alias that goes through node_modules/, Vite's dev
-// server treats every .js/.ts file behind it as a dependency — it appends
-// `?v=<deps hash>` and serves it `immutable` for a year, so the browser keeps
-// the first copy and never sees later edits (until a hard reload).
-const real = (path) => {
-  try { return realpathSync(path); } catch { return path; }
-};
 const loopar = real(resolve(framework, 'node_modules/loopar'));
 
 const BUILD_COMPRESS = (process.env.BUILD_COMPRESS ?? 'brotli').toLowerCase();
@@ -42,25 +35,6 @@ const compressionAlgorithms = [
 const resRoot = (...args) => resolve(framework, ...args);
 const resLoopar = (...args) => resolve(loopar, ...args);
 
-const Alias = (dir, dirOnly = false) => {
-  return readdirSync(dir).reduce((acc, name) => {
-    const fullPath = resolve(dir, name);
-    const baseName = name.split(".")[0];
-    const ext = name.split(".").pop()?.toLowerCase();
-
-    if (lstatSync(fullPath).isDirectory()) {
-      acc[`@@${baseName}`] = fullPath;
-      !dirOnly && Object.assign(acc, Alias(fullPath));
-    } else if (
-      baseName.length > 0 && 
-      baseName !== 'index' &&
-      ['js', 'jsx', 'ts', 'tsx'].includes(ext)
-    ) {
-      acc[`@${baseName}`] = fullPath;
-    }
-    return acc;
-  }, {});
-};
 
 /**
  * Libraries the apps install themselves (apps/<app>/package.json, in
@@ -93,31 +67,7 @@ export default defineConfig(({ command }) => {
     resolve: {
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.d.ts'],
       dedupe: ['react', 'react-dom', '@codemirror/state', '@codemirror/view', '@codemirror/language', 'lexical'],
-      alias: {
-        // Framework namespaces (the document system) FIRST: Vite matches
-        // aliases in key order, and `Alias(src)` below also emits a generic
-        // '@loopar' key (from src/loopar.jsx) that would swallow these.
-        '@loopar/document': resLoopar('src/document'),
-        '@loopar/form': resLoopar('src/document/form'),
-        '@loopar/list': resLoopar('src/document/list'),
-        '@loopar/page': resLoopar('src/document/page'),
-        '@loopar/print': resLoopar('src/document/print'),
-
-        ...Alias(resLoopar('src/components')),
-        ...Alias(resLoopar('src'), true),
-        '@cn': resolve(real(resRoot('node_modules/cn')), 'src'),
-        '@app': resRoot('app/'),
-        'loopar': resLoopar('src/loopar.jsx'),
-        '@loopar': resLoopar('src/'),
-        '@global': resLoopar('core/global'),
-        '@workspace': resLoopar('src/workspace'),
-        '@context': resLoopar('src/context'),
-        '@services': resLoopar('services'),
-        '/app': resRoot('app'),
-
-        '@uiw': resRoot('node_modules/@uiw/'),
-        'file-type': resRoot('node_modules/file-type'),
-      },
+      alias: clientAliases(framework),
     },
 
     plugins: [
@@ -167,7 +117,7 @@ export default defineConfig(({ command }) => {
       sourcemap: false,
       
       rolldownOptions: {
-        input: resRoot(isServerBuild ? 'app/entry-server.jsx' : 'main.html'),
+        input: resRoot(isServerBuild ? 'app/entry-server.tsx' : 'main.html'),
         output: !isServerBuild ? {
           chunkFileNames: 'assets/[hash].js',
           assetFileNames: 'assets/[hash].[ext]',

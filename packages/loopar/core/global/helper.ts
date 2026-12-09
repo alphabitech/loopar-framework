@@ -238,7 +238,7 @@ function aspectRatio(ratio) {
   return (height / width) * 100;
 }
 
-function renderizableProps(props) {
+function renderizableProps(props): Record<string, any> {
   return Object.keys(props).reduce((acc, key) => {
     if (
       (

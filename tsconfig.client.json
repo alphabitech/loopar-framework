@@ -1,58 +1,10 @@
 {
   // Client code (Vite): same aliases as packages/vite-env/vite.config.js;
-  // `loopar` is the client entry, src/loopar.jsx. core/global is shared
+  // `loopar` is the client entry, src/loopar.tsx. core/global is shared
   // with the client (@global) and checked here.
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "paths": {
-      "loopar": [
-        "./packages/loopar/src/loopar.jsx"
-      ],
-      "@loopar/document/*": [
-        "./packages/loopar/src/document/*"
-      ],
-      "@loopar/form/*": [
-        "./packages/loopar/src/document/form/*"
-      ],
-      "@loopar/list/*": [
-        "./packages/loopar/src/document/list/*"
-      ],
-      "@loopar/page/*": [
-        "./packages/loopar/src/document/page/*"
-      ],
-      "@loopar/print/*": [
-        "./packages/loopar/src/document/print/*"
-      ],
-      "@loopar/*": [
-        "./packages/loopar/src/*"
-      ],
-      "@cn/*": [
-        "./packages/shadcn/src/*"
-      ],
-      "@app/*": [
-        "./app/*"
-      ],
-      "@global/*": [
-        "./packages/loopar/core/global/*"
-      ],
-      "@workspace/*": [
-        "./packages/loopar/src/workspace/*"
-      ],
-      "@context/*": [
-        "./packages/loopar/src/context/*"
-      ],
-      "@services/*": [
-        "./packages/loopar/services/*"
-      ],
-      "@@*": [
-        "./packages/loopar/src/*",
-        "./packages/loopar/src/components/*"
-      ],
-      "@*": [
-        "./packages/loopar/src/components/*"
-      ]
-    }
-  },
+  // Aliases: tsconfig.aliases.json, generated from the map Vite uses
+  // (packages/vite-env/aliases.js) by `yarn typecheck`.
+  "extends": ["./tsconfig.base.json", "./tsconfig.aliases.json"],
   "include": [
     "packages/loopar/src/**/*.ts",
     "packages/loopar/src/**/*.tsx",
@@ -96,6 +48,7 @@
     "app/**/*.ts",
     "app/**/*.tsx",
     "apps/**/*.tsx",
+    "packages/loopar/apps/**/client/**/*.tsx",
     "apps/*/modules/**/client/**/*.ts",
     "apps/*/elements/**/*.ts",
     "packages/loopar/types/**/*.d.ts"

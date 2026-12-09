@@ -21,7 +21,7 @@ const COOKIE_EXPIRES_DAYS = 365;
  * (a handful total), not one per route — per-route scoping would reintroduce
  * unbounded cookie growth.
  */
-function workspacePath(workspace) {
+function workspacePath(workspace?) {
   switch (workspace) {
     case 'desk': return '/desk';
     case 'auth': return '/auth';
@@ -30,7 +30,7 @@ function workspacePath(workspace) {
   }
 }
 
-function safeParse(raw) {
+function safeParse(raw?) {
   if (!raw || typeof raw !== 'string') return {};
   try {
     const parsed = JSON.parse(raw);
@@ -80,12 +80,12 @@ export function createPersistStateStore({ workspace, serverManager }: Record<str
   return {
     workspace: ws,
 
-    get(key) {
+    get(key?) {
       return data[key];
     },
 
     /** Write `key`, persist the whole cookie, notify subscribers. */
-    set(key, value) {
+    set(key?, value?) {
       if (data[key] === value) return;
       data = { ...data, [key]: value };
       persist();
@@ -93,7 +93,7 @@ export function createPersistStateStore({ workspace, serverManager }: Record<str
     },
 
     /** Subscribe to any change; returns an unsubscribe function. */
-    subscribe(listener) {
+    subscribe(listener?) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },

@@ -1,7 +1,7 @@
 import { useContext, useState, useCallback } from 'react';
 import CookiesContext from './context';
 
-export default function useCookies(name) {
+export default function useCookies(name?) {
   const manager: any = useContext(CookiesContext);
 
   if (!manager) {

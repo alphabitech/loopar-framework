@@ -10,20 +10,20 @@ class IconManager {
     this.inflight = new Map();
   }
 
-  isPreloaded(name) {
+  isPreloaded(name?) {
     return Boolean(name && preloadedIcons[name]);
   }
 
-  has(name) {
+  has(name?) {
     return Boolean(name) && this.cache.has(name);
   }
 
-  getCached(name) {
+  getCached(name?) {
     if (!name) return null;
     return this.cache.get(name) ?? null;
   }
 
-  prime(name, entry) {
+  prime(name?, entry?) {
     if (!name || !entry?.svg) return null;
     if (!this.cache.has(name)) {
       this.cache.set(name, {
@@ -35,7 +35,7 @@ class IconManager {
     return this.cache.get(name);
   }
 
-  fetch(name) {
+  fetch(name?) {
     if (!name) return Promise.resolve(null);
     if (this.cache.has(name)) return Promise.resolve(this.cache.get(name));
     if (this.inflight.has(name)) return this.inflight.get(name);
@@ -67,7 +67,7 @@ class IconManager {
     return promise;
   }
 
-  resolve(icon) {
+  resolve(icon?) {
     const value = icon?.value;
     if (!value) return null;
 
@@ -85,7 +85,7 @@ class IconManager {
     return this.fetch(value);
   }
 
-  invalidate(name) {
+  invalidate(name?) {
     if (!name) return;
     this.cache.delete(name);
     this.inflight.delete(name);

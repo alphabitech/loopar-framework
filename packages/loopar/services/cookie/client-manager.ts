@@ -5,7 +5,7 @@ export default class ClientManager {
     this.updater = props.updater;
   }
 
-  get(name) {
+  get(name?) {
     const cookies = this.getAll();
 
     const value = cookies[name];
@@ -29,7 +29,7 @@ export default class ClientManager {
 
   getAll() {
     const pairs = document.cookie.split(';');
-    const cookies = {};
+    const cookies: Record<string, any> = {};
 
     for (let i = 0; i < pairs.length; i++) {
       const pair = pairs[i].split('=');
@@ -39,7 +39,7 @@ export default class ClientManager {
     return cookies;
   }
 
-  set(name, value = '', days = 30) {
+  set(name?, value = '', days = 30) {
     const date = new Date();
     date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
 

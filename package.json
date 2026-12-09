@@ -42,7 +42,8 @@
     "i18n:extract": "node packages/loopar/bin/i18n/extract.ts",
     "test": "node bin/test.js",
     "test:unit": "node bin/test.js --unit",
-    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.server.json && node node_modules/typescript/bin/tsc -p tsconfig.client.json",
+    "typecheck": "node packages/loopar/bin/types/aliases.ts && node node_modules/typescript/bin/tsc -p tsconfig.server.json && node node_modules/typescript/bin/tsc -p tsconfig.client.json",
+    "types:aliases": "node packages/loopar/bin/types/aliases.ts",
     "types:globals": "node packages/loopar/bin/types/globals.ts"
   }
 }

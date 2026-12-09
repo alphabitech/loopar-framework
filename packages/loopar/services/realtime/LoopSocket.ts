@@ -31,7 +31,7 @@ class _LoopSocket {
     this._rooms = new Map();
   }
 
-  onReady(callback) {
+  onReady(callback?) {
     if (this._socket?.connected) {
       callback(this._socket);
     } else if (this._socket) {
@@ -48,7 +48,7 @@ class _LoopSocket {
    * @param {string} siteName  Site name (namespace)
    * @returns {import("socket.io-client").Socket}
    */
-  connect(siteName) {
+  connect(siteName?) {
     if (this._socket && this._siteName === siteName) {
       return this._socket;
     }
@@ -110,7 +110,7 @@ class _LoopSocket {
    * Joins the socket to one or more rooms.
    * @param {string|string[]} channels
    */
-  join(channels) {
+  join(channels?) {
     const fresh = [];
     for (const ch of [].concat(channels)) {
       const n = this._rooms.get(ch) || 0;
@@ -122,7 +122,7 @@ class _LoopSocket {
   }
 
   /** Releases one subscription per channel; the room is left with its last subscriber. */
-  leave(channels) {
+  leave(channels?) {
     const gone = [];
     for (const ch of [].concat(channels)) {
       const n = this._rooms.get(ch) || 0;

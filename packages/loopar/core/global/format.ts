@@ -97,7 +97,7 @@ function partsIn(date, timeZone) {
  * @param value Date, ISO string or "YYYY-MM-DD"
  * @param style "short" (Company pattern), "medium", "long" or Intl options
  */
-export function formatDate(value, style = "medium", r = regional()) {
+export function formatDate(value, style: string | Intl.DateTimeFormatOptions = "medium", r = regional()) {
   const parsed = toDate(value);
   if (!parsed) return value == null ? "" : String(value);
   const timeZone = zoneOf(parsed, r);

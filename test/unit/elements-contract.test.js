@@ -12,7 +12,7 @@ test("every core element has its component file", () => {
   const missing = Object.values(elementsDefinition).flat()
     .filter((d) => !d.app)
     .map((d) => d.element)
-    .filter((name) => !fs.existsSync(path.join(COMPONENTS, `${name.replaceAll("_", "-")}.jsx`)));
+    .filter((name) => ![".tsx", ".jsx"].some((ext) => fs.existsSync(path.join(COMPONENTS, `${name.replaceAll("_", "-")}${ext}`))));
   assert.deepEqual(missing, []);
 });
 

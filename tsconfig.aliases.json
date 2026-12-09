@@ -1,0 +1,933 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@loopar/document/*": [
+        "./packages/loopar/src/document/*"
+      ],
+      "@loopar/document": [
+        "./packages/loopar/src/document"
+      ],
+      "@loopar/form/*": [
+        "./packages/loopar/src/document/form/*"
+      ],
+      "@loopar/form": [
+        "./packages/loopar/src/document/form"
+      ],
+      "@loopar/list/*": [
+        "./packages/loopar/src/document/list/*"
+      ],
+      "@loopar/list": [
+        "./packages/loopar/src/document/list"
+      ],
+      "@loopar/page/*": [
+        "./packages/loopar/src/document/page/*"
+      ],
+      "@loopar/page": [
+        "./packages/loopar/src/document/page"
+      ],
+      "@loopar/print/*": [
+        "./packages/loopar/src/document/print/*"
+      ],
+      "@loopar/print": [
+        "./packages/loopar/src/document/print"
+      ],
+      "@accordion-item": [
+        "./packages/loopar/src/components/accordion-item.tsx"
+      ],
+      "@accordion": [
+        "./packages/loopar/src/components/accordion.tsx"
+      ],
+      "@activity-feed": [
+        "./packages/loopar/src/components/activity-feed.tsx"
+      ],
+      "@app-links": [
+        "./packages/loopar/src/components/app-links.tsx"
+      ],
+      "@banner": [
+        "./packages/loopar/src/components/banner.tsx"
+      ],
+      "@@base/*": [
+        "./packages/loopar/src/components/base/*"
+      ],
+      "@@base": [
+        "./packages/loopar/src/components/base"
+      ],
+      "@ComponentDefaults": [
+        "./packages/loopar/src/components/base/ComponentDefaults.tsx"
+      ],
+      "@base-icons": [
+        "./packages/loopar/src/components/base/base-icons.tsx"
+      ],
+      "@base-text": [
+        "./packages/loopar/src/components/base/base-text.tsx"
+      ],
+      "@base-textblock": [
+        "./packages/loopar/src/components/base/base-textblock.tsx"
+      ],
+      "@contact-urls": [
+        "./packages/loopar/src/components/base/contact-urls.ts"
+      ],
+      "@content-lines": [
+        "./packages/loopar/src/components/base/content-lines.ts"
+      ],
+      "@default-checkbox": [
+        "./packages/loopar/src/components/base/default-checkbox.tsx"
+      ],
+      "@entity-pickers": [
+        "./packages/loopar/src/components/base/entity-pickers.ts"
+      ],
+      "@preassembled": [
+        "./packages/loopar/src/components/base/preassembled.tsx"
+      ],
+      "@pure-html-block": [
+        "./packages/loopar/src/components/base/pure-html-block.tsx"
+      ],
+      "@root-props": [
+        "./packages/loopar/src/components/base/root-props.ts"
+      ],
+      "@with-root": [
+        "./packages/loopar/src/components/base/with-root.tsx"
+      ],
+      "@before-after": [
+        "./packages/loopar/src/components/before-after.tsx"
+      ],
+      "@booking": [
+        "./packages/loopar/src/components/booking.tsx"
+      ],
+      "@business-hours": [
+        "./packages/loopar/src/components/business-hours.tsx"
+      ],
+      "@button": [
+        "./packages/loopar/src/components/button.tsx"
+      ],
+      "@captcha-widget": [
+        "./packages/loopar/src/components/captcha-widget.tsx"
+      ],
+      "@@carousel/*": [
+        "./packages/loopar/src/components/carousel/*"
+      ],
+      "@@carousel": [
+        "./packages/loopar/src/components/carousel"
+      ],
+      "@arrow-button": [
+        "./packages/loopar/src/components/carousel/arrow-button.tsx"
+      ],
+      "@base-carousel": [
+        "./packages/loopar/src/components/carousel/base-carousel.tsx"
+      ],
+      "@carousel": [
+        "./packages/loopar/src/components/carousel.tsx"
+      ],
+      "@grid-view": [
+        "./packages/loopar/src/components/carousel/grid-view.tsx"
+      ],
+      "@lightbox": [
+        "./packages/loopar/src/components/carousel/lightbox.tsx"
+      ],
+      "@meta-fields": [
+        "./packages/loopar/src/components/carousel/meta-fields.ts"
+      ],
+      "@thumb-strip": [
+        "./packages/loopar/src/components/carousel/thumb-strip.tsx"
+      ],
+      "@utils": [
+        "./packages/loopar/src/components/carousel/utils.ts"
+      ],
+      "@chart": [
+        "./packages/loopar/src/components/chart.tsx"
+      ],
+      "@checkbox": [
+        "./packages/loopar/src/components/checkbox.tsx"
+      ],
+      "@col": [
+        "./packages/loopar/src/components/col.tsx"
+      ],
+      "@@collection/*": [
+        "./packages/loopar/src/components/collection/*"
+      ],
+      "@@collection": [
+        "./packages/loopar/src/components/collection"
+      ],
+      "@default-card": [
+        "./packages/loopar/src/components/collection/default-card.tsx"
+      ],
+      "@default-detail": [
+        "./packages/loopar/src/components/collection/default-detail.tsx"
+      ],
+      "@image-carousel": [
+        "./packages/loopar/src/components/collection/image-carousel.tsx"
+      ],
+      "@image-grid": [
+        "./packages/loopar/src/components/collection/image-grid.tsx"
+      ],
+      "@collection-view": [
+        "./packages/loopar/src/components/collection-view.tsx"
+      ],
+      "@collection": [
+        "./packages/loopar/src/components/collection.tsx"
+      ],
+      "@@color-picker/*": [
+        "./packages/loopar/src/components/color-picker/*"
+      ],
+      "@@color-picker": [
+        "./packages/loopar/src/components/color-picker"
+      ],
+      "@useClickOutside": [
+        "./packages/loopar/src/components/color-picker/useClickOutside.tsx"
+      ],
+      "@color-picker": [
+        "./packages/loopar/src/components/color-picker.tsx"
+      ],
+      "@connection": [
+        "./packages/loopar/src/components/connection.tsx"
+      ],
+      "@contact-form": [
+        "./packages/loopar/src/components/contact-form.tsx"
+      ],
+      "@contact-links": [
+        "./packages/loopar/src/components/contact-links.tsx"
+      ],
+      "@dashboard": [
+        "./packages/loopar/src/components/dashboard.tsx"
+      ],
+      "@@date/*": [
+        "./packages/loopar/src/components/date/*"
+      ],
+      "@@date": [
+        "./packages/loopar/src/components/date"
+      ],
+      "@time-picker": [
+        "./packages/loopar/src/components/date/time-picker.tsx"
+      ],
+      "@date-time": [
+        "./packages/loopar/src/components/date-time.tsx"
+      ],
+      "@date": [
+        "./packages/loopar/src/components/date.tsx"
+      ],
+      "@@designer/*": [
+        "./packages/loopar/src/components/designer/*"
+      ],
+      "@@designer": [
+        "./packages/loopar/src/components/designer"
+      ],
+      "@base-designer": [
+        "./packages/loopar/src/components/designer/base-designer.tsx"
+      ],
+      "@design-element": [
+        "./packages/loopar/src/components/designer/design-element.tsx"
+      ],
+      "@designer-form": [
+        "./packages/loopar/src/components/designer/designer-form.tsx"
+      ],
+      "@element-editor": [
+        "./packages/loopar/src/components/designer/element-editor.tsx"
+      ],
+      "@element-languages": [
+        "./packages/loopar/src/components/designer/element-languages.tsx"
+      ],
+      "@element-store": [
+        "./packages/loopar/src/components/designer/element-store.ts"
+      ],
+      "@element-title": [
+        "./packages/loopar/src/components/designer/element-title.tsx"
+      ],
+      "@navigator": [
+        "./packages/loopar/src/components/designer/navigator.tsx"
+      ],
+      "@preview-frame": [
+        "./packages/loopar/src/components/designer/preview-frame.tsx"
+      ],
+      "@seo-tab": [
+        "./packages/loopar/src/components/designer/seo-tab.tsx"
+      ],
+      "@sidebar": [
+        "./packages/loopar/src/components/designer/sidebar.tsx"
+      ],
+      "@@src/*": [
+        "./packages/loopar/src/components/meta/src/*"
+      ],
+      "@@src": [
+        "./packages/loopar/src/components/meta/src"
+      ],
+      "@@AI/*": [
+        "./packages/loopar/src/components/designer/src/AI/*"
+      ],
+      "@@AI": [
+        "./packages/loopar/src/components/designer/src/AI"
+      ],
+      "@@local/*": [
+        "./packages/loopar/src/components/designer/src/AI/local/*"
+      ],
+      "@@local": [
+        "./packages/loopar/src/components/designer/src/AI/local"
+      ],
+      "@Gemini": [
+        "./packages/loopar/src/components/designer/src/AI/local/Gemini.tsx"
+      ],
+      "@OrphanColumnsManager": [
+        "./packages/loopar/src/components/designer/src/OrphanColumnsManager.tsx"
+      ],
+      "@@prompt/*": [
+        "./packages/loopar/src/components/designer/src/prompt/*"
+      ],
+      "@@prompt": [
+        "./packages/loopar/src/components/designer/src/prompt"
+      ],
+      "@Prompt": [
+        "./packages/loopar/src/components/designer/src/prompt/Prompt.tsx"
+      ],
+      "@Scaner": [
+        "./packages/loopar/src/components/designer/src/prompt/src/Scaner.tsx"
+      ],
+      "@translations-tab": [
+        "./packages/loopar/src/components/designer/translations-tab.tsx"
+      ],
+      "@designer": [
+        "./packages/loopar/src/components/designer.tsx"
+      ],
+      "@@desk/*": [
+        "./packages/loopar/src/components/desk/*"
+      ],
+      "@@desk": [
+        "./packages/loopar/src/components/desk"
+      ],
+      "@chart-view": [
+        "./packages/loopar/src/components/desk/chart-view.tsx"
+      ],
+      "@dashboard-board": [
+        "./packages/loopar/src/components/desk/dashboard-board.tsx"
+      ],
+      "@use-desk-element": [
+        "./packages/loopar/src/components/desk/use-desk-element.ts"
+      ],
+      "@desk-greeting": [
+        "./packages/loopar/src/components/desk-greeting.tsx"
+      ],
+      "@dialog-context": [
+        "./packages/loopar/src/components/dialog-context.ts"
+      ],
+      "@dialog": [
+        "./packages/loopar/src/components/dialog.tsx"
+      ],
+      "@div": [
+        "./packages/loopar/src/components/div.tsx"
+      ],
+      "@divider": [
+        "./packages/loopar/src/components/divider.tsx"
+      ],
+      "@doc-body": [
+        "./packages/loopar/src/components/doc-body.tsx"
+      ],
+      "@doc-field": [
+        "./packages/loopar/src/components/doc-field.tsx"
+      ],
+      "@doc-header": [
+        "./packages/loopar/src/components/doc-header.tsx"
+      ],
+      "@doc-section": [
+        "./packages/loopar/src/components/doc-section.tsx"
+      ],
+      "@doc-table": [
+        "./packages/loopar/src/components/doc-table.tsx"
+      ],
+      "@document-history": [
+        "./packages/loopar/src/components/document-history.tsx"
+      ],
+      "@@droppable/*": [
+        "./packages/loopar/src/components/droppable/*"
+      ],
+      "@@droppable": [
+        "./packages/loopar/src/components/droppable"
+      ],
+      "@DragAndDropContext": [
+        "./packages/loopar/src/components/droppable/DragAndDropContext.tsx"
+      ],
+      "@DragGhost": [
+        "./packages/loopar/src/components/droppable/DragGhost.tsx"
+      ],
+      "@DroppableContext": [
+        "./packages/loopar/src/components/droppable/DroppableContext.tsx"
+      ],
+      "@drag-and-drop-context": [
+        "./packages/loopar/src/components/droppable/drag-and-drop-context.ts"
+      ],
+      "@droppable": [
+        "./packages/loopar/src/components/droppable/droppable.tsx"
+      ],
+      "@embed": [
+        "./packages/loopar/src/components/embed.tsx"
+      ],
+      "@entity": [
+        "./packages/loopar/src/components/entity.tsx"
+      ],
+      "@error-boundary": [
+        "./packages/loopar/src/components/error-boundary.tsx"
+      ],
+      "@example-viewer": [
+        "./packages/loopar/src/components/example-viewer.tsx"
+      ],
+      "@feature-card": [
+        "./packages/loopar/src/components/feature-card.tsx"
+      ],
+      "@@file/*": [
+        "./packages/loopar/src/components/file/*"
+      ],
+      "@@file": [
+        "./packages/loopar/src/components/file"
+      ],
+      "@defaults": [
+        "./packages/loopar/src/components/file/defaults.tsx"
+      ],
+      "@explorer-shared": [
+        "./packages/loopar/src/components/file/explorer-shared.tsx"
+      ],
+      "@fallback-file": [
+        "./packages/loopar/src/components/file/fallback-file.tsx"
+      ],
+      "@file-browser": [
+        "./packages/loopar/src/components/file/file-browser.tsx"
+      ],
+      "@file-container": [
+        "./packages/loopar/src/components/file/file-container.tsx"
+      ],
+      "@file-details": [
+        "./packages/loopar/src/components/file/file-details.tsx"
+      ],
+      "@file-drop": [
+        "./packages/loopar/src/components/file/file-drop.tsx"
+      ],
+      "@file-explorer": [
+        "./packages/loopar/src/components/file/file-explorer.tsx"
+      ],
+      "@file-manager": [
+        "./packages/loopar/src/components/file/file-manager.tsx"
+      ],
+      "@file-preview": [
+        "./packages/loopar/src/components/file/file-preview.tsx"
+      ],
+      "@file-type-icons": [
+        "./packages/loopar/src/components/file/file-type-icons.tsx"
+      ],
+      "@file-uploader": [
+        "./packages/loopar/src/components/file/file-uploader.tsx"
+      ],
+      "@file-viewer": [
+        "./packages/loopar/src/components/file/file-viewer.tsx"
+      ],
+      "@folder-picker": [
+        "./packages/loopar/src/components/file/folder-picker.tsx"
+      ],
+      "@upload-queue": [
+        "./packages/loopar/src/components/file/upload-queue.tsx"
+      ],
+      "@file-input": [
+        "./packages/loopar/src/components/file-input.tsx"
+      ],
+      "@form-context": [
+        "./packages/loopar/src/components/form-context.ts"
+      ],
+      "@form-field": [
+        "./packages/loopar/src/components/input/form-field.tsx"
+      ],
+      "@form-provider": [
+        "./packages/loopar/src/components/form-provider.tsx"
+      ],
+      "@form-table": [
+        "./packages/loopar/src/components/form-table.tsx"
+      ],
+      "@form": [
+        "./packages/loopar/src/components/form.tsx"
+      ],
+      "@gallery": [
+        "./packages/loopar/src/components/gallery.tsx"
+      ],
+      "@grid": [
+        "./packages/loopar/src/components/grid.tsx"
+      ],
+      "@heading": [
+        "./packages/loopar/src/components/heading.tsx"
+      ],
+      "@icon-input": [
+        "./packages/loopar/src/components/icon-input.tsx"
+      ],
+      "@icon": [
+        "./packages/loopar/src/components/icon.tsx"
+      ],
+      "@id": [
+        "./packages/loopar/src/components/id.tsx"
+      ],
+      "@image-input": [
+        "./packages/loopar/src/components/image-input.tsx"
+      ],
+      "@image": [
+        "./packages/loopar/src/components/image.tsx"
+      ],
+      "@@input/*": [
+        "./packages/loopar/src/components/input/*"
+      ],
+      "@@input": [
+        "./packages/loopar/src/components/input"
+      ],
+      "@FormLabel": [
+        "./packages/loopar/src/components/input/FormLabel.tsx"
+      ],
+      "@base-input": [
+        "./packages/loopar/src/components/input/base-input.tsx"
+      ],
+      "@protected-change": [
+        "./packages/loopar/src/components/input/protected-change.tsx"
+      ],
+      "@read-field": [
+        "./packages/loopar/src/components/input/read-field.tsx"
+      ],
+      "@input": [
+        "./packages/loopar/src/components/input.tsx"
+      ],
+      "@job-progress": [
+        "./packages/loopar/src/components/job-progress.tsx"
+      ],
+      "@legal-notice-detail": [
+        "./packages/loopar/src/components/legal-notice-detail.tsx"
+      ],
+      "@letterhead": [
+        "./packages/loopar/src/components/letterhead.tsx"
+      ],
+      "@link": [
+        "./packages/loopar/src/components/link.tsx"
+      ],
+      "@list": [
+        "./packages/loopar/src/components/list.tsx"
+      ],
+      "@map": [
+        "./packages/loopar/src/components/map.tsx"
+      ],
+      "@@maps/*": [
+        "./packages/loopar/src/components/maps/*"
+      ],
+      "@@maps": [
+        "./packages/loopar/src/components/maps"
+      ],
+      "@map-canvas": [
+        "./packages/loopar/src/components/maps/map-canvas.tsx"
+      ],
+      "@@markdown/*": [
+        "./packages/loopar/src/components/markdown/*"
+      ],
+      "@@markdown": [
+        "./packages/loopar/src/components/markdown"
+      ],
+      "@preview": [
+        "./packages/loopar/src/components/markdown/preview.tsx"
+      ],
+      "@raw-html-plugin": [
+        "./packages/loopar/src/components/markdown/raw-html-plugin.tsx"
+      ],
+      "@markdown-input": [
+        "./packages/loopar/src/components/markdown-input.tsx"
+      ],
+      "@markdown": [
+        "./packages/loopar/src/components/markdown.tsx"
+      ],
+      "@menu-content": [
+        "./packages/loopar/src/components/menu-content.tsx"
+      ],
+      "@@meta/*": [
+        "./packages/loopar/src/components/meta/*"
+      ],
+      "@@meta": [
+        "./packages/loopar/src/components/meta"
+      ],
+      "@meta-component": [
+        "./packages/loopar/src/components/meta/meta-component.tsx"
+      ],
+      "@meta-load-error": [
+        "./packages/loopar/src/components/meta/meta-load-error.tsx"
+      ],
+      "@DesignElement": [
+        "./packages/loopar/src/components/meta/src/DesignElement.tsx"
+      ],
+      "@Meta": [
+        "./packages/loopar/src/components/meta/src/Meta.tsx"
+      ],
+      "@MetaRender": [
+        "./packages/loopar/src/components/meta/src/MetaRender.tsx"
+      ],
+      "@meta": [
+        "./packages/loopar/src/components/meta/src/meta.ts"
+      ],
+      "@metadata": [
+        "./packages/loopar/src/components/metadata.tsx"
+      ],
+      "@modal": [
+        "./packages/loopar/src/components/modal.tsx"
+      ],
+      "@module-cards": [
+        "./packages/loopar/src/components/module-cards.tsx"
+      ],
+      "@no-data": [
+        "./packages/loopar/src/components/no-data.tsx"
+      ],
+      "@number-card": [
+        "./packages/loopar/src/components/number-card.tsx"
+      ],
+      "@page-break": [
+        "./packages/loopar/src/components/page-break.tsx"
+      ],
+      "@panel-defaults": [
+        "./packages/loopar/src/components/panel-defaults.ts"
+      ],
+      "@panel": [
+        "./packages/loopar/src/components/panel.tsx"
+      ],
+      "@paragraph": [
+        "./packages/loopar/src/components/paragraph.tsx"
+      ],
+      "@@particles/*": [
+        "./packages/loopar/src/components/particles/*"
+      ],
+      "@@particles": [
+        "./packages/loopar/src/components/particles"
+      ],
+      "@particles-structure": [
+        "./packages/loopar/src/components/particles/particles-structure.ts"
+      ],
+      "@particles": [
+        "./packages/loopar/src/components/particles.tsx"
+      ],
+      "@particles-settings": [
+        "./packages/loopar/src/components/particles-settings.tsx"
+      ],
+      "@password": [
+        "./packages/loopar/src/components/password.tsx"
+      ],
+      "@post-detail": [
+        "./packages/loopar/src/components/post-detail.tsx"
+      ],
+      "@@preview/*": [
+        "./packages/loopar/src/components/preview/*"
+      ],
+      "@@preview": [
+        "./packages/loopar/src/components/preview"
+      ],
+      "@direct-preview-iframe": [
+        "./packages/loopar/src/components/preview/direct-preview-iframe.tsx"
+      ],
+      "@direct-preview": [
+        "./packages/loopar/src/components/preview/direct-preview.tsx"
+      ],
+      "@pricing-plan": [
+        "./packages/loopar/src/components/pricing-plan.tsx"
+      ],
+      "@quick-list": [
+        "./packages/loopar/src/components/quick-list.tsx"
+      ],
+      "@radio-group": [
+        "./packages/loopar/src/components/radio-group.tsx"
+      ],
+      "@range": [
+        "./packages/loopar/src/components/range.tsx"
+      ],
+      "@rating": [
+        "./packages/loopar/src/components/rating.tsx"
+      ],
+      "@recent-documents": [
+        "./packages/loopar/src/components/recent-documents.tsx"
+      ],
+      "@related-list": [
+        "./packages/loopar/src/components/related-list.tsx"
+      ],
+      "@review": [
+        "./packages/loopar/src/components/review.tsx"
+      ],
+      "@@row/*": [
+        "./packages/loopar/src/components/row/*"
+      ],
+      "@@row": [
+        "./packages/loopar/src/components/row"
+      ],
+      "@LayoutSelector": [
+        "./packages/loopar/src/components/row/LayoutSelector.tsx"
+      ],
+      "@RowContext": [
+        "./packages/loopar/src/components/row/RowContext.tsx"
+      ],
+      "@row": [
+        "./packages/loopar/src/components/row.tsx"
+      ],
+      "@section": [
+        "./packages/loopar/src/components/section.tsx"
+      ],
+      "@@select/*": [
+        "./packages/loopar/src/components/select/*"
+      ],
+      "@@select": [
+        "./packages/loopar/src/components/select"
+      ],
+      "@base-select": [
+        "./packages/loopar/src/components/select/base-select.tsx"
+      ],
+      "@choice-list": [
+        "./packages/loopar/src/components/select/choice-list.tsx"
+      ],
+      "@options": [
+        "./packages/loopar/src/components/select/options.ts"
+      ],
+      "@selected-chips": [
+        "./packages/loopar/src/components/select/selected-chips.tsx"
+      ],
+      "@select": [
+        "./packages/loopar/src/components/select.tsx"
+      ],
+      "@separator": [
+        "./packages/loopar/src/components/separator.tsx"
+      ],
+      "@service-detail": [
+        "./packages/loopar/src/components/service-detail.tsx"
+      ],
+      "@setup-checklist": [
+        "./packages/loopar/src/components/setup-checklist.tsx"
+      ],
+      "@shortcut": [
+        "./packages/loopar/src/components/shortcut.tsx"
+      ],
+      "@slot": [
+        "./packages/loopar/src/components/slot.tsx"
+      ],
+      "@sonner": [
+        "./packages/loopar/src/components/sonner.tsx"
+      ],
+      "@spacer": [
+        "./packages/loopar/src/components/spacer.tsx"
+      ],
+      "@stats": [
+        "./packages/loopar/src/components/stats.tsx"
+      ],
+      "@steps": [
+        "./packages/loopar/src/components/steps.tsx"
+      ],
+      "@switch": [
+        "./packages/loopar/src/components/switch.tsx"
+      ],
+      "@system-stats": [
+        "./packages/loopar/src/components/system-stats.tsx"
+      ],
+      "@tab": [
+        "./packages/loopar/src/components/tab.tsx"
+      ],
+      "@@table/*": [
+        "./packages/loopar/src/components/table/*"
+      ],
+      "@@table": [
+        "./packages/loopar/src/components/table"
+      ],
+      "@BaseTable": [
+        "./packages/loopar/src/components/table/BaseTable.tsx"
+      ],
+      "@BulkEditDialog": [
+        "./packages/loopar/src/components/table/BulkEditDialog.tsx"
+      ],
+      "@DropdownListGridActions": [
+        "./packages/loopar/src/components/table/DropdownListGridActions.tsx"
+      ],
+      "@EmptyTable": [
+        "./packages/loopar/src/components/table/EmptyTable.tsx"
+      ],
+      "@GridView": [
+        "./packages/loopar/src/components/table/GridView.tsx"
+      ],
+      "@ImportDialog": [
+        "./packages/loopar/src/components/table/ImportDialog.tsx"
+      ],
+      "@ListColumnsMenu": [
+        "./packages/loopar/src/components/table/ListColumnsMenu.tsx"
+      ],
+      "@ListFilters": [
+        "./packages/loopar/src/components/table/ListFilters.tsx"
+      ],
+      "@ListGrid": [
+        "./packages/loopar/src/components/table/ListGrid.tsx"
+      ],
+      "@RowMenu": [
+        "./packages/loopar/src/components/table/RowMenu.tsx"
+      ],
+      "@SimpleTable": [
+        "./packages/loopar/src/components/table/SimpleTable.tsx"
+      ],
+      "@TableContext": [
+        "./packages/loopar/src/components/table/TableContext.tsx"
+      ],
+      "@TableSearch": [
+        "./packages/loopar/src/components/table/TableSearch.tsx"
+      ],
+      "@list-columns": [
+        "./packages/loopar/src/components/table/list-columns.ts"
+      ],
+      "@list-fields": [
+        "./packages/loopar/src/components/table/list-fields.ts"
+      ],
+      "@list-url": [
+        "./packages/loopar/src/components/table/list-url.ts"
+      ],
+      "@pagination": [
+        "./packages/loopar/src/components/table/pagination.tsx"
+      ],
+      "@record-link": [
+        "./packages/loopar/src/components/table/record-link.ts"
+      ],
+      "@table-context": [
+        "./packages/loopar/src/components/table/table-context.ts"
+      ],
+      "@tabs": [
+        "./packages/loopar/src/components/tabs.tsx"
+      ],
+      "@tailwind": [
+        "./packages/loopar/src/components/tailwind.tsx"
+      ],
+      "@text-block": [
+        "./packages/loopar/src/components/text-block.tsx"
+      ],
+      "@textarea": [
+        "./packages/loopar/src/components/textarea.tsx"
+      ],
+      "@time": [
+        "./packages/loopar/src/components/time.tsx"
+      ],
+      "@@translation/*": [
+        "./packages/loopar/src/components/translation/*"
+      ],
+      "@@translation": [
+        "./packages/loopar/src/components/translation"
+      ],
+      "@record-translations": [
+        "./packages/loopar/src/components/translation/record-translations.tsx"
+      ],
+      "@translations-panel": [
+        "./packages/loopar/src/components/translation/translations-panel.tsx"
+      ],
+      "@video-embed": [
+        "./packages/loopar/src/components/video-embed.tsx"
+      ],
+      "@whatsapp-button": [
+        "./packages/loopar/src/components/whatsapp-button.tsx"
+      ],
+      "@client": [
+        "./packages/loopar/src/client.d.ts"
+      ],
+      "@@components/*": [
+        "./packages/loopar/src/components/*"
+      ],
+      "@@components": [
+        "./packages/loopar/src/components"
+      ],
+      "@components-loader": [
+        "./packages/loopar/src/components-loader.tsx"
+      ],
+      "@@context/*": [
+        "./packages/loopar/src/context/*"
+      ],
+      "@@context": [
+        "./packages/loopar/src/context"
+      ],
+      "@@css/*": [
+        "./packages/loopar/src/css/*"
+      ],
+      "@@css": [
+        "./packages/loopar/src/css"
+      ],
+      "@@document/*": [
+        "./packages/loopar/src/document/*"
+      ],
+      "@@document": [
+        "./packages/loopar/src/document"
+      ],
+      "@document-loaders": [
+        "./packages/loopar/src/document-loaders.ts"
+      ],
+      "@entry-modal-host": [
+        "./packages/loopar/src/entry-modal-host.tsx"
+      ],
+      "@loader": [
+        "./packages/loopar/src/loader.tsx"
+      ],
+      "@@loopar/*": [
+        "./packages/loopar/src/loopar/*"
+      ],
+      "@@loopar": [
+        "./packages/loopar/src/loopar"
+      ],
+      "@loopar/*": [
+        "./packages/loopar/src/*"
+      ],
+      "@loopar": [
+        "./packages/loopar/src"
+      ],
+      "@rendered-components": [
+        "./packages/loopar/src/rendered-components.ts"
+      ],
+      "@@tools/*": [
+        "./packages/loopar/src/tools/*"
+      ],
+      "@@tools": [
+        "./packages/loopar/src/tools"
+      ],
+      "@@workspace/*": [
+        "./packages/loopar/src/workspace/*"
+      ],
+      "@@workspace": [
+        "./packages/loopar/src/workspace"
+      ],
+      "@workspace-loader": [
+        "./packages/loopar/src/workspace-loader.tsx"
+      ],
+      "@cn/*": [
+        "./packages/shadcn/src/*"
+      ],
+      "@cn": [
+        "./packages/shadcn/src"
+      ],
+      "@app/*": [
+        "./app/*"
+      ],
+      "@app": [
+        "./app"
+      ],
+      "loopar": [
+        "./packages/loopar/src/loopar.tsx"
+      ],
+      "@global/*": [
+        "./packages/loopar/core/global/*"
+      ],
+      "@global": [
+        "./packages/loopar/core/global"
+      ],
+      "@workspace/*": [
+        "./packages/loopar/src/workspace/*"
+      ],
+      "@workspace": [
+        "./packages/loopar/src/workspace"
+      ],
+      "@context/*": [
+        "./packages/loopar/src/context/*"
+      ],
+      "@context": [
+        "./packages/loopar/src/context"
+      ],
+      "@services/*": [
+        "./packages/loopar/services/*"
+      ],
+      "@services": [
+        "./packages/loopar/services"
+      ],
+      "@uiw/*": [
+        "./node_modules/@uiw/*"
+      ],
+      "@uiw": [
+        "./node_modules/@uiw"
+      ],
+      "file-type": [
+        "./node_modules/file-type"
+      ]
+    }
+  }
+}

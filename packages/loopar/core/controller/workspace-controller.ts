@@ -271,7 +271,7 @@ export default class WorkspaceController extends AuthController {
     const [{ render }, template] = await Promise.all([
       isProduction
         ? import(pathToFileURL(_p("dist/server/entry-server.js")).href)
-        : vite.ssrLoadModule(_p("app/entry-server.jsx")),
+        : vite.ssrLoadModule(_p("app/entry-server.tsx")),
       isProduction
         ? fs.readFileSync("dist/client/main.html", "utf-8")
         : vite.transformIndexHtml(

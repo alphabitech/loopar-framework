@@ -9,7 +9,7 @@ const noopSubscribe = () => () => {};
  * @param {*} [defaultValue] - Value to report when the key was never set.
  * @returns {[*, (next:*|((prev:*)=>*)) => void]} `[value, setValue]`
  */
-export default function usePersistState(key, defaultValue) {
+export default function usePersistState(key?, defaultValue?) {
   const store = useContext(PersistStateContext);
   const subscribe = store ? store.subscribe : noopSubscribe;
 

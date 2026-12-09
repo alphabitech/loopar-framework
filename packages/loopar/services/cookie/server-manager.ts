@@ -7,7 +7,7 @@ export default class ServerManager {
     this._res = res;
   }
 
-  get(name) {
+  get(name?) {
     const value = this._req.cookies[name];
 
     if (value === 'undefined') {
@@ -31,7 +31,7 @@ export default class ServerManager {
     return this._req.cookies;
   }
 
-  set(name, value, days = 30) {
+  set(name?, value?, days = 30) {
     const maxAge = days * 24 * 60 * 60 * 1000;
 
     this._res.cookie(name, value, { maxAge });

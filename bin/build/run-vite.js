@@ -32,6 +32,6 @@ console.log(`\n🏗  Vite build → ${path.relative(ROOT, outDir)}\n`);
 await build({
   build: {
     outDir,
-    ...(target === 'server' && { ssr: 'app/entry-server.jsx' }),
+    ...(target === 'server' && { ssr: 'app/entry-server.tsx' }),
   },
 });
