@@ -256,6 +256,11 @@ export abstract class Builder {
         is_audited: auditable ? 1 : 0,
         // Draft → Submitted → Cancelled lifecycle (core/document/document-lifecycle.ts).
         is_submittable: auditable && this.utils.trueValue(doc.is_submittable) ? 1 : 0,
+        // A 1:1 extension of another entity: its records are shown and saved
+        // inside the base record's form (core/document/entity-extensions.ts).
+        __EXTENDS__: doc.extends_entity && !isChild && !isSingle
+          ? { entity: String(doc.extends_entity), field: doc.extends_field || null, label: doc.extension_label || null }
+          : null,
         enable_history: this.utils.trueToBinary(doc.enable_history),
         enable_comments: this.utils.trueToBinary(doc.enable_comments),
         require_login_to_comment: this.utils.trueToBinary(doc.require_login_to_comment),

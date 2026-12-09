@@ -24,6 +24,17 @@ import { systemPolicy, uploadProblem } from '../../global/system-policy.ts';
  * Results are cached per-class because the prototype chain is static.
  */
 const __prototypeMethodsCache = new WeakMap();
+
+/**
+ * Controller state the framework sets itself (not methods, so the scan
+ * below misses them). A query param of the same name — a form prefilled with
+ * `?client=CLI-0001`, a record field called `entry` — would otherwise
+ * replace it: `client` / `entry` pick the client view that mounts the
+ * response (CoreController.clientEntry), and the rest drive the response.
+ * Still readable on `this.query`.
+ */
+const RESERVED_STATE = new Set(['entry', 'client', 'response', 'defaultAction', 'hasSidebar', 'defaultImporterFiles']);
+
 function collectPrototypeMethods(cls) {
   if (!cls || typeof cls !== 'function') return new Set();
   const cached = __prototypeMethodsCache.get(cls);
@@ -220,7 +231,7 @@ export default class Router extends Middleware {
       const reservedNames = collectPrototypeMethods(C);
       const safeSpreadQuery = {};
       for (const [k, v] of Object.entries(parsedQuery)) {
-        if (!reservedNames.has(k)) safeSpreadQuery[k] = v;
+        if (!reservedNames.has(k) && !RESERVED_STATE.has(k)) safeSpreadQuery[k] = v;
       }
 
       // Route params win over the query: a list filtered by a field named

@@ -18,6 +18,12 @@
  *   history           a record's history (its changes and comments) is part
  *                     of reading it: whoever may `view` the record, narrowed
  *                     the same way ('own' / 'portal' scope).
+ *   related           the related lists of a record's form (its sites, its
+ *                     stations…) are part of reading it: `view`; each list
+ *                     is narrowed by the user's `list` grant on its entity.
+ *   fieldOptions      choices of a select taken from a record chosen in
+ *                     another field (a station's stage among its process's
+ *                     stages): `view`, plus `view` on that record's entity.
  *   resendInvitation, an account's invitation (User): whoever may edit the
  *   invitationLink    user may invite it again or hand over its link.
  *   browse            the File Manager explorer reads its library: `list`.
@@ -42,6 +48,8 @@ export const PERMISSION_ALIASES = Object.freeze({
   bulkupdate: 'update',
   bulktransition: 'transition',
   history: 'view',
+  related: 'view',
+  fieldoptions: 'view',
   browse: 'list',
   newfolder: 'upload',
   checknames: 'upload',

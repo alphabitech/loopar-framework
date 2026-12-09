@@ -746,6 +746,8 @@ export default class Installer extends BaseDocument {
     }
     jobStep("Seeding roles", 86);
     await this.seedRoles();
+    // Everything of the update is in: now the app is at its new version.
+    if (reinstall) await this.#syncAppVersion();
 
     loopar.installingApp = null;
     
@@ -923,6 +925,10 @@ export default class Installer extends BaseDocument {
       const [constructor, name] = e.split(':');
 
       const { id: _ignoredSnapshotId, ...cleanEnt } = ent;
+      // An update writes the app's own version only once it fully succeeded
+      // (#syncAppVersion, after its data migrations): a failed update keeps
+      // showing the version the data still matches, and can be retried.
+      if (reinstall && constructor === 'App' && loopar.utils.compare(name, this.app_name)) delete cleanEnt.version;
 
       const existing = await loopar.getDocument(
         constructor, name, cleanEnt, { ifNotFound: null }
@@ -1106,20 +1112,25 @@ export default class Installer extends BaseDocument {
       await this.pruneRemoved(appData);
     }
 
-    const topLevelVersion = appData?.App?.version;
-    if (topLevelVersion) {
-      try {
-        const installedApp = await loopar.getDocument("App", this.app_name, null, { ifNotFound: null });
-        if (installedApp && installedApp.version !== topLevelVersion) {
-          installedApp.version = topLevelVersion;
-          await installedApp.save({ validate: false });
-        }
-      } catch (e) {
-        console.warn(`[installer] could not sync App.version for ${this.app_name}:`, e.message);
-      }
-    }
+    if (!reinstall) await this.#syncAppVersion(appData);
 
     return `App ${this.app_name} installed successfully!`;
+  }
+
+  /** The installed App record takes the version of the app's installer.json. */
+  async #syncAppVersion(appData = null) {
+    appData ??= await fileManage.getConfigFile('installer', loopar.makePath('apps', this.app_name));
+    const topLevelVersion = appData?.App?.version;
+    if (!topLevelVersion) return;
+    try {
+      const installedApp = await loopar.getDocument("App", this.app_name, null, { ifNotFound: null });
+      if (installedApp && installedApp.version !== topLevelVersion) {
+        installedApp.version = topLevelVersion;
+        await installedApp.save({ validate: false });
+      }
+    } catch (e) {
+      console.warn(`[installer] could not sync App.version for ${this.app_name}:`, e.message);
+    }
   }
 
   /**

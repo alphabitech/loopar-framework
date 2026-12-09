@@ -22,6 +22,7 @@ import { guardedChanges, comparable, GUARDED_POLICIES, WRITE_POLICY } from '../g
 import { policyMapOf, lockStructure } from '../auth/field-access.ts';
 import { isSourceLocked } from '../auth/source-lock.ts';
 import { geoFields, addressText, coordinatesOf, samePlace, roundCoordinate } from '../global/geo.ts';
+import { deleteExtensionRows } from './entity-extensions.ts';
 import type { DocumentEntity, DocumentProps, EntityRef, StructureNode } from '../types.ts';
 
 const isTrue = (v: unknown) => [1, '1', true, 'true'].includes(v as any);
@@ -1119,6 +1120,8 @@ export default class CoreDocument {
     // References are checked by the ORM (referential-integrity.js) inside the
     // transaction, with the row locked. `force` (uninstalling an app) skips them.
     const run = () => loopar.db.withTransaction(async () => {
+      // 1:1 extensions of this record (core/document/entity-extensions.ts) go with it.
+      await deleteExtensionRows(this, { sofDelete, force });
       await this.deleteChildRecords();
       await loopar.db.deleteRow(this.__ENTITY__.name, this.__DOCUMENT_NAME__, sofDelete);
     });

@@ -379,6 +379,9 @@ export const elementsDefinition: Record<string, ElementDefinition[]> = {
   data: [
     { element: 'collection', icon: "LayoutGrid", content: { title: "line", description: "text", empty_message: "line" } },
     { element: 'collection_view', icon: "LayoutGrid", show_in_design: false},
+    // In a record's form: the records of another entity that point at it
+    // (a client's sites), added and edited from there (core/document/related-list.ts).
+    { element: "related_list", icon: "ListTree", droppable: false, content: { label: "line", empty_message: "line" } },
     { element: "entity", icon: "Code"},
     { element: "form", icon: "ClipboardList", content: { title: "line", action_text: "line", success_message: "text", error_message: "text" } },
   ],
@@ -894,7 +897,7 @@ const DOCUMENT_CONTEXTS: Readonly<Record<string, DocumentContext>> = Object.free
     extra: ["row", "col", "tabs", "tab"],
     // Offered to a human only: grouping, navigation and controller actions.
     // None of them is writable, so they never become a column or a value.
-    paletteExtra: ["panel", "div", "link", "button", "map"],
+    paletteExtra: ["panel", "div", "link", "button", "map", "related_list"],
     aiGroups: ["form"],
     paletteGroups: ["form", "system"],
   },

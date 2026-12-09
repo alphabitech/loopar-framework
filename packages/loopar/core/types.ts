@@ -131,6 +131,11 @@ export interface EntityRef {
   naming_series: string | null;
   is_audited: Flag;
   is_submittable: Flag;
+  /**
+   * A 1:1 extension of another entity (core/document/entity-extensions.ts):
+   * its records are shown and saved inside the base record's form.
+   */
+  __EXTENDS__: { entity: string; field: string | null; label: string | null } | null;
   enable_history: Flag;
   enable_comments: Flag;
   require_login_to_comment: Flag;

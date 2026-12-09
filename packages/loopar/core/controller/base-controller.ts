@@ -6,6 +6,7 @@ import CoreController from './core-controller.ts';
 import { workspaceServesWebPages } from '../global/router-utils.ts';
 import { printPayload } from '../document/print-format.ts';
 import { renameEntity } from '../document/entity-rename.ts';
+import { extendedBy, extensionInfo, extensionList, extensionForm, extensionFormData, saveExtensionForm, baseRelatedNode } from '../document/entity-extensions.ts';
 import { readRuntimeMode } from '../server/runtime-mode.ts';
 import { applyTransition, workflowFor } from '../document/workflow.ts';
 import { applyLifecycle } from '../document/document-lifecycle.ts';
@@ -20,6 +21,8 @@ import { importRecords } from '../document/list-import.ts';
 import { bulkUpdateRecords, bulkTransitionRecords } from '../document/list-bulk.ts';
 import { titleize } from "inflection";
 import { addComment } from '../document/comment.ts';
+import { relatedListData } from '../document/related-list.ts';
+import { fieldOptions } from '../document/field-options.ts';
 import type { EntityRef } from '../types.ts';
 
 const HISTORY_TABLE = 'Document History';
@@ -59,10 +62,15 @@ export default class BaseController extends CoreController {
   async actionList() {
     // Filters come from the URL query (document/list-state.js), empties already dropped.
     const data = loopar.getQ(this.document);
+    const q = (data && Object.keys(data).length > 0) ? data : null;
 
     // Scope 'own' is applied by the model (BaseDocument.getList via
     // auth/record-scope.ts), so a controller overriding this action can't skip it.
-    const list = await loopar.getList(this.document, { data, q: (data && Object.keys(data).length > 0) ? data : null });
+    // An extension lists its base entity's records (document/entity-extensions.ts).
+    const extension = await this.#extension();
+    const list = extension
+      ? await extensionList(extension, { data, q })
+      : await loopar.getList(this.document, { data, q });
 
     if(this.preloaded == true) {
       return {
@@ -130,6 +138,9 @@ export default class BaseController extends CoreController {
   }
 
   async actionCreate() {
+    const extension = await this.#extension();
+    if (extension) return await this.#extensionForm(extension, null);
+
     // Field write policy, layer A: applied by newDocument itself (request input).
     const document = await loopar.newDocument(this.document, this.data);
 
@@ -389,6 +400,9 @@ export default class BaseController extends CoreController {
   }
 
   async actionUpdate(document) {
+    const extension = !document && await this.#extension();
+    if (extension) return await this.#extensionForm(extension, this.query.name);
+
     // Field write policy, layer A: getDocument filters the request input itself
     // (protected/system/readonly/create_only fields keep their stored value).
     document ??= await loopar.getDocument(this.document, this.query.name, this.hasData() ? this.data : null);
@@ -428,6 +442,48 @@ export default class BaseController extends CoreController {
       // linkTitles: selects show the linked record's title (not its code) before opening.
       return await this.render({ ...await document.__meta__(), linkTitles: await document.linkTitles(), ...this.response || {} });
     }
+  }
+
+  /** This entity as a 1:1 extension of another one (document/entity-extensions.ts), or null. */
+  async #extension() {
+    return extendedBy(this.document) ? await extensionInfo(this.document) : null;
+  }
+
+  /**
+   * An extension's form works on its base record: `update?name=<base record>`
+   * (no base record, no form) or `create` (a new base record with its
+   * extension). Base and extension save together.
+   */
+  async #extensionForm(extension, name) {
+    if (this.hasData()) {
+      const saved = await saveExtensionForm(extension, name || null, this.data);
+      if (!name) {
+        return {
+          ...this.redirect('update?name=' + saved, { notify: `${this.document} ${saved} created successfully` }),
+          name: saved,
+        };
+      }
+      const version = await loopar.db.rowVersion(extension.base, saved).catch(() => null);
+      return await this.success(`${this.document} ${saved} saved successfully`, {
+        name: saved,
+        ...(version !== null && version !== undefined ? { __version__: Number(version) } : {}),
+      });
+    }
+
+    if (this.preloaded == true) {
+      if (!name) return (await extensionForm(extension, null)).data;
+      const { data, linkTitles } = await extensionFormData(extension, name);
+      return {
+        instance: this.getInstance(),
+        name,
+        meta: { title: titleize(String(name)), action: this.action },
+        data,
+        linkTitles,
+      };
+    }
+
+    Object.assign(this.response, await extensionForm(extension, name || null));
+    return await this.render(this.response);
   }
 
   /**
@@ -738,6 +794,35 @@ export default class BaseController extends CoreController {
    * users.
    * Query: { documentName, limit?, beforeAudit?, beforeComment? }   (documentHistory: optional owner override)
    */
+  /**
+   * Rows of a related list of the record (`related_list` element):
+   * `{Entity}/related?name=<record>&element=<node>`. Granted with `view` on
+   * the record (auth/permission-aliases.ts; the record comes as `name`, so
+   * its 'own' / 'portal' scope is checked by the authorization); the rows,
+   * with the user's `list` grant on the related entity.
+   */
+  async actionRelated() {
+    const q = { ...(this.query || {}), ...(this.data || {}) };
+    const name = this.name || q.name;
+    if (!name) return { issue: 'Save the record first' };
+    // In an extension's form, a related list of its General tab is the base entity's.
+    const extension = await this.#extension();
+    const base = extension && baseRelatedNode(extension, q.element);
+    if (base) return await relatedListData(base.entity, String(name), base.node, loopar.auth.user());
+    return await relatedListData(this.document, String(name), String(q.element || ''), loopar.auth.user());
+  }
+
+  /**
+   * Choices of a select that takes them from a record chosen in another field
+   * of the form (core/document/field-options.ts):
+   * `{Entity}/fieldOptions?field=<select>&value=<record>`. Granted with `view`
+   * (auth/permission-aliases.ts) and the user's `view` on the record's entity.
+   */
+  async actionFieldOptions() {
+    const q = { ...(this.query || {}), ...(this.data || {}) };
+    return await fieldOptions(this.document, String(q.field || ''), q.value, loopar.auth.user());
+  }
+
   async actionHistory(q?: Record<string, any>, documentHistory?: string) {
     q ??= this.query || {};
     this.documentHistory = documentHistory || this.document;
