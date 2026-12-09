@@ -5,7 +5,7 @@
  * which serves every tenant in-process. No per-tenant processes. Namespace =
  * basename(cwd); the core's config comes from config/core.json.
  */
-import "./pm2-home.js";
+import "./pm2-home.ts";
 import { execSync } from 'child_process';
 import path from 'path';
 import os from 'os';
@@ -39,7 +39,7 @@ export function pm2Command(cmd, silent = false) {
 
 // ─── programmatic pm2 ---
 
-const pm2Connect = () => new Promise((res, rej) => pm2.connect(e => e ? rej(e) : res()));
+const pm2Connect = () => new Promise<void>((res, rej) => pm2.connect(e => e ? rej(e) : res()));
 const pm2Do = (fn, arg) => new Promise(res =>
   fn.call(pm2, arg, err => {
     if (err) { console.error(chalk.red(`❌ ${err.message || err}`)); res(false); }
@@ -111,7 +111,7 @@ export const startCoreProcess = async () => {
   return await pm2Do(pm2.start, config);
 };
 
-const describeCore = () => new Promise((res) =>
+const describeCore = () => new Promise<{ pm2_env?: Record<string, any> } | null>((res) =>
   pm2.describe(CORE_PROCESS_NAME, (e, d) => res(e ? null : (d?.[0] || null))));
 
 /**
@@ -160,7 +160,7 @@ export const restartCoreProcess = async () => {
   if (env?.status === 'online') {
     console.log(chalk.yellow(`Full restart of "${config.name}" (mode change or legacy process config) — brief downtime.`));
   }
-  await new Promise((res) => pm2.delete(CORE_PROCESS_NAME, () => res()));
+  await new Promise<void>((res) => pm2.delete(CORE_PROCESS_NAME, () => res()));
   return startCoreProcess();
 };
 

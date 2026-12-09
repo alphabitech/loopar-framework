@@ -33,7 +33,7 @@ import { StorageManager } from "./global/storage/index.ts";
 import argon2 from 'argon2';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { tenant } from '../bin/tenant/tenant-builder.js';
+import { tenant } from '../bin/tenant/tenant-builder.ts';
 import { deriveSecretKey, encryptSecret, decryptSecret, isEncryptedSecret } from './global/secrets.ts';
 import { migratePlaintextSecrets } from './global/secrets-migration.ts';
 import { __ } from './global/i18n.ts';
@@ -397,7 +397,7 @@ export class Loopar extends Document {
     }
   }
 
-  git(app) {
+  git(app?: string) {
     return simpleGit(this.gitAppOptions(app));
   }
 
@@ -639,7 +639,7 @@ export async function startCore() {
   // bin/core.js`, `yarn serve`) — not only the CLI. Fire-and-forget and
   // best-effort: a Caddy failure never blocks the core; domains just stay
   // port-only until the next refreshCaddy() (tenant On/Off, `yarn serve`).
-  import("../bin/tenant/tenant-ops.js")
+  import("../bin/tenant/tenant-ops.ts")
     .then(({ refreshCaddy }) => refreshCaddy())
     .then((suffix) => {
       if (suffix) console.warn(`⚠️  Caddy bootstrap:${suffix}`);

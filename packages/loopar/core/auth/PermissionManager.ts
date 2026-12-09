@@ -252,7 +252,7 @@ class PermissionManagerClass {
   }
 
   /** Boolean gate — unchanged contract: true when granted in ANY scope. */
-  can(document, action, username) {
+  can(document: string, action: string, username?: string | null) {
     return this.scope(document, action, username) !== null;
   }
 

@@ -6,7 +6,7 @@ import { safeReturnPath } from "../../../../../../core/global/router-utils.ts";
 import { isPrivateIp } from "../../../../../../core/global/storage/upload-guard.ts";
 import { testServerConnection } from "db-env";
 import { connectionFromInstallData } from "../../../../../../core/global/install-connection.ts";
-import { installSiteFromTemplate, defaultSiteName } from "../../forms/installer/template.js";
+import { installSiteFromTemplate, defaultSiteName } from "../../forms/installer/template.ts";
 import { startJob, getJob, publicJob, listJobs } from '../../../../../../core/jobs/jobs.ts';
 
 /**
@@ -49,7 +49,7 @@ export default class SystemController extends BaseController {
   // Default landing after a setup action. It used to be always /auth/login:
   // for a user who is already logged in (the usual case after an update)
   // the login page bounces to /desk — the "update → lands on Desk" redirect.
-  redirect(route = loopar.auth.user() ? '/desk' : '/auth/login', opts = {}) {
+  redirect(route = loopar.auth.user() ? '/desk' : '/auth/login', opts: Record<string, any> = {}) {
     return super.redirect(route, { hard: true, ...opts });
   }
 
@@ -181,7 +181,7 @@ export default class SystemController extends BaseController {
    * if the database is ever wiped. The Tenant Manager mints a fresh one on
    * demand when a new install link is needed.
    */
-  async #scrubSetupToken({ cookie = true } = {}) {
+  async #scrubSetupToken({ cookie = true }: Record<string, any> = {}) {
     if (!loopar.__installed__ || !loopar.installToken) return;
     try {
       await tenant.saveTenant({ NAME: loopar.tenantId, INSTALL_TOKEN: '' });
@@ -252,7 +252,7 @@ export default class SystemController extends BaseController {
     return this.#safeAppName(this.query.app_name || "loopar");
   }
 
-  async getInstallerModel(appName, data = this.data) {
+  async getInstallerModel(appName?: string, data = this.data) {
     appName = this.#safeAppName(appName || this.getAppName());
     // installer.ts or installer.js: importClass resolves the extension.
     const installerRoute = loopar.makePath('apps', appName, 'installer')
@@ -260,10 +260,10 @@ export default class SystemController extends BaseController {
     const Installer = await fileManage.importClass(installerRoute, false);
 
     if (Installer) return new Installer(data);
-    return await loopar.newDocument("Installer", { ...data, app_name: appName || this.app_name });
+    return await loopar.newDocument("Installer", { ...data, app_name: appName });
   }
 
-  async unInstallApp(appName, data = {}, reinstall = false) {
+  async unInstallApp(appName, data: Record<string, any> = {}, reinstall = false) {
     const model = await this.getInstallerModel(appName, data);
     model.app_name ??= appName || this.getAppName();
     

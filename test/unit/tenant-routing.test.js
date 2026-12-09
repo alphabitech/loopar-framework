@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildHostRoutes } from "../../packages/loopar/bin/tenant/caddy-manager.js";
+import { buildHostRoutes } from "../../packages/loopar/bin/tenant/caddy-manager.ts";
 
 // tenant-builder resolves sites/ from the cwd at import time: work in a scratch dir.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "loopar-routing-"));
@@ -12,7 +12,7 @@ let tenant, normalizeRedirects;
 
 before(async () => {
   process.chdir(root);
-  ({ tenant, normalizeRedirects } = await import("../../packages/loopar/bin/tenant/tenant-builder.js"));
+  ({ tenant, normalizeRedirects } = await import("../../packages/loopar/bin/tenant/tenant-builder.ts"));
 });
 
 after(() => {

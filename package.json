@@ -39,10 +39,10 @@
     "activate": "node bin/build/activate-staging.js",
     "watch": "node bin/cli/index.js watch",
     "deps": "yarn install --immutable --inline-builds",
-    "i18n:extract": "node packages/loopar/bin/i18n/extract.js",
+    "i18n:extract": "node packages/loopar/bin/i18n/extract.ts",
     "test": "node bin/test.js",
     "test:unit": "node bin/test.js --unit",
     "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.server.json && node node_modules/typescript/bin/tsc -p tsconfig.client.json",
-    "types:globals": "node packages/loopar/bin/types/globals.js"
+    "types:globals": "node packages/loopar/bin/types/globals.ts"
   }
 }

@@ -14,7 +14,7 @@ export default class ApiController extends BaseController {
 
     const { app, page_id, limit = 6, offset = 0 } = this.query;
  
-    const filter = { approved: 1 };
+    const filter: Record<string, any> = { approved: 1 };
     if (app)     filter.app     = app;
     if (page_id) filter.page_id = page_id;
  
@@ -29,31 +29,6 @@ export default class ApiController extends BaseController {
     return reviews
   }
 
-  async publicActionSubmit() {
-    const { author_name, city, rating, comment, app, page_id } = this.body;
- 
-    if (!author_name?.trim()) return this.error("Author name is required.");
-    if (!comment?.trim())     return this.error("Comment is required.");
-    if (rating < 1 || rating > 5) return this.error("Rating must be between 1 and 5.");
- 
-    const doc = await loopar.newDocument("Review", {
-      name:        loopar.utils.randomString(15),
-      author_name: author_name.trim(),
-      city:        (await detectCity(this.req)).city,
-      rating:      parseInt(rating),
-      comment:     comment.trim(),
-      app:         app || "",
-      page_id:     page_id || "",
-      approved:    0,
-      helpful:     0,
-      not_helpful: 0,
-    });
- 
-    await doc.save();
- 
-    return this.success("Review submitted. It will appear once approved.");
-  }
- 
   async publicActionVote() {
     const { review_id, vote } = this.body;
  

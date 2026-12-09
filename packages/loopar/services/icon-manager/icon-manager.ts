@@ -2,6 +2,9 @@ import { loopar } from "loopar";
 import * as preloadedIcons from "@app/auto/preloaded-icons";
 
 class IconManager {
+  declare cache: Map<string, any>;
+  declare inflight: Map<string, Promise<any>>;
+
   constructor() {
     this.cache = new Map();
     this.inflight = new Map();

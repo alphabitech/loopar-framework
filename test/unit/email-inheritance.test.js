@@ -7,7 +7,7 @@ import path from "node:path";
 // tenant-builder resolves sites/ from the working directory at import time.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "loopar-mail-"));
 process.chdir(root);
-const { tenant, normalizeMail } = await import("../../packages/loopar/bin/tenant/tenant-builder.js");
+const { tenant, normalizeMail } = await import("../../packages/loopar/bin/tenant/tenant-builder.ts");
 const { deriveSecretKey, decryptSecret } = await import("../../packages/loopar/core/global/secrets.ts");
 const { EmailService } = await import("../../packages/loopar/core/email.ts");
 

@@ -1,4 +1,6 @@
 export default class ClientManager {
+  declare updater: ((value: unknown) => void) | undefined;
+
   constructor(props) {
     this.updater = props.updater;
   }

@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "pathe";
 import { loopar, fileManage, tenant } from "loopar";
-import { refreshCaddy } from "../../../../../../bin/tenant/tenant-ops.js";
+import { refreshCaddy } from "../../../../../../bin/tenant/tenant-ops.ts";
 import { librariesState } from "../../../../../../core/document/app-libraries.ts";
 
 /**
@@ -21,7 +21,7 @@ const SKIP = new Set([".git", "node_modules", ".yarn"]);
 const appsDir = (...parts) => loopar.makePath(loopar.pathRoot, "apps", ...parts);
 
 /** "a, b" | ["a","b"] → ["a","b"] */
-export function parseRequires(value) {
+export function parseRequires(value: unknown): string[] {
   const list = Array.isArray(value) ? value : String(value ?? "").split(",");
   return [...new Set(list.map(v => String(v).trim()).filter(Boolean))];
 }
@@ -32,10 +32,10 @@ export function parseRequires(value) {
  * requires (the deepest dependents first).
  */
 export async function installedDependents(appName) {
-  const installed = (await loopar.db.getAll("App", ["name"])).map((r) => r.name).filter((n) => n !== appName);
-  const requiresOf = new Map(installed.map((n) => [n, parseRequires(readAppHeader(n)?.requires)]));
+  const installed: string[] = (await loopar.db.getAll("App", ["name"])).map((r) => r.name).filter((n) => n !== appName);
+  const requiresOf = new Map<string, string[]>(installed.map((n) => [n, parseRequires(readAppHeader(n)?.requires)]));
 
-  const found = new Set();
+  const found = new Set<string>();
   const walk = (target) => {
     for (const [name, reqs] of requiresOf) {
       if (!found.has(name) && reqs.includes(target)) {
@@ -125,7 +125,7 @@ export function defaultDemoDomain(template) {
 }
 
 /** The app's installer model (its own installer.js, or the core Installer). */
-export async function loadInstaller(appName, data = {}) {
+export async function loadInstaller(appName, data: Record<string, any> = {}) {
   const Installer = await fileManage.importClass(loopar.makePath("apps", appName, "installer"), false);
   const model = Installer ? new Installer(data) : await loopar.newDocument("Installer", { ...data, app_name: appName });
   model.app_name ??= appName;
@@ -235,7 +235,7 @@ export async function createSiteFromTemplate(template, siteName) {
 }
 
 /** Creates the site, installs it (requirements first) and optionally makes it the active website. */
-export async function installSiteFromTemplate(template, siteName = defaultSiteName(), { activate = true } = {}) {
+export async function installSiteFromTemplate(template, siteName = defaultSiteName(), { activate = true }: Record<string, any> = {}) {
   const site = await createSiteFromTemplate(template, siteName);
   // On a failed install the copy stays: it can be retried or uninstalled
   // from the App Manager like any other app.

@@ -12,7 +12,7 @@
  */
 
 import { loopar } from '../loopar.ts';
-import { tenant } from '../../bin/tenant/tenant-builder.js';
+import { tenant } from '../../bin/tenant/tenant-builder.ts';
 import { requestContext } from '../server/router/request-context.ts';
 
 const truthy = (v) => [1, '1', true, 'true'].includes(v);

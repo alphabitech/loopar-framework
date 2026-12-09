@@ -8,8 +8,8 @@ import { dropForeignKeys, syncForeignKeys } from "../../../../../../core/documen
 import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../../core/jobs/jobs.ts";
 import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.ts";
 import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.ts";
-import { recordInstall, forgetInstall } from "./app-source.js";
-import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents, assertAppLibraries } from "./template.js";
+import { recordInstall, forgetInstall } from "./app-source.ts";
+import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents, assertAppLibraries } from "./template.ts";
 
 /**
  * Requirement chain being installed (guards against cycles), one per tenant:
@@ -79,7 +79,7 @@ export default class Installer extends BaseDocument {
    * includes the erp's module roles ("Billing Manager") instead of copying
    * their grants.
    */
-  static roles = [];
+  static roles: any[] = [];
 
   /**
    * Module roles — every module of the app gets two roles:
@@ -92,7 +92,7 @@ export default class Installer extends BaseDocument {
    * The label defaults to the module's description ("Billing"). A declared
    * role with the same name replaces the convention one, as for app roles.
    */
-  static moduleRoles = false;
+  static moduleRoles: boolean | Record<string, any> = false;
 
   /**
    * Convention — every app gets two roles without declaring anything:
@@ -104,7 +104,7 @@ export default class Installer extends BaseDocument {
    * Declared `static roles` are added on top; one with the same name replaces
    * the default. `static defaultRoles = false` opts out (loopar does).
    */
-  static defaultRoles = true;
+  static defaultRoles: boolean = true;
 
   /**
    * Documents the app shows to portal users. When declared, the convention
@@ -114,19 +114,19 @@ export default class Installer extends BaseDocument {
    * link column (or override `portalField`/`portalCondition` in its
    * controller). Writes are granted explicitly in `static roles`.
    */
-  static portalDocuments = [];
+  static portalDocuments: string[] = [];
 
   /** Modules this app ships (installer.json), with their description. */
   async #appModules() {
-    let data = {};
+    let data: Record<string, any> = {};
     try { data = await fileManage.getConfigFile('installer', loopar.makePath('apps', this.app_name)); } catch { /* no installer.json */ }
-    return Object.entries(data?.documents ?? {})
+    return Object.entries<any>(data?.documents ?? {})
       .filter(([k, v]) => k.startsWith('Module:') && v && (!v.app_name || loopar.utils.compare(v.app_name, this.app_name)))
       .map(([k, v]) => ({ name: v.name || k.slice('Module:'.length), description: v.description || '' }));
   }
 
   async moduleRoles() {
-    const config = this.constructor.moduleRoles;
+    const config = (this.constructor as typeof Installer).moduleRoles;
     if (!config) return [];
     const options = config === true ? {} : config;
     const roles = [];
@@ -165,10 +165,10 @@ export default class Installer extends BaseDocument {
 
   async defaultRoles() {
     const modules = await this.moduleRoles();
-    if (this.constructor.defaultRoles === false) return modules;
+    if ((this.constructor as typeof Installer).defaultRoles === false) return modules;
     const label = loopar.utils.Capitalize(String(this.app_name).replace(/[-_]+/g, ' '));
     const app = `App:${this.app_name}`;
-    const portalDocuments = this.constructor.portalDocuments || [];
+    const portalDocuments = (this.constructor as typeof Installer).portalDocuments || [];
     const portal = portalDocuments.length ? [{
       name: `${label} Portal`,
       description: `Portal users of the ${label} app: see only their own records.`,
@@ -204,7 +204,7 @@ export default class Installer extends BaseDocument {
    * Manager" replaces the convention's "Erp Manager"): role names that differ
    * only in case are one role.
    */
-  async appRoles(declared = this.constructor.roles) {
+  async appRoles(declared = (this.constructor as typeof Installer).roles) {
     const byName = new Map();
     const key = (name) => String(name).trim().toLowerCase();
     for (const r of await this.defaultRoles()) byName.set(key(r.name), r);
@@ -213,7 +213,7 @@ export default class Installer extends BaseDocument {
     // Restricted actions (controller `restrictedActions`) are reached by no
     // wildcard: the app's Manager — convention or declared — names them.
     const manager = byName.get(key(this.appManagerRole()));
-    if (manager && manager.restricted !== false && this.constructor.defaultRoles !== false) {
+    if (manager && manager.restricted !== false && (this.constructor as typeof Installer).defaultRoles !== false) {
       const docs = Object.values(loopar.getRefs() ?? {})
         .filter(r => loopar.utils.compare(r.__APP__, this.app_name))
         .map(r => r.__NAME__);
@@ -247,7 +247,7 @@ export default class Installer extends BaseDocument {
    * admin's later additions stay, like grants). `exact` makes the role's
    * includes exactly the declared ones (resetRole).
    */
-  async #seedIncludes(roles, { exact = false } = {}) {
+  async #seedIncludes(roles, { exact = false }: Record<string, any> = {}) {
     const withIncludes = roles.filter(r => r?.name && (exact || r.includes?.length));
     if (!withIncludes.length || !loopar.getRef('Role Include')) return;
 
@@ -323,7 +323,7 @@ export default class Installer extends BaseDocument {
     return def;
   }
 
-  async seedRoles(declared = this.constructor.roles) {
+  async seedRoles(declared = (this.constructor as typeof Installer).roles) {
     const roles = await this.appRoles(declared);
     if (roles.length === 0) return;
     await this.#retireCaseDuplicates(roles);
@@ -520,7 +520,7 @@ export default class Installer extends BaseDocument {
    * `cloneInto(repo, dest, cwd)` runs the actual clone; the default uses the
    * machine's git credentials (fine for public repos).
    */
-  async clone(repo, cloneInto = (r, dest) => loopar.git().clone(r, dest)) {
+  async clone(repo: string, cloneInto: (repo: string, dest: string, cwd?: string) => Promise<unknown> = (r, dest) => loopar.git().clone(r, dest)) {
     const appsDir = loopar.makePath(loopar.pathRoot, 'apps');
     const tmpName = `.clone-${Date.now()}`;
     const tmpPath = path.join(appsDir, tmpName);
@@ -1097,7 +1097,7 @@ export default class Installer extends BaseDocument {
         if (owner && owner !== this.app_name) continue;
 
         if(entryRoot(ent, e)){
-          await installEntity(e, ent, true);
+          await installEntity(e, ent);
         }else{
           await installDocument(e, ent, true);
         }
@@ -1155,13 +1155,13 @@ export default class Installer extends BaseDocument {
     if (!modules.length) return [];
 
     const types = ['Entity'];
-    if (loopar.getRef('Builder', false)) {
+    if (loopar.getRef('Builder')) {
       for (const b of await loopar.db.getAll('Builder', ['name'])) types.push(b.name);
     }
 
     const removed = [];
     for (const type of [...new Set(types)]) {
-      const ref = loopar.getRef(type, false);
+      const ref = loopar.getRef(type);
       if (!ref || !(ref.__FIELDS__ || []).includes('module')) continue;
       const rows = await loopar.db.getAll(type, ['name'], { module: { [Op.in]: modules } });
       for (const row of rows) {
@@ -1203,7 +1203,7 @@ export default class Installer extends BaseDocument {
 
     // Every kind of structure document: entities and each builder's records.
     const types = ['Entity'];
-    if (loopar.getRef('Builder', false)) {
+    if (loopar.getRef('Builder')) {
       for (const b of await loopar.db.getAll('Builder', ['name'])) types.push(b.name);
     }
 
@@ -1216,7 +1216,7 @@ export default class Installer extends BaseDocument {
     };
 
     for (const type of [...new Set(types)]) {
-      const ref = loopar.getRef(type, false);
+      const ref = loopar.getRef(type);
       if (!ref || !(ref.__FIELDS__ || []).includes('module')) continue;
       const rows = await loopar.db.getAll(type, ['name', 'module'], { module: { [Op.in]: modules } });
       for (const row of rows) {
@@ -1231,7 +1231,7 @@ export default class Installer extends BaseDocument {
       if (kept('Module', module)) continue;
       let left = 0;
       for (const type of [...new Set(types)]) {
-        const ref = loopar.getRef(type, false);
+        const ref = loopar.getRef(type);
         if (ref && (ref.__FIELDS__ || []).includes('module')) left += await loopar.db.count(type, { module });
       }
       if (left) continue;

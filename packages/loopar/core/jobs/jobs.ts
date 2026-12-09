@@ -45,7 +45,7 @@ export interface Job {
   key: string | null;
   tenant: string | null;
   user: string | null;
-  meta: unknown;
+  meta: Record<string, any> | null;
   state: JobState;
   step: string | null;
   progress: JobProgress | null;
@@ -69,7 +69,7 @@ export interface JobSpec {
   kind: string;
   title?: string;
   key?: string | null;
-  meta?: unknown;
+  meta?: Record<string, any> | null;
 }
 
 /** The controls a running job reports through (startJob's `run(ctl)`, trackJob). */
@@ -274,7 +274,7 @@ function controls(job: Job): JobControls {
  * request's async context (tenant, user) carries over to the job.
  * Returns the public job (or the running one with the same `key`).
  */
-export function startJob({ kind, title, key = null, meta = null, run }: JobSpec & { run: (ctl: JobControls) => unknown }) {
+export function startJob({ kind, title, key = null, meta = null, run }: JobSpec & { run: (ctl: JobControls) => unknown }): ReturnType<typeof publicJob> & { alreadyRunning?: boolean } {
   const tenant = loopar.tenantId ?? null;
   const running = runningWithKey(tenant, key);
   if (running) return { ...publicJob(running), alreadyRunning: true };

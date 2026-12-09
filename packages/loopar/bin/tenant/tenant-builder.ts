@@ -3,6 +3,7 @@ import { existsSync, readdirSync, statSync, readFileSync, writeFileSync, mkdirSy
 import path from 'pathe';
 import crypto from 'node:crypto';
 import { deriveSecretKey, encryptSecret } from '../../core/global/secrets.ts';
+import type { TenantConfig } from '../../core/types.ts';
 
 const SITES_DIR = path.join(process.cwd(), 'sites');
 
@@ -23,8 +24,8 @@ const TENANT_FOLDERS = [
   path.join('public', 'thumbnails'),
 ];
 
-const tenantDir  = (name) => path.join(SITES_DIR, name);
-const configPath = (name) => path.join(tenantDir(name), 'config.json');
+const tenantDir  = (name: string) => path.join(SITES_DIR, name);
+const configPath = (name: string) => path.join(tenantDir(name), 'config.json');
 
 /**
  * Folder names a tenant can't take: every tenant has them INSIDE its own
@@ -47,8 +48,8 @@ export function tenantNames() {
  * { "Alfra.dev": "alfra" } → { "alfra.dev": "alfra" }; drops empty entries.
  * @returns {Record<string, string>}
  */
-function normalizeSites(sites) {
-  const out = {};
+function normalizeSites(sites: Record<string, unknown> | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
   for (const [domain, app] of Object.entries(sites || {})) {
     const d = String(domain || '').trim().toLowerCase();
     const a = String(app || '').trim();
@@ -62,8 +63,8 @@ function normalizeSites(sites) {
  * Paths must be absolute; targets must be http(s) URLs (no trailing slash,
  * the request URI is appended). Invalid entries are dropped.
  */
-export function normalizeRedirects(redirects) {
-  const out = {};
+export function normalizeRedirects(redirects: Record<string, unknown> | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
   for (const [from, to] of Object.entries(redirects || {})) {
     const p = String(from || '').trim();
     const t = String(to || '').trim().replace(/\/+$/, '');
@@ -73,7 +74,7 @@ export function normalizeRedirects(redirects) {
   return out;
 }
 
-function normalize(name, c = {}) {
+function normalize(name: string, c: Record<string, any> = {}): TenantConfig {
   const status = String(c.status || 'suspended').toLowerCase() === 'active' ? 'active' : 'suspended';
   return {
     name,
@@ -117,10 +118,10 @@ function normalize(name, c = {}) {
 }
 
 /** { notifyTo, senders } with only usable sender entries (an address and a password). */
-export function normalizeMail(mail) {
-  const m = mail && typeof mail === 'object' ? mail : {};
-  const senders = {};
-  for (const [domain, s] of Object.entries(m.senders && typeof m.senders === 'object' ? m.senders : {})) {
+export function normalizeMail(mail: unknown) {
+  const m: Record<string, any> = mail && typeof mail === 'object' ? mail : {};
+  const senders: Record<string, any> = {};
+  for (const [domain, s] of Object.entries<any>(m.senders && typeof m.senders === 'object' ? m.senders : {})) {
     if (!s || typeof s !== 'object' || !s.user || !s.password) continue;
     senders[String(domain).trim().toLowerCase()] = {
       user: String(s.user).trim().toLowerCase(),
@@ -157,15 +158,15 @@ function mergeMail(current, patch) {
  * (= no limit). `domain_suffix` is the one text limit: ".example.com" means
  * the workspace may only use domains under it (no domain of its own).
  */
-export function normalizeLimits(limits) {
-  const out = {};
+export function normalizeLimits(limits: Record<string, unknown> | null | undefined): TenantConfig['limits'] {
+  const out: Record<string, string | number> = {};
   for (const [key, value] of Object.entries(limits || {})) {
     if (key === 'domain_suffix') {
       const suffix = String(value || '').trim().toLowerCase().replace(/^\.*/, '');
       if (/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(suffix)) out[key] = `.${suffix}`;
       continue;
     }
-    const n = parseInt(value, 10);
+    const n = parseInt(value as string, 10);
     if (/^[a-z_]+$/.test(key) && Number.isFinite(n) && n > 0) out[key] = n;
   }
   return out;
@@ -186,7 +187,7 @@ export function assertDomainLimit(current, next) {
   const had = new Set(domainsOf(current));
   const refused = domainsOf(next).filter(d => !had.has(d) && !isLocalDomain(d) && !d.endsWith(suffix));
   if (!refused.length) return;
-  const error = new Error(
+  const error: Error & { code?: number; title?: string } = new Error(
     `This workspace's plan doesn't include a custom domain: ${refused.join(', ')} can't be used. ` +
     `Use a domain ending in ${suffix}, or upgrade the plan.`
   );
@@ -204,7 +205,7 @@ export function assertDomainLimit(current, next) {
  * Returns null only when the tenant folder itself doesn't exist.
  * @returns {import('../../core/types.ts').TenantConfig | null}
  */
-export function readTenant(name) {
+export function readTenant(name: string): TenantConfig | null {
   if (!name || !existsSync(tenantDir(name))) return null;
 
   const cp = configPath(name);
@@ -218,12 +219,12 @@ export function readTenant(name) {
 }
 
 /** All tenants, normalized. */
-export function tenants() {
+export function tenants(): TenantConfig[] {
   return tenantNames().map(readTenant).filter(Boolean);
 }
 
 /** Logical status helper (kept for callers that only have a status string). */
-export function tenantStatusOf(input = {}) {
+export function tenantStatusOf(input: Record<string, any> = {}) {
   const s = typeof input === 'string' ? input : (input.status || input.STATUS);
   return String(s || 'suspended').toLowerCase() === 'active' ? 'active' : 'suspended';
 }
@@ -285,8 +286,8 @@ function normalizeIntegrity(v) {
   return String(v || '').toLowerCase() === 'warn' ? 'warn' : 'strict';
 }
 
-function translatePatch(data) {
-  const out = {};
+function translatePatch(data: Record<string, any>) {
+  const out: Record<string, any> = {};
   const domain = data.domain ?? data.DOMAIN;
   // Sent but empty = "remove it": the tenant falls back to <name>.localhost.
   // (Only an absent key means "unchanged".)
@@ -314,7 +315,7 @@ function translatePatch(data) {
   if (notify !== undefined) (out.mail = mail || {}).notifyTo = String(notify || '');
   else if (mail) out.mail = mail;
 
-  const cloud = {};
+  const cloud: Record<string, any> = {};
   const ce = data.customerEmail ?? data.CUSTOMER_EMAIL;
   if (ce !== undefined) cloud.customerEmail = ce;
   const vt = data.verifierToken ?? data.CLOUD_VERIFIER_TOKEN;
@@ -334,7 +335,7 @@ export async function createTenantFolders(name) {
   await fs.mkdir(path.join(tenantDir(name), 'config'), { recursive: true }); // db.config.json lives here
 }
 
-export async function saveTenant(data = {}) {
+export async function saveTenant(data: Record<string, any> = {}) {
   const name = data.name ?? data.NAME ?? data.ID;
   if (!name) throw new Error('[tenant] name/NAME is required');
   if (RESERVED_TENANT_NAMES.has(String(name).toLowerCase())) {
@@ -425,7 +426,7 @@ export async function encryptForTenant(name, plain) {
   return encryptSecret(plain, key);
 }
 
-export function tenantUrl(name, override = {}) {
+export function tenantUrl(name, override: Record<string, any> = {}) {
   const domain = override.domain || readTenant(name)?.domain || `${name}.localhost`;
   // Local domains are served portless through Caddy's catch-all → the core.
   // Real domains get https. (The per-tenant port is gone.)
@@ -459,7 +460,7 @@ export async function ensureInstallToken(name) {
  * setup cookie so the wizard's own POSTs are authorized — the operator never
  * pastes the token by hand.
  */
-export async function installUrl(name, override = {}) {
+export async function installUrl(name, override: Record<string, any> = {}) {
   const token = await ensureInstallToken(name);
   return `${tenantUrl(name, override)}/loopar/system/install?install_token=${token}`;
 }
@@ -468,7 +469,7 @@ export async function installUrl(name, override = {}) {
  * Pre-seed `config/db.config.json` for a new tenant by copying another
  * tenant's template and picking a unique `database` name.
  */
-export async function saveDbConfig({ from, to } = {}) {
+export async function saveDbConfig({ from, to }: Record<string, any> = {}) {
   if (!from || !to) throw new Error('[tenant] saveDbConfig: { from, to } are required');
   const srcPath = path.join(SITES_DIR, from, 'config', 'db.config.json');
   if (!existsSync(srcPath)) {

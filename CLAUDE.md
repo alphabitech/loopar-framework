@@ -59,15 +59,16 @@ coexist:
   typed in `packages/loopar/types/globals.d.ts`; regenerate it with
   `yarn types:globals` after adding an element.
 - Migrated so far: `packages/db-env` (shared ORM types in
-  `database/types.ts`) and `packages/loopar/core/` config, cache, redis,
-  i18n, jobs, logging, realtime, testing, db-migration, auth, controller,
-  server, backup, debug, document, loopar (the tenant class: Builder → Core →
-  Console → Document → Loopar) and the core's root files (loopar, email,
-  file-manage, HookManager, source-files) and `global` (helpers shared by
-  server and client; the client project in `tsconfig.client.json` lists the
-  shared ones by name, so a new browser-side global file must be added there).
+  `database/types.ts`) and all of `packages/loopar` outside `src/`: `core/`
+  (including `global`, the helpers shared by server and client — the client
+  project in `tsconfig.client.json` lists the shared ones by name, so a new
+  browser-side global file must be added there), `bin/`, `apps/core`,
+  `services/` (client-side, also in the client project), `index.ts` and
+  `testing.ts`. Two entry points stay `.js` on purpose: `bin/check-node.js`
+  (it must run on an old Node to tell the user to upgrade) and `bin/core.js`
+  (PM2's script; it runs check-node before loading any TS).
   Shared server types (LooparRequest, EntityRef, TenantConfig,
   SessionUser, TenantEntry, RequestStore…) live in `packages/loopar/core/types.ts`; JS files that
-  hand data to TS code describe it with JSDoc (`@returns {import(...)}`). A migrated core
-  folder also gets its `./core/<folder>/*` → `.ts` entry in the `exports`
-  of packages/loopar/package.json.
+  hand data to TS code describe it with JSDoc (`@returns {import(...)}`).
+  `loopar/core/*`, `loopar/bin/*` and `loopar/apps/*` resolve to `.ts` (the
+  `exports` of packages/loopar/package.json).

@@ -1,6 +1,6 @@
 'use strict';
 
-import { Helpers, coerceDocStatus, DOC_STATUS } from "../../index.js";
+import { Helpers, coerceDocStatus, DOC_STATUS } from "../../index.ts";
 
 const COMMENT_TABLE = "Comment";
 

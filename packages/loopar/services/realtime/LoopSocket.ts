@@ -17,6 +17,11 @@ function makeStubSocket() {
 }
 
 class _LoopSocket {
+  declare _socket: any;
+  declare _siteName: string | null;
+  declare _rooms: Map<string, number>;
+  declare _queue?: ((socket: any) => void)[];
+
   constructor() {
     this._socket = null;
     this._siteName = null;

@@ -5,7 +5,7 @@
  * (`sites/<name>/.env`) with Host → tenant resolution.
  */
 
-import { tenant as tenantStore } from '../../bin/tenant/tenant-builder.js';
+import { tenant as tenantStore } from '../../bin/tenant/tenant-builder.ts';
 import type { TenantEntry } from '../types.ts';
 
 const TTL_MS = 5_000;

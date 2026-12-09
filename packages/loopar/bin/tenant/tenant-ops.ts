@@ -7,8 +7,8 @@
 
 import fs from 'fs';
 import path from 'pathe';
-import { tenant, getTenantData, RESERVED_TENANT_NAMES } from './tenant-builder.js';
-import CaddyManager from './caddy-manager.js';
+import { tenant, getTenantData, RESERVED_TENANT_NAMES } from './tenant-builder.ts';
+import CaddyManager from './caddy-manager.ts';
 import http from 'node:http';
 import { corePort, coreHost } from '../../core/config/core-config.ts';
 import knexFactory from 'knex';
@@ -62,7 +62,7 @@ export async function reload(name) {
  * @param {object} data  { name, domain?, ...cloud }
  * @param {object} opts  { activate?: boolean }
  */
-export async function createTenant(data, { activate: doActivate = false } = {}) {
+export async function createTenant(data, { activate: doActivate = false }: Record<string, any> = {}) {
   const { name, domain, ...extra } = data;
   if (!name) throw new Error('name is required');
   if (getTenantData(name, null)) throw new Error(`Tenant "${name}" already exists`);
@@ -133,7 +133,7 @@ export function assertStopped(name, verb = 'destroy') {
  * `actor` is the tenant asking (the Desk); null for the TUI/CLI, which run
  * on the server itself.
  */
-export function assertControlPlaneChange(name, on, { actor = null } = {}) {
+export function assertControlPlaneChange(name, on, { actor = null }: Record<string, any> = {}) {
   const current = tenant.readTenant(name);
   if (!current) throw new Error(`Tenant "${name}" not found`);
   if (current.controlPlane === on) return;
@@ -255,7 +255,7 @@ export async function resetTenant(name) {
  * Full teardown: drop the tenant's database, remove the on-disk site and
  * drop its domain from the route.
  */
-export async function destroyTenant(name, { removePath = true, dropDatabase = true } = {}) {
+export async function destroyTenant(name, { removePath = true, dropDatabase = true }: Record<string, any> = {}) {
   assertDisposable(name);
   assertStopped(name);
   if (removePath) {
@@ -337,8 +337,8 @@ function jobOf(text) {
 }
 
 /** POST to a tenant on the core itself (Host = its domain), body read whole. */
-function coreRequest({ domain, path, body, token = null }) {
-  const headers = {
+function coreRequest({ domain, path, body, token = null }): Promise<{ status: number; text: string }> {
+  const headers: Record<string, string | number> = {
     Host: domain,
     'Content-Type': 'application/json',
     'Content-Length': Buffer.byteLength(body),

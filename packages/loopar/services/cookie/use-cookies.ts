@@ -2,7 +2,7 @@ import { useContext, useState, useCallback } from 'react';
 import CookiesContext from './context';
 
 export default function useCookies(name) {
-  const manager = useContext(CookiesContext);
+  const manager: any = useContext(CookiesContext);
 
   if (!manager) {
     throw new Error('Missing <CookiesProvider>');

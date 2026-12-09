@@ -1,6 +1,6 @@
 'use strict';
 
-import { Helpers, loopar } from "../../index.js";
+import { Helpers, loopar } from "../../index.ts";
 import { isEncryptedSecret } from '../global/secrets.ts';
 import { getDateTime } from '../global/date-utils.ts';
 

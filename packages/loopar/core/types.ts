@@ -24,6 +24,7 @@ export interface LooparRequest extends IncomingMessage {
   cookies?: Record<string, string>;
   originalUrl?: string;
   ip?: string;
+  hostname?: string;
   protocol?: string;
   secure?: boolean;
   get?(header: string): string | undefined;
@@ -125,6 +126,7 @@ export interface EntityRef {
   is_builder: Flag;
   is_child: Flag;
   is_virtual: Flag;
+  is_static: Flag;
   read_only: Flag;
   /** What its records are, for Clear data. */
   data_kind: 'config' | 'master' | 'transaction' | null;
@@ -164,7 +166,7 @@ export interface FieldMeta {
   [prop: string]: any;
 }
 
-/** A tenant's sites/<name>/config.json, normalized (bin/tenant/tenant-builder.js). */
+/** A tenant's sites/<name>/config.json, normalized (bin/tenant/tenant-builder.ts). */
 export interface TenantConfig {
   name: string;
   domain: string;

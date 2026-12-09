@@ -11,7 +11,7 @@ let tenant, normalizeLimits;
 
 before(async () => {
   process.chdir(root);
-  ({ tenant, normalizeLimits } = await import("../../packages/loopar/bin/tenant/tenant-builder.js"));
+  ({ tenant, normalizeLimits } = await import("../../packages/loopar/bin/tenant/tenant-builder.ts"));
 });
 
 after(() => {

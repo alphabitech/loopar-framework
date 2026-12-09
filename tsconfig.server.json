@@ -1,10 +1,10 @@
 {
-  // Server code: `loopar` is packages/loopar/index.js (what Node loads).
+  // Server code: `loopar` is packages/loopar/index.ts (what Node loads).
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "paths": {
       "loopar": [
-        "./packages/loopar/index.js"
+        "./packages/loopar/index.ts"
       ]
     }
   },

@@ -11,8 +11,8 @@ let tenant, ops;
 
 before(async () => {
   process.chdir(root);
-  ({ tenant } = await import("../../packages/loopar/bin/tenant/tenant-builder.js"));
-  ops = await import("../../packages/loopar/bin/tenant/tenant-ops.js");
+  ({ tenant } = await import("../../packages/loopar/bin/tenant/tenant-builder.ts"));
+  ops = await import("../../packages/loopar/bin/tenant/tenant-ops.ts");
   await tenant.saveTenant({ name: "alpha", status: "active" });
   await tenant.saveTenant({ name: "beta", status: "active" });
 });

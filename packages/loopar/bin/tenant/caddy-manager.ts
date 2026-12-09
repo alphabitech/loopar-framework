@@ -102,6 +102,12 @@ export function buildHostRoutes(hostPort, domains = [], redirects = []) {
 }
 
 export default class CaddyManager {
+  isProductionEnv: boolean;
+  adminUrl: string;
+  httpPort: number;
+  caddyBin: string;
+  brewBin: string;
+
   constructor() {
     this.isProductionEnv = coreEnv() === 'production';
     this.adminUrl = 'http://localhost:2019';
@@ -258,7 +264,7 @@ export default class CaddyManager {
     // (EADDRINUSE: another process has it; EACCES: no permission for <1024).
     const probe = (port) => new Promise((resolve) => {
       const server = net.default.createServer();
-      server.once('error', (err) => resolve(err?.code || 'EUNKNOWN'));
+      server.once('error', (err: NodeJS.ErrnoException) => resolve(err?.code || 'EUNKNOWN'));
       server.once('listening', () => server.close(() => resolve(null)));
       server.listen(port, '0.0.0.0');
     });
@@ -538,7 +544,7 @@ export default class CaddyManager {
   _buildConfig(port, routes) {
     const isProduction = port === 80;
 
-    const srv0 = {
+    const srv0: Record<string, any> = {
       listen: isProduction ? [":80", ":443"] : [`:${port}`],
       routes
     };
@@ -547,7 +553,7 @@ export default class CaddyManager {
       srv0.automatic_https = { disable: true };
     }
 
-    const config = {
+    const config: { admin: { listen: string }; apps: Record<string, any> } = {
       admin: { listen: "localhost:2019" },
       apps: {
         http: {

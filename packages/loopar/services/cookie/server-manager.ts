@@ -1,4 +1,7 @@
 export default class ServerManager {
+  declare _req: any;
+  declare _res: any;
+
   constructor(req, res) {
     this._req = req;
     this._res = res;

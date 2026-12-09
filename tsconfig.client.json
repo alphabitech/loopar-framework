@@ -90,6 +90,7 @@
     "packages/loopar/core/global/themes.ts",
     "packages/loopar/core/global/tree.ts",
     "packages/loopar/core/global/wall-time.ts",
+    "packages/loopar/services/**/*.ts",
     "packages/shadcn/**/*.ts",
     "packages/shadcn/**/*.tsx",
     "app/**/*.ts",

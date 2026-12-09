@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { loopar } from '../loopar.ts';
-import { tenant as tenantBuilder } from '../../bin/tenant/tenant-builder.js';
+import { tenant as tenantBuilder } from '../../bin/tenant/tenant-builder.ts';
 
 const TTL_DAYS = 30;
 const TTL_MS = TTL_DAYS * 24 * 60 * 60 * 1000;

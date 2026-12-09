@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loopar } from "loopar";
 import { bootTestTenant } from "loopar/testing";
-import { installSiteFromTemplate, readAppHeader, isTemplateHeader } from "../../packages/loopar/apps/core/modules/system/forms/installer/template.js";
+import { installSiteFromTemplate, readAppHeader, isTemplateHeader } from "../../packages/loopar/apps/core/modules/system/forms/installer/template.ts";
 
 /**
  * blank-site: the template a cloud workspace gets when the customer picked

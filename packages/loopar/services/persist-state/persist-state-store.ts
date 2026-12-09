@@ -53,7 +53,7 @@ function safeParse(raw) {
  * exposes `get(name)`.
  * @returns {{ workspace:string, get:Function, set:Function, subscribe:Function }}
  */
-export function createPersistStateStore({ workspace, serverManager } = {}) {
+export function createPersistStateStore({ workspace, serverManager }: Record<string, any> = {}) {
   const ws = workspace || 'desk';
   const cookieName = COOKIE_PREFIX + ws;
   const cookiePath = workspacePath(ws);
@@ -63,7 +63,7 @@ export function createPersistStateStore({ workspace, serverManager } = {}) {
     isServer ? serverManager?.get?.(cookieName) : Cookies.get(cookieName);
 
   let data = safeParse(readCookie());
-  const listeners = new Set();
+  const listeners = new Set<() => void>();
 
   const persist = () => {
     // UI state is only ever written from client-side events; there is

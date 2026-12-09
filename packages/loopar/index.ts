@@ -40,8 +40,8 @@ import { chartData, getChart, dashboardItems, dashboardItemData, sidebarDashboar
 import { listPrintFormats, getPrintFormat, getLetterhead, printSnapshot, snapshotHTML } from "./core/document/print-format.ts";
 import { printKind, formatPrintValue } from "./core/global/print-value.ts";
 import { getCompany, companyBrand, formatAddress, colorToHex } from "./core/global/company.ts";
-import SystemController from "./apps/core/modules/system/controllers/system/system-controller.js";
-import CoreInstaller from "./apps/core/modules/system/forms/installer/installer.js";
+import SystemController from "./apps/core/modules/system/controllers/system/system-controller.ts";
+import CoreInstaller from "./apps/core/modules/system/forms/installer/installer.ts";
 import * as Helpers from "./core/global/helper.ts";
 import { trackingSalt, clientIp, ipHash, networkKey, networkHash, learnInternalNetwork, isInternalNetwork, operatorIpHashes, isControlPlaneTenant } from "./core/global/internal-networks.ts";
 import { getRequest, getResponse, requestContext } from "./core/server/router/request-context.ts";
@@ -142,7 +142,7 @@ import {
   getNodeKey
 } from './core/global/prune-doc-structure.ts';
 import {PermissionManager} from './core/auth/PermissionManager.ts'
-import {tenant} from './bin/tenant/tenant-builder.js';
+import {tenant} from './bin/tenant/tenant-builder.ts';
 import { ActionScanner } from "./core/auth/ActionScanner.ts";
 import { Op, opByDescription, isOpSymbol } from 'db-env';
 import { debugCollector, DEBUG_LIMITS } from "./core/debug/collector.ts";

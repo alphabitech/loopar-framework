@@ -185,7 +185,7 @@ export async function del(name) {
 
 /**
  * Stops every Loopar process AND the daemon itself, scoped to the project's
- * PM2_HOME (set by loopar/bin/pm2-home.js). The next yarn start will
+ * PM2_HOME (set by loopar/bin/pm2-home.ts). The next yarn start will
  * spawn a fresh daemon under <project>/.pm2/.
  */
 export function kill() {

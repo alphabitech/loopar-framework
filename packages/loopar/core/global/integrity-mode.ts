@@ -13,7 +13,7 @@
  */
 
 import { loopar } from '../loopar.ts';
-import { tenant } from '../../bin/tenant/tenant-builder.js';
+import { tenant } from '../../bin/tenant/tenant-builder.ts';
 
 export const INTEGRITY = Object.freeze({ STRICT: 'strict', WARN: 'warn' });
 

@@ -16,5 +16,5 @@ for (const [k, v] of Object.entries(coreEnvVars())) {
   process.env[k] = String(v);
 }
 
-const { startCore } = await import("../index.js");
+const { startCore } = await import("../index.ts");
 await startCore();

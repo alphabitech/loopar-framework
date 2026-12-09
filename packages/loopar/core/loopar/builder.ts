@@ -29,7 +29,7 @@ import fs, { existsSync, readdirSync, readFileSync } from "fs";
 
 import inflection from "inflection";
 import { shouldRunJobs } from "../config/core-config.ts";
-import { tenant } from "../../bin/tenant/tenant-builder.js";
+import { tenant } from "../../bin/tenant/tenant-builder.ts";
 import { pickWebApp } from '../global/web-app-pick.ts';
 import { syncForeignKeys } from '../document/foreign-keys.ts';
 import { DATA_KINDS } from '../document/clear-data.ts';
