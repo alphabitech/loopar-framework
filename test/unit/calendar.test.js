@@ -96,7 +96,7 @@ test("calendarFields(): `assigned_to` counts only as a connection to User", () =
 });
 
 test("buildICal(): timed, all-day and recurring events", async () => {
-  const { buildICal } = await import("../../apps/loopar/modules/calendar/ical.js");
+  const { buildICal } = await import("../../apps/loopar/modules/calendar/ical.ts");
   const text = buildICal({
     name: "General",
     host: "example.com",
@@ -126,7 +126,7 @@ test("buildICal(): timed, all-day and recurring events", async () => {
 });
 
 test("booking: free slots respect hours, events, notice and the open days", async () => {
-  const { bookingConfig, busyRanges, freeSlots, durationsOf, minutesOf } = await import("../../apps/loopar/modules/calendar/booking.js");
+  const { bookingConfig, busyRanges, freeSlots, durationsOf, minutesOf } = await import("../../apps/loopar/modules/calendar/booking.ts");
   assert.deepEqual(durationsOf("60, 30; 30 x 2000"), [30, 60]);
   assert.equal(minutesOf("9:30"), 570);
   assert.equal(minutesOf("25:00"), null);

@@ -120,7 +120,7 @@ export async function portalFieldOf(entity: string, field?: string | null): Prom
 }
 
 /** Filter that narrows `entity` to the records of `identity`. */
-export async function portalCondition(entity, identity, field) {
+export async function portalCondition(entity, identity, field?) {
   const provider = await portalProvider();
   if (provider?.contactEntity && entity === provider.contactEntity) return { name: identity?.contact ?? NOBODY };
   const subjects = identity?.subjects ?? [];

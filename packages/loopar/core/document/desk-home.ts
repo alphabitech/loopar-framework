@@ -49,12 +49,12 @@ const deskUrl = (entity, action = 'update') => `/desk/${entity}/${action}`;
 
 const clampLimit = (value, fallback) => Math.min(Math.max(parseInt(value, 10) || fallback, 1), 20);
 
-/** Entities whose records the history log tracks today (see document-history.js isTrackable). */
+/** Entities whose records the history log tracks today (see document-history.ts isTrackable). */
 const auditedEntities = () => Object.values(loopar.getRefs() || {})
   .filter(r => r.is_audited === 1 && !r.is_child && !r.is_virtual && r.__NAME__ !== HISTORY_TABLE)
   .map(r => r.__NAME__);
 
-/** Not anyone's work: rows written by an app install/update (see document-history.js). */
+/** Not anyone's work: rows written by an app install/update (see document-history.ts). */
 const notInstaller = (q) => q.whereNull('metadata').orWhere('metadata', 'not like', '%"source":"installer"%');
 
 /** Display names of users: "First Last", else the user name. */
@@ -191,7 +191,7 @@ export async function recentDocuments(data: { limit?: number | string } = {}, us
   const byEntity = {};
   for (const ev of events) {
     const ref = loopar.getRef(ev.document);
-    // Same rule as the history writer (document-history.js isTrackable):
+    // Same rule as the history writer (document-history.ts isTrackable):
     // entities no longer audited (e.g. Page View) left old rows behind.
     if (!ref || ref.is_audited !== 1 || ref.is_child || ref.is_virtual || !ev.document_name) continue;
     if (!PermissionManager.can(ref.__NAME__, ref.is_single ? 'update' : 'view', user)) continue;
@@ -337,7 +337,7 @@ export async function activityFeed(data: { limit?: number | string } = {}, user 
   const byEntity = {};
   for (const ev of events) {
     const ref = loopar.getRef(ev.document);
-    // Same rule as the history writer (document-history.js isTrackable):
+    // Same rule as the history writer (document-history.ts isTrackable):
     // entities no longer audited (e.g. Page View) left old rows behind.
     if (!ref || ref.is_audited !== 1 || ref.is_child || ref.is_virtual || !ev.document_name) continue;
     if (PermissionManager.scope(ref.__NAME__, 'list', user) !== SCOPE.ALL) continue;

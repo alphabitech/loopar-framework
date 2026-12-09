@@ -84,7 +84,7 @@ test("machine translations are kept marked in the dictionary", async () => {
 });
 
 test("AI answers are rejected when they break placeholders or tags", async () => {
-  const { rejectReason } = await import("../../apps/loopar/modules/core/pages/translator/ai-translate.js").catch(() => ({}));
+  const { rejectReason } = await import("../../apps/loopar/modules/core/pages/translator/ai-translate.ts").catch(() => ({}));
   if (!rejectReason) return; // needs the app's imports (loopar); covered in integration
   assert.equal(rejectReason("{0} is required", "{0} es obligatorio"), null);
   assert.equal(rejectReason("{0} is required", "es obligatorio"), "placeholders");

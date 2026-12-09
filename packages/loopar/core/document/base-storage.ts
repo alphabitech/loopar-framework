@@ -50,7 +50,7 @@ export default class BaseStorage extends BaseDocument {
    *
    * Default throws — forces subclasses to implement.
    */
-  async buildDriver() {
+  async buildDriver(): Promise<unknown> {
     throw new Error(
       `${this.__ENTITY__?.name || 'BaseStorage subclass'} must implement buildDriver().`
     );

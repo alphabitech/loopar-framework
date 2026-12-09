@@ -42,7 +42,7 @@ async function setRoles(workflow, next) {
  * Only for roles of the workflow's own app. The rows it writes are the ones
  * the app's installer is rebuilt from, so another app's role would end up in
  * that app's source: an app built on another gives its roles the permission
- * `{ document, action: 'transition:<Action>' }` instead (see workflow.js).
+ * `{ document, action: 'transition:<Action>' }` instead (see workflow.ts).
  */
 export async function grantWorkflowRoles(workflow, grants = {}) {
   return await setRoles(workflow, (action, current) => {

@@ -510,7 +510,7 @@ export default class SystemController extends BaseController {
     return await this.publicActionInstall(true);
   }
 
-  async actionUninstall() {
+  async actionUninstall(): Promise<unknown> {
     const app = await loopar.getDocument("App", this.data.app_name);
     await app.unInstall();
     return this.refresh('view');  

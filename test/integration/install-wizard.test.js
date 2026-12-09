@@ -21,7 +21,7 @@ import {
 import { ADMIN } from "loopar/testing";
 
 const root = process.cwd();
-const { default: Installer } = await import(path.join(root, "apps", "loopar", "installer.js"));
+const { default: Installer } = await import(path.join(root, "apps", "loopar", "installer.ts"));
 
 const name = `__loopar_wizard_${process.pid}__`;
 const site = path.join(root, "sites", name);

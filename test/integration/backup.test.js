@@ -15,7 +15,7 @@ import { bootTestTenant } from "loopar/testing";
  * background job (gate, unplug, re-init) and restore as a new tenant.
  */
 const root = process.cwd();
-const SERVICE = path.join(root, "apps", "loopar", "modules", "backup", "backup-service.js");
+const SERVICE = path.join(root, "apps", "loopar", "modules", "backup", "backup-service.ts");
 let t, service;
 const newTenant = `lpt-restored-${process.pid}`;
 

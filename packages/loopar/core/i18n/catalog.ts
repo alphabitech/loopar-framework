@@ -40,6 +40,9 @@ export interface CatalogEntry {
   provider: string | null;
   machine?: boolean;
   suggestion?: Suggestion;
+  /** The tenant's own translation (Translator), over the shipped one. */
+  override?: string;
+  overrideMachine?: boolean;
 }
 
 export interface Catalog { target: string; lang: string; file: string; entries: CatalogEntry[] }

@@ -5,7 +5,7 @@ import { loopar } from "loopar";
 import { bootTestTenant } from "loopar/testing";
 import {
   beginSetup, confirmSetup, mfaStatus, disableMfa, resetMfa,
-} from "../../apps/loopar/modules/auth/controllers/auth/mfa.js";
+} from "../../apps/loopar/modules/auth/controllers/auth/mfa.ts";
 
 /**
  * Two-factor enrollment against a real tenant: the mfa_* columns exist after

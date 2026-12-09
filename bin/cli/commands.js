@@ -287,7 +287,7 @@ export async function mfaReset(tenantName, userName) {
   }
 
   const { loopar, getOrCreateTenantInstance, requestContext } = await import('loopar');
-  const { resetMfa } = await import('../../apps/loopar/modules/auth/controllers/auth/mfa.js');
+  const { resetMfa } = await import('../../apps/loopar/modules/auth/controllers/auth/mfa.ts');
 
   await getOrCreateTenantInstance(tenantName);
   const name = await requestContext.run({ tenant: { name: tenantName } }, async () => {
@@ -327,7 +327,7 @@ export async function adminReset(tenantName, email) {
   }
 
   const { loopar, getOrCreateTenantInstance, requestContext } = await import('loopar');
-  const { default: Installer } = await import('../../apps/loopar/installer.js');
+  const { default: Installer } = await import('../../apps/loopar/installer.ts');
   const crypto = await import('node:crypto');
 
   await getOrCreateTenantInstance(tenantName);

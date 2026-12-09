@@ -72,13 +72,27 @@ function ContactForm(props) {
     success_message = "Message sent successfully!",
     button_text = "Send Message",
     show_reset_button = 1,
-    reset_button_text = "Send another message"
+    reset_button_text = "Send another message",
+    closed_message = "We are not accepting submissions right now. Please check back soon."
   } = data;
 
   const [sent, setSent] = useState(false);
   const [sentMessage, setSentMessage] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
   const [formKey, setFormKey] = useState(0);
+
+  const { designerMode } = useDesigner();
+  // The form's public state (open/closed) comes with its meta; getMeta caches
+  // it, so the Entity below reuses this same request.
+  const [publicForm, setPublicForm] = useState(null);
+  useEffect(() => {
+    if (!data.entity || designerMode) return;
+    let alive = true;
+    loopar.getMeta(data.entity, "create").then((meta) => {
+      alive && setPublicForm(meta?.publicForm || { open: true });
+    });
+    return () => { alive = false; };
+  }, [data.entity, designerMode]);
 
   const captcha = useCaptcha();
   const [hp, setHp] = useState("");
@@ -109,6 +123,17 @@ function ContactForm(props) {
   if (!data.entity) {
     return <h1>{__("No Contact Form set")}</h1>;
   }
+
+  // Closed (e.g. no vacancies): the editable message replaces the form.
+  if (!designerMode && publicForm?.open === false) {
+    return (
+      <div className="rounded-xl border border-dashed p-8 text-center">
+        <p className="whitespace-pre-line text-muted-foreground">{String(closed_message)}</p>
+      </div>
+    );
+  }
+
+  if (!designerMode && !publicForm) return null;
 
   if (sent) {
     return (
@@ -217,6 +242,14 @@ ContactForm.metaFields = () => {
           data: {
             label: "Reset Button Text",
             default: "Send another message"
+          }
+        },
+        closed_message: {
+          element: TEXTAREA,
+          data: {
+            label: "Closed Message",
+            description: "Shown instead of the form while it doesn't accept submissions (e.g. no open vacancies)",
+            default: "We are not accepting submissions right now. Please check back soon."
           }
         }
       }

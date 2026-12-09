@@ -452,7 +452,7 @@ export default class AuthController {
     });
   }
 
-  async beforeAction() {
+  async beforeAction(): Promise<boolean | void> {
     this.#assertGetSafety();
     return await this.#award() && await this.validateCsrf();
   }

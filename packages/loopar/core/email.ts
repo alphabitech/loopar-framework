@@ -47,6 +47,22 @@ export interface MailMessage {
   record?: boolean;
 }
 
+/** An email for the queue (EmailService.queue): text or a template with its variables. */
+export interface QueuedMail {
+  to: string | string[];
+  subject?: string;
+  html?: string;
+  template?: string;
+  variables?: Record<string, unknown>;
+  attachments?: MailMessage['attachments'];
+  cc?: string | string[];
+  bcc?: string | string[];
+  priority?: string;
+  scheduledAt?: string | Date | null;
+  maxAttempts?: number;
+  app?: string;
+}
+
 export class EmailService {
   transporter = null;
   settings = null;
@@ -418,7 +434,7 @@ export class EmailService {
     // The site whose domain sends it: captured now, because the queue is
     // processed later, outside the request that knew which site it was.
     app = loopar.requestSite,
-  }) {
+  }: QueuedMail) {
     try {
       let finalSubject = subject;
       let finalHtml = html;
@@ -709,7 +725,7 @@ export class EmailService {
     return { success: true, deleted };
   }
 
-  async testConnection(data) {
+  async testConnection(data?) {
     // Use a throwaway transporter built from the supplied (possibly unsaved)
     // settings so we never reuse or clobber the shared production transporter.
     const settings = data ?? await this.getSettings();

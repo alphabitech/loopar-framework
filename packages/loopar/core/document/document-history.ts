@@ -31,7 +31,7 @@ function isTrackable(loopar, document) {
   const ref = loopar.getRef?.(document);
   if (!ref) return false;
   // The ref already carries the auditability decision computed at build time
-  // (builder.js runs isAuditableEntity with the correct {name, is_audited}
+  // (builder.ts runs isAuditableEntity with the correct {name, is_audited}
   // shape, so exclusions like "Page View" are already applied → is_audited:0).
   // Passing the ref BACK into isAuditableEntity was the bug: it reads e.name
   // (ref has __NAME__) and e.is_audited === false (ref has 0|1), so nothing

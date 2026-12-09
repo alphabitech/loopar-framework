@@ -176,6 +176,16 @@ export default class ContactFormBase extends BaseDocument {
     if (missing.length) loopar.throw(missing.join('<br/>'));
   }
 
+  /**
+   * What the website form gets besides the fields: `open: false` closes it
+   * (the page shows the element's closed message instead), and any other key
+   * reaches the form's client view as `Document.publicForm`. Override in a
+   * subclass, e.g. to accept applications only while there are vacancies.
+   */
+  async publicForm(): Promise<{ open?: boolean; [key: string]: unknown }> {
+    return { open: true };
+  }
+
   /** Optional hooks for generated subclasses. */
   async validateSubmission() { }
   async beforeSubmit() { }
@@ -189,6 +199,9 @@ export default class ContactFormBase extends BaseDocument {
     this.submitted_at = new Date().toISOString();
     this.ip_address = context.ip || '';
     this.app = context.app || loopar.webApp?.name || '';
+
+    const form = await this.publicForm();
+    if (form?.open === false) loopar.throw('This form is not accepting submissions right now.');
 
     this.#checkRequiredOnWebsite();
     await this.validateSubmission();

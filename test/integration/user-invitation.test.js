@@ -12,7 +12,7 @@ import { bootTestTenant, ADMIN } from "loopar/testing";
 let t, recovery;
 before(async () => {
   t = await bootTestTenant();
-  recovery = await import(path.join(process.cwd(), "apps/loopar/modules/auth/controllers/auth/recovery.js"));
+  recovery = await import(path.join(process.cwd(), "apps/loopar/modules/auth/controllers/auth/recovery.ts"));
 });
 after(async () => { await t?.teardown(); });
 
@@ -104,7 +104,7 @@ test("saving an invited user's form keeps it invited (the masked password is not
 });
 
 test("correcting an invited user's email revokes the link sent to the wrong address", async () => {
-  const emailChange = await import(path.join(process.cwd(), "apps/loopar/modules/auth/controllers/auth/email-change.js"));
+  const emailChange = await import(path.join(process.cwd(), "apps/loopar/modules/auth/controllers/auth/email-change.ts"));
   await asAdmin(async () => {
     const user = await loopar.newDocument("User", { name: "typo.user", email: "typo.usr@loopar.test", user_type: "System" });
     await user.save();

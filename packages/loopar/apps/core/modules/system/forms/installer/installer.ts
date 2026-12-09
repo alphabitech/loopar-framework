@@ -554,7 +554,7 @@ export default class Installer extends BaseDocument {
     }
   }
 
-  async install(reinstall = false) {
+  async install(reinstall = false): Promise<unknown> {
     const header = readAppHeader(this.app_name);
     this.#assertInstallable(header);
     // Before touching anything: its libraries and those of its requirements.

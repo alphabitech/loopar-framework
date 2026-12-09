@@ -64,7 +64,9 @@ coexist:
   project in `tsconfig.client.json` lists the shared ones by name, so a new
   browser-side global file must be added there), `bin/`, `apps/core`,
   `services/` (client-side, also in the client project), `index.ts` and
-  `testing.ts`. Two entry points stay `.js` on purpose: `bin/check-node.js`
+  `testing.ts`; and the server side of `apps/loopar` (models, controllers,
+  `.api`, hooks, migrations, installer, jobs — its `client/` views move with
+  `src/`). Two entry points stay `.js` on purpose: `bin/check-node.js`
   (it must run on an old Node to tell the user to upgrade) and `bin/core.js`
   (PM2's script; it runs check-node before loading any TS).
   Shared server types (LooparRequest, EntityRef, TenantConfig,

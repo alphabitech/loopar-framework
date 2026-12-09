@@ -7,7 +7,7 @@ import { DEFAULT_PORTS } from "db-env";
  * The connection is built fresh, never merged into the previous one, so
  * switching engines leaves no fields of the old engine behind.
  */
-export function connectionFromInstallData(data: Record<string, any> = {}) {
+export function connectionFromInstallData(data: Record<string, any> = {}): { dialect: string; connection: { host?: string; port?: string; user?: string; password?: unknown } } | null {
   const dialect = String(data.db_dialect || "").trim().toLowerCase();
   if (!dialect) return null;
   if (dialect === "sqlite") return { dialect, connection: {} };

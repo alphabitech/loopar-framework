@@ -431,7 +431,7 @@ export default class BaseDocument extends CoreDocument {
     }
   }
 
-  async getList({ fields = null, filters = {}, q = null, page = null, pageSize = 10, sort = null, rowsOnly = false, unscoped = false } = {}) {
+  async getList({ fields = null, filters = {}, q = null, page = null, pageSize = 10, sort = null, rowsOnly = false, unscoped = false } = {}): Promise<Record<string, any>> {
     if (this.__ENTITY__.is_single) {
       return loopar.throw({
         code: 404,
@@ -604,7 +604,7 @@ export default class BaseDocument extends CoreDocument {
     filters?: unknown;
     sourceEntity?: string | null;
     parentField?: string | null;
-  } = {}) {
+  } = {}): Promise<Record<string, any>> {
     const declared = this.declaredFieldNames();
     const group = groupBy && declared.has(groupBy) ? groupBy : null;
     const pageSize = Math.min(100, Math.max(1, parseInt(String(limit), 10) || 20));

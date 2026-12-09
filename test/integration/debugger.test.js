@@ -17,8 +17,8 @@ let t, tokens, DebuggerController;
 
 before(async () => {
   t = await bootTestTenant();
-  tokens = await import(path.join(MODULE, "debug-tokens.js"));
-  ({ default: DebuggerController } = await import(path.join(MODULE, "pages", "debugger", "debugger-controller.js")));
+  tokens = await import(path.join(MODULE, "debug-tokens.ts"));
+  ({ default: DebuggerController } = await import(path.join(MODULE, "pages", "debugger", "debugger-controller.ts")));
 });
 after(async () => { await t?.teardown(); });
 

@@ -2,8 +2,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
 import { bootTestTenant } from "loopar/testing";
-import Installer from "../../apps/loopar/installer.js";
-import { billingAccount, accountOf } from "../../apps/loopar/modules/stripe/stripe-accounts.js";
+import Installer from "../../apps/loopar/installer.ts";
+import { billingAccount, accountOf } from "../../apps/loopar/modules/stripe/stripe-accounts.ts";
 
 /**
  * 7.5.15: the two Stripe singles (loopar's `Stripe`, control's `Stripe

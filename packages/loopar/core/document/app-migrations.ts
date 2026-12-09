@@ -238,7 +238,7 @@ async function load(app, name) {
  */
 export async function runMigrations(app: string, { only = null, log = () => {}, onEach = () => {} }: {
   /** Run just this migration (file name). */
-  only?: string | null;
+  only?: string | string[] | null;
   log?: (line: string) => void;
   onEach?: (step: { name: string; description: string; index: number; total: number }) => void;
 } = {}) {

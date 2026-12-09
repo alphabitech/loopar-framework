@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { loopar } from "loopar";
 import { bootTestTenant } from "loopar/testing";
-import { billingAccount, accountOf, stripeMode, stripeClientFor, verifyWebhook, keyMode } from "../../apps/loopar/modules/stripe/stripe-accounts.js";
+import { billingAccount, accountOf, stripeMode, stripeClientFor, verifyWebhook, keyMode } from "../../apps/loopar/modules/stripe/stripe-accounts.ts";
 import Stripe from "stripe";
 
 /** Stripe Account: one record per mode, one of them the Billing account. */

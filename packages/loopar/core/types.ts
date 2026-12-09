@@ -153,8 +153,9 @@ export interface EntityRef {
   /** Virtual fields: { field: formula | null }. */
   __VIRTUAL__: Record<string, string | null>;
   __FETCH_IF_EMPTY__: string[];
-  __CALENDAR__: unknown;
-  __TREE__: unknown;
+  /** Date fields of the entity's calendar view (core/global/calendar.ts), when it has them. */
+  __CALENDAR__: Record<string, any> | null;
+  __TREE__: Record<string, any> | null;
   __WRITE_POLICY__: Record<string, any>;
 }
 

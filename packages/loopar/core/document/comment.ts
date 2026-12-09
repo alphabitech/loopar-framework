@@ -76,8 +76,10 @@ export async function addComment(loopar: any, {
 }
 
 export function setupComments(loopar) {
-  loopar.comments = {
-    add: (opts) => addComment(loopar, opts),
+  const comments = {
+    add: (opts: Parameters<typeof addComment>[1]) => addComment(loopar, opts),
     STATUS: DOC_STATUS,
   };
+  loopar.comments = comments;
+  return comments;
 }

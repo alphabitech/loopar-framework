@@ -65,7 +65,7 @@ test("loopar always wins: an app holding one of its names can't block the framew
   fs.writeFileSync(path.join(dir, "signature-request.json"), JSON.stringify({ name: "Signature Request", module: `${APP}-own`, doc_structure: "[]" }));
   await t.run(() => loopar.db.qx()("Entity").where({ name: "Signature Request" }).update({ module: `${APP}-own` }));
 
-  const { default: Installer } = await import(path.join(process.cwd(), "apps", "loopar", "installer.js"));
+  const { default: Installer } = await import(path.join(process.cwd(), "apps", "loopar", "installer.ts"));
   await t.run(() => new Installer({ app_name: "loopar" }).install(true));
 
   await t.run(async () => {

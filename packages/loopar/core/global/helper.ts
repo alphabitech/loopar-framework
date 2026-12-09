@@ -176,7 +176,7 @@ function JSONparse(obj, ifNotValid?) {
   // forms (connector, installer, update) ended up with `__FIELDS__ = []`
   // after commit 2ea1c7e: their `doc_structure` ships as an array literal
   // in JSON files, not stringified, and the new `JSONparse(obj, [])` call
-  // in builder.js silently dropped them.
+  // in builder.ts silently dropped them.
   if (obj !== null && typeof obj === 'object') return obj;
   return isJSON(obj) ? JSON.parse(obj) : (ifNotValid ?? null);
 }

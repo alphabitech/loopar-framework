@@ -485,7 +485,7 @@ export async function saveDbConfig({ from, to }: Record<string, any> = {}) {
 }
 
 /** Look a tenant up by name; throws (or returns the fallback) when missing. */
-export function getTenantData(name, onNotFound = 'throw') {
+export function getTenantData(name: string, onNotFound: 'throw' | null = 'throw'): TenantConfig | null {
   const t = readTenant(name);
   if (!t) {
     if (onNotFound === 'throw') throw new Error(`Tenant ${name} not found`);

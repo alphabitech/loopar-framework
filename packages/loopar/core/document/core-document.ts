@@ -229,7 +229,7 @@ export default class CoreDocument {
     }
   }
 
-  async __init__() {
+  async __init__(ifNotFound?: unknown) {
     await this.#makeFields(loopar.utils.JSONparse(this.__ENTITY__.doc_structure, []));
 
     this.#defineFrameworkOwnedProps();
@@ -652,7 +652,7 @@ export default class CoreDocument {
     }
   }
 
-  async save(options?: SaveOptions) {
+  async save(options?: SaveOptions): Promise<any> {
     const args: SaveOptions = options || {};
     const validate = args.validate !== false;
 
@@ -1114,8 +1114,8 @@ export default class CoreDocument {
     return errors;
   }
 
-  async delete() {
-    const { sofDelete, force } = arguments[0] || {};
+  async delete(options?: { sofDelete?: boolean; force?: boolean } | null) {
+    const { sofDelete, force } = options || {};
 
     // References are checked by the ORM (referential-integrity.js) inside the
     // transaction, with the row locked. `force` (uninstalling an app) skips them.
@@ -1137,7 +1137,7 @@ export default class CoreDocument {
     await this.trigger('afterDelete', this);
   }
 
-  async __meta__(withData = true) {
+  async __meta__(withData = true): Promise<Record<string, any>> {
     const entity = this.__ENTITY__;
     const __DATA__ = this.__IS_NEW__ ? {} : await this.values();
 

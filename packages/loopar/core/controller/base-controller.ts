@@ -3,6 +3,7 @@
 import { loopar, DOC_STATUS, coerceDocStatus } from "loopar";
 import { PermissionManager, SCOPE } from "../auth/PermissionManager.ts";
 import CoreController from './core-controller.ts';
+import type { ActionResponse } from './core-controller.ts';
 import { workspaceServesWebPages } from '../global/router-utils.ts';
 import { printPayload } from '../document/print-format.ts';
 import { renameEntity } from '../document/entity-rename.ts';
@@ -614,7 +615,7 @@ export default class BaseController extends CoreController {
     return { rename };
   }
 
-  async actionDelete() {
+  async actionDelete(): Promise<ActionResponse | Record<string, any>> {
     const document = await loopar.getDocument(this.document, this.name);
     await document.delete();
 
@@ -656,7 +657,7 @@ export default class BaseController extends CoreController {
     return await bulkTransitionRecords(this.document, { names: this.#bulkNames(), action: String(this.body?.action ?? '') });
   }
 
-  async actionBulkDelete() {
+  async actionBulkDelete(): Promise<ActionResponse | Record<string, any> | void> {
     const raw = this.body?.names;
     const names = Array.isArray(raw)
       ? raw

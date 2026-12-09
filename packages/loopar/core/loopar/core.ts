@@ -48,7 +48,7 @@ export abstract class Core extends Builder {
     return [...coreApp, ...baseApps];
   }
 
-  getEntities(appName) {
+  getEntities(appName?: string) {
     return this.getApps().reduce((acc, app) => {
       if (appName && !this.utils.compare(app.name, appName)) return acc;
 

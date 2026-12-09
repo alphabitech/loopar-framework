@@ -40,6 +40,8 @@ import { __ } from './global/i18n.ts';
 
 
 export class Loopar extends Document {
+  /** Comments on documents (core/document/comment.ts, set up in the constructor). */
+  declare comments: ReturnType<typeof setupComments>;
   /** The app being installed, or false. */
   #installingApp: string | false = false;
   deskMenu = []

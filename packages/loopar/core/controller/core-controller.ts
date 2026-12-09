@@ -8,7 +8,7 @@ import { titleize } from "inflection";
 import {merge} from "es-toolkit/object";
 
 /** A toast the client shows with a response. */
-export interface Notify { type?: string; message?: string }
+export interface Notify { type?: string; message?: string | Record<string, any> }
 
 /** Options of success() / error(): extra keys travel in the response; `notify: false` sends no toast. */
 export type ResponseOptions = { notify?: Notify | false; [key: string]: unknown };
@@ -16,7 +16,8 @@ export type ResponseOptions = { notify?: Notify | false; [key: string]: unknown 
 /** A response of success() / error(). */
 export type ActionResponse = {
   status: number;
-  message: string;
+  /** Usually text; an action may answer with data in its place. */
+  message: string | Record<string, any>;
   notify?: Notify;
   [key: string]: unknown;
 };
@@ -42,6 +43,8 @@ export default class CoreController extends AuthController {
   declare filters?: unknown;
   declare source_entity?: string;
   declare parent_field?: string;
+  /** Files of a multipart request (router). */
+  declare __REQ_FILES__?: any[];
 
   defaultImporterFiles = ['index', 'form'];
   response = {};
@@ -296,7 +299,7 @@ export default class CoreController extends AuthController {
    * Build a standard success response.
    * Always emits a `notify` (toast) by default; pass `notify: false` to suppress.
    */
-  async success(message?: string, options: ResponseOptions = {}): Promise<ActionResponse> {
+  async success(message?: string | Record<string, any>, options: ResponseOptions = {}): Promise<ActionResponse> {
     const { notify, ...rest } = options;
     const text = __(message || "Success");
 
@@ -321,7 +324,7 @@ export default class CoreController extends AuthController {
    * Build a standard error response.
    * Always emits a `notify` (toast) by default; pass `notify: false` to suppress.
    */
-  async error(message?: string, options: ResponseOptions = {}, status?: number): Promise<ActionResponse> {
+  async error(message?: string | Record<string, any>, options: ResponseOptions = {}, status?: number): Promise<ActionResponse> {
     const { notify, ...rest } = options;
     const text = __(message || "Error");
 

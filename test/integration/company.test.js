@@ -95,7 +95,7 @@ test("an update moves an old letterhead identity into an empty Company", async (
     c.phone = ""; c.country = "";
     await c.save();
 
-    const { default: Installer } = await import(`${process.cwd()}/apps/loopar/installer.js`);
+    const { default: Installer } = await import(`${process.cwd()}/apps/loopar/installer.ts`);
     await new Installer({ app_name: "loopar" }).install(true);
 
     const got = await getCompany();

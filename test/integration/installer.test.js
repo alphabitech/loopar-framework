@@ -54,7 +54,7 @@ test("reinstalling (app update) is idempotent: no duplicate roles or grants", as
     });
     const beforeUpdate = await count();
 
-    const { default: Installer } = await import(`${process.cwd()}/apps/loopar/installer.js`);
+    const { default: Installer } = await import(`${process.cwd()}/apps/loopar/installer.ts`);
     await new Installer({ app_name: "loopar" }).install(true);
 
     assert.deepEqual(await count(), beforeUpdate);

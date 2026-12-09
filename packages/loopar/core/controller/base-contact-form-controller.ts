@@ -71,6 +71,8 @@ export default class BaseContactFormController extends BaseController {
     meta.Entity.doc_structure = JSON.stringify(
       publicStructure(loopar.utils.JSONparse(meta.Entity.doc_structure, []))
     );
+    // Open/closed state and extra data the form's client view may use.
+    meta.publicForm = await document.publicForm?.() ?? { open: true };
     Object.assign(this.response, meta);
     return await this.render(this.response);
   }

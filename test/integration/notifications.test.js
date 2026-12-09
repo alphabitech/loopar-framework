@@ -121,7 +121,7 @@ test("a comment by another user notifies the owner", async () => {
 });
 
 test("each user reads and marks only their own notifications", async () => {
-  const { default: Controller } = await import(`${process.cwd()}/apps/loopar/modules/core/entities/notification/notification-controller.js`);
+  const { default: Controller } = await import(`${process.cwd()}/apps/loopar/modules/core/entities/notification/notification-controller.ts`);
   await as("other@x.test", async () => {
     const mine = await new Controller({}).actionMine();
     assert.deepEqual([mine.unread, mine.items.length], [0, 0]);
