@@ -139,7 +139,7 @@ export function flattenTree({ roots, children }, { expanded = null, visible = nu
  * Branch totals: `{ [name]: { [field]: sum } }` — each record's own value
  * plus those of every record below it (in `visible`, when given).
  */
-export function branchTotals({ roots, children, byName }, fields, visible = null) {
+export function branchTotals({ roots, children, byName }, fields, visible = null): Record<string, any> {
   const totals = {};
   if (!fields?.length) return totals;
   const shown = (name) => !visible || visible.has(name);

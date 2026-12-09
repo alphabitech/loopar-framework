@@ -15,7 +15,7 @@ import fs from 'node:fs';
 export const SOURCE_EXTENSIONS = ['.ts', '.js'];
 
 /** Extension of the source files the framework writes (models, controllers, installers, migrations). */
-export const GENERATED_SOURCE_EXTENSION = 'js';
+export const GENERATED_SOURCE_EXTENSION = 'ts';
 
 /** A path that already names a source file (server or client). */
 export const SOURCE_FILE_RE = /\.(ts|tsx|js|jsx|mjs)$/;

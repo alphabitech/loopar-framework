@@ -5,7 +5,7 @@
  * /api/Debugger/* surface. It runs the `node:test` suites (the framework's test/
  * and each app's apps/<app>/test/) in a CHILD
  * process — never inside the core: integration tests boot throwaway tenants
- * under sites/ and force-exit — and turns the NDJSON of test-reporter.js
+ * under sites/ and force-exit — and turns the NDJSON of test-reporter.ts
  * into a structured, incrementally updated run.
  *
  * Bare-mode safe (fs + child_process only): the TUI imports it without the

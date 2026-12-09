@@ -52,7 +52,7 @@ class Loopar {
     });
   }
 
-  call(Document?, action?, options?) { return this.router.call(Document, action, options); }
+  call(Document?, action?, options?): Promise<any> { return this.router.call(Document, action, options); }
   fetchDocument(path?, options?) { return this.router.fetchDocument(path, options); }
   navigate(to?, options?) { return this.router.navigate(to, options); }
   get workspace() { return this.router.workspace; }

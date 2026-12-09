@@ -32,6 +32,7 @@ import { shouldRunJobs } from "../config/core-config.ts";
 import { tenant } from "../../bin/tenant/tenant-builder.ts";
 import { pickWebApp } from '../global/web-app-pick.ts';
 import { syncForeignKeys } from '../document/foreign-keys.ts';
+import { findSource } from '../source-files.ts';
 import { DATA_KINDS } from '../document/clear-data.ts';
 import type { KnexORM } from 'db-env';
 import type Auth from '../auth/Auth.ts';
@@ -689,10 +690,8 @@ export abstract class Builder {
 
     let runProvisioningRetrySweep;
     try {
-      const modPath = path.join(
-        this.pathRoot,
-        'apps/control/modules/subscriptions/provisioning.js'
-      );
+      const modPath = findSource(path.join(this.pathRoot, 'apps/control/modules/subscriptions/provisioning'));
+      if (!modPath) throw new Error('apps/control/modules/subscriptions/provisioning not found');
       ({ runProvisioningRetrySweep } = await import(`file://${modPath}`));
     } catch (e) {
       console.warn(`[resumeProvisioningRetry] module not available: ${e.message}`);

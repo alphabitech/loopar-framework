@@ -1114,7 +1114,7 @@ export default class CoreDocument {
     return errors;
   }
 
-  async delete(options?: { sofDelete?: boolean; force?: boolean } | null) {
+  async delete(options?: { sofDelete?: boolean; force?: boolean } | null): Promise<any> {
     const { sofDelete, force } = options || {};
 
     // References are checked by the ORM (referential-integrity.js) inside the

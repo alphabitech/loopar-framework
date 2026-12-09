@@ -42,6 +42,7 @@ import { __ } from './global/i18n.ts';
 export class Loopar extends Document {
   /** Comments on documents (core/document/comment.ts, set up in the constructor). */
   declare comments: ReturnType<typeof setupComments>;
+  declare notifications: { send(opts: Record<string, any>): Promise<any>; ownerOf(document: string, name: string): Promise<any> };
   /** The app being installed, or false. */
   #installingApp: string | false = false;
   deskMenu = []
@@ -649,7 +650,7 @@ export async function startCore() {
     })
     .catch((err) => console.warn(`⚠️  Caddy bootstrap skipped: ${err.message}`));
 
-  // Scheduled jobs of the apps (apps/<app>/jobs.js), per connected tenant.
+  // Scheduled jobs of the apps (apps/<app>/jobs.ts), per connected tenant.
   import("./global/scheduler.ts")
     .then(({ scheduler }) => scheduler.start())
     .catch((err) => console.warn(`⚠️  Scheduler not started: ${err.message}`));

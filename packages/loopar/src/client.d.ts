@@ -33,11 +33,4 @@ declare global {
 
   /** Chrome's built-in AI (Prompt API), read as a global where present. */
   var LanguageModel: any;
-
-  // The client code reads loosely shaped data (payloads, metadata, settings):
-  // Object.values/entries of it yield `any`, not `unknown`.
-  interface ObjectConstructor {
-    values(o: {}): any[];
-    entries(o: {}): [string, any][];
-  }
 }

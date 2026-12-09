@@ -79,6 +79,11 @@ export default class Installer extends BaseDocument {
    * includes the erp's module roles ("Billing Manager") instead of copying
    * their grants.
    */
+  /** Built from plain install data (app_name, company, email, passwords…). */
+  constructor(props: Record<string, any> = {}) {
+    super(props as any);
+  }
+
   static roles: any[] = [];
 
   /**

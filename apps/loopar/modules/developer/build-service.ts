@@ -110,7 +110,7 @@ function runNext() {
     tag = job.scope === 'install' ? 'install' : job.scope;
   } else if (isActivate) {
     cmd = 'node';
-    args = ['bin/build/activate-staging.js'];
+    args = ['bin/build/activate-staging.ts'];
     tag = 'activate';
   } else {
     cmd = 'yarn';

@@ -63,7 +63,7 @@ export async function runBackup({ kind = 'manual', settings, onStep }: Record<st
   }
 }
 
-/** Scheduler entry (apps/loopar/jobs.js, hourly): back up when the configured slot has passed. */
+/** Scheduler entry (apps/loopar/jobs.ts, hourly): back up when the configured slot has passed. */
 export async function runScheduledBackup(now = new Date()) {
   if (!loopar.getRef(SETTINGS_DOCUMENT)) return 'Backup Settings not installed yet';
   const settings = await backupSettings();

@@ -15,10 +15,10 @@ const [, , command, siteName, extraArg] = process.argv;
 if (command === 'tui' || command === 'start') {
   if (process.stdout.isTTY && process.stdin.isTTY) {
     if (!existsSync('sites/dev/config.json')) {
-      const ensure = fileURLToPath(new URL('../setup/ensure-site.js', import.meta.url));
+      const ensure = fileURLToPath(new URL('../setup/ensure-site.ts', import.meta.url));
       try { execFileSync(process.execPath, [ensure], { stdio: 'inherit' }); } catch (_) { /* TUI still opens */ }
     }
-    const tui = fileURLToPath(new URL('../tui/index.js', import.meta.url));
+    const tui = fileURLToPath(new URL('../../packages/tui/src/index.js', import.meta.url));
     const { status } = spawnSync(process.execPath, [tui], { stdio: 'inherit' });
     process.exit(status ?? 0);
   }
@@ -26,7 +26,7 @@ if (command === 'tui' || command === 'start') {
   process.exit(1);
 }
 
-const c = await import('./commands.js');
+const c = await import('./commands.ts');
 
 const registry = {
   serve:   () => c.host(),
@@ -44,7 +44,7 @@ const registry = {
   'mfa-reset': () => c.mfaReset(siteName, extraArg), // <tenant> <user>
   'admin-reset': () => c.adminReset(siteName, extraArg), // <tenant> [email]
   integrity: () => c.integrity(siteName, process.argv.slice(4)), // <tenant> [--fix-empty] [--sync] [--json]
-  backup:  async () => (await import('./backup.js')).backupCmd(process.argv.slice(3)),
+  backup:  async () => (await import('./backup.ts')).backupCmd(process.argv.slice(3)),
   help:    () => c.help(),
 };
 

@@ -15,7 +15,7 @@ export default class Router extends HTTP {
    * @returns {Promise} Resolves with the controller response (promise mode
    *   when no success/error/always callback is provided).
    */
-  call(Document?, action?, options: Record<string, any> = {}) {
+  call(Document?, action?, options: Record<string, any> = {}): Promise<any> {
     const { success, error, always } = options;
 
     if(!Document) {

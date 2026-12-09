@@ -11,7 +11,7 @@ import { loadRegional } from '../server/i18n.ts';
 /**
  * Scheduled jobs for every active tenant, run by the core process.
  *
- * An app declares its jobs in `apps/<app>/jobs.js`:
+ * An app declares its jobs in `apps/<app>/jobs.ts`:
  *
  *   export default [
  *     { name: 'document-expiry', label: 'Document expiry alerts',

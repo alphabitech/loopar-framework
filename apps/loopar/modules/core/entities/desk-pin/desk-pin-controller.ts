@@ -14,7 +14,7 @@ export default class DeskPinController extends BaseController {
     return { search_index: await WorkspaceController.searchIndex() };
   }
 
-  /** Launcher badges (apps/<app>/badges.js) of the apps this user can see: `{ badges: { app: { count, label } } }`. */
+  /** Launcher badges (apps/<app>/badges.ts) of the apps this user can see: `{ badges: { app: { count, label } } }`. */
   async actionBadges() {
     const apps = (await WorkspaceController.sidebarData()).map(app => app.name);
     return { badges: await deskBadges(apps) };

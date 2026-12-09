@@ -9,7 +9,7 @@ import { findSource } from '../source-files.ts';
 /*
  * App badges of the desk launcher: a count on an app's tile that says what
  * needs the user today ("3 overdue invoices"). An installed app opts in by
- * shipping `apps/<app>/badges.js`:
+ * shipping `apps/<app>/badges.ts`:
  *
  *   export default async function badge({ user }) {
  *     return { count: 3, label: "3 overdue invoices" };   // or null for none

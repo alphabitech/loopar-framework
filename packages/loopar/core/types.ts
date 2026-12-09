@@ -22,6 +22,8 @@ export interface LooparRequest extends IncomingMessage {
   query?: Record<string, any>;
   params?: Record<string, string>;
   cookies?: Record<string, string>;
+  /** The raw JSON body (set by the body parser; webhooks verify signatures over it). */
+  rawBody?: Buffer;
   originalUrl?: string;
   ip?: string;
   hostname?: string;

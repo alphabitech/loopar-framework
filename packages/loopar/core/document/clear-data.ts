@@ -27,7 +27,7 @@
  *   - the naming-series counters of the cleared entities, so their
  *     numbering starts again.
  *
- * Then every installed app that ships `apps/<app>/clear-data.js` gets
+ * Then every installed app that ships `apps/<app>/clear-data.ts` gets
  * `after({ entities, masters })` to reset what it keeps derived from them
  * (e.g. the stock quantity cached on each item).
  *
@@ -310,7 +310,7 @@ async function resetSeries(db, plan) {
   return reset;
 }
 
-/** Calls `after({ entities, masters })` of every installed app that ships apps/<app>/clear-data.js. */
+/** Calls `after({ entities, masters })` of every installed app that ships apps/<app>/clear-data.ts. */
 async function runAppHooks(plan, onStep) {
   const ran = [];
   const warnings = [];

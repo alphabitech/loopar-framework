@@ -421,7 +421,7 @@ export default abstract class Core {
    * started now and finished later (background deliveries), which must
    * neither write into the caller's transaction nor share its own.
    */
-  async detached(fn) {
+  async detached<T>(fn: () => Promise<T>): Promise<T> {
     return await txScope.run(new Map(), fn);
   }
 

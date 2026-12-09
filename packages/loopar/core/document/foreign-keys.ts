@@ -201,7 +201,7 @@ const enforcedKey = (fk) => `${loopar.utils.toEntityKey(fk.table)}\u0000${fk.col
  * → { skipped?, created: [], dropped: [], kept: [], issues: [{ name, table, column, problem }] }
  */
 export async function syncForeignKeys(db = loopar.db, { strict = isStrict() } = {}) {
-  const result = { created: [], dropped: [], kept: [], issues: [] };
+  const result: { skipped?: boolean; created: any[]; dropped: any[]; kept: any[]; issues: any[] } = { created: [], dropped: [], kept: [], issues: [] };
   if (!supportsForeignKeys(db)) {
     if (db === loopar.db) setEnforcedForeignKeys([]);
     return { ...result, skipped: true };

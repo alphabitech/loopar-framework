@@ -66,7 +66,7 @@ export function fieldRoles(data: Record<string, any> = {}) {
  * that are plain `editable` with no roles are omitted: absence means
  * "editable".
  */
-export function writePolicyMap(structure = []) {
+export function writePolicyMap(structure = []): Record<string, any> {
   const out = {};
   const walk = (nodes) => {
     for (const node of nodes || []) {

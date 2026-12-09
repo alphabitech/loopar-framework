@@ -12,7 +12,7 @@ import { findSource } from "../source-files.ts";
  *
  * The framework knows that a portal user (a Web user outside the staff)
  * reaches only the records of the *subjects* it belongs to; it does not know
- * what a subject is. An installed app provides that in `apps/<app>/portal.js`:
+ * what a subject is. An installed app provides that in `apps/<app>/portal.ts`:
  *
  *   export default {
  *     field: "customer",              // column that links records to a subject
@@ -131,7 +131,7 @@ export async function portalCondition(entity, identity, field?) {
  * Does record `name` of `entity` belong to `identity`?
  * Null when the record doesn't exist (the action 404s as usual).
  */
-export async function isPortalRecord(entity, name, identity, field) {
+export async function isPortalRecord(entity, name, identity, field?) {
   const provider = await portalProvider();
   if (provider?.contactEntity && entity === provider.contactEntity) {
     const row = await loopar.db.getRow(entity, name, ["name"]);

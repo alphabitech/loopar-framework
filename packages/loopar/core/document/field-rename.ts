@@ -179,7 +179,7 @@ export function fieldCodeUsages({ entity, from }) {
       if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else if (/\.(js|jsx|mjs)$/.test(e.name) && !/[\\/]migrations[\\/]/.test(p)) {
+      else if (/\.(m?js|jsx|ts|tsx)$/.test(e.name) && !/[\\/]migrations[\\/]/.test(p)) {
         const text = fs.readFileSync(p, 'utf8');
         if (!text.includes(entity) || !word.test(text)) continue;
         text.split('\n').forEach((line, i) => {

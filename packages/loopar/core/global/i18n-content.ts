@@ -168,7 +168,7 @@ export function applyRecordLayer(row, fields, language) {
  *   Page layers: { lang: { nodeKey: { prop: entry } } }
  *   Record layers: { lang: { field: entry } }
  */
-export function compactTranslations(translations) {
+export function compactTranslations(translations): Record<string, any> {
   const all = parseTranslations(translations);
   // A page node can have a prop named `value` (markdown): an entry is one whose `value` is a string.
   const isEntry = (v) => typeof v === "string" || (v && typeof v === "object" && typeof v.value === "string");

@@ -34,7 +34,7 @@ export function safeLocale(locale) {
 
 const toNumber = (v) => (typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "")));
 
-export function formatNumber(value, options: Record<string, any> = {}, r = regional()) {
+export function formatNumber(value, options: Record<string, any> = {}, r: Record<string, any> = regional()) {
   const n = toNumber(value);
   if (value === "" || value == null || !Number.isFinite(n)) return value == null ? "" : String(value);
   return new Intl.NumberFormat(safeLocale(r.locale), { maximumFractionDigits: 2, ...options }).format(n);
@@ -45,7 +45,7 @@ export function formatNumber(value, options: Record<string, any> = {}, r = regio
  * Convention: a record that has a `currency` field (an invoice in dollars)
  * shows its money in it — lists and prints pass `record.currency` here.
  */
-export function formatCurrency(value, currency = null, options: Record<string, any> = {}, r = regional()) {
+export function formatCurrency(value, currency = null, options: Record<string, any> = {}, r: Record<string, any> = regional()) {
   const n = toNumber(value);
   if (value === "" || value == null || !Number.isFinite(n)) return value == null ? "" : String(value);
   const code = currency || r.currency;
@@ -97,7 +97,7 @@ function partsIn(date, timeZone) {
  * @param value Date, ISO string or "YYYY-MM-DD"
  * @param style "short" (Company pattern), "medium", "long" or Intl options
  */
-export function formatDate(value, style: string | Intl.DateTimeFormatOptions = "medium", r = regional()) {
+export function formatDate(value, style: string | Intl.DateTimeFormatOptions = "medium", r: Record<string, any> = regional()) {
   const parsed = toDate(value);
   if (!parsed) return value == null ? "" : String(value);
   const timeZone = zoneOf(parsed, r);
@@ -112,13 +112,13 @@ export function formatDate(value, style: string | Intl.DateTimeFormatOptions = "
   return new Intl.DateTimeFormat(safeLocale(r.locale), { timeZone, ...options }).format(parsed.date);
 }
 
-export function formatTime(value, r = regional()) {
+export function formatTime(value, r: Record<string, any> = regional()) {
   const parsed = toDate(value);
   if (!parsed) return value == null ? "" : String(value);
   return new Intl.DateTimeFormat(safeLocale(r.locale), { timeZone: zoneOf(parsed, r), hour: "2-digit", minute: "2-digit" }).format(parsed.date);
 }
 
-export function formatDateTime(value, style = "medium", r = regional()) {
+export function formatDateTime(value, style = "medium", r: Record<string, any> = regional()) {
   const parsed = toDate(value);
   if (!parsed) return value == null ? "" : String(value);
   if (parsed.dateOnly) return formatDate(value, style, r);
@@ -126,7 +126,7 @@ export function formatDateTime(value, style = "medium", r = regional()) {
 }
 
 /** Country name in the active language ("HN" → "Honduras"). */
-export function countryName(code, r = regional()) {
+export function countryName(code, r: Record<string, any> = regional()) {
   if (!code) return "";
   try {
     return new Intl.DisplayNames([safeLocale(r.locale)], { type: "region" }).of(String(code).toUpperCase()) || String(code);

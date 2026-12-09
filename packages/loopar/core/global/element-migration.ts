@@ -498,7 +498,7 @@ export function migrateTranslations(translations, textMoves = []) {
  * Migrates a document record: its doc_structure and, with it, its
  * translations and (pages) its `seo` settings.
  */
-export function migrateDocument({ doc_structure, translations, seo }, { extractSeo = true }: Record<string, any> = {}): { changed: boolean; doc_structure?: any; translations?: any; seo?: any; valueConversions?: any[] } {
+export function migrateDocument({ doc_structure, translations, seo }: Record<string, any>, { extractSeo = true }: Record<string, any> = {}): { changed: boolean; doc_structure?: any; translations?: any; seo?: any; valueConversions?: any[] } {
   const [structure, changed, textMoves, valueConversions, seoNodes = []] = migrateDocStructure(doc_structure, { extractSeo });
   if (!changed) return { changed: false };
   let [nextTranslations, translationsChanged] = migrateTranslations(translations, textMoves);
