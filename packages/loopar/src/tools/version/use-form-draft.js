@@ -44,6 +44,20 @@ function draftIdentity(docRef) {
   return { site: globalThis.__site__ || null, user, entity, name, path: window.location.pathname };
 }
 
+/**
+ * Same value for draft purposes: blanks are equal to each other (undefined,
+ * null, "", []), the rest compares loosely ("1" vs 1, objects by content).
+ * react-hook-form marks a field dirty when it goes from an undefined default
+ * to "" (typed, then cleared) — that is not unsaved work and must not keep a
+ * draft (nor a "restore" prompt) alive.
+ */
+const isBlank = (v) => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+const sameDraftValue = (a, b) => {
+  if (isBlank(a) || isBlank(b)) return isBlank(a) && isBlank(b);
+  const norm = (v) => (typeof v === "object" ? JSON.stringify(v) : String(v));
+  return norm(a) === norm(b);
+};
+
 function ago(ts) {
   const min = Math.max(0, Math.round((Date.now() - ts) / 60000));
   if (min < 1) return "moments ago";
@@ -68,6 +82,9 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
   }, [STRUCTURE]);
 
   const readyRef = useRef(false);
+  // The user already chose to keep this draft (Restore / closing the prompt):
+  // later reloads restore it silently instead of asking again every time.
+  const acceptedRef = useRef(false);
   // The record's __version__ when editing began (it travels with the form data).
   const baseRef = useRef(form.formState.defaultValues?.__version__ ?? null);
 
@@ -84,10 +101,13 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
       return;
     }
     const values = {};
+    const defaults = form.formState.defaultValues || {};
     for (const name of Object.keys(form.formState.dirtyFields || {})) {
       if (fields.skip.has(name)) continue;
       const v = sanitizeValue(form.getValues(name));
-      if (v !== undefined) values[name] = v;
+      // Back to what the form started with (e.g. typed, then cleared): nothing to keep.
+      if (v === undefined || sameDraftValue(v, sanitizeValue(defaults[name]))) continue;
+      values[name] = v;
     }
     if (!Object.keys(values).length) {
       draftStore.remove(key);
@@ -97,6 +117,7 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
       ...id,
       base: baseRef.current,
       reason,
+      accepted: acceptedRef.current,
       build: versionWatch.latest || versionWatch.booted,
       values,
     });
@@ -107,17 +128,22 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
   // Restore (once per document key).
   useEffect(() => {
     readyRef.current = false;
+    acceptedRef.current = false;
     if (!key) return;
 
     const draft = draftStore.read(key);
     if (!draft) { readyRef.current = true; return; }
 
+    const defaults = form.formState.defaultValues || {};
     const restorable = {};
     const dropped = [];
     for (const [name, value] of Object.entries(draft.values)) {
       if (fields.skip.has(name)) continue; // owned elsewhere (or a secret): ignore silently
-      if (fields.all.has(name)) restorable[name] = value;
-      else dropped.push(name);
+      if (!fields.all.has(name)) { dropped.push(name); continue; }
+      // Same as what the form already shows (drafts written before blanks were
+      // filtered out): restoring it changes nothing, so it is not worth a prompt.
+      if (sameDraftValue(value, sanitizeValue(defaults[name]))) continue;
+      restorable[name] = value;
     }
     if (!Object.keys(restorable).length) {
       draftStore.remove(key);
@@ -129,6 +155,7 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
     const conflict = !!(draft.base && current && String(draft.base) !== String(current));
 
     const apply = () => {
+      acceptedRef.current = true;
       for (const [name, value] of Object.entries(restorable)) {
         form.setValue(name, value, { shouldDirty: true, shouldTouch: true });
       }
@@ -150,6 +177,7 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
       }
     };
     const discard = () => {
+      acceptedRef.current = false;
       draftStore.remove(key);
       // "Discard" means ALL unsaved work on this record: self-managed inputs
       // may already have restored their own draft on mount — put those fields
@@ -163,7 +191,9 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
 
     // Let fields register first; then decide.
     const timer = setTimeout(() => {
-      if (versionWatch.lastReload() && !conflict) return apply();
+      // App-triggered reload, or a draft the user already chose to keep:
+      // restore without asking again (the toast still says so).
+      if ((versionWatch.lastReload() || draft.accepted) && !conflict) return apply();
       // Discarding is the destructive choice → slide-to-confirm (no loss by a
       // stray click). Restore is the plain button, and closing the dialog
       // (X / Esc / overlay) also restores — confirm() maps a close without an
@@ -208,6 +238,7 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }) {
     window.addEventListener("pagehide", onHide);
     const offSaved = docRef?.onFormEvent?.("afterSave", () => {
       savedRef.current = true;
+      acceptedRef.current = false;
       draftStore.remove(key);
     });
     return () => {

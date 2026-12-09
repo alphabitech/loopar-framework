@@ -164,8 +164,36 @@ export function baseRelatedNode(ext: Extension, nodeKey) {
   return String(nodeKey || '').startsWith(prefix) ? { entity: ext.base, node: String(nodeKey).slice(prefix.length) } : null;
 }
 
+/**
+ * True when the base entity's records are named by hand (no naming series,
+ * a visible `name` field: a Job Position is its name). Its form then shows
+ * that field: editable for a new record, read-only after (names don't change).
+ */
+function namedByHand(ext: Extension, baseStructure) {
+  if (loopar.getRef(ext.base)?.naming_series) return false;
+  const find = (els = []) => {
+    for (const el of els) {
+      if (el?.data?.name === 'name') return el;
+      const inner = find(el?.elements);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  const field = find(baseStructure);
+  return !!field && !truthy(field.data?.hidden);
+}
+
+/** The base's `name` field as the form shows it: read-only once the record exists. */
+const nameReadOnly = (structure, key) => structure.map((el) => ({
+  ...el,
+  ...(el.data?.name === key ? { data: { ...el.data, readonly: 1 } } : {}),
+  ...(el.elements ? { elements: nameReadOnly(el.elements, key) } : {}),
+}));
+
 function mergedStructure(ext: Extension, baseStructure, extStructure, { isNew }) {
-  const general = renameStructure(withoutSlots(baseStructure), (f) => baseKey(ext, f), { skip: new Set(['name']), nodePrefix: ext.basePrefix });
+  const byHand = namedByHand(ext, baseStructure);
+  let general = renameStructure(withoutSlots(baseStructure), (f) => baseKey(ext, f), { skip: new Set(byHand ? [] : ['name']), nodePrefix: ext.basePrefix });
+  if (byHand && !isNew) general = nameReadOnly(general, baseKey(ext, 'name'));
   const own = renameStructure(extStructure, (f) => f, { skip: new Set(['name', ext.field]) });
   const id = `${slug(ext.entity)}_ext_tabs`;
   return [{
@@ -221,6 +249,8 @@ async function formData(ext: Extension, { baseDoc, extDoc, enabled, isNew }, raw
   const data = {};
   for (const [key, value] of Object.entries(own || {})) if (key !== ext.field) data[key] = value;
   for (const [key, value] of Object.entries(base || {})) if (key !== 'name') data[baseKey(ext, key)] = value;
+  // A base named by hand shows its name field (see namedByHand).
+  data[baseKey(ext, 'name')] = isNew ? null : baseDoc.name;
   return {
     ...data,
     // The form's record is the base record: its save is checked against the
@@ -324,9 +354,13 @@ export async function saveExtensionForm(ext: Extension, name, input, { user = lo
         loopar.throw({ code: 404, message: `${ext.base} ${name} not found` });
       }
       if (!can(ext.base, 'update', user)) deny(`You can't change ${ext.base} records.`);
+      // A record's name doesn't change.
+      delete base['name'];
       await (await loopar.getDocument(ext.base, name, base)).save();
     } else {
       if (!can(ext.base, 'create', user)) deny(`You can't create ${ext.base} records.`);
+      // Named by its naming series unless the form names it (see namedByHand).
+      if (!base['name']) delete base['name'];
       const baseDoc = await loopar.newDocument(ext.base, base);
       await baseDoc.save();
       baseName = baseDoc.name;
