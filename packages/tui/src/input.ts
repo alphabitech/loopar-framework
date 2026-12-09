@@ -2,19 +2,19 @@
  * Input decoding: raw stdin bytes → keyboard/mouse events → state changes.
  * Mouse uses SGR reporting (ESC [ < b ; x ; y M/m), enabled by term.js.
  */
-import { quit } from "./term.js";
-import { workingModal, hideWorking, allowedWhileWorking } from "./working.js";
-import { closeNotice } from "./notice.js";
-import { state, findButton } from "./state.js";
+import { quit } from "./term.ts";
+import { workingModal, hideWorking, allowedWhileWorking } from "./working.ts";
+import { closeNotice } from "./notice.ts";
+import { state, findButton } from "./state.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/pm2";
-import { render } from "./render.js";
-import { run, advanceWizard, submitModal } from "./actions.js";
-import { openLogs, closeLogs, reloadLogs } from "./logs.js";
+import { render } from "./render.ts";
+import { run, advanceWizard, submitModal } from "./actions.ts";
+import { openLogs, closeLogs, reloadLogs } from "./logs.ts";
 import {
   openTests, closeTests, runAll, runCore, runOwner, runUnit, runIntegration, runSelection, runFailed,
   stopRun, moveCursor, togglePick, scrollDetail,
-} from "./tests.js";
-import { reloadBackups, moveBackup, backupNow, restoreSelected, deleteSelected } from "./backups.js";
+} from "./tests.ts";
+import { reloadBackups, moveBackup, backupNow, restoreSelected, deleteSelected } from "./backups.ts";
 
 const DOUBLE_CLICK_MS = 400;
 let lastClick = { row: -1, t: 0 };

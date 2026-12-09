@@ -4,7 +4,7 @@
  *   yarn watch                  (under pm2: autorestart + yarn logs build-watch)
  *   node bin/build/watch.js     (foreground, Ctrl+C to stop)
  *
- * Sets WATCH=1 and lets vite.config.js do the rest (watch on, outDir =
+ * Sets WATCH=1 and lets vite.config.ts do the rest (watch on, outDir =
  * build/staging/, compression off). Keeps a warm graph so source edits rebuild
  * incrementally and fast, without touching the live `dist`. Deploy a snapshot:
  *
@@ -20,7 +20,7 @@ process.env.NODE_ENV = 'production';
 
 async function startWatcher(target) {
   process.env.BUILD_TARGET = target;
-  const watcher = await build({}); // vite.config.js handles watch/outDir/no-compression
+  const watcher = await build({}); // vite.config.ts handles watch/outDir/no-compression
   if (watcher && typeof watcher.on === 'function') {
     watcher.on('event', (e) => {
       if (e.code === 'BUNDLE_END') {

@@ -15,6 +15,8 @@
     "packages/loopar/apps/**/*.ts",
     "packages/loopar/*.ts",
     "packages/tui/**/*.ts",
+    "packages/markdown/**/*.ts",
+    "packages/vite-env/**/*.ts",
     "bin/**/*.ts",
     "test/**/*.ts",
     "apps/**/*.ts",

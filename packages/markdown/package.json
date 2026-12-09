@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "type": "module",
   "exports": {
-    ".": "./index.js",
-    "./remark-mdx-html": "./src/remark-mdx-html.js"
+    ".": "./index.ts",
+    "./remark-mdx-html": "./src/remark-mdx-html.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.3",

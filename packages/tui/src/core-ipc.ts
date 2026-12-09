@@ -10,15 +10,16 @@ import { CORE_PROCESS_NAME, projectName } from "loopar/bin/pm2";
 const TOPIC = "loopar:backup";
 
 function client() {
-  return new pm2.custom({ pm2_home: process.env.PM2_HOME });
+  // `custom` is PM2's API class (one client per PM2_HOME); @types lack it.
+  return new (pm2 as any).custom({ pm2_home: process.env.PM2_HOME });
 }
-const call = (c, fn, ...args) => new Promise((res, rej) => c[fn](...args, (e, r) => (e ? rej(e) : res(r))));
+const call = (c, fn, ...args): Promise<any> => new Promise((res, rej) => c[fn](...args, (e, r) => (e ? rej(e) : res(r))));
 
 /**
  * One request → one reply. Rejects when the core is not online, doesn't
  * answer in `timeoutMs` (an older core without the handler), or replies ok:false.
  */
-export async function askCore(op, data = {}, { timeoutMs = 8000 } = {}) {
+export async function askCore(op, data: Record<string, any> = {}, { timeoutMs = 8000 } = {}): Promise<any> {
   const c = client();
   await call(c, "connect");
   let bus = null;
@@ -30,7 +31,7 @@ export async function askCore(op, data = {}, { timeoutMs = 8000 } = {}) {
 
     bus = await call(c, "launchBus");
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const reply = new Promise((resolve, reject) => {
+    const reply = new Promise<any>((resolve, reject) => {
       const timer = setTimeout(() => reject(Object.assign(new Error("the server did not answer (restart it to load the new code)"), { code: "CORE_TIMEOUT" })), timeoutMs);
       bus.on("process:msg", (p) => {
         // pm2 forwards only the reply's `data` (the topic rides inside it).

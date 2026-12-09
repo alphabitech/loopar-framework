@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react';
 import { readdirSync, readFileSync } from 'fs';
-import { clientAliases, real } from './aliases.js';
+import { clientAliases, real } from './aliases.ts';
 import { createRequire } from 'module';
 import { resolve } from 'pathe';
 import { compression, defineAlgorithm } from 'vite-plugin-compression2';
@@ -42,8 +42,8 @@ const resLoopar = (...args) => resolve(loopar, ...args);
  * dist/ resolves them from the framework's node_modules, where these aren't:
  * they are bundled instead.
  */
-const appLibraries = () => {
-  const names = new Set();
+const appLibraries = (): string[] => {
+  const names = new Set<string>();
   const appsRoot = resRoot('apps');
   let dirs = [];
   try { dirs = readdirSync(appsRoot, { withFileTypes: true }); } catch { return []; }
@@ -73,7 +73,6 @@ export default defineConfig(({ command }) => {
     plugins: [
       tailwindcss(),
       react({
-        devTarget: "esnext",
         ...(hasReactCompiler && { compiler: true }),
       }),
       svgr(),

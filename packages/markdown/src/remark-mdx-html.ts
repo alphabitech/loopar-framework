@@ -3,7 +3,7 @@ import { mdxMd } from 'micromark-extension-mdx-md';
 import { mdxJsxFromMarkdown } from 'mdast-util-mdx-jsx';
 import { visitParents, SKIP } from 'unist-util-visit-parents';
 import { find, html, svg } from 'property-information';
-import { comment, commentFromMarkdown } from './mdast-html-comment.js';
+import { comment, commentFromMarkdown } from './mdast-html-comment.ts';
 
 const OPAQUE = new Set(['svg', 'style', 'script', 'math']);
 

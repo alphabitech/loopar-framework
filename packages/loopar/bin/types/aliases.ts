@@ -1,14 +1,14 @@
 /**
  * Writes tsconfig.aliases.json: the client import aliases (`@base-input`,
  * `@@droppable`, `@loopar/form`…) as TypeScript `paths`, taken from the same
- * map Vite uses (packages/vite-env/aliases.js). `yarn typecheck` runs it first,
+ * map Vite uses (packages/vite-env/aliases.ts). `yarn typecheck` runs it first,
  * so a new component file is known to the type check without editing anything.
  *
  *   node packages/loopar/bin/types/aliases.ts
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { clientAliases } from '../../../vite-env/aliases.js';
+import { clientAliases } from '../../../vite-env/aliases.ts';
 
 const root = process.cwd();
 const rel = (abs: string) => './' + path.relative(root, abs).split(path.sep).join('/');

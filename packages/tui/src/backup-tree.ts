@@ -9,7 +9,7 @@
  * "You are here" sits on top, joined to that backup; the way from the origin
  * to it is "lit".
  */
-import { A } from "./term.js";
+import { A } from "./term.ts";
 
 export const ROOT = "__root__";
 export const HERE = "__here__";
@@ -97,7 +97,7 @@ export function layoutLanes(rows, lineage) {
  * into the parent's lane on the parent's row: ●─╯.
  */
 export function graphCells(node, width, lineage) {
-  const cells = Array.from({ length: width * 2 }, () => ({ ch: " ", lit: false }));
+  const cells = Array.from({ length: width * 2 }, (): { ch: string; lit: boolean; node?: boolean } => ({ ch: " ", lit: false }));
   const put = (i, ch, lit) => {
     const c = cells[i];
     if (c.ch === "│" && ch === "─") c.ch = "┼";

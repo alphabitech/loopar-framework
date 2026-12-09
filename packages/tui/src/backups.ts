@@ -14,15 +14,15 @@
 import {
   listBackups, listLocalBackups, createBackup, restoreBackup, deleteBackup, readSettingsBare, readHead,
 } from "loopar/core/backup/index";
-import { buildLineage, layoutLanes } from "./backup-tree.js";
-import { restoreInCore } from "./core-ipc.js";
+import { buildLineage, layoutLanes } from "./backup-tree.ts";
+import { restoreInCore } from "./core-ipc.ts";
 import { readTenant } from "loopar/bin/tenant/tenant-builder";
-import { state } from "./state.js";
-import { render } from "./render.js";
-import { actions, openWizard, loadRows } from "./actions.js";
-import { silenced } from "./term.js";
-import { working } from "./working.js";
-import { notice, errText } from "./notice.js";
+import { state } from "./state.ts";
+import { render } from "./render.ts";
+import { actions, openWizard, loadRows } from "./actions.ts";
+import { silenced } from "./term.ts";
+import { working } from "./working.ts";
+import { notice, errText } from "./notice.ts";
 
 const cache = new Map(); // tenant → its backups state
 
@@ -143,7 +143,7 @@ export async function restoreSelected() {
   const row = b.rows[b.cursor];
   if (!row) return;
   const settings = await silenced(() => readSettingsBare(process.cwd(), b.tenant));
-  const steps = [{
+  const steps: Record<string, any>[] = [{
     key: "confirm",
     label: `Type ${b.tenant} to confirm`,
     value: "",

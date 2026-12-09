@@ -8,8 +8,8 @@
  * (the operation keeps running; its buttons stay disabled and the header
  * shows it). Ctrl+C always quits the TUI.
  */
-import { state } from "./state.js";
-import { render } from "./render.js";
+import { state } from "./state.ts";
+import { render } from "./render.ts";
 
 const SLOW_MS = 60_000;
 const TICK_MS = 250;

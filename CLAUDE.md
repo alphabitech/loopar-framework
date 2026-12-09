@@ -66,7 +66,8 @@ coexist:
   typed in `packages/loopar/types/globals.d.ts`; regenerate it with
   `yarn types:globals` after adding an element.
 - Migrated so far: `packages/db-env` (shared ORM types in
-  `database/types.ts`) and all of `packages/loopar` outside `src/`: `core/`
+  `database/types.ts`), `packages/markdown`, `packages/tui`,
+  `packages/vite-env` (the Vite config is `vite.config.ts`) and all of `packages/loopar` outside `src/`: `core/`
   (including `global`, the helpers shared by server and client — the client
   project in `tsconfig.client.json` lists the shared ones by name, so a new
   browser-side global file must be added there), `bin/`, `apps/core`,
@@ -76,9 +77,10 @@ coexist:
   `packages/loopar/src`, `app/` (entries, router), the `client/` views of
   `apps/loopar` and `packages/loopar/apps/core`, and `apps/loopar/modules/debug/ui`.
   Other apps' `client/` views are still `.jsx`; they import framework client
-  files through the aliases, without extension. Two entry points stay `.js` on purpose: `bin/check-node.js`
-  (it must run on an old Node to tell the user to upgrade) and `bin/core.js`
-  (PM2's script; it runs check-node before loading any TS).
+  files through the aliases, without extension. Three entry points stay `.js` on purpose: `bin/check-node.js`
+  (it must run on an old Node to tell the user to upgrade), `bin/core.js`
+  (PM2's script) and `packages/tui/src/index.js` (`yarn start`); both run
+  check-node before loading any TS.
   Shared server types (LooparRequest, EntityRef, TenantConfig,
   SessionUser, TenantEntry, RequestStore…) live in `packages/loopar/core/types.ts`; JS files that
   hand data to TS code describe it with JSDoc (`@returns {import(...)}`).

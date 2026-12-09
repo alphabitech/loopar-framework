@@ -8,9 +8,9 @@
 import fs from "fs";
 import pm2 from "pm2";
 import { withPm2 } from "loopar/bin/pm2";
-import { silenced } from "./term.js";
-import { state, NO_PM2 } from "./state.js";
-import { render } from "./render.js";
+import { silenced } from "./term.ts";
+import { state, NO_PM2 } from "./state.ts";
+import { render } from "./render.ts";
 import { lineState, parseLine, unstamp, readTail, readStreams, coreLogFiles } from "loopar/core/logging/tenant-log";
 
 const TAIL_BYTES = 64 * 1024;
@@ -156,7 +156,7 @@ let busReady = null; // Promise<boolean> while connecting / once connected
 function ensureBus() {
   if (NO_PM2) return Promise.resolve(false);
   busReady ??= new Promise((resolve) => {
-    const client = new pm2.custom({ pm2_home: process.env.PM2_HOME });
+    const client = new (pm2 as any).custom({ pm2_home: process.env.PM2_HOME });
     const fail = () => {
       try { client.disconnect(); } catch (_) { /* never connected */ }
       busReady = null; // the next view tries again

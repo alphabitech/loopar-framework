@@ -1,7 +1,7 @@
 import React from 'react';
 import MarkdownPreview from '@uiw/react-markdown-preview';
 import { renderToString } from "react-dom/server";
-import remarkMdxHtml from './remark-mdx-html.js';
+import remarkMdxHtml from './remark-mdx-html.ts';
 
 const remarkPlugins = [remarkMdxHtml];
 

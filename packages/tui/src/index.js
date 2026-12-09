@@ -4,22 +4,22 @@
  * Loopar TUI — interactive tenant manager for the terminal.
  *
  * Same data source as the Tenant Manager UI and the CLI: tenants are read
- * PHYSICALLY from sites/<name>/config.json via tenant-builder.js, and the tenant
- * lifecycle comes from tenant-ops.js — the SAME shared ops the TenantManager
+ * PHYSICALLY from sites/<name>/config.json via tenant-builder.ts, and the tenant
+ * lifecycle comes from tenant-ops.ts — the SAME shared ops the TenantManager
  * entity (Desk UI / control plane) uses. No tenant process, no Entity, no
  * database is needed to run this ("bare mode").
  *
  * Modules:
- *   term.js    ANSI, screen lifecycle, quit
- *   state.js   shared mutable state
- *   render.js  frame drawing + clickable regions (tabs, sidebar + panel, modals)
- *   actions.js tenant actions, dispatcher, wizard/confirm flows
- *   logs.js    log-tail tab (fs tail of PM2_HOME/logs, no pm2 bus to read)
- *   tests.js   tests tab (node:test in a child process, live results)
- *   backups.js the selected tenant's backups (tenants panel: tree, back up, restore, delete)
- *   backup-tree.js lineage tree (same model as the desk's Backups page)
- *   core-ipc.js asks the running core to restore (pm2 messages)
- *   input.js   keyboard + SGR mouse decoding
+ *   term.ts    ANSI, screen lifecycle, quit
+ *   state.ts   shared mutable state
+ *   render.ts  frame drawing + clickable regions (tabs, sidebar + panel, modals)
+ *   actions.ts tenant actions, dispatcher, wizard/confirm flows
+ *   logs.ts    log-tail tab (fs tail of PM2_HOME/logs, no pm2 bus to read)
+ *   tests.ts   tests tab (node:test in a child process, live results)
+ *   backups.ts the selected tenant's backups (tenants panel: tree, back up, restore, delete)
+ *   backup-tree.ts lineage tree (same model as the desk's Backups page)
+ *   core-ipc.ts asks the running core to restore (pm2 messages)
+ *   input.ts   keyboard + SGR mouse decoding
  *
  * Usage:
  *   loopar-tui          interactive TUI (or: yarn start / yarn tui)
@@ -28,6 +28,10 @@
  * Env:
  *   LOOPAR_TUI_NO_PM2=1   never touch PM2 (statuses show as "n/a")
  */
+
+// This entry stays .js on purpose (like bin/core.js): it must load on any
+// Node to tell an outdated install to upgrade, before a .ts module is touched.
+import "../../loopar/bin/check-node.js";
 
 const IS_LIST = process.argv.includes("--list");
 let bootTimer = null;
@@ -42,12 +46,12 @@ if (!IS_LIST && process.stdout.isTTY) {
 }
 
 await import("loopar/bin/pm2-home");
-const { enterScreen, exitScreen, quit, silenced } = await import("./term.js");
-const { state, NO_PM2 } = await import("./state.js");
-const { render } = await import("./render.js");
-const { loadRows, actions } = await import("./actions.js");
-const { onData } = await import("./input.js");
-const { notice, errText } = await import("./notice.js");
+const { enterScreen, exitScreen, quit, silenced } = await import("./term.ts");
+const { state, NO_PM2 } = await import("./state.ts");
+const { render } = await import("./render.ts");
+const { loadRows, actions } = await import("./actions.ts");
+const { onData } = await import("./input.ts");
+const { notice, errText } = await import("./notice.ts");
 const { withPm2, startCoreProcess, coreProcessStatus } = await import("loopar/bin/pm2");
 
 if (bootTimer) {

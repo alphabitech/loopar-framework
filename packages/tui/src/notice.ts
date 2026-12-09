@@ -7,7 +7,7 @@
  * The status line keeps the last notice too, after it is closed.
  * Keys: Enter / Esc / Space close it · Ctrl+C quits.
  */
-import { state } from "./state.js";
+import { state } from "./state.ts";
 
 const TITLES = { error: "Error", warn: "Warning", ok: "Done", info: "Notice" };
 

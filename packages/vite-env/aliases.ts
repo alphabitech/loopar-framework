@@ -1,5 +1,5 @@
 /**
- * Import aliases of the client code, shared by Vite (vite.config.js) and
+ * Import aliases of the client code, shared by Vite (vite.config.ts) and
  * TypeScript (packages/loopar/bin/types/aliases.ts writes them into
  * tsconfig.aliases.json), so `@base-input` or `@loopar/form` resolve the same
  * way in the bundle and in the type check.

@@ -84,7 +84,7 @@ export function coreConfig() {
     wait_ready: true,
     // Every log line carries its time (ms): the TUI merges stdout and stderr
     // back into one chronological stream from the files. Format must match
-    // the TUI's parser (packages/tui/src/logs.js STAMP_RE).
+    // the TUI's parser (packages/tui/src/logs.ts STAMP_RE).
     log_date_format: LOG_DATE_FORMAT,
     listen_timeout: 60000,
     kill_timeout: 10000,

@@ -2,6 +2,10 @@
   "name": "vite-env",
   "version": "1.0.0",
   "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./aliases": "./aliases.ts"
+  },
   "devDependencies": {
     "@vitejs/plugin-react": "6.3.0",
     "oxc-transform-react": "0.156.0",

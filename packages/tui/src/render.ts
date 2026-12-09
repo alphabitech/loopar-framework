@@ -1,9 +1,9 @@
-import { workingSlow, spinFrame, workingSecs, allowedWhileWorking } from "./working.js";
-import { A, LOG, pad, link, stripAnsi, displayWidth, clipLine } from "./term.js";
-import { state, NO_PM2 } from "./state.js";
-import { graphCells, HERE, ROOT } from "./backup-tree.js";
-import { showBackupsOf } from "./backups.js";
-import { openLogs } from "./logs.js";
+import { workingSlow, spinFrame, workingSecs, allowedWhileWorking } from "./working.ts";
+import { A, LOG, pad, link, stripAnsi, displayWidth, clipLine } from "./term.ts";
+import { state, NO_PM2 } from "./state.ts";
+import { graphCells, HERE, ROOT } from "./backup-tree.ts";
+import { showBackupsOf } from "./backups.ts";
+import { openLogs } from "./logs.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/pm2";
 import { corePort, coreEnv } from "loopar/core/config/core-config";
 

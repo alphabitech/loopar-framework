@@ -14,9 +14,9 @@
  *   PgUp/PgDn scroll results · Tab/Esc back to tenants
  */
 import { runTests, listTestFiles } from "loopar/core/debug/test-runner";
-import { state } from "./state.js";
-import { render } from "./render.js";
-import { notice, errText } from "./notice.js";
+import { state } from "./state.ts";
+import { render } from "./render.ts";
+import { notice, errText } from "./notice.ts";
 
 let renderQueued = false;
 let exitHook = false;
@@ -117,7 +117,7 @@ export function runSelection() {
 
 export function runFailed() {
   const t = T();
-  const failed = (t.handle?.run ? Object.values(t.handle.run.files) : [])
+  const failed = (t.handle?.run ? Object.values(t.handle.run.files as Record<string, any>) : [])
     .filter((f) => f.fail > 0 && f.file !== "(runner)")
     .map((f) => f.file);
   if (!failed.length) {

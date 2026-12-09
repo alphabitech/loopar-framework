@@ -2,7 +2,7 @@ import { factorySpace } from "micromark-factory-space";
 import { markdownLineEnding } from "micromark-util-character";
 const codes = { dash: 45, eof: null, exclamationMark: 33, greaterThan: 62 };
 const types = { data: "data", lineEnding: "lineEnding", linePrefix: "linePrefix" };
-function commentFromMarkdown(_options) {
+function commentFromMarkdown(_options?) {
   return {
     canContainEols: ["comment"],
     enter: {
@@ -84,7 +84,7 @@ const tokenize = (effects, ok, nok) => {
     effects.enter(types.lineEnding);
     effects.consume(code);
     effects.exit(types.lineEnding);
-    return factorySpace(effects, afterPrefix, types.linePrefix);
+    return factorySpace(effects, afterPrefix, types.linePrefix as "linePrefix");
   }
   function afterPrefix(code) {
     if (markdownLineEnding(code)) {

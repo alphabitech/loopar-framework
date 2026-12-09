@@ -21,7 +21,7 @@ if (!['client', 'server'].includes(target)) {
 const tag = readTag({ requiredBy: 'run-vite' });
 const outDir = path.join(releaseDir(tag), target);
 
-// vite.config.js reads this to pick the right outDir/ssr branch & rolldown
+// vite.config.ts reads this to pick the right outDir/ssr branch & rolldown
 // options. Our inline `outDir` below still takes precedence, but setting
 // BUILD_TARGET keeps the rest of the config consistent.
 process.env.BUILD_TARGET = target;

@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Resolve against this file, not process.cwd(): the core may be started from
 // a different working directory (pm2, CLI subcommands, tests).
 const selfRoute = path.dirname(fileURLToPath(import.meta.url));
-const srcFile = path.resolve(selfRoute, "src/markdown-render.js");
+const srcFile = path.resolve(selfRoute, "src/markdown-render.ts");
 const distDir = path.resolve(selfRoute, "dist/ssr");
 const distFile  = path.resolve(distDir, "markdown-render.js");
 

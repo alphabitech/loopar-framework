@@ -1,6 +1,6 @@
 /**
  * Tenant actions + the wizard/confirm flows. Orchestration comes from
- * tenant-ops.js — the SAME shared lifecycle the TenantManager entity (Desk UI /
+ * tenant-ops.ts — the SAME shared lifecycle the TenantManager entity (Desk UI /
  * control plane) uses — so every surface manages tenants identically.
  */
 import { spawn } from "child_process";
@@ -10,14 +10,14 @@ import * as tenantOps from "loopar/bin/tenant/tenant-ops";
 import { coreEnv, setCoreMode, corePort } from "loopar/core/config/core-config";
 import { distIsReady } from "loopar/core/server/runtime-mode";
 import { withPm2, restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/pm2";
-import { silenced, quit } from "./term.js";
-import { state, NO_PM2 } from "./state.js";
-import { render } from "./render.js";
-import { openLogs } from "./logs.js";
-import { forgetBackups, reloadBackups } from "./backups.js";
-import { clearInCore } from "./core-ipc.js";
-import { working, allowedWhileWorking } from "./working.js";
-import { notice, errText } from "./notice.js";
+import { silenced, quit } from "./term.ts";
+import { state, NO_PM2 } from "./state.ts";
+import { render } from "./render.ts";
+import { openLogs } from "./logs.ts";
+import { forgetBackups, reloadBackups } from "./backups.ts";
+import { clearInCore } from "./core-ipc.ts";
+import { working, allowedWhileWorking } from "./working.ts";
+import { notice, errText } from "./notice.ts";
 
 let caddyState = null;
 
@@ -67,7 +67,7 @@ export async function loadRows(withStatus = true) {
         controlPlane: t.controlPlane,
       };
     })
-    .sort((a, b) => (b.name === "dev") - (a.name === "dev") || a.name.localeCompare(b.name));
+    .sort((a, b) => Number(b.name === "dev") - Number(a.name === "dev") || a.name.localeCompare(b.name));
 
   state.rows = all;
   if (state.selected >= all.length) state.selected = Math.max(0, all.length - 1);
@@ -448,8 +448,8 @@ async function clearTenant(target, masters) {
       step("Asking the server to clear it");
       return await silenced(() => clearInCore({ tenant: target, masters, onStep: step }));
     });
-    const sum = (o) => Object.values(o || {}).reduce((n, v) => n + (Number(v) || 0), 0);
-    const removed = Object.entries(r.entities || {}).filter(([, n]) => n > 0)
+    const sum = (o: Record<string, any>) => Object.values(o || {}).reduce((n: number, v) => n + (Number(v) || 0), 0);
+    const removed = Object.entries((r.entities || {}) as Record<string, number>).filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1]).map(([e, n]) => `${e} ${n}`);
     const lines = [
       `${sum(r.entities)} record(s) deleted${removed.length ? `: ${removed.slice(0, 8).join(", ")}${removed.length > 8 ? ", …" : ""}` : ""}.`,
