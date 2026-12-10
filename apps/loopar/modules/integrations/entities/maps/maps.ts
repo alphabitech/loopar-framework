@@ -1,8 +1,7 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './maps.def.ts';
+import type definition from './maps.def.ts';
 
 /** OpenFreeMap: OpenStreetMap vector tiles, free and without a key. */
 const DEFAULT_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
@@ -36,8 +35,7 @@ function spaced(task) {
  * Usage: `(await loopar.getDocument('Maps')).geocode('12 Main St, Lynn, MA')`.
  * Without a geocoder URL nothing is looked up: points are placed by hand.
  */
-/** The entity's fields, read by TypeScript from its definition (maps.def.ts). */
-export default interface Maps extends FieldsOf<typeof entityDefinition> {}
+export default interface Maps extends FieldsOf<typeof definition> {}
 
 export default class Maps extends BaseDocument {
   /** What a browser needs to draw a map: no key of the geocoder ever leaves the server. */

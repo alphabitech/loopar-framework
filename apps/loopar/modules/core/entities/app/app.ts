@@ -6,11 +6,9 @@ import { recordDevelopment } from 'loopar/apps/core/modules/system/forms/install
 import { themeCSS } from '../../../settings/entities/system-settings/theme-css.ts';
 import fs from 'fs';
 import path from 'path';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './app.def.ts';
+import type definition from './app.def.ts';
 
-/** The entity's fields, read by TypeScript from its definition (app.def.ts). */
-export default interface App extends FieldsOf<typeof entityDefinition> {}
+export default interface App extends FieldsOf<typeof definition> {}
 
 export default class App extends BaseDocument {
   constructor(props) {

@@ -139,7 +139,7 @@ test("queue: the site is captured when queued and used when the queue sends it",
   const s = service({ record: record(), own: { from_name: "X" } });
   // Fake Email Queue documents: remember what was stored, hand it back to the processor.
   const doc = (v: Record<string, any> = {}) => Object.assign({ save: async function () { saved.push({ ...this }); } }, v);
-  s.newQueueEntry = async () => doc();
+  s.newQueueEntry = async () => doc() as any;
   {
     const q = await s.queue({ to: "a@b.com", subject: "Hi", html: "<p>x</p>", app: "shop" });
     assert.equal(q.success, true, q.error);

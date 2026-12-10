@@ -614,6 +614,6 @@ export default class Installer extends CoreInstaller {
     const coreData = await this.getDocumentData("Entity", ref.__ROOT__);
 
     const Entity = await loopar.newDocument("Entity", coreData);
-    await Entity.initialize({ validate: false });
+    await Entity.initialize();
   }
 }

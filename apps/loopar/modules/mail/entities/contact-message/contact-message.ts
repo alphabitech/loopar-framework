@@ -3,8 +3,7 @@
 
 import {BaseDocument, loopar} from 'loopar';
 import mailchecker from 'mailchecker';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './contact-message.def.ts';
+import type definition from './contact-message.def.ts';
 
 // score >= SPAM_THRESHOLD  → saved with status "Spam", admin not notified
 // score >= REJECT_THRESHOLD → not even saved (obvious junk)
@@ -87,8 +86,7 @@ function detectSpamHeuristics(text) {
   return { score: hits.length + extra, hits };
 }
 
-/** The entity's fields, read by TypeScript from its definition (contact-message.def.ts). */
-export default interface ContactMessage extends FieldsOf<typeof entityDefinition> {}
+export default interface ContactMessage extends FieldsOf<typeof definition> {}
 
 export default class ContactMessage extends BaseDocument {
   async beforeSave() {

@@ -69,20 +69,23 @@ controllers, installers and migrations as `.ts`.
   on every push (`.github/workflows/tests.yml`, job `typecheck`).
 - Every entity, builder, page, form, report and controller is defined as code:
   `modules/<module>/<type>/<name>/<name>.def.ts`, its only source (no `.json`).
-  It holds data only — `export default defineEntity({ name, doc_structure, … })`
-  with the element constants (`INPUT`, `SELECT`…), all globals, and no imports.
-  The designer writes it (`core/global/definition-file.ts`); Loopar reads it at
+  The designer writes it (`core/global/definition-file.ts`). Only the
+  definition runs — `export default defineEntity({ name, doc_structure, … })`,
+  data with the element constants (`INPUT`, `SELECT`…) and `defineEntity` as
+  globals. What comes before it is types only: the entity's entry in
+  `LooparDocuments`, so `loopar.getDocument("Invoice")` gives its model (an
+  entity without a model: a document with its fields; pages and controllers
+  get none — template sites share their names). Loopar reads the file at
   runtime and re-reads it when it changes. A tenant applies a changed
   definition the first time it uses the entity (table, entity record, refs —
   `core/document/definition-sync.ts`), in dev; with the source lock on, app
-  installs and updates do it. A model takes its field types from it, nothing
-  generated (`core/global/definition-types.ts`):
+  installs and updates do it. The model only takes its fields
+  (`FieldsOf` is a global type of the server project, `types/definitions.d.ts`):
 
   ```ts
-  import type { FieldsOf } from 'loopar/core/global/definition-types';
-  import type entityDefinition from './invoice.def.ts';
+  import type definition from './invoice.def.ts';
 
-  export default interface Invoice extends FieldsOf<typeof entityDefinition> {}
+  export default interface Invoice extends FieldsOf<typeof definition> {}
   export default class Invoice extends BaseDocument { … }
   ```
 

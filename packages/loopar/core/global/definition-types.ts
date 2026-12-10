@@ -114,6 +114,10 @@ type FieldValue<N> =
   : N extends { readonly element: "connection" } ? string
   : N extends { readonly element: "select" | "radio_group" } & Multiple ? string
   : N extends { readonly element: "select" | "radio_group"; readonly data: { readonly options: infer O } } ? OptionValues<O>
+  // `type: "number"` is the input's type, not a column format: the column is
+  // text (the element's own), the values numbers.
+  : N extends { readonly data: { readonly format: string } } ? KindValue[(typeof FORMAT_KIND)[FormatOf<N>]]
+  : N extends { readonly data: { readonly type: "number" } } ? Numeric
   : KindValue[(typeof FORMAT_KIND)[FormatOf<N>]];
 
 /** Fields CoreDocument itself declares: a model never redeclares them. */

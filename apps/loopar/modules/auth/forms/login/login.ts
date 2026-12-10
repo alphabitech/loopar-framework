@@ -1,11 +1,9 @@
 'use strict'
 
 import { BaseDocument, loopar } from "loopar";
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './login.def.ts';
+import type definition from './login.def.ts';
 
-/** The entity's fields, read by TypeScript from its definition (login.def.ts). */
-export default interface Login extends FieldsOf<typeof entityDefinition> {}
+export default interface Login extends FieldsOf<typeof definition> {}
 
 export default class Login extends BaseDocument {
   constructor(props) {

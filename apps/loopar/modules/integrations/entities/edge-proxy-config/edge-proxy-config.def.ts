@@ -1,5 +1,9 @@
-// The entity's definition. Written by the Loopar designer; Loopar reads it at
-// runtime and TypeScript reads it for the entity's field types.
+// The entity's definition, written by the Loopar designer. Loopar runs the
+// definition below; what comes before it is types only.
+import type { BaseDocument } from "loopar";
+
+declare global { interface LooparDocuments { "Edge Proxy Config": BaseDocument & FieldsOf<typeof import("./edge-proxy-config.def.ts").default> } }
+
 export default defineEntity({
   id: 80,
   name: "Edge Proxy Config",

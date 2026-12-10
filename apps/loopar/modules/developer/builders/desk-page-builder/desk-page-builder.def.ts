@@ -1,5 +1,9 @@
-// The entity's definition. Written by the Loopar designer; Loopar reads it at
-// runtime and TypeScript reads it for the entity's field types.
+// The entity's definition, written by the Loopar designer. Loopar runs the
+// definition below; what comes before it is types only.
+import type DeskPageBuilder from "./desk-page-builder.ts";
+
+declare global { interface LooparDocuments { "Desk Page Builder": DeskPageBuilder } }
+
 export default defineEntity({
   name: "Desk Page Builder",
   build: "Desk Page",

@@ -76,12 +76,33 @@ test("an edited file is read again (no module cache)", () => {
   assert.notEqual(after.__DEF_HASH__, before.__DEF_HASH__);
 });
 
-test("type annotations added by hand are tolerated; imports are refused", () => {
+test("only the definition runs: the head before it is types (imports, declare global)", () => {
   const dir = tmp();
-  fs.writeFileSync(path.join(dir, "typed.def.ts"), 'const n: string = "Typed";\nexport default defineEntity({ name: n, doc_structure: [] });\n');
+  fs.writeFileSync(path.join(dir, "headed.def.ts"), [
+    'import type Headed from "./headed.ts";',
+    'declare global { interface LooparDocuments { "Headed": Headed } }',
+    'throw new Error("the head never runs");',
+    'export default defineEntity({ name: "Headed", doc_structure: [] });',
+    "",
+  ].join("\n"));
+  assert.equal(readDefinition(path.join(dir, "headed")).name, "Headed");
+});
+
+test("type annotations added by hand to the definition are tolerated", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "typed.def.ts"), 'export default defineEntity({ name: "Typed" as string, doc_structure: [] });\n');
   assert.equal(readDefinition(path.join(dir, "typed")).name, "Typed");
-  fs.writeFileSync(path.join(dir, "imp.def.ts"), 'import x from "y";\nexport default defineEntity({ name: "I", doc_structure: [] });\n');
-  assert.throws(() => readDefinition(path.join(dir, "imp")), /imports nothing/);
+});
+
+test("an entity with a model gets its LooparDocuments entry in the head; a page none", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "probe-def.ts"), "export default class ProbeDef {}\n");
+  writeDefinition(path.join(dir, "probe-def"), sample);
+  const source = fs.readFileSync(path.join(dir, "probe-def.def.ts"), "utf8");
+  assert.match(source, /import type ProbeDef from "\.\/probe-def\.ts";/);
+  assert.match(source, /interface LooparDocuments \{ "Probe Def": ProbeDef \}/);
+  writeDefinition(path.join(dir, "probe-page"), { ...sample, name: "Probe Page", __ENTITY__: "Page Builder" });
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, "probe-page.def.ts"), "utf8"), /LooparDocuments/);
 });
 
 test("the structure hash ignores key order", () => {

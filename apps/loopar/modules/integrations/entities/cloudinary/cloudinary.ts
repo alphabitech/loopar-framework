@@ -1,11 +1,9 @@
 'use strict';
 
 import { BaseStorage, CloudinaryDriver } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './cloudinary.def.ts';
+import type definition from './cloudinary.def.ts';
 
-/** The entity's fields, read by TypeScript from its definition (cloudinary.def.ts). */
-export default interface Cloudinary extends FieldsOf<typeof entityDefinition> {}
+export default interface Cloudinary extends FieldsOf<typeof definition> {}
 
 export default class Cloudinary extends BaseStorage {
   constructor(props) {

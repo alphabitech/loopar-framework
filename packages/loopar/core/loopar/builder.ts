@@ -202,8 +202,11 @@ export abstract class Builder {
     const refs = {};
     const types_ = {};
     const refsByApp = {};
-    const installed = new Set(Object.keys(this.installedApps || {}).map(a => String(a).toLowerCase()));
-    const isMine = (app) => installed.has(String(app).toLowerCase())
+    // An app is installed under its name ("Test App") and its entities carry
+    // its folder ("test-app"): compare both as the folder (as getRefs does).
+    const toAppKey = (app) => inflection.transform(String(app), ['capitalize', 'dasherize']).toLowerCase();
+    const installed = new Set(Object.keys(this.installedApps || {}).map(toAppKey));
+    const isMine = (app) => installed.has(toAppKey(app))
       || (app && this.installingApp && this.utils.compare(app, this.installingApp));
 
   

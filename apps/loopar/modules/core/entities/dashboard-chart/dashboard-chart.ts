@@ -1,14 +1,12 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './dashboard-chart.def.ts';
+import type definition from './dashboard-chart.def.ts';
 
 const CHART_TYPES = ["bar", "line", "area", "donut"];
 
 /** A chart over the records of an entity: see packages/loopar/core/document/dashboard-data.ts. */
-/** The entity's fields, read by TypeScript from its definition (dashboard-chart.def.ts). */
-export default interface DashboardChart extends FieldsOf<typeof entityDefinition> {}
+export default interface DashboardChart extends FieldsOf<typeof definition> {}
 
 export default class DashboardChart extends BaseDocument {
   constructor(props) {

@@ -6,11 +6,9 @@ import { markDefinitionApplied } from "loopar/core/document/definition-sync";
 import { createMigration, runMigrations, renamedFields, appliedMigrations } from "loopar/core/document/app-migrations";
 import { syncForeignKeys } from "loopar/core/document/foreign-keys";
 import { renameFieldInEntityRecord, renameFieldInFiles, fieldCodeUsages } from "loopar/core/document/field-rename";
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './entity.def.ts';
+import type definition from './entity.def.ts';
 
-/** The entity's fields, read by TypeScript from its definition (entity.def.ts). */
-export default interface Entity extends FieldsOf<typeof entityDefinition> {}
+export default interface Entity extends FieldsOf<typeof definition> {}
 
 export default class Entity extends BaseDocument {
   declare is_audited?: boolean;
@@ -615,12 +613,11 @@ export default class Entity extends BaseDocument {
     const target = this.name.toLowerCase();
 
     // All refs, not only installed apps: a parent may ship in an app that is
-    // not installed on this tenant yet (getValue then simply finds nothing).
+    // not installed on this tenant yet.
     for (const ref of Object.values(loopar.getRefs(null, true) ?? {})) {
       if (!ref.__FORM_TABLE_FIELDS__?.length || ref.__NAME__ === this.name) continue;
 
-      const structure = await loopar.db.getValue(ref.__ENTITY__, "doc_structure", ref.__NAME__, { ifNotFound: null });
-      const fields = loopar.utils.fieldList(loopar.utils.JSONparse(structure, []));
+      const fields = loopar.utils.fieldList(fileManage.getStructure(ref));
 
       for (const field of fields) {
         if (field.element !== FORM_TABLE) continue;

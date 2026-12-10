@@ -1,8 +1,7 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './portfolio-project.def.ts';
+import type definition from './portfolio-project.def.ts';
 
 function slugify(input = '') {
   return String(input)
@@ -14,8 +13,7 @@ function slugify(input = '') {
     .slice(0, 120);
 }
 
-/** The entity's fields, read by TypeScript from its definition (portfolio-project.def.ts). */
-export default interface PortfolioProject extends FieldsOf<typeof entityDefinition> {}
+export default interface PortfolioProject extends FieldsOf<typeof definition> {}
 
 export default class PortfolioProject extends BaseDocument {
   constructor(props) {

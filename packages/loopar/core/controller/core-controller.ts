@@ -138,7 +138,7 @@ export default class CoreController extends AuthController {
       }
     }
 
-    document.data = { file }
+    (document as Record<string, any>).data = { file }
 
     return await this.render(document);
   }

@@ -2,8 +2,7 @@
 
 import { BaseDocument, loopar } from 'loopar';
 import { minutesOf, durationsOf } from '../../booking.ts';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './calendar.def.ts';
+import type definition from './calendar.def.ts';
 
 export const CALENDAR_COLORS = ['blue', 'amber', 'green', 'red', 'violet', 'gray'] as const;
 
@@ -13,8 +12,7 @@ export const CALENDAR_COLORS = ['blue', 'amber', 'green', 'red', 'violet', 'gray
  * With "Public booking" on, visitors book free times of its business hours
  * from the website (../../booking.ts).
  */
-/** The entity's fields, read by TypeScript from its definition (calendar.def.ts). */
-export default interface Calendar extends FieldsOf<typeof entityDefinition> {}
+export default interface Calendar extends FieldsOf<typeof definition> {}
 
 export default class Calendar extends BaseDocument {
   constructor(props) {

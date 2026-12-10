@@ -67,9 +67,10 @@ export default class ContactMessageController extends BaseController {
     return this.success('Message sent successfully');
   }
 
-  getClientIP() {
+  getClientIP(): string {
+    const realIp = this.req?.headers?.['x-real-ip'];
     return (this.req?.headers?.['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ||
-           this.req?.headers?.['x-real-ip'] ||
+           (Array.isArray(realIp) ? realIp[0] : realIp) ||
            this.req?.socket?.remoteAddress ||
            this.req?.connection?.remoteAddress ||
            '';

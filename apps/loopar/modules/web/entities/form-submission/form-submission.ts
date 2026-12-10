@@ -2,8 +2,7 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './form-submission.def.ts';
+import type definition from './form-submission.def.ts';
 
 const SPAM_THRESHOLD = 2;
 
@@ -16,8 +15,7 @@ const SPAM_THRESHOLD = 2;
  * only persists the result — payload as JSON, silent-Spam workflow — and
  * sends the optional notification the form's metadata asks for.
  */
-/** The entity's fields, read by TypeScript from its definition (form-submission.def.ts). */
-export default interface FormSubmission extends FieldsOf<typeof entityDefinition> {}
+export default interface FormSubmission extends FieldsOf<typeof definition> {}
 
 export default class FormSubmission extends BaseDocument {
   async beforeSave() {

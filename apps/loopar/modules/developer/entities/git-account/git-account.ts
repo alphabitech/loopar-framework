@@ -2,16 +2,14 @@
 
 import { loopar, BaseDocument } from 'loopar';
 import { inspectToken } from '../app-manager/github-api.ts';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './git-account.def.ts';
+import type definition from './git-account.def.ts';
 
 /**
  * A personal git-hosting credential. Each account belongs to the user who
  * created it (`__created_by__`) and is only ever visible to / used for that
  * user — see GitAccountController and resolveGitAccount().
  */
-/** The entity's fields, read by TypeScript from its definition (git-account.def.ts). */
-export default interface GitAccount extends FieldsOf<typeof entityDefinition> {}
+export default interface GitAccount extends FieldsOf<typeof definition> {}
 
 export default class GitAccount extends BaseDocument {
   constructor(props) {

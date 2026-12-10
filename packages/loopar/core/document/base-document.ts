@@ -4,6 +4,7 @@ import { inferParentFilter, parseFilters } from './parent-filter.ts';
 import { __ } from '../global/i18n.ts';
 import CoreDocument from './core-document.ts';
 import { loopar } from '../loopar.ts';
+import { fileManage } from '../file-manage.ts';
 import { Op } from 'db-env';
 import { multipleValues } from '../global/element-definition.ts';
 import { CREATED_BY_COLUMN } from '../global/audit.ts';
@@ -687,9 +688,7 @@ export default class BaseDocument extends CoreDocument {
         } else if (el.element === FORM_TABLE) {
           const ref = linkedEntity(data.options) && loopar.getRef(data.options.trim());
           if (ref) {
-            const childStructure = loopar.utils.JSONparse(
-              await loopar.db.getValue(ref.__ENTITY__, "doc_structure", ref.__NAME__), []
-            );
+            const childStructure = fileManage.getStructure(ref);
             const childRows = rows.flatMap(row => {
               const v = row?.[data.name];
               return Array.isArray(v) ? v : loopar.utils.JSONparse(v, []) || [];

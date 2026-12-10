@@ -414,17 +414,20 @@ export async function renameEntity(from, to, { dryRun = false } = {}) {
     throw e;
   }
 
-  // 3. File contents: the entity's own definition name, class names, references.
+  // 3. File contents: class names, the entity's own definition (after the
+  // model: its head names the model's class), references.
   const newSlug = slugOf(to);
+  for (const file of [findSource(path.join(newDir, newSlug)), findSource(path.join(newDir, `${newSlug}-controller`))]) {
+    if (!file) continue;
+    const src = fs.readFileSync(file, "utf8")
+      // The model's type import names the definition file by its slug.
+      .replaceAll(`./${slugOf(from)}.def.ts`, `./${newSlug}.def.ts`);
+    const out = src.replace(new RegExp(`\\b${oldClass}(Controller)?\\b`, "g"), (_m, c) => newClass + (c || ""));
+    fs.writeFileSync(file, out);
+  }
   const ownBase = path.join(newDir, newSlug);
   const own = readDefinition(ownBase);
   if (own) writeDefinition(ownBase, { ...own, name: to });
-  for (const file of [findSource(path.join(newDir, newSlug)), findSource(path.join(newDir, `${newSlug}-controller`))]) {
-    if (!file) continue;
-    const src = fs.readFileSync(file, "utf8");
-    const out = src.replace(new RegExp(`\\b${oldClass}(Controller)?\\b`, "g"), (_m, c) => newClass + (c || ""));
-    if (out !== src) fs.writeFileSync(file, out);
-  }
   const jsonUpdated = [];
   for (const rel of plan.jsonFiles) {
     const file = abs(rel).replace(oldDir, newDir);

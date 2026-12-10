@@ -1,8 +1,7 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './post.def.ts';
+import type definition from './post.def.ts';
 
 const WORDS_PER_MINUTE = 220;
 
@@ -29,8 +28,7 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** The entity's fields, read by TypeScript from its definition (post.def.ts). */
-export default interface Post extends FieldsOf<typeof entityDefinition> {}
+export default interface Post extends FieldsOf<typeof definition> {}
 
 export default class Post extends BaseDocument {
   constructor(props) {

@@ -48,7 +48,7 @@ export class Loopar extends Document {
   deskMenu = []
   pathRoot = process.cwd();
   markdownRenderer = markdownRenderer;
-  renderMarkdownSSR
+  //renderMarkdownSSR
   utils = Helpers;
   __INSTALLED_APPS__ = undefined
   hookManager = new HookManager();

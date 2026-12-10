@@ -3,11 +3,9 @@
 
 import {BaseDocument, loopar} from 'loopar';
 import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './profile.def.ts';
+import type definition from './profile.def.ts';
 
-/** The entity's fields, read by TypeScript from its definition (profile.def.ts). */
-export default interface Profile extends FieldsOf<typeof entityDefinition> {}
+export default interface Profile extends FieldsOf<typeof definition> {}
 
 export default class Profile extends BaseDocument {
   constructor(props){
@@ -20,7 +18,7 @@ export default class Profile extends BaseDocument {
     ]);
   }
 
-  async changePassword({ current_password, new_password, confirm_password }) {
+  async changePassword({ current_password, new_password, confirm_password }: Record<string, any> = {}) {
     if (!current_password || !new_password || !confirm_password) {
       loopar.throw('All fields are required.');
     }

@@ -35,8 +35,7 @@ const upload = async (originalname?, content?) => {
 
 const listed = async () => {
   const fm = await loopar.newDocument("File Manager");
-  fm.pageSize = 500;
-  return (await fm.getList({ rowsOnly: true })).rows.map((r) => r.name);
+  return (await fm.getList({ rowsOnly: true, pageSize: 500 })).rows.map((r) => r.name);
 };
 
 test("a Desk User lists only the files it uploaded", async () => {

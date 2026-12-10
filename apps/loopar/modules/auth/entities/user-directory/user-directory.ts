@@ -1,8 +1,7 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './user-directory.def.ts';
+import type definition from './user-directory.def.ts';
 
 const PAGE_SIZE = 20;
 
@@ -13,8 +12,7 @@ const PAGE_SIZE = 20;
  * (emails, roles, account settings). Disabled and Web (portal) users are left
  * out. Values stored by the selects are User names.
  */
-/** The entity's fields, read by TypeScript from its definition (user-directory.def.ts). */
-export default interface UserDirectory extends FieldsOf<typeof entityDefinition> {}
+export default interface UserDirectory extends FieldsOf<typeof definition> {}
 
 export default class UserDirectory extends BaseDocument {
   constructor(props) {

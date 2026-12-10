@@ -9,6 +9,8 @@ import { findSource } from '../source-files.ts';
 const API_SUFFIX = '.api';
 const apiModules = new Map(); // base path (no extension) -> Promise<module namespace>
 
+type GetDocumentOptions = { ifNotFound?: unknown; parse?: boolean; requestContext?: object | null };
+
 export abstract class Document extends Console {
   /**
    * What an entity exposes to other apps: the exports of `<entity>.api.ts`
@@ -40,6 +42,8 @@ export abstract class Document extends Console {
     return api;
   }
 
+  getEntity<K extends keyof LooparDocuments>(entity: K, data?: Record<string, any> | null, options?: { ifNotFound?: unknown; parse?: boolean }): Promise<LooparDocuments[K]>;
+  getEntity(entity: string, data?: Record<string, any> | null, options?: { ifNotFound?: unknown; parse?: boolean }): Promise<any>;
   async getEntity(entity, data = null, { ifNotFound = 'throw', parse = false } = {}) {
     const ref = this.getRef(entity);
 
@@ -50,12 +54,19 @@ export abstract class Document extends Console {
    * A document of `document` (entity name): the record `name`, or the single
    * document (no name). `data`: values to set on it. `ifNotFound`: 'throw'
    * (default), 'new', or the value to return.
+   *
+   * A literal entity name gives its model's type (LooparDocuments, which each
+   * model fills); a name only known at runtime gives a loose document.
    */
-  async getDocument(document: string, name?: string | null, data: Record<string, any> | null = null, { ifNotFound = 'throw', parse = false, requestContext = null }: { ifNotFound?: unknown; parse?: boolean; requestContext?: object | null } = {}) {
+  getDocument<K extends keyof LooparDocuments>(document: K, name?: string | null, data?: Record<string, any> | null, options?: GetDocumentOptions): Promise<LooparDocuments[K]>;
+  getDocument(document: string, name?: string | null, data?: Record<string, any> | null, options?: GetDocumentOptions): Promise<any>;
+  async getDocument(document: string, name?: string | null, data: Record<string, any> | null = null, { ifNotFound = 'throw', parse = false, requestContext = null }: GetDocumentOptions = {}) {
     return await documentManage.getDocument(document, name, data, { ifNotFound, parse, requestContext });
   }
 
   /** A new document of `document` (entity name), with `data` set on it. */
+  newDocument<K extends keyof LooparDocuments>(document: K, data?: Record<string, any> | null): Promise<LooparDocuments[K]>;
+  newDocument(document: string, data?: Record<string, any> | null): Promise<any>;
   async newDocument(document: string, data: Record<string, any> | null = {}) {
     return await documentManage.newDocument(document, data);
   }

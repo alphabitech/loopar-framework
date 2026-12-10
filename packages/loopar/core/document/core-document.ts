@@ -80,6 +80,15 @@ export default class CoreDocument {
   declare name: string;
   /** Set by system flows that write protected/system fields (field policy). */
   declare __SYSTEM_WRITE__?: boolean;
+  // Framework-owned columns every record has (global/audit.ts), defined at load.
+  declare __created_at__?: string;
+  declare __updated_at__?: string;
+  declare __deleted_at__?: string | null;
+  /** A DOC_STATUS number or its name ("Active"): the ORM stores the number. */
+  declare __document_status__?: number | string;
+  declare __created_by__?: string;
+  declare __version__?: number;
+  declare __amended_from__?: string | null;
   /** The lifecycle action being saved: "Submit" | "Cancel" | "Amend" (document-lifecycle.ts). */
   declare __LIFECYCLE__?: string | null;
   /** The workflow transition being saved (workflow.ts). */
@@ -1177,9 +1186,7 @@ export default class CoreDocument {
             const ref = loopar.getRef(data.options);
             if (ref) el.__META__ = {
               Entity: {
-                doc_structure: JSON.stringify(translateStructure(loopar.utils.JSONparse(
-                  await loopar.db.getValue(ref.__ENTITY__, "doc_structure", ref.__NAME__), []
-                ))),
+                doc_structure: JSON.stringify(translateStructure(fileManage.getStructure(ref))),
               }
             }
           }

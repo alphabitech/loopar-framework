@@ -2,8 +2,7 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './turnstile.def.ts';
+import type definition from './turnstile.def.ts';
 
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
@@ -13,8 +12,7 @@ const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
  * Config: env TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY win; else the
  * entity's keys while `enabled`. No keys anywhere → every check is a no-op.
  */
-/** The entity's fields, read by TypeScript from its definition (turnstile.def.ts). */
-export default interface Turnstile extends FieldsOf<typeof entityDefinition> {}
+export default interface Turnstile extends FieldsOf<typeof definition> {}
 
 export default class Turnstile extends BaseDocument {
   getKeys() {

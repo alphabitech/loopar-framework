@@ -171,7 +171,7 @@ class FileManage {
 
   /**
    * Writes a class file. `FIELDS` (an entity name) adds the declaration that
-   * gives the model its entity's field types, read from its definition (<name>.def.ts).
+   * gives the model its entity's fields, read from its definition (<name>.def.ts).
    */
   async makeClass(destiny, name, { IMPORTS = {}, EXTENDS = null, FIELDS = null }: { IMPORTS?: Record<string, string>; EXTENDS?: string | null; FIELDS?: string | null } = {}, importer_type = '', ext = GENERATED_SOURCE_EXTENSION) {
     const _EXTENDS = EXTENDS ? ` extends ${EXTENDS}` : '';
@@ -186,9 +186,9 @@ class FileManage {
     const classContent = `
 'use strict';
 
-${Object.entries(IMPORTS).map(([ref, file]) => `import ${o}${ref}${c} from '${file}';`).join('\n')}${FIELDS ? `\nimport type { FieldsOf } from 'loopar/core/global/definition-types';\nimport type entityDefinition from './${fileName.replace(/\.js$/, '')}.def.ts';` : ''}
+${Object.entries(IMPORTS).map(([ref, file]) => `import ${o}${ref}${c} from '${file}';`).join('\n')}${FIELDS ? `\nimport type definition from './${fileName.replace(/\.js$/, '')}.def.ts';` : ''}
 
-${FIELDS ? `/** The entity's fields, read by TypeScript from its definition (${fileName.replace(/\.js$/, '')}.def.ts). */\nexport default interface ${name} extends FieldsOf<typeof entityDefinition> {}\n\n` : ''}export default class ${name}${_EXTENDS} {
+${FIELDS ? `export default interface ${name} extends FieldsOf<typeof definition> {}\n\n` : ''}export default class ${name}${_EXTENDS} {
     constructor(props){
         ${CONSTRUCTOR}
     }
@@ -224,6 +224,12 @@ ${FIELDS ? `/** The entity's fields, read by TypeScript from its definition (${f
     } catch (error) {
       return {};
     }
+  }
+
+  /** The structure an entity's definition declares (its .def.ts): the source, never the database copy. */
+  getStructure(ref: { __NAME__: string; __ROOT__: string } | null | undefined): any[] {
+    if (!ref) return [];
+    return loopar.utils.JSONparse(this.getConfigFile(ref.__NAME__, ref.__ROOT__)?.doc_structure, []) || [];
   }
 
   /** Absolute path of `<_path>/<fileName>` without extension: where its .json or .def.ts lives. */

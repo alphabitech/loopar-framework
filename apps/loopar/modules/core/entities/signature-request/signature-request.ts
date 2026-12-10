@@ -2,8 +2,7 @@
 
 import crypto from 'crypto';
 import { BaseDocument, loopar, getRequest, snapshotHTML } from 'loopar';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './signature-request.def.ts';
+import type definition from './signature-request.def.ts';
 
 /** Page that renders the signing screen; a website menu row (router only) points at it. */
 export const SIGNING_PAGE = 'Document Signing';
@@ -63,8 +62,7 @@ const escapeHTML = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
  * Only a hash of the link token is stored: a lost link is replaced with
  * `rotate()` (resend), which invalidates the previous one.
  */
-/** The entity's fields, read by TypeScript from its definition (signature-request.def.ts). */
-export default interface SignatureRequest extends FieldsOf<typeof entityDefinition> {}
+export default interface SignatureRequest extends FieldsOf<typeof definition> {}
 
 export default class SignatureRequest extends BaseDocument {
   constructor(props) {
@@ -252,7 +250,7 @@ ${message ? `<p>${escapeHTML(message)}</p>` : ''}
     if (!this.intact()) loopar.throw('The document changed after it was sent. Ask for a new link.');
   }
 
-  async sign({ signed_name, signed_title, agree }) {
+  async sign({ signed_name, signed_title, agree }: Record<string, any> = {}) {
     this.#assertPending();
     const name = String(signed_name || '').trim();
     if (!name) loopar.throw(`Type your full name to ${this.wording().verb}.`);
@@ -270,7 +268,7 @@ ${message ? `<p>${escapeHTML(message)}</p>` : ''}
     await this.#confirmation();
   }
 
-  async decline({ reason }) {
+  async decline({ reason }: Record<string, any> = {}) {
     this.#assertPending();
     this.#evidence();
     this.decline_reason = String(reason || '').trim().slice(0, 2000) || 'No reason given.';

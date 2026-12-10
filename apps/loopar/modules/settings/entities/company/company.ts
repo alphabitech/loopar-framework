@@ -2,8 +2,7 @@
 
 import { BaseDocument, loopar, invalidateRegional } from 'loopar';
 import { usesCompanyBrand } from '../system-settings/theme-css.ts';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './company.def.ts';
+import type definition from './company.def.ts';
 
 const TEXT_FIELDS = ['company_name', 'legal_name', 'tax_id_label', 'tax_id', 'email', 'phone', 'website', 'city', 'state', 'postal_code'];
 
@@ -11,8 +10,7 @@ const TEXT_FIELDS = ['company_name', 'legal_name', 'tax_id_label', 'tax_id', 'em
  * The tenant's company: identity, contact, address, brand and regional
  * defaults. One per tenant (single). Read it with `getCompany()` from loopar.
  */
-/** The entity's fields, read by TypeScript from its definition (company.def.ts). */
-export default interface Company extends FieldsOf<typeof entityDefinition> {}
+export default interface Company extends FieldsOf<typeof definition> {}
 
 export default class Company extends BaseDocument {
   constructor(props) {

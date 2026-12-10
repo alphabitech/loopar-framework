@@ -1,14 +1,21 @@
 /**
  * Entity definitions as code: `<entity>.def.ts`, next to its model and
  * controller. The file is the entity's only source — Loopar reads it here at
- * runtime and TypeScript reads it for the entity's field types
- * (definition-types.ts). It holds data only: the element constants (INPUT,
- * SELECT…) and `defineEntity` are globals, so it imports nothing.
+ * runtime and TypeScript reads it for the entity's types (definition-types.ts).
+ *
+ *   import type Company from "./company.ts";
+ *
+ *   declare global { interface LooparDocuments { "Company": Company } }
  *
  *   export default defineEntity({
  *     name: "Company",
  *     doc_structure: [{ element: INPUT, data: { name: "company_name" } }],
  *   });
+ *
+ * Only the definition runs (from `export default defineEntity(`): it is data,
+ * with the element constants (INPUT, SELECT…) and `defineEntity` as globals.
+ * What comes before it is types only — the entity's entry in
+ * LooparDocuments, so `loopar.getDocument("Company")` gives its model.
  *
  * The designer writes it (writeDefinition); readDefinition gives the same
  * shape a `<entity>.json` had, so the rest of Loopar reads both alike.
@@ -16,6 +23,7 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import module from "node:module";
+import path from "node:path";
 import { elementsDict } from "./element-definition.ts";
 
 export const DEFINITION_SUFFIX = ".def.ts";
@@ -37,24 +45,26 @@ export function definitionFile(base: string): string | null {
 
 const cache = new Map<string, { mtimeMs: number; data: Record<string, any> }>();
 
+/** Where the definition starts: what comes before it is types only. */
+const DEFINITION_START = /^export\s+default\s+defineEntity\(/m;
+
 /**
- * Evaluates a definition's source. Not through import(): a module, once
+ * Evaluates a definition's source — the definition alone, from
+ * `export default defineEntity(`. Not through import(): a module, once
  * loaded, is never read again, and a definition changes while the server
  * runs (the designer saves it, someone edits it).
  */
 function evaluate(file: string, source: string) {
-  // Only the code before the definition: its texts (a page's markdown) may say "import".
-  const head = source.slice(0, Math.max(0, source.search(/^\s*export\s+default\s/m)));
-  if (/^\s*import\s/m.test(head)) {
-    throw new Error(`${file}: a definition imports nothing (element constants and defineEntity are globals).`);
-  }
-  const body = (code: string) => code.replace(/^\s*export\s+default\s+/m, "return ");
+  const at = source.search(DEFINITION_START);
+  if (at < 0) throw new Error(`${file}: expected \`export default defineEntity({ name, doc_structure, … })\`.`);
+  const definition = source.slice(at);
+  const run = (code: string) => new Function(`return ${code.replace(/^\s*export\s+default\s+/, "")}`)();
   try {
-    return new Function(body(source))();
+    return run(definition);
   } catch (e) {
     // Type annotations someone added by hand: strip them and try again.
     if (!(e instanceof SyntaxError) || !(module as any).stripTypeScriptTypes) throw e;
-    return new Function(body((module as any).stripTypeScriptTypes(source)))();
+    return run((module as any).stripTypeScriptTypes(definition));
   }
 }
 
@@ -159,13 +169,56 @@ function source(value: unknown, depth: number, name?: string): string {
   return `{\n${entries.map((e) => pad + e).join(",\n")},\n${end}}`;
 }
 
-/** The `.def.ts` source of a definition (doc_structure parsed or as a JSON string). */
-export function definitionSource(data: Record<string, any>): string {
+/**
+ * Documents whose definition declares fields: their entry in LooparDocuments.
+ * Pages, forms of other builders and controllers get none (template sites
+ * share their names).
+ */
+const FIELD_DOCUMENTS = new Set(["Entity", "Builder", "Contact Form Builder", "Form Builder"]);
+
+/** The model next to a definition (`<base>.ts`): its file and class, or null. */
+function modelOf(base: string): { file: string; className: string } | null {
+  const file = `${base}.ts`;
+  if (!fs.existsSync(file)) return null;
+  const match = fs.readFileSync(file, "utf8").match(/^export\s+default\s+class\s+(\w+)/m);
+  return match ? { file: path.basename(file), className: match[1] } : null;
+}
+
+/**
+ * The types before the definition: its entry in LooparDocuments — its model,
+ * or (an entity without one) a document with its fields.
+ */
+function definitionHead(definition: Record<string, any>, base?: string): string[] {
+  if (!base || !definition.name || !FIELD_DOCUMENTS.has(definition.__ENTITY__ || "Entity")) return [];
+  const name = JSON.stringify(definition.name);
+  const model = modelOf(base);
+  if (model) {
+    return [
+      `import type ${model.className} from "./${model.file}";`,
+      "",
+      `declare global { interface LooparDocuments { ${name}: ${model.className} } }`,
+      "",
+    ];
+  }
+  return [
+    'import type { BaseDocument } from "loopar";',
+    "",
+    `declare global { interface LooparDocuments { ${name}: BaseDocument & FieldsOf<typeof import("./${path.basename(base)}${DEFINITION_SUFFIX}").default> } }`,
+    "",
+  ];
+}
+
+/**
+ * The `.def.ts` source of a definition (doc_structure parsed or as a JSON
+ * string). `base` (its path without extension) adds its LooparDocuments entry.
+ */
+export function definitionSource(data: Record<string, any>, base?: string): string {
   const { __DEF_HASH__, ...definition } = data;
   if (definition.doc_structure !== undefined) definition.doc_structure = parseStructure(definition.doc_structure);
   return [
-    "// The entity's definition. Written by the Loopar designer; Loopar reads it at",
-    "// runtime and TypeScript reads it for the entity's field types.",
+    "// The entity's definition, written by the Loopar designer. Loopar runs the",
+    "// definition below; what comes before it is types only.",
+    ...definitionHead(definition, base),
     `export default defineEntity(${source(definition, 0)});`,
     "",
   ].join("\n");
@@ -174,7 +227,7 @@ export function definitionSource(data: Record<string, any>): string {
 /** Writes `<base>.def.ts`. */
 export function writeDefinition(base: string, data: Record<string, any>) {
   const file = base + DEFINITION_SUFFIX;
-  fs.writeFileSync(file, definitionSource(data));
+  fs.writeFileSync(file, definitionSource(data, base));
   cache.delete(file);
   return file;
 }

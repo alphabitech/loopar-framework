@@ -17,7 +17,7 @@ test("the installer seeds Company; the language belongs to users, not System Set
     assert.equal(c.company_name, ADMIN.company);
     const settings = await loopar.getDocument("System Settings");
     assert.equal((await loopar.db.getValue("User", "language", "Administrator")) || "", "");
-    assert.equal(settings.language, undefined);
+    assert.equal((settings as Record<string, any>).language, undefined, "the language is no field of System Settings");
   });
 });
 

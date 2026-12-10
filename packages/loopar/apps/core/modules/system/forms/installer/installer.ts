@@ -10,8 +10,7 @@ import { pendingMigrations, runMigrations, baselineMigrations } from "../../../.
 import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.ts";
 import { recordInstall, forgetInstall } from "./app-source.ts";
 import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents, assertAppLibraries } from "./template.ts";
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './installer.def.ts';
+import type definition from './installer.def.ts';
 
 /**
  * Requirement chain being installed (guards against cycles), one per tenant:
@@ -58,8 +57,7 @@ function entryRoot(ent, entryKey) {
   return null;
 }
 
-/** The entity's fields, read by TypeScript from its definition (installer.def.ts). */
-export default interface Installer extends FieldsOf<typeof entityDefinition> {}
+export default interface Installer extends FieldsOf<typeof definition> {}
 
 export default class Installer extends BaseDocument {
   /** The app being installed (not a field of the install form). */

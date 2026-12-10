@@ -57,7 +57,7 @@ export interface QueuedMail {
   attachments?: MailMessage['attachments'];
   cc?: string | string[];
   bcc?: string | string[];
-  priority?: string;
+  priority?: "Low" | "Normal" | "High" | "Urgent";
   scheduledAt?: string | Date | null;
   maxAttempts?: number;
   app?: string;
@@ -454,14 +454,15 @@ export class EmailService {
       queueEntry.template = template || '';
       queueEntry.variables = Object.keys(variables).length ? JSON.stringify(variables) : '';
       queueEntry.attachments = attachments.length ? JSON.stringify(attachments) : '';
-      queueEntry.cc = cc || '';
-      queueEntry.bcc = bcc || '';
+      queueEntry.cc = Array.isArray(cc) ? cc.join(', ') : cc || '';
+      queueEntry.bcc = Array.isArray(bcc) ? bcc.join(', ') : bcc || '';
       queueEntry.web_app = app || '';
       queueEntry.priority = priority;
       queueEntry.status = 'Pending';
       queueEntry.attempts = 0;
       queueEntry.max_attempts = maxAttempts;
-      queueEntry.scheduled_at = scheduledAt;
+      // A Date too: the date_time field takes it as it is.
+      queueEntry.scheduled_at = scheduledAt as string;
 
       await queueEntry.save();
 

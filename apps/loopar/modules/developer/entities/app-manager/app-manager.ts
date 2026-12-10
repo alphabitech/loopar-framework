@@ -10,8 +10,7 @@ import { headSource, installedSources } from 'loopar/apps/core/modules/system/fo
 import {
   isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, defaultDemoDomain, parseRequires,
 } from 'loopar/apps/core/modules/system/forms/installer/template';
-import type { FieldsOf } from 'loopar/core/global/definition-types';
-import type entityDefinition from './app-manager.def.ts';
+import type definition from './app-manager.def.ts';
 
 const PAGE_SIZE = 24;
 const FRAMEWORK = 'loopar';
@@ -23,8 +22,7 @@ const isOn = (v) => v === true || v === 1 || v === '1' || v === 'true';
  * state; git status is read only for the rows of the page being shown.
  * Lifecycle and git actions live in the controller.
  */
-/** The entity's fields, read by TypeScript from its definition (app-manager.def.ts). */
-export default interface AppManager extends FieldsOf<typeof entityDefinition> {}
+export default interface AppManager extends FieldsOf<typeof definition> {}
 
 export default class AppManager extends BaseDocument {
   constructor(props) {

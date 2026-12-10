@@ -8,7 +8,7 @@
  * indexable without configuring anything.
  */
 
-import { loopar, fileManager } from 'loopar';
+import { loopar, fileManager, fileManage } from 'loopar';
 import { getCompany } from './company.ts';
 import { parsePageSeo } from './page-seo.ts';
 import { localizePath, splitLanguagePrefix } from './i18n.ts';
@@ -107,13 +107,7 @@ function rootLink(item, items) {
 async function collectionEntities(page) {
   const ref = loopar.getRef(page);
   if (!ref) return [];
-  let structure = null;
-  try {
-    structure = await loopar.db.getValue(ref.__ENTITY__, 'doc_structure', ref.__NAME__, { ifNotFound: null });
-  } catch {
-    return [];
-  }
-  const elements = loopar.utils.fieldList(loopar.utils.JSONparse(structure, []) || []);
+  const elements = loopar.utils.fieldList(fileManage.getStructure(ref));
   return [...new Set(elements
     .filter((el) => COLLECTION_ELEMENTS.includes(el?.element) && el.data?.options)
     .map((el) => String(el.data.options).trim()))];

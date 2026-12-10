@@ -1,5 +1,9 @@
-// The entity's definition. Written by the Loopar designer; Loopar reads it at
-// runtime and TypeScript reads it for the entity's field types.
+// The entity's definition, written by the Loopar designer. Loopar runs the
+// definition below; what comes before it is types only.
+import type ConnectedDocument from "./connected-document.ts";
+
+declare global { interface LooparDocuments { "Connected Document": ConnectedDocument } }
+
 export default defineEntity({
   name: "Connected Document",
   module: "core",
