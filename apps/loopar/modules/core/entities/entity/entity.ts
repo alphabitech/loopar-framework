@@ -1,11 +1,21 @@
 import { BaseDocument, fileManage, loopar, Helpers, pruneDocStructure, TYPES, namingSeriesError, isVirtualField, virtualFormulaIssue, formulaRefIssues } from "loopar";
 import { pluralize } from "inflection";
 import fs from "node:fs";
+import { readDefinition, writeDefinition } from "loopar/core/global/definition-file";
+import { markDefinitionApplied } from "loopar/core/document/definition-sync";
 import { createMigration, runMigrations, renamedFields, appliedMigrations } from "loopar/core/document/app-migrations";
 import { syncForeignKeys } from "loopar/core/document/foreign-keys";
 import { renameFieldInEntityRecord, renameFieldInFiles, fieldCodeUsages } from "loopar/core/document/field-rename";
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './entity.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (entity.def.ts). */
+export default interface Entity extends FieldsOf<typeof entityDefinition> {}
 
 export default class Entity extends BaseDocument {
+  declare is_audited?: boolean;
+  /** Shown after save (data migration created, …). */
+  declare saveNotice?: string;
   get is_builder() {return true};
 
   constructor(props) {
@@ -769,7 +779,8 @@ export default class Entity extends BaseDocument {
       IMPORTS: {
         [extendDocument]: 'loopar',
       },
-      EXTENDS: extendDocument
+      EXTENDS: extendDocument,
+      FIELDS: this.name,
     });
     /*Entity Model*/
 
@@ -811,11 +822,14 @@ export default class Entity extends BaseDocument {
       payload.__deleted_at__ = __deleted_at__;
     }
 
-    await fileManage.setConfigFile(
-      this.name,
-      { ...payload, __ENTITY__: meta.Entity.name },
-      await this.documentPath()
-    );
+    const definition = { ...payload, __ENTITY__: meta.Entity.name };
+    const documentPath = await this.documentPath();
+    const base = fileManage.configBase(this.name, documentPath);
+    // The definition is code: the .def.ts is its only source.
+    writeDefinition(base, definition);
+    fs.rmSync(`${base}.json`, { force: true });
+    // This tenant has what the file says: it was saved from here.
+    await markDefinitionApplied(this.name, readDefinition(base)?.__DEF_HASH__);
 
     const app = await loopar.getDocument("App", await this.targetApp());
     await app.bump("patch");

@@ -92,6 +92,14 @@ export interface SubmitContext {
 }
 
 export default class ContactFormBase extends BaseDocument {
+  // Columns every contact form has (Contact Form Builder adds them).
+  declare app: string;
+  declare status: string;
+  declare submitted_at: string;
+  declare ip_address: string;
+  declare normalized_email: string;
+  declare spam_score: number;
+  declare spam_reasons: string;
   async beforeSave() {
     if (this.__IS_NEW__) {
       // With a naming series the core assigns the name after validation.

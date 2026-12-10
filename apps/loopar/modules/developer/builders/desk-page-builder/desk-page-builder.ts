@@ -2,6 +2,11 @@
 
 import Builder from '../../../../../loopar/modules/core/entities/entity/entity.ts';
 import { loopar, fileManage, listDeskPages } from "loopar";
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './desk-page-builder.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (desk-page-builder.def.ts). */
+export default interface DeskPageBuilder extends FieldsOf<typeof entityDefinition> {}
 
 export default class DeskPageBuilder extends Builder {
   constructor(props) {

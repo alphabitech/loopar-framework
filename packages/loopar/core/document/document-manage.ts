@@ -10,6 +10,7 @@ import { parseDocStructure } from "./tools.ts";
 import { elementsDict } from '../global/element-definition.ts';
 import { guardConstructorInput, trustedInput } from '../auth/field-access.ts';
 import type { DocumentEntity } from '../types.ts';
+import { syncDefinition } from './definition-sync.ts';
 
 class DocumentManage {
   constructor(props) {
@@ -88,7 +89,7 @@ class DocumentManage {
 
     let ENTITY = null;
 
-    const ref = loopar.getRef(document);
+    let ref = loopar.getRef(document);
     if (!ref) return throwError();
 
     const entityName = ref.__ENTITY__;
@@ -97,6 +98,10 @@ class DocumentManage {
     ENTITY = fileManage.getConfigFile(document, ref.__ROOT__);
 
     if (!ENTITY) return throwError(entityName);
+
+    // Defined as code: this tenant applies the file first if it changed.
+    // (It rebuilds the refs when it applies something: take the new one.)
+    if (ENTITY.__DEF_HASH__ && await syncDefinition(ENTITY)) ref = loopar.getRef(document);
 
     if (ENTITY.doc_structure) {
       if (Array.isArray(ENTITY.doc_structure)) {

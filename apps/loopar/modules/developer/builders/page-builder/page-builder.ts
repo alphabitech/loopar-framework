@@ -4,6 +4,11 @@
 import { Entity } from '../../../../../loopar/modules/core/entities/entity/entity.ts';
 import { migrateDocument } from 'loopar/core/global/element-migration';
 import { compactPageSeo } from 'loopar/core/global/page-seo';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './page-builder.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (page-builder.def.ts). */
+export default interface PageBuilder extends FieldsOf<typeof entityDefinition> {}
 
 export default class PageBuilder extends Entity {
   constructor(props) {

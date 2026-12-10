@@ -7,9 +7,9 @@
  * name — so a rename has to move all of them together:
  *
  *   files      apps/<app>/modules/<module>/<type>/<old-slug>/ → <new-slug>/,
- *              <slug>.json / .ts|.js / -controller.ts|.js / client/<slug>-*.jsx|tsx,
- *              class names, the `name` inside the JSON, and references in
- *              every app's JSON (doc_structure options, menu pages…)
+ *              <slug>.def.ts / .ts|.js / -controller.ts|.js / client/<slug>-*.jsx|tsx,
+ *              class names, the `name` inside the definition, and references in
+ *              every app's definitions and installer.json (doc_structure options, menu pages…)
  *   database   the meta row, the table (or single values), and every column
  *              that stores an entity name (history, comments, page views,
  *              permissions, menus, child rows' parent_document…)
@@ -27,6 +27,7 @@ import path from "pathe";
 import { loopar } from "../loopar.ts";
 import { fileManage } from "../file-manage.ts";
 import { findSource } from "../source-files.ts";
+import { DEFINITION_SUFFIX, readDefinition, writeDefinition } from "../global/definition-file.ts";
 
 /** Keys whose string value may be an entity name, in JSON (doc_structure, installer data). */
 const JSON_NAME_KEYS = new Set(["options", "entity", "for_entity", "page", "document", "parent_document"]);
@@ -255,7 +256,7 @@ function listFiles(dir) {
   try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; }
 }
 
-/** Every entity JSON and installer.json of every app (paths relative to the root). */
+/** Every definition (<name>.def.ts, or a not yet converted <name>.json) and installer.json of every app. */
 function appJsonFiles() {
   const out = [];
   for (const app of loopar.getApps()) {
@@ -267,7 +268,7 @@ function appJsonFiles() {
         if (e.name === "node_modules" || e.name.startsWith(".")) continue;
         const p = path.join(dir, e.name);
         if (e.isDirectory() && depth < 5) walk(p, depth + 1);
-        else if (e.isFile() && e.name.endsWith(".json") && path.basename(dir) + ".json" === e.name) out.push(p);
+        else if (e.isFile() && [".json", DEFINITION_SUFFIX].some((ext) => path.basename(dir) + ext === e.name)) out.push(p);
       }
     };
     walk(path.join(appDir, "modules"), 0);
@@ -413,14 +414,11 @@ export async function renameEntity(from, to, { dryRun = false } = {}) {
     throw e;
   }
 
-  // 3. File contents: the entity's own JSON name, class names, references.
+  // 3. File contents: the entity's own definition name, class names, references.
   const newSlug = slugOf(to);
-  const ownJson = path.join(newDir, `${newSlug}.json`);
-  if (fs.existsSync(ownJson)) {
-    const data = JSON.parse(fs.readFileSync(ownJson, "utf8"));
-    data.name = to;
-    fs.writeFileSync(ownJson, JSON.stringify(data, null, 2));
-  }
+  const ownBase = path.join(newDir, newSlug);
+  const own = readDefinition(ownBase);
+  if (own) writeDefinition(ownBase, { ...own, name: to });
   for (const file of [findSource(path.join(newDir, newSlug)), findSource(path.join(newDir, `${newSlug}-controller`))]) {
     if (!file) continue;
     const src = fs.readFileSync(file, "utf8");
@@ -431,6 +429,15 @@ export async function renameEntity(from, to, { dryRun = false } = {}) {
   for (const rel of plan.jsonFiles) {
     const file = abs(rel).replace(oldDir, newDir);
     if (!fs.existsSync(file)) continue;
+    if (file.endsWith(DEFINITION_SUFFIX)) {
+      const base = file.slice(0, -DEFINITION_SUFFIX.length);
+      const [out, changed] = rewriteRefs(readDefinition(base), from, to);
+      if (changed) {
+        writeDefinition(base, out);
+        jsonUpdated.push(path.relative(loopar.pathRoot, file));
+      }
+      continue;
+    }
     const text = fs.readFileSync(file, "utf8");
     const [out, changed] = rewriteRefs(JSON.parse(text), from, to);
     if (changed) {

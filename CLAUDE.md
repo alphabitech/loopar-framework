@@ -65,7 +65,33 @@ controllers, installers and migrations as `.ts`.
 - `yarn typecheck` checks everything (it doesn't block running) with two
   projects: `tsconfig.server.json` (`loopar` = index.ts) and
   `tsconfig.client.json` (`loopar` = src/loopar.tsx). Typing is loose on
-  purpose (`strict: false`); both projects must stay at 0 errors.
+  purpose (`strict: false`); both projects must stay at 0 errors. CI runs it
+  on every push (`.github/workflows/tests.yml`, job `typecheck`).
+- Every entity, builder, page, form, report and controller is defined as code:
+  `modules/<module>/<type>/<name>/<name>.def.ts`, its only source (no `.json`).
+  It holds data only — `export default defineEntity({ name, doc_structure, … })`
+  with the element constants (`INPUT`, `SELECT`…), all globals, and no imports.
+  The designer writes it (`core/global/definition-file.ts`); Loopar reads it at
+  runtime and re-reads it when it changes. A tenant applies a changed
+  definition the first time it uses the entity (table, entity record, refs —
+  `core/document/definition-sync.ts`), in dev; with the source lock on, app
+  installs and updates do it. A model takes its field types from it, nothing
+  generated (`core/global/definition-types.ts`):
+
+  ```ts
+  import type { FieldsOf } from 'loopar/core/global/definition-types';
+  import type entityDefinition from './invoice.def.ts';
+
+  export default interface Invoice extends FieldsOf<typeof entityDefinition> {}
+  export default class Invoice extends BaseDocument { … }
+  ```
+
+  The column format decides the type (numbers are `number | string`: a form
+  sends strings), a static select of up to 30 options is the union of its
+  values. A contact form model passes `ContactFormOwnFields` as the second
+  argument (its base class declares those). `CoreDocument` has no
+  `[field: string]: any`: a property that is not a field of the entity is
+  declared in the class (`declare __ACTOR__?: string;`).
 - Client aliases (`@<file>`, `@@<dir>`, `@loopar/*`, `@global`, `@services`…)
   have one source: `clientAliases()` in `packages/vite-env/aliases.ts`, used by
   `vite.config.ts`. `yarn types:aliases` writes the same map to

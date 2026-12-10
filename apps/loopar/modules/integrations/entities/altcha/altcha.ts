@@ -4,6 +4,8 @@
 import { BaseDocument, loopar } from 'loopar';
 import crypto from 'node:crypto';
 import { createChallenge, verifySolution } from 'altcha-lib/v1';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './altcha.def.ts';
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000; // challenge validity window
 const DEFAULT_MAX_NUMBER = 100000; // PoW difficulty (higher = costlier)
@@ -31,6 +33,9 @@ function pruneUsedPayloads() {
  * the browser solves it in a Web Worker, the server verifies. Same consumer
  * API as Turnstile: isActive() / assertHuman(token, ip).
  */
+/** The entity's fields, read by TypeScript from its definition (altcha.def.ts). */
+export default interface Altcha extends FieldsOf<typeof entityDefinition> {}
+
 export default class Altcha extends BaseDocument {
   isActive() {
     return !!process.env.ALTCHA_HMAC_KEY || !!this.enabled;

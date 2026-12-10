@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "7.9.47"
+    "version": "7.9.49"
   },
   "documents": {
     "Entity:Module": {
@@ -21,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "7.9.47",
+      "version": "7.9.49",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -66,9 +66,6 @@
     "Entity:Entity": {
       "__root__": "/apps/loopar/modules/core/entities/entity"
     },
-    "Entity:Builder": {
-      "__root__": "/apps/loopar/modules/core/entities/builder"
-    },
     "Module:developer": {
       "name": "developer",
       "description": "Developer",
@@ -77,14 +74,17 @@
       "icon": "CodeXml",
       "in_sidebar": 1
     },
-    "Builder:Form Builder": {
-      "__root__": "/apps/loopar/modules/developer/builders/form-builder"
-    },
     "Entity:Menu Item": {
       "__root__": "/apps/loopar/modules/developer/entities/menu-item"
     },
     "Entity:Menu Action": {
       "__root__": "/apps/loopar/modules/developer/entities/menu-action"
+    },
+    "Entity:Builder": {
+      "__root__": "/apps/loopar/modules/core/entities/builder"
+    },
+    "Builder:Form Builder": {
+      "__root__": "/apps/loopar/modules/developer/builders/form-builder"
     },
     "Module:auth": {
       "name": "auth",
@@ -350,10 +350,10 @@
       "description": "Creates and invites users and manages the ones it created, giving them only the roles and permissions it holds itself (grant ceiling). Doesn't edit what roles give.",
       "includes": [
         {
+          "__position__": 0,
           "parent_document": "Role",
-          "name": "G4a8JPqpYD759xg",
-          "role": "Desk User",
-          "__position__": 0
+          "name": "rgIX1T6FrVh5E0P",
+          "role": "Desk User"
         }
       ]
     },
@@ -538,9 +538,6 @@
       "app_description": "Loopar",
       "in_sidebar": 1
     },
-    "Entity:Calendar Share": {
-      "__root__": "/apps/loopar/modules/calendar/entities/calendar-share"
-    },
     "Entity:Calendar": {
       "__root__": "/apps/loopar/modules/calendar/entities/calendar"
     },
@@ -561,15 +558,19 @@
     },
     "Entity:App Manager": {
       "__root__": "/apps/loopar/modules/developer/entities/app-manager"
+    },
+    "Entity:Calendar Share": {
+      "__root__": "/apps/loopar/modules/calendar/entities/calendar-share"
     }
   },
   "postInstaller": {
+    "Entity:Resources": "link",
     "Entity:App": "link",
-    "Entity:Entity": "link",
-    "Entity:Builder": "link",
     "Entity:Menu Item": "link",
     "App:loopar": "link",
     "Entity:Menu Action": "link",
+    "Entity:Entity": "link",
+    "Entity:Builder": "link",
     "Entity:Document History": "link",
     "Entity:Menu": "link",
     "Entity:GPT": "link",
@@ -594,7 +595,6 @@
     "Role:System Manager": "link",
     "Role:Desk User": "link",
     "Role:Web User": "link",
-    "Entity:Resources": "link",
     "Entity:Module": "link",
     "Role:User Manager": "link",
     "Entity:Permission": "link",
@@ -636,7 +636,6 @@
     "Entity:Email Account": "link",
     "Entity:Entity Directory": "link",
     "Entity:List View Setting": "link",
-    "Entity:Calendar Share": "link",
     "Entity:Calendar": "link",
     "Entity:Event": "link",
     "Entity:Saved View": "link",
@@ -644,6 +643,7 @@
     "Entity:Notification": "link",
     "Entity:Maps": "link",
     "Entity:App Manager": "link",
+    "Entity:Calendar Share": "link",
     "Entity:Page View": "link"
   }
 }

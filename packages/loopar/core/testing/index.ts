@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { findSource, stripSourceExtension } from "../source-files.ts";
+import { writeDefinition } from "../global/definition-file.ts";
 import {
   loopar,
   tenant,
@@ -127,15 +128,15 @@ export function writeTestApp(root: string, name: string, entities: Record<string
     const folder = toFolder(entityName);
     const dir = path.join(appDir, "modules", name, "entities", folder);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${folder}.json`), JSON.stringify({
+    writeDefinition(path.join(dir, folder), {
       name: entityName,
       module: name,
       is_single: 0, is_static: 0, is_virtual: 0, is_child: 0, is_builder: 0,
       include_in_installer: 0,
       ...props,
-      doc_structure: JSON.stringify(doc_structure || entityStructure(fields, { isChild: !!Number(props.is_child) })),
+      doc_structure: doc_structure || entityStructure(fields, { isChild: !!Number(props.is_child) }),
       __ENTITY__: "Entity",
-    }, null, 2));
+    });
     for (const [file, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), content);
     documents[`Entity:${entityName}`] = { __root__: `/apps/${name}/modules/${name}/entities/${folder}` };
   }

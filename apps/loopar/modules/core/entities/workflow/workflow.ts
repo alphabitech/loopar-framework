@@ -1,12 +1,17 @@
 'use strict';
 
 import { BaseDocument, loopar, invalidateWorkflows, backfillInitialState } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './workflow.def.ts';
 
 const toRows = (v) => Array.isArray(v) ? v : (loopar.utils.isJSON(v) ? JSON.parse(v) : []);
 const list = (v) => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const isTrue = (v) => [1, '1', true, 'true'].includes(v);
 
 /** One workflow per entity: see packages/loopar/core/document/workflow.ts. */
+/** The entity's fields, read by TypeScript from its definition (workflow.def.ts). */
+export default interface Workflow extends FieldsOf<typeof entityDefinition> {}
+
 export default class Workflow extends BaseDocument {
   constructor(props) {
     super(props);

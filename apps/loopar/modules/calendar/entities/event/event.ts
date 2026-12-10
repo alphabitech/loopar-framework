@@ -3,6 +3,8 @@
 import { BaseDocument, loopar } from 'loopar';
 import { multipleValues } from 'loopar/core/global/element-definition';
 import { CALENDAR, DEFAULT_CALENDAR, REMINDER_MINUTES, toDateTime, addMinutes } from '../../calendar.ts';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './event.def.ts';
 
 const clean = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');
 const truthy = (value) => [1, '1', true, 'true'].includes(value);
@@ -44,7 +46,13 @@ function same(field, a, b) {
  * and moving it reschedules the record: its class answers
  * `rescheduleFromEvent({ starts_at, ends_at, all_day }, user)`.
  */
+/** The entity's fields, read by TypeScript from its definition (event.def.ts). */
+export default interface Event extends FieldsOf<typeof entityDefinition> {}
+
 export default class Event extends BaseDocument {
+  /** Saved by the calendar manager / a booking, not by hand. */
+  declare __FROM_MANAGER__?: boolean;
+  declare __FROM_BOOKING__?: boolean;
   constructor(props) {
     super(props);
   }

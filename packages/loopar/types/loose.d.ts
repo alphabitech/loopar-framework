@@ -6,6 +6,11 @@ declare global {
     values(o: {}): any[];
     entries(o: {}): [string, any][];
   }
+
+  // Field values are numbers from the database and strings from a form:
+  // parsing accepts both (as JavaScript does).
+  function parseInt(value: string | number, radix?: number): number;
+  function parseFloat(value: string | number): number;
 }
 
 export {};

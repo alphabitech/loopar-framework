@@ -2,6 +2,8 @@
 'use strict';
 
 import {BaseDocument, loopar, deleteRecords, PermissionManager, assertRoleReach} from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './role.def.ts';
 
 const rowsOf = (v) => {
     if (Array.isArray(v)) return v;
@@ -11,6 +13,9 @@ const rowsOf = (v) => {
     }
     return [];
 };
+
+/** The entity's fields, read by TypeScript from its definition (role.def.ts). */
+export default interface Role extends FieldsOf<typeof entityDefinition> {}
 
 export default class Role extends BaseDocument {
     constructor(props){

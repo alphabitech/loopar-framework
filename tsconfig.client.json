@@ -51,7 +51,8 @@
     "packages/loopar/apps/**/client/**/*.tsx",
     "apps/*/modules/**/client/**/*.ts",
     "apps/*/elements/**/*.ts",
-    "packages/loopar/types/**/*.d.ts"
+    "packages/loopar/types/globals.d.ts",
+    "packages/loopar/types/loose.d.ts"
   ],
   "exclude": [
     "**/node_modules",

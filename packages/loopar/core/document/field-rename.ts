@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
+import { definitionFile, readDefinition, writeDefinition } from '../global/definition-file.ts';
 
 const ID_START = /[A-Za-z_]/;
 
@@ -150,13 +151,18 @@ export function renameFieldInFiles({ entity, from, to }) {
   const changed = [];
   for (const ref of Object.values(loopar.getRefs?.() || {})) {
     if (!ref?.__ROOT__ || !ref.__NAME__ || ref.__NAME__ === entity) continue;
-    const file = loopar.makePath(loopar.pathRoot, ref.__ROOT__, `${fileNameOf(ref.__NAME__)}.json`);
+    const base = loopar.makePath(loopar.pathRoot, ref.__ROOT__, fileNameOf(ref.__NAME__));
+    // Defined as code (<entity>.def.ts) or as <entity>.json.
+    const definition = definitionFile(base);
+    const file = definition || `${base}.json`;
     if (!fs.existsSync(file)) continue;
     let json;
-    try { json = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+    try { json = definition ? readDefinition(base) : JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+    if (!json) continue;
     const original = fs.readFileSync(file, 'utf8');
     if (!renameFieldInEntityRecord(json, { entity, from, to })) continue;
-    fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
+    if (definition) writeDefinition(base, json);
+    else fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
     changed.push({ file: path.relative(loopar.pathRoot, file), path: file, original });
   }
   return changed;

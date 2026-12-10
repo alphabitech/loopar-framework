@@ -16,6 +16,8 @@ import { readDbConfig, dialectOf } from "loopar/core/backup/database";
 import { MIGRATION_TARGETS, targetConfig } from "loopar/core/db-migration/migrate";
 import { connectionFromInstallData } from "loopar";
 import { testServerConnection } from "db-env";
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './tenant-manager.def.ts';
 
 
 /**
@@ -33,7 +35,11 @@ function mailFields(app) {
   };
 }
 
+/** The entity's fields, read by TypeScript from its definition (tenant-manager.def.ts). */
+export default interface TenantManager extends FieldsOf<typeof entityDefinition> {}
+
 export default class TenantManager extends BaseDocument {
+  declare port?: number | string;
   constructor(props) {
     super(props);
   }

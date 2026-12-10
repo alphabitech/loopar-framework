@@ -1,12 +1,17 @@
 'use strict';
 
 import { loopar, BaseDocument } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './backup-settings.def.ts';
 
 /**
  * Backup Settings (single): schedule, retention, encryption and the remote
  * destination of this site's backups. Read by the backup engine
  * (core/backup) — in the core and, without the framework, by the CLI/TUI.
  */
+/** The entity's fields, read by TypeScript from its definition (backup-settings.def.ts). */
+export default interface BackupSettings extends FieldsOf<typeof entityDefinition> {}
+
 export default class BackupSettings extends BaseDocument {
   constructor(props) {
     super(props);

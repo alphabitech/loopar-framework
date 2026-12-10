@@ -42,6 +42,8 @@ const out = [
   '  function elementIsDroppable(element: any): boolean;',
   '  function ELEMENT_DEFINITION(element: string, or?: any): any;',
   '  var AJAX: string;',
+  '  /** Marks an entity definition (<entity>.def.ts); TypeScript keeps its literals for the field types. */',
+  '  function defineEntity<const T extends import("../core/global/definition-shape.ts").EntityDefinition>(definition: T): T;',
   '}',
   '',
   'export {};',

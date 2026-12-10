@@ -287,6 +287,27 @@ export function resolveColumnFormat(field) {
   if (!type) return null;
   return COLUMN_FORMAT[String(type).toLowerCase()] || null;
 }
+
+/**
+ * Format key a field's column is built with: data.format/type → a simple
+ * connection's VARCHAR → the element's default → data. The ORM builds the
+ * column from it; the entity types generator types the field from it.
+ */
+export function resolveColumnFormatKey(field) {
+  const fmt = resolveColumnFormat(field);
+  if (fmt && COLUMN_FORMATS[fmt]) return fmt;
+
+  // A simple connection holds one record name: VARCHAR like the `name` it
+  // points to (a foreign key needs the same type). Multiple ones hold JSON.
+  if (field?.element === "connection" && ![1, "1", true, "true"].includes(field?.data?.multiple)) return "data";
+
+  const tag = elementsDict[field?.element]?.def?.type;
+  if (tag && LEGACY_TAG_TO_FORMAT.has(tag)) {
+    const key = LEGACY_TAG_TO_FORMAT.get(tag);
+    if (COLUMN_FORMATS[key]) return key;
+  }
+  return "data";
+}
 /**
  * Element groups: palette categories for the designer sidebar.
  *

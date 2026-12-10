@@ -22,6 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { DEFINITION_SUFFIX, readDefinition } from "../global/definition-file.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -223,15 +224,20 @@ export function collectStrings(root: string, target: string): Map<string, { sour
     }
   };
 
-  for (const file of definitionRoots.flatMap((r) => walk(r)).filter((f) => f.endsWith(".json"))) {
+  for (const file of definitionRoots.flatMap((r) => walk(r)).filter((f) => f.endsWith(".json") || f.endsWith(DEFINITION_SUFFIX))) {
     const parts = file.split(path.sep);
-    const base = path.basename(file, ".json");
+    const base = path.basename(file).replace(/\.json$|\.def\.ts$/, "");
     if (parts.at(-2) !== base) continue;
     const kind = parts.at(-3);
     // Pages: only their name (sidebar, palette); their content has its own layers.
     if (!DEFINITION_DIRS.has(kind) && kind !== "pages") continue;
     let def;
-    try { def = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; }
+    try {
+      def = file.endsWith(DEFINITION_SUFFIX)
+        ? readDefinition(file.slice(0, -DEFINITION_SUFFIX.length))
+        : JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch { continue; }
+    if (!def) continue;
     const rel = path.relative(root, file);
     if (kind === "pages") { add(def.name, rel); continue; }
     if (parts.at(-3) === "entities") add(def.name, rel);

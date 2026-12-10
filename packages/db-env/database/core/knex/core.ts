@@ -3,8 +3,8 @@
 import {
   loopar,
   resolveColumnFormat,
+  resolveColumnFormatKey,
   elementsDict,
-  LEGACY_TAG_TO_FORMAT,
   AUDIT_COLUMN_SET,
   AUDIT_COLUMN_FAMILY,
   CREATED_BY_COLUMN,
@@ -36,28 +36,10 @@ import type { DbConfig, EntityMeta, HttpError, Row, TxState } from "../../types.
 import { orphanManager } from "./orphan-manager.ts";
 import { wireQueryProbes } from "./query-probes.ts";
 
-/** Format key a field's column is built with (data.format/type → element default → data). */
 /** Default (precision, scale) of the fixed-precision formats — those of COLUMN_FORMATS' `sql`. */
 const DECIMAL_DEFAULTS = { decimal: [10, 2], currency: [18, 4], percent: [7, 4] };
 
-function resolveColumnFormatKey(field) {
-  const fmt = resolveColumnFormat(field);
-  if (fmt && COLUMN_FORMATS[fmt]) return fmt;
-
-  // A simple connection holds one record name: VARCHAR like the `name` it
-  // points to (a foreign key needs the same type). Multiple ones hold JSON.
-  if (field?.element === "connection" && !isTrueFlag(field?.data?.multiple)) return "data";
-
-  const tag = elementsDict[field?.element]?.def?.type;
-  if (tag && LEGACY_TAG_TO_FORMAT.has(tag)) {
-    const key = LEGACY_TAG_TO_FORMAT.get(tag);
-    if (COLUMN_FORMATS[key]) return key;
-  }
-  return "data";
-}
-
 const TEXT_FORMATS = new Set(["text", "mediumtext", "longtext"]);
-const isTrueFlag = (v) => [1, "1", true, "true"].includes(v);
 
 /**
  * TEXT columns can't carry a UNIQUE/INDEX key without a prefix length on

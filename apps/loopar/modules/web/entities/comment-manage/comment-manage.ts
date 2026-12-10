@@ -1,9 +1,14 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './comment-manage.def.ts';
 
 const COMMENT_TABLE = 'Comment';
 const PAGE_SIZE = 10;
+
+/** The entity's fields, read by TypeScript from its definition (comment-manage.def.ts). */
+export default interface CommentManage extends FieldsOf<typeof entityDefinition> {}
 
 export default class CommentManage extends BaseDocument {
   constructor(props) {

@@ -6,6 +6,11 @@ import { recordDevelopment } from 'loopar/apps/core/modules/system/forms/install
 import { themeCSS } from '../../../settings/entities/system-settings/theme-css.ts';
 import fs from 'fs';
 import path from 'path';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './app.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (app.def.ts). */
+export default interface App extends FieldsOf<typeof entityDefinition> {}
 
 export default class App extends BaseDocument {
   constructor(props) {
@@ -114,20 +119,20 @@ export default class App extends BaseDocument {
   }
 
   async bump(type) {
-    const version = this.version.split('.');
+    const version: (string | number)[] = this.version.split('.');
 
     switch (type) {
       case 'major':
-        version[0] = parseInt(version[0]) + 1;
+        version[0] = parseInt(String(version[0])) + 1;
         version[1] = 0;
         version[2] = 0;
         break;
       case 'minor':
-        version[1] = parseInt(version[1]) + 1;
+        version[1] = parseInt(String(version[1])) + 1;
         version[2] = 0;
         break;
       case 'patch':
-        version[2] = parseInt(version[2]) + 1;
+        version[2] = parseInt(String(version[2])) + 1;
         break;
     }
 

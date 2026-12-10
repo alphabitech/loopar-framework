@@ -2,6 +2,11 @@
 'use strict';
 
 import { BaseDocument, loopar, Op } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './connected-document.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (connected-document.def.ts). */
+export default interface ConnectedDocument extends FieldsOf<typeof entityDefinition> {}
 
 export default class ConnectedDocument extends BaseDocument {
     constructor(props) {

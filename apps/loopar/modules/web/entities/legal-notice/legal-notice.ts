@@ -1,6 +1,8 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './legal-notice.def.ts';
 
 function slugify(input = '') {
   return String(input)
@@ -19,6 +21,9 @@ const today = () => new Date().toISOString().slice(0, 10);
  * by the site owner. Public at /legal/<slug> on the app's website; the slug
  * is unique per app, so every site can have its own "privacy-notice".
  */
+/** The entity's fields, read by TypeScript from its definition (legal-notice.def.ts). */
+export default interface LegalNotice extends FieldsOf<typeof entityDefinition> {}
+
 export default class LegalNotice extends BaseDocument {
   constructor(props) {
     super(props);

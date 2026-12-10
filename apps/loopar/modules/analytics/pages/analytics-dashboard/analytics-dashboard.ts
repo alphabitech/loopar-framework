@@ -35,6 +35,9 @@ function referrerHostname(raw) {
 }
 
 export default class AnalyticsDashboard extends BaseDocument {
+  /** Filters of the request. */
+  declare days?: any; // from the request (query)
+  declare site?: string;
   constructor(props) { super(props); }
 
   async data() {

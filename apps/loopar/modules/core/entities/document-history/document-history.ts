@@ -2,8 +2,15 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './document-history.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (document-history.def.ts). */
+export default interface DocumentHistory extends FieldsOf<typeof entityDefinition> {}
 
 export default class DocumentHistory extends BaseDocument {
+  /** Not a field of the entity. */
+  declare document_id?: number;
   constructor(props) {
     super(props);
   }

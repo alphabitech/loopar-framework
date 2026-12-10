@@ -2,6 +2,8 @@
 
 import { loopar, BaseDocument } from 'loopar';
 import { MINTING, TOKEN_ENTITY } from '../../debug-tokens.ts';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './debug-token.def.ts';
 
 /**
  * A bearer credential for the Debugger API (see ../../debug-tokens.ts).
@@ -10,6 +12,9 @@ import { MINTING, TOKEN_ENTITY } from '../../debug-tokens.ts';
  * token; its hash, scope and expiry are fixed at creation — a grant on this
  * entity must never be a way to forge a token or widen one.
  */
+/** The entity's fields, read by TypeScript from its definition (debug-token.def.ts). */
+export default interface DebugToken extends FieldsOf<typeof entityDefinition> {}
+
 export default class DebugToken extends BaseDocument {
   constructor(props) {
     super(props);

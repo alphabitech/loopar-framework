@@ -2,6 +2,8 @@
 
 import crypto from 'crypto';
 import { BaseDocument, loopar, getRequest, snapshotHTML } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './signature-request.def.ts';
 
 /** Page that renders the signing screen; a website menu row (router only) points at it. */
 export const SIGNING_PAGE = 'Document Signing';
@@ -61,6 +63,9 @@ const escapeHTML = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
  * Only a hash of the link token is stored: a lost link is replaced with
  * `rotate()` (resend), which invalidates the previous one.
  */
+/** The entity's fields, read by TypeScript from its definition (signature-request.def.ts). */
+export default interface SignatureRequest extends FieldsOf<typeof entityDefinition> {}
+
 export default class SignatureRequest extends BaseDocument {
   constructor(props) {
     super(props);

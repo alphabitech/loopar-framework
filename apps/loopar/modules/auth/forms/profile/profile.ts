@@ -3,6 +3,11 @@
 
 import {BaseDocument, loopar} from 'loopar';
 import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './profile.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (profile.def.ts). */
+export default interface Profile extends FieldsOf<typeof entityDefinition> {}
 
 export default class Profile extends BaseDocument {
   constructor(props){

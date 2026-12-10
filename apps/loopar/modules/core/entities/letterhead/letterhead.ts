@@ -1,8 +1,13 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './letterhead.def.ts';
 
 /** Tagline and footer printed with the Company identity. One can be the default (see print formats). */
+/** The entity's fields, read by TypeScript from its definition (letterhead.def.ts). */
+export default interface Letterhead extends FieldsOf<typeof entityDefinition> {}
+
 export default class Letterhead extends BaseDocument {
   constructor(props) {
     super(props);

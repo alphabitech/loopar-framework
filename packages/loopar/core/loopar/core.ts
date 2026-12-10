@@ -5,6 +5,7 @@ import fs from "fs";
 import path from "pathe";
 import { fileManage } from "../file-manage.ts";
 import { findSource } from "../source-files.ts";
+import { readDefinition } from "../global/definition-file.ts";
 import { Builder } from "./builder.ts";
 import type { EntityRef } from "../types.ts";
 
@@ -12,7 +13,7 @@ import type { EntityRef } from "../types.ts";
 const reportedEntityFolders = new Set();
 
 /**
- * A folder under modules/<module>/<type>/ without its <name>.json. It is only
+ * A folder under modules/<module>/<type>/ without its <name>.def.ts or <name>.json. It is only
  * reported when it looks like an entity (it has the <name> model or the
  * <name>-controller, .ts or .js): those are leftovers that would never load. Anything
  * else (shared code such as modules/<module>/shared/client) is not an entity
@@ -25,7 +26,7 @@ function reportInvalidEntityFolder(folder, name, root) {
   if (reportedEntityFolders.has(folder)) return;
   reportedEntityFolders.add(folder);
   const found = [model, controller].filter(Boolean).map((f) => path.basename(f)).join(" and ");
-  console.warn(`[entities] ${path.relative(root, folder)} is not a valid entity: it has ${found} but no ${name}.json — ignored`);
+  console.warn(`[entities] ${path.relative(root, folder)} is not a valid entity: it has ${found} but no ${name}.def.ts or ${name}.json — ignored`);
 }
 
 export abstract class Core extends Builder {
@@ -64,10 +65,15 @@ export abstract class Core extends Builder {
           const entities = this.getDirList(entitiesRoot);
 
           entities.forEach(entity => {
-            let data: any = this.getFile(this.makePath(entitiesRoot, entity.name, entity.name) + ".json");
+            const base = this.makePath(entitiesRoot, entity.name, entity.name);
+            // Defined as code (<entity>.def.ts) or, until it is converted, as <entity>.json.
+            let data: any = readDefinition(base);
+            if (!data) {
+              const json = this.getFile(base + ".json");
+              data = json && this.utils.isJSON(json) ? JSON.parse(json) : null;
+            }
 
             if (data) {
-              data = this.utils.isJSON(data) ? JSON.parse(data) : null;
               // `__deleted_at__` is the canonical tombstone signal at
               // both DB and FS levels (Task #88). makeJSON preserves the
               // timestamp for soft-deleted entities and strips it for

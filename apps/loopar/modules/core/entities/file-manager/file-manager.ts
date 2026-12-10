@@ -7,12 +7,18 @@ import fs from "fs";
 import path from 'pathe';
 import crypto from 'crypto';
 import { FolderIndex, normalizeFolder, baseOf, joinFolder, parentOf, within } from './file-folders.ts';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './file-manager.def.ts';
 
 const PAGE_SIZE = 60;
 const SORTS = new Set(['name', 'size', 'date']);
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 
+/** The entity's fields, read by TypeScript from its definition (file-manager.def.ts). */
+export default interface FileManager extends FieldsOf<typeof entityDefinition> {}
+
 export default class FileManager extends BaseDocument {
+  declare created_at?: Date | string;
   #reqUploadFile = null;
   #remoteImport = null;
   #route = null;

@@ -3,6 +3,11 @@
 
 import {BaseDocument, loopar, tenant} from 'loopar';
 import { bumpInheritedEmail } from 'loopar/core/email';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './email-settings.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (email-settings.def.ts). */
+export default interface EmailSettings extends FieldsOf<typeof entityDefinition> {}
 
 export default class EmailSettings extends BaseDocument {
     constructor(props){

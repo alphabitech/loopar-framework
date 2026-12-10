@@ -1,6 +1,8 @@
 'use strict';
 
 import { BaseDocument, loopar, parseFilters, findFieldMeta } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './entity-directory.def.ts';
 
 const PAGE_SIZE = 20;
 
@@ -25,6 +27,9 @@ const NOT_SCALAR = new Set(['form_table', 'textarea', 'markdown_input', 'passwor
  *    `all` every stored field but child tables.
  * Values stored are entity names (or field names in fields mode).
  */
+/** The entity's fields, read by TypeScript from its definition (entity-directory.def.ts). */
+export default interface EntityDirectory extends FieldsOf<typeof entityDefinition> {}
+
 export default class EntityDirectory extends BaseDocument {
   constructor(props) {
     super(props);

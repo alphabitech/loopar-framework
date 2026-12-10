@@ -69,11 +69,21 @@ function classMember(doc: object, name: string): { owner: string; kind: 'method'
 
 export default class CoreDocument {
 
-  /**
-   * A document's fields are properties of its own, defined at load from the
-   * entity's doc_structure (#makeField): `doc.customer`, `doc.getCustomer`.
-   */
-  [field: string]: any;
+  // A document's fields are properties of its own, defined at load from the
+  // entity's doc_structure (#makeField): `doc.customer`, `doc.getCustomer`.
+  // Their types come from the entity's definition (<entity>.def.ts): each
+  // model merges them with `export default interface X extends FieldsOf<typeof entityDefinition> {}`.
+
+  // Every record has these; the rest of its fields come from its entity
+  // (FieldsOf leaves these two out of the entity's fields).
+  declare id: number;
+  declare name: string;
+  /** Set by system flows that write protected/system fields (field policy). */
+  declare __SYSTEM_WRITE__?: boolean;
+  /** The lifecycle action being saved: "Submit" | "Cancel" | "Amend" (document-lifecycle.ts). */
+  declare __LIFECYCLE__?: string | null;
+  /** The workflow transition being saved (workflow.ts). */
+  declare __TRANSITION__?: any;
 
   declare __ENTITY__: DocumentEntity;
   declare __DOCUMENT_NAME__: string | undefined;
@@ -203,6 +213,7 @@ export default class CoreDocument {
 
   async setApp() {
     const __REF__ = this.__ENTITY__.__REF__;
+    const doc = this as Record<string, any>; // fields some entities have (builders, Module)
 
     if (loopar.installing) {
       this.__APP__ = loopar.installingApp as string;
@@ -211,15 +222,15 @@ export default class CoreDocument {
 
     if (this.__ENTITY__.name === "App") {
       this.__APP__ = this.name;
-    } else if (this.is_builder) {
+    } else if (doc.is_builder) {
       // Builder entities resolve their app through the module.
       if (this.name === "Entity") {
         this.__APP__ = "loopar";
       } else {
-        this.__APP__ ??= await loopar.db.getValue("Module", "app_name", this.module);
+        this.__APP__ ??= await loopar.db.getValue("Module", "app_name", doc.module);
       }
     } else if (this.__ENTITY__.name === "Module") {
-      this.__APP__ = this.app_name;
+      this.__APP__ = doc.app_name;
     } else {
       if (__REF__?.__APP__) {
         this.__APP__ = __REF__.__APP__;
@@ -514,7 +525,7 @@ export default class CoreDocument {
 
   setUniqueName() {
     if (this.#usesNamingSeries) return;
-    if (this.nameIsNull() && (this.__IS_NEW__ || this.__ENTITY__.is_single) && this.getName?.hidden === 1) {
+    if (this.nameIsNull() && (this.__IS_NEW__ || this.__ENTITY__.is_single) && (this as Record<string, any>).getName?.hidden === 1) {
       this.name = loopar.utils.randomString(12);
     }
   }
@@ -663,7 +674,8 @@ export default class CoreDocument {
     // computed again after it, so whatever it changed is reflected and a
     // client-sent value never reaches the database.
     await this.#applyFormulas();
-    this.beforeSave && await this.beforeSave();
+    const hooks = this as any; // optional model hooks
+    hooks.beforeSave && await hooks.beforeSave();
     await this.#locate();
     await this.#applyFormulas();
     // Field write policy, layer B: after beforeSave (it may authorize).
@@ -712,7 +724,7 @@ export default class CoreDocument {
 
     this.#rebaseOriginal();
 
-    this.afterSave && await this.afterSave();
+    hooks.afterSave && await hooks.afterSave();
     // What this save (and its hooks) stored is now what the instance holds.
     await this.syncVersion();
   }
@@ -754,9 +766,8 @@ export default class CoreDocument {
    * (`getFileScopeApp`), so a record and its assets never drift apart.
    */
   get installerApp() {
-    return (this.__ENTITY__?.include_in_installer === 1 && this.app)
-      ? this.app
-      : null;
+    const app = (this as Record<string, any>).app;
+    return (this.__ENTITY__?.include_in_installer === 1 && app) ? app : null;
   }
 
   /**
@@ -1055,7 +1066,8 @@ export default class CoreDocument {
 
     const selectTypes = await this.validateLinkDocuments();
     !loopar.installing && errors.push(...selectTypes);
-    if (!loopar.installing && this.treeParentErrors) errors.push(...await this.treeParentErrors());
+    const tree = this as any; // tree entities add treeParentErrors()
+    if (!loopar.installing && tree.treeParentErrors) errors.push(...await tree.treeParentErrors());
 
     errors.length > 0 && loopar.throw(errors.join('<br/>'));
   }
@@ -1249,7 +1261,7 @@ export default class CoreDocument {
         // View a list opens in until the user picks another (List, Grid, Kanban, Calendar).
         ...(__ENTITY__.default_list_view ? { default_list_view: __ENTITY__.default_list_view } : {}),
         doc_structure: __ENTITY__.doc_structure,
-        ...(this.is_builder ? {is_builder: true} : {}),
+        ...((this as Record<string, any>).is_builder ? {is_builder: true} : {}),
         is_single: __ENTITY__.is_single,
         enable_history: loopar.utils.trueToBinary(__REF__.enable_history),
         enable_comments: loopar.utils.trueToBinary(__REF__.enable_comments),

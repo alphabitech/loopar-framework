@@ -2,6 +2,8 @@
 
 import { BaseDocument, loopar } from 'loopar';
 import { keyMode, ENTITY } from '../../stripe-accounts.ts';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './stripe-account.def.ts';
 
 /**
  * One set of Stripe credentials. The mode is never chosen by hand: it is the
@@ -9,6 +11,9 @@ import { keyMode, ENTITY } from '../../stripe-accounts.ts';
  * cards. There is one account per mode at most, and exactly one of them is
  * the Billing account: the one the site charges with.
  */
+/** The entity's fields, read by TypeScript from its definition (stripe-account.def.ts). */
+export default interface StripeAccount extends FieldsOf<typeof entityDefinition> {}
+
 export default class StripeAccount extends BaseDocument {
   constructor(props) {
     super(props);
@@ -22,7 +27,7 @@ export default class StripeAccount extends BaseDocument {
     // A password field left untouched arrives empty or masked: only a value
     // that is a Stripe key says something about the mode.
     const secretMode = keyMode(this.secret_key);
-    if (secretMode) this.mode = secretMode;
+    if (secretMode) this.mode = secretMode as 'live' | 'test';
     const mode = this.mode === 'live' ? 'live' : this.mode === 'test' ? 'test' : null;
 
     if (!mode) {

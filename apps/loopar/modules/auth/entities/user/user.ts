@@ -6,8 +6,13 @@ import { BaseDocument, loopar, Op, setLanguageCookie, deleteRecords, renameRecor
 import { requestEmailChange, adminSetEmail } from "../../controllers/auth/email-change.ts";
 import { generateInvitationToken, INVITATION_TTL_HOURS } from "../../controllers/auth/recovery.ts";
 import { sendInvitationEmail, invitationUrl } from "../../controllers/auth/recovery-email.ts";
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './user.def.ts';
 
 export const ACCOUNT_STATUS = Object.freeze({ ACTIVE: 'Active', INVITED: 'Invited' });
+
+/** The entity's fields, read by TypeScript from its definition (user.def.ts). */
+export default interface User extends FieldsOf<typeof entityDefinition> {}
 
 export default class User extends BaseDocument {
   constructor(props) {

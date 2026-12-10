@@ -42,6 +42,14 @@ test("Company derives the printed address, the country name and the brand", asyn
   });
 });
 
+test("the company email is checked by its field's format, not by the model", async () => {
+  await t.run(async () => {
+    const c = await company();
+    c.email = "not-an-email";
+    await assert.rejects(() => c.save(), /Invalid email address/);
+  });
+});
+
 test("colors and addresses format without a Company", () => {
   assert.equal(colorToHex("#06B6D4"), "#06b6d4");
   assert.equal(colorToHex(JSON.stringify({ r: 0, g: 0, b: 0 })), "#000000");

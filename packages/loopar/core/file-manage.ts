@@ -3,6 +3,7 @@ import { loopar } from "./loopar.ts";
 import fs, { access, existsSync } from 'fs';
 import { pathToFileURL } from 'url';
 import { findSource, isSourceExtension, sourcePath, SOURCE_FILE_RE, GENERATED_SOURCE_EXTENSION } from './source-files.ts';
+import { readDefinition } from './global/definition-file.ts';
 
 class FileManage {
   async makeFile(destiny, name, content, ext = 'js', replace = false) {
@@ -168,7 +169,11 @@ class FileManage {
     });
   }
 
-  async makeClass(destiny, name, { IMPORTS = {}, EXTENDS = null } = {}, importer_type = '', ext = GENERATED_SOURCE_EXTENSION) {
+  /**
+   * Writes a class file. `FIELDS` (an entity name) adds the declaration that
+   * gives the model its entity's field types, read from its definition (<name>.def.ts).
+   */
+  async makeClass(destiny, name, { IMPORTS = {}, EXTENDS = null, FIELDS = null }: { IMPORTS?: Record<string, string>; EXTENDS?: string | null; FIELDS?: string | null } = {}, importer_type = '', ext = GENERATED_SOURCE_EXTENSION) {
     const _EXTENDS = EXTENDS ? ` extends ${EXTENDS}` : '';
     const CONSTRUCTOR = EXTENDS ? `super(props);` : 'Object.assign(this, props);';
 
@@ -181,9 +186,9 @@ class FileManage {
     const classContent = `
 'use strict';
 
-${Object.entries(IMPORTS).map(([ref, file]) => `import ${o}${ref}${c} from '${file}';`).join('\n')}
+${Object.entries(IMPORTS).map(([ref, file]) => `import ${o}${ref}${c} from '${file}';`).join('\n')}${FIELDS ? `\nimport type { FieldsOf } from 'loopar/core/global/definition-types';\nimport type entityDefinition from './${fileName.replace(/\.js$/, '')}.def.ts';` : ''}
 
-export default class ${name}${_EXTENDS} {
+${FIELDS ? `/** The entity's fields, read by TypeScript from its definition (${fileName.replace(/\.js$/, '')}.def.ts). */\nexport default interface ${name} extends FieldsOf<typeof entityDefinition> {}\n\n` : ''}export default class ${name}${_EXTENDS} {
     constructor(props){
         ${CONSTRUCTOR}
     }
@@ -208,12 +213,23 @@ export default class ${name}${_EXTENDS} {
     // Outside a tenant there is no sites/<tenant>/config to read.
     if (!_path && !loopar.tenantId) return {};
     const pathFile = this.fileName((`./${_path || path.join("sites", loopar.tenantId, "config")}/${fileName}`), 'json');
+    // An entity defined as code (<entity>.def.ts) is read from it.
+    if (_path) {
+      const definition = readDefinition(this.configBase(fileName, _path));
+      if (definition) return definition;
+    }
     try {
       const data = fs.readFileSync(path.resolve(loopar.pathRoot, pathFile), 'utf8');
       return loopar.utils.isJSON(data) ? JSON.parse(data) : {};
     } catch (error) {
       return {};
     }
+  }
+
+  /** Absolute path of `<_path>/<fileName>` without extension: where its .json or .def.ts lives. */
+  configBase(fileName: string, _path: string) {
+    const pathFile = this.fileName(`./${_path}/${fileName}`, 'json');
+    return path.resolve(loopar.pathRoot, pathFile).slice(0, -'.json'.length);
   }
 
   async setConfigFile(fileName, data, p = null) {

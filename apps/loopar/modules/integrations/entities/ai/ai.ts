@@ -3,6 +3,11 @@
 
 import { BaseDocument, loopar, AIPrompt, AIStructureSchema, sanitizeAIStructure, Helpers } from 'loopar';
 import OpenAI from "openai";
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './ai.def.ts';
+
+/** The entity's fields, read by TypeScript from its definition (ai.def.ts). */
+export default interface AI extends FieldsOf<typeof entityDefinition> {}
 
 export default class AI extends BaseDocument {
   constructor(props) {

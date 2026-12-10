@@ -1,6 +1,8 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './service-category.def.ts';
 
 function slugify(input = '') {
   return String(input)
@@ -11,6 +13,9 @@ function slugify(input = '') {
     .replace(/^-+|-+$/g, '')
     .slice(0, 120);
 }
+
+/** The entity's fields, read by TypeScript from its definition (service-category.def.ts). */
+export default interface ServiceCategory extends FieldsOf<typeof entityDefinition> {}
 
 export default class ServiceCategory extends BaseDocument {
   constructor(props) {

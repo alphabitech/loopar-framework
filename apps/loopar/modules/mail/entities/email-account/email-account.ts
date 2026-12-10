@@ -1,6 +1,8 @@
 'use strict';
 
 import { BaseDocument, loopar } from 'loopar';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './email-account.def.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -11,6 +13,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Anything else keeps using Email Settings, which also lends its SMTP server
  * when the account leaves it empty.
  */
+/** The entity's fields, read by TypeScript from its definition (email-account.def.ts). */
+export default interface EmailAccount extends FieldsOf<typeof entityDefinition> {}
+
 export default class EmailAccount extends BaseDocument {
   constructor(props) {
     super(props);

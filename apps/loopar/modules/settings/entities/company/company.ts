@@ -2,14 +2,18 @@
 
 import { BaseDocument, loopar, invalidateRegional } from 'loopar';
 import { usesCompanyBrand } from '../system-settings/theme-css.ts';
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './company.def.ts';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TEXT_FIELDS = ['company_name', 'legal_name', 'tax_id_label', 'tax_id', 'email', 'phone', 'website', 'city', 'state', 'postal_code'];
 
 /**
  * The tenant's company: identity, contact, address, brand and regional
  * defaults. One per tenant (single). Read it with `getCompany()` from loopar.
  */
+/** The entity's fields, read by TypeScript from its definition (company.def.ts). */
+export default interface Company extends FieldsOf<typeof entityDefinition> {}
+
 export default class Company extends BaseDocument {
   constructor(props) {
     super(props);
@@ -18,7 +22,6 @@ export default class Company extends BaseDocument {
   async validate() {
     for (const f of TEXT_FIELDS) this[f] = String(this[f] ?? '').trim();
     this.email = this.email.toLowerCase();
-    if (this.email && !EMAIL_RE.test(this.email)) loopar.throw('The company email is not a valid email address.');
     if (this.website && !/^https?:\/\//i.test(this.website)) this.website = `https://${this.website}`;
     if (this.tax_id && !this.tax_id_label) this.tax_id_label = 'Tax ID';
     await super.validate();

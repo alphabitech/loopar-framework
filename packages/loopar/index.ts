@@ -57,6 +57,7 @@ import {
   COLUMN_FORMATS,
   LEGACY_TAG_TO_FORMAT,
   resolveColumnFormat,
+  resolveColumnFormatKey,
   registerColumnFormat,
 } from "./core/global/element-definition.ts";
 import { MetaComponents } from "./core/global/require-components.ts";
@@ -257,6 +258,7 @@ export {
   COLUMN_FORMATS,
   LEGACY_TAG_TO_FORMAT,
   resolveColumnFormat,
+  resolveColumnFormatKey,
   registerColumnFormat,
   PermissionManager,
   tenant,

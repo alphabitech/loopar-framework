@@ -3,6 +3,8 @@
 
 import { Entity } from '../../../../../loopar/modules/core/entities/entity/entity.ts';
 import { loopar } from "loopar";
+import type { FieldsOf } from 'loopar/core/global/definition-types';
+import type entityDefinition from './contact-form-builder.def.ts';
 
 /**
  * Envelope fields every generated Contact Form entity must carry as real
@@ -49,6 +51,9 @@ function fieldNamesOf(nodes, acc = new Set()) {
   }
   return acc;
 }
+
+/** The entity's fields, read by TypeScript from its definition (contact-form-builder.def.ts). */
+export default interface ContactFormBuilder extends FieldsOf<typeof entityDefinition> {}
 
 export default class ContactFormBuilder extends Entity {
   constructor(props) {
