@@ -11,10 +11,15 @@ import { bootTestTenant, ADMIN } from "loopar/testing";
  */
 let t, recovery;
 before(async () => {
+  // The password rules, as on a production server (a development core takes any password).
+  process.env.LOOPAR_PASSWORD_RULES = "1";
   t = await bootTestTenant();
   recovery = await import(path.join(process.cwd(), "apps/loopar/modules/auth/controllers/auth/recovery.ts"));
 });
-after(async () => { await t?.teardown(); });
+after(async () => {
+  delete process.env.LOOPAR_PASSWORD_RULES;
+  await t?.teardown();
+});
 
 const asAdmin = (fn?) => t.run(() => requestContext.run(
   { ...requestContext.getStore(), req: ({ __authUserName__: "Administrator", headers: { host: "test.localhost" }, cookies: {} } as any) }, fn));

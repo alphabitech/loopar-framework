@@ -4,9 +4,15 @@
  * Policies an administrator sets in System Settings (Security and Files
  * tabs), with the defaults that apply while nothing was saved. Pure helpers
  * here; `systemPolicy()` reads the current workspace's values.
+ *
+ * Account passwords (the ones a person chooses: install, profile, recovery,
+ * an admin setting a user's) follow the password rules in production only:
+ * a development core takes any password (passwordRulesEnabled). Secrets kept in password fields
+ * (SMTP, database, API keys) come from their providers and never do.
  */
 
 import { loopar } from '../loopar.ts';
+import { passwordRulesEnabled } from '../config/core-config.ts';
 
 export const POLICY_DEFAULTS = Object.freeze({
   max_login_attempts: 15,
@@ -33,6 +39,8 @@ export function normalizePolicy(raw: Record<string, any> = {}) {
     maxLoginAttempts: intIn(raw.max_login_attempts, POLICY_DEFAULTS.max_login_attempts, 3, 10000),
     passwordMinLength: intIn(raw.password_min_length, POLICY_DEFAULTS.password_min_length, 6, 128),
     passwordComplexity: has('password_complexity') ? truthy(raw.password_complexity) : true,
+    /** Whether account passwords are checked at all (production cores). */
+    enforcePasswords: true,
     maxUploadMb: intIn(raw.max_upload_mb, POLICY_DEFAULTS.max_upload_mb, 1, UPLOAD_CEILING_MB),
     allowedExtensions: String(raw.allowed_extensions ?? '').toLowerCase().split(/[\s,;]+/)
       .map(e => e.replace(/^\./, '')).filter(Boolean),
@@ -41,6 +49,7 @@ export function normalizePolicy(raw: Record<string, any> = {}) {
 
 /** Why `password` is not acceptable under `policy`, or null when it is. */
 export function passwordProblem(password, policy) {
+  if (!policy.enforcePasswords) return null;
   const value = String(password ?? '');
   const complex = /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value);
   if (value.length >= policy.passwordMinLength && (!policy.passwordComplexity || complex)) return null;
@@ -66,11 +75,12 @@ export function uploadProblem(file, policy) {
 
 /** The current workspace's policy; the defaults when it can't be read (not installed yet). */
 export async function systemPolicy() {
+  const enforcePasswords = passwordRulesEnabled();
   try {
     const rows = await loopar.db.qx()('Document Single Values').select('field', 'value')
       .where({ document: 'System Settings' }).whereIn('field', FIELDS);
-    return normalizePolicy(Object.fromEntries(rows.map(({ field, value }) => [field, value])));
+    return { ...normalizePolicy(Object.fromEntries(rows.map(({ field, value }) => [field, value]))), enforcePasswords };
   } catch {
-    return normalizePolicy();
+    return { ...normalizePolicy(), enforcePasswords };
   }
 }

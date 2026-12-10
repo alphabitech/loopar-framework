@@ -4,7 +4,7 @@ import { normalizePolicy, passwordProblem, uploadProblem } from "../../packages/
 
 test("nothing saved: the defaults that were fixed in code before", () => {
   assert.deepEqual(normalizePolicy(), {
-    maxLoginAttempts: 15, passwordMinLength: 8, passwordComplexity: true, maxUploadMb: 50, allowedExtensions: [],
+    maxLoginAttempts: 15, passwordMinLength: 8, passwordComplexity: true, enforcePasswords: true, maxUploadMb: 50, allowedExtensions: [],
   });
 });
 
@@ -25,6 +25,12 @@ test("passwords: length always, complexity only when required", () => {
   const relaxed = normalizePolicy({ password_complexity: 0 });
   assert.equal(passwordProblem("simplepass", relaxed), null);
   assert.match(passwordProblem("short", relaxed), /^Password must be at least 8 characters\.$/);
+});
+
+test("passwords: a development core takes any password", () => {
+  const dev = { ...normalizePolicy({ password_min_length: 12 }), enforcePasswords: false };
+  assert.equal(passwordProblem("a", dev), null);
+  assert.equal(passwordProblem("", dev), null);
 });
 
 test("uploads: size and allowed types", () => {

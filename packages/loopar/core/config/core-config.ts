@@ -20,6 +20,7 @@ export interface CoreConfigFile {
   nodeEnv?: string;
   debug?: boolean | string | number;
   sourceLock?: boolean | string | number;
+  passwordRules?: boolean | string | number;
   instances?: number | string;
   socketCorsOrigin?: string;
   redis?: { host?: string; port?: number | string; password?: string; ttlPermissions?: number | string };
@@ -105,6 +106,18 @@ export function debugEnabled() {
  */
 export function sourceLockEnabled() {
   const v = pick(load().sourceLock, process.env.LOOPAR_SOURCE_LOCK);
+  if (v === undefined || v === null || v === '') return coreEnv() === 'production';
+  return v === true || v === 'true' || v === 1 || v === '1';
+}
+
+/**
+ * Password rules (System Settings → Security: minimum length, complexity) for
+ * the passwords a person chooses. On by default in production, off in
+ * development (any password goes); `"passwordRules": true|false` in
+ * config/core.json (or LOOPAR_PASSWORD_RULES) decides either way.
+ */
+export function passwordRulesEnabled() {
+  const v = pick(load().passwordRules, process.env.LOOPAR_PASSWORD_RULES);
   if (v === undefined || v === null || v === '') return coreEnv() === 'production';
   return v === true || v === 'true' || v === 1 || v === '1';
 }
