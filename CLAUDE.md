@@ -91,9 +91,18 @@ controllers, installers and migrations as `.ts`.
   export default class Invoice extends BaseDocument { … }
   ```
 
-  The column format decides the type (numbers are `number | string`: a form
-  sends strings), a static select of up to 30 options is the union of its
-  values. A contact form model passes `ContactFormOwnFields` as the second
+  A field's type comes from where Loopar reads it
+  (`core/global/element-definition.ts`): its column format (`data.format`,
+  else its element's `format`), whose `kind` says how the value reads
+  (numbers are `number | string`: a form sends strings) — or the element's
+  `value` rule when it has one (checkbox: flag; select: the union of up to 30
+  options; connection: a record name; form_table: rows). Each column format
+  declares everything it means in one place: column (`sql`), input
+  (`inputType`), `kind`, its check (`validate`) and how it prints (`print`),
+  which every field with it gets (no regex in models). An element that reads
+  or prints its own way declares it (`value`, `print`) and wins over its format. A field's `type` is not a format: only `format`
+  sets the column. A new element when the interface changes; a new format
+  when the stored value changes. A contact form model passes `ContactFormOwnFields` as the second
   argument (its base class declares those). `CoreDocument` has no
   `[field: string]: any`: a property that is not a field of the entity is
   declared in the class (`declare __ACTOR__?: string;`). An entity without a

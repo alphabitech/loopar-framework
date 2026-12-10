@@ -1,4 +1,4 @@
-import { BaseDocument, fileManage, loopar, Helpers, pruneDocStructure, TYPES, namingSeriesError, isVirtualField, virtualFormulaIssue, formulaRefIssues } from "loopar";
+import { BaseDocument, fileManage, loopar, Helpers, pruneDocStructure, namingSeriesError, isVirtualField, virtualFormulaIssue, formulaRefIssues } from "loopar";
 import { pluralize } from "inflection";
 import fs from "node:fs";
 import { readDefinition, writeDefinition } from "loopar/core/global/definition-file";
@@ -256,7 +256,6 @@ export default class Entity extends BaseDocument {
             name: 'name',
             label: 'Name',
             required: 1,
-            type: TYPES.string,
             in_list_view: 1,
             set_only_time: 1,
             unique: 1,
@@ -456,14 +455,14 @@ export default class Entity extends BaseDocument {
       this.#updateOrInsertField({
         field: {
           element: INPUT,
-          data: { name: "parent_document", label: "Parent Entity", type: TYPES.string, hidden: 1 }
+          data: { name: "parent_document", label: "Parent Entity", hidden: 1 }
         },
         position: 'before',
       });
       this.#updateOrInsertField({
         field: {
           element: INPUT,
-          data: { name: "parent_id", label: "Parent ID", type: TYPES.integer, hidden: 1 }
+          data: { name: "parent_id", label: "Parent ID", format: "int", hidden: 1 }
         },
         position: 'before',
       });

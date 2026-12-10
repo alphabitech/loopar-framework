@@ -115,7 +115,6 @@ export default defineEntity({
                   data: {
                     name: "name",
                     label: "Sender email",
-                    type: "VARCHAR",
                     format: "email",
                     required: 1,
                     unique: 1,
@@ -283,7 +282,7 @@ export default defineEntity({
                 {
                   node: "eac_25",
                   element: INPUT,
-                  data: { name: "port", label: "Port", type: "number", placeholder: "465" },
+                  data: { name: "port", label: "Port", placeholder: "465", format: "int" },
                 },
               ],
             },

@@ -25,7 +25,6 @@ export default defineEntity({
             name: "name",
             label: "Name",
             required: 1,
-            type: "VARCHAR",
             in_list_view: 1,
             unique: 1,
             searchable: 1,
@@ -67,15 +66,7 @@ export default defineEntity({
                 {
                   node: "f_title",
                   element: INPUT,
-                  data: {
-                    label: "Title",
-                    name: "title",
-                    type: "VARCHAR",
-                    required: 1,
-                    in_list_view: 1,
-                    searchable: 1,
-                    translatable: 1,
-                  },
+                  data: { label: "Title", name: "title", required: 1, in_list_view: 1, searchable: 1, translatable: 1 },
                 },
                 {
                   node: "f_slug",
@@ -83,7 +74,6 @@ export default defineEntity({
                   data: {
                     label: "Slug",
                     name: "slug",
-                    type: "VARCHAR",
                     unique: 1,
                     in_list_view: 1,
                     searchable: 1,

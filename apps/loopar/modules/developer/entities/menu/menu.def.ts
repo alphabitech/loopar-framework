@@ -29,7 +29,6 @@ export default defineEntity({
               data: {
                 name: "name",
                 label: "Name",
-                type: "VARCHAR",
                 required: 1,
                 in_list_view: 1,
                 unique: 1,

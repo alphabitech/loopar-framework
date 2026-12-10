@@ -20,25 +20,17 @@ export default defineEntity({
     {
       node: "di_parent_id",
       element: INPUT,
-      data: { name: "parent_id", label: "Parent ID", type: "INTEGER", hidden: 1 },
+      data: { name: "parent_id", label: "Parent ID", hidden: 1, format: "int" },
     },
     {
       node: "di_parent_doc",
       element: INPUT,
-      data: { name: "parent_document", label: "Parent Entity", type: "VARCHAR", hidden: 1 },
+      data: { name: "parent_document", label: "Parent Entity", hidden: 1 },
     },
     {
       node: "di_name",
       element: INPUT,
-      data: {
-        name: "name",
-        label: "Name",
-        type: "VARCHAR",
-        required: 1,
-        unique: 1,
-        hidden: 1,
-        write_policy: "create_only",
-      },
+      data: { name: "name", label: "Name", required: 1, unique: 1, hidden: 1, write_policy: "create_only" },
     },
     {
       node: "di_r1",

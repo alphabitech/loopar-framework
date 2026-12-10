@@ -16,12 +16,12 @@ export default defineEntity({
     {
       node: "7cktr6vd2",
       element: INPUT,
-      data: { name: "parent_id", label: "Parent ID", type: "INTEGER", hidden: 1 },
+      data: { name: "parent_id", label: "Parent ID", hidden: 1, format: "int" },
     },
     {
       node: "cv01nds1p",
       element: INPUT,
-      data: { name: "parent_document", label: "Parent Entity", type: "VARCHAR", hidden: 1 },
+      data: { name: "parent_document", label: "Parent Entity", hidden: 1 },
     },
     {
       node: "xcq0etwee",
@@ -29,7 +29,6 @@ export default defineEntity({
       data: {
         name: "name",
         label: "Name",
-        type: "VARCHAR",
         required: 1,
         in_list_view: 1,
         unique: 1,

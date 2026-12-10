@@ -20,25 +20,17 @@ export default defineEntity({
     {
       node: "wft_17",
       element: INPUT,
-      data: { name: "parent_id", label: "Parent ID", type: "INTEGER", hidden: 1 },
+      data: { name: "parent_id", label: "Parent ID", hidden: 1, format: "int" },
     },
     {
       node: "wft_18",
       element: INPUT,
-      data: { name: "parent_document", label: "Parent Entity", type: "VARCHAR", hidden: 1 },
+      data: { name: "parent_document", label: "Parent Entity", hidden: 1 },
     },
     {
       node: "wft_19",
       element: INPUT,
-      data: {
-        name: "name",
-        label: "Name",
-        type: "VARCHAR",
-        required: 1,
-        unique: 1,
-        hidden: 1,
-        write_policy: "create_only",
-      },
+      data: { name: "name", label: "Name", required: 1, unique: 1, hidden: 1, write_policy: "create_only" },
     },
     {
       node: "wft_28",

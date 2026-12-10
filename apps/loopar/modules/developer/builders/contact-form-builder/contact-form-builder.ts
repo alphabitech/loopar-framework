@@ -25,7 +25,7 @@ const ENVELOPE_ROW = {
         // "Contact Form", Entity's #injectMetaFields adds the framework's
         // own name container; declaring it again would duplicate it.
         { node: 'cfb_env_status', element: 'select', data: { name: 'status', label: 'Status', options: 'New\nRead\nReplied\nArchived\nSpam', default: 'New', in_list_view: 1 } },
-        { node: 'cfb_env_app', element: 'input', data: { name: 'app', label: 'App', type: 'text', read_only: 1, in_list_view: 1, searchable: 1 } },
+        { node: 'cfb_env_app', element: 'input', data: { name: 'app', label: 'App', read_only: 1, in_list_view: 1, searchable: 1 } },
         { node: 'cfb_env_submitted', element: 'date_time', data: { name: 'submitted_at', label: 'Submitted At', read_only: 1 } }
       ]
     },
@@ -34,10 +34,10 @@ const ENVELOPE_ROW = {
       element: 'col',
       data: {},
       elements: [
-        { node: 'cfb_env_score', element: 'input', data: { name: 'spam_score', label: 'Spam Score', type: 'number', read_only: 1 } },
-        { node: 'cfb_env_reasons', element: 'input', data: { name: 'spam_reasons', label: 'Spam Reasons', type: 'text', read_only: 1 } },
-        { node: 'cfb_env_email', element: 'input', data: { name: 'normalized_email', label: 'Normalized Email', type: 'text', read_only: 1, searchable: 1 } },
-        { node: 'cfb_env_ip', element: 'input', data: { name: 'ip_address', label: 'IP Address', type: 'text', read_only: 1 } }
+        { node: 'cfb_env_score', element: 'input', data: { name: 'spam_score', label: 'Spam Score', format: 'int', read_only: 1 } },
+        { node: 'cfb_env_reasons', element: 'input', data: { name: 'spam_reasons', label: 'Spam Reasons', read_only: 1 } },
+        { node: 'cfb_env_email', element: 'input', data: { name: 'normalized_email', label: 'Normalized Email', read_only: 1, searchable: 1 } },
+        { node: 'cfb_env_ip', element: 'input', data: { name: 'ip_address', label: 'IP Address', read_only: 1 } }
       ]
     }
   ]

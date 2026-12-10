@@ -25,7 +25,6 @@ export default defineEntity({
             name: "name",
             label: "Name",
             required: 1,
-            type: "VARCHAR",
             in_list_view: 1,
             unique: 1,
             searchable: 1,
@@ -68,15 +67,7 @@ export default defineEntity({
                 {
                   node: "no4m3w4cj",
                   element: INPUT,
-                  data: {
-                    label: "Title",
-                    name: "title",
-                    type: "VARCHAR",
-                    required: 1,
-                    in_list_view: 1,
-                    searchable: 1,
-                    translatable: 1,
-                  },
+                  data: { label: "Title", name: "title", required: 1, in_list_view: 1, searchable: 1, translatable: 1 },
                 },
                 {
                   node: "gl9m0ae8c",
@@ -84,7 +75,6 @@ export default defineEntity({
                   data: {
                     label: "Slug",
                     name: "slug",
-                    type: "VARCHAR",
                     unique: 1,
                     in_list_view: 1,
                     searchable: 1,
@@ -96,11 +86,7 @@ export default defineEntity({
                   element: CONNECTION,
                   data: { label: "App", name: "app", options: "App", required: 1, in_list_view: 1, searchable: 1 },
                 },
-                {
-                  node: "4xswuf7ih",
-                  element: INPUT,
-                  data: { label: "Author", name: "author", type: "VARCHAR", searchable: 1 },
-                },
+                { node: "4xswuf7ih", element: INPUT, data: { label: "Author", name: "author", searchable: 1 } },
               ],
             },
             {
@@ -219,7 +205,7 @@ export default defineEntity({
                 {
                   node: "7h7956zdw",
                   element: INPUT,
-                  data: { label: "Tags", name: "tags", type: "VARCHAR", searchable: 1, description: "Comma-separated." },
+                  data: { label: "Tags", name: "tags", searchable: 1, description: "Comma-separated." },
                 },
               ],
             },
@@ -234,7 +220,6 @@ export default defineEntity({
                   data: {
                     label: "Canonical URL",
                     name: "canonical_url",
-                    type: "VARCHAR",
                     description: "Optional. Original URL if the post was first published elsewhere.",
                   },
                 },

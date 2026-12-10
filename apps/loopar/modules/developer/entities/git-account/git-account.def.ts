@@ -34,7 +34,6 @@ export default defineEntity({
                 in_list_view: 1,
                 searchable: 1,
                 required: 1,
-                type: "VARCHAR",
                 write_policy: "create_only",
               },
             },

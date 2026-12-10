@@ -24,7 +24,6 @@ export default defineEntity({
         name: "parent_id",
         in_list_view: 1,
         searchable: 1,
-        type: "VARCHAR",
       },
     },
     {
@@ -36,7 +35,6 @@ export default defineEntity({
         id: "input5_el595603550876",
         label: "Parent Entity",
         name: "parent_document",
-        type: "VARCHAR",
       },
     },
     {
@@ -57,7 +55,6 @@ export default defineEntity({
             unique: 1,
             in_list_view: 1,
             searchable: 1,
-            type: "VARCHAR",
             write_policy: "create_only",
           },
         },

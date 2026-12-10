@@ -49,8 +49,6 @@ export default class CoreController extends AuthController {
   defaultImporterFiles = ['index', 'form'];
   response = {};
 
-
-
   #actionMethod(action) {
     const name = loopar.utils.Capitalize(action);
     return this[`publicAction${name}`] && !this.isRevokedPublicAction(action)

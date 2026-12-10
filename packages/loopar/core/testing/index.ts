@@ -98,9 +98,9 @@ export function entityStructure(fields: TestField[] = [], { isChild = false } = 
   };
   const has = (field: string, list: TestField[] = fields): boolean => list.some((f) => (f.data?.name ?? f.name) === field || has(field, f.elements || []));
   const list: TestField[] = [
-    ...(isChild && !has("parent_id") ? [{ name: "parent_id", type: "INTEGER", hidden: 1 }] : []),
-    ...(isChild && !has("parent_document") ? [{ name: "parent_document", type: "VARCHAR", hidden: 1 }] : []),
-    ...(has("name") ? [] : [{ name: "name", label: "Name", type: "VARCHAR", required: 1, unique: 1, in_list_view: 1, searchable: 1, ...(isChild ? { hidden: 1 } : {}) }]),
+    ...(isChild && !has("parent_id") ? [{ name: "parent_id", format: "int", hidden: 1 }] : []),
+    ...(isChild && !has("parent_document") ? [{ name: "parent_document", hidden: 1 }] : []),
+    ...(has("name") ? [] : [{ name: "name", label: "Name", required: 1, unique: 1, in_list_view: 1, searchable: 1, ...(isChild ? { hidden: 1 } : {}) }]),
     ...fields,
   ];
   return list.map(node);

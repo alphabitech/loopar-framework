@@ -19,7 +19,6 @@ export default defineEntity({
       data: {
         label: "Name",
         name: "name",
-        type: "text",
         required: 1,
         unique: 1,
         in_list_view: 1,

@@ -3,29 +3,45 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { COLUMN_FORMATS, COLUMN_FORMAT, elementsDict, resolveColumnFormatKey } from "../../packages/loopar/core/global/element-definition.ts";
-import { ELEMENT_FORMAT, FORMAT_ALIAS, FORMAT_KIND } from "../../packages/loopar/core/global/definition-values.ts";
+import { COLUMN_FORMATS, elementsDict, resolveColumnFormatKey, dataInterface } from "../../packages/loopar/core/global/element-definition.ts";
 import {
   definitionSource, readDefinition, writeDefinition, structureHash, DEFINITION_SUFFIX,
 } from "../../packages/loopar/core/global/definition-file.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "loopar-def-"));
 
-test("FORMAT_KIND names every column format, and nothing else", () => {
-  assert.deepEqual(Object.keys(FORMAT_KIND).sort(), Object.keys(COLUMN_FORMATS).sort());
-});
-
-test("FORMAT_ALIAS holds the aliases that aren't formats themselves", () => {
-  const aliases = Object.fromEntries(Object.entries(COLUMN_FORMAT).filter(([k]) => !COLUMN_FORMATS[k]));
-  assert.deepEqual(FORMAT_ALIAS, aliases);
-});
-
-test("ELEMENT_FORMAT is each writable element's default format", () => {
-  const writable = Object.keys(elementsDict).filter((e) => elementsDict[e].def.isWritable && !elementsDict[e].def.app);
-  assert.deepEqual(Object.keys(ELEMENT_FORMAT).sort(), writable.sort());
-  for (const element of writable) {
-    assert.equal(ELEMENT_FORMAT[element], resolveColumnFormatKey({ element, data: {} }), element);
+test("every column format says how its value reads", () => {
+  for (const [name, format] of Object.entries(COLUMN_FORMATS)) {
+    assert.ok(["string", "numeric", "flag", "any"].includes(format.kind), name);
   }
+});
+
+test("every writable element declares an existing format, and a field without one gets it", () => {
+  const writable = Object.keys(elementsDict).filter((e) => elementsDict[e].def.isWritable);
+  for (const element of writable) {
+    const { format } = elementsDict[element].def;
+    assert.ok(COLUMN_FORMATS[format], `${element}: ${format}`);
+    assert.equal(resolveColumnFormatKey({ element, data: {} }), format, element);
+  }
+  assert.equal(resolveColumnFormatKey({ element: "connection", data: { multiple: 1 } }), "text");
+  assert.equal(resolveColumnFormatKey({ element: "input", data: { format: "Integer" } }), "int");
+});
+
+const check = (element, data, value) => dataInterface({ element, data: { name: "f", ...data } }, value).validate().valid;
+
+test("a field is checked by its format's own validator", () => {
+  assert.equal(check("input", { format: "email" }, "nope"), false);
+  assert.equal(check("input", { format: "email" }, "a@b.co"), true);
+  assert.equal(check("input", { format: "int" }, "1.5"), false);
+  assert.equal(check("input", { format: "currency" }, "-0.75"), true);
+  assert.equal(check("input", { format: "percent" }, "101"), false);
+  assert.equal(check("date", {}, "not a date"), false);
+  assert.equal(check("input", {}, "anything"), true);
+});
+
+test("an element that reads its value its own way isn't checked by its format", () => {
+  assert.equal(check("checkbox", {}, true), true);
+  assert.equal(check("select", { format: "int", options: "A\nB" }, "A"), true);
 });
 
 const sample = {

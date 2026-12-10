@@ -16,7 +16,7 @@ export default defineEntity({
     {
       node: "cmn_name",
       element: INPUT,
-      data: { name: "name", label: "ID", type: "VARCHAR", required: 1, unique: 1, hidden: 1 },
+      data: { name: "name", label: "ID", required: 1, unique: 1, hidden: 1 },
     },
     {
       node: "cmn_row1",
@@ -54,7 +54,7 @@ export default defineEntity({
             {
               node: "cmn_status",
               element: INPUT,
-              data: { name: "status", label: "Status", type: "integer", in_list_view: 1 },
+              data: { name: "status", label: "Status", in_list_view: 1, format: "int" },
             },
           ],
         },

@@ -19,12 +19,12 @@ export default defineEntity({
     {
       node: "rinc_1",
       element: INPUT,
-      data: { name: "parent_id", label: "Parent ID", type: "INTEGER", hidden: 1 },
+      data: { name: "parent_id", label: "Parent ID", hidden: 1, format: "int" },
     },
     {
       node: "rinc_2",
       element: INPUT,
-      data: { name: "parent_document", label: "Parent Entity", type: "VARCHAR", hidden: 1 },
+      data: { name: "parent_document", label: "Parent Entity", hidden: 1 },
     },
     {
       node: "rinc_3",
@@ -32,7 +32,6 @@ export default defineEntity({
       data: {
         name: "name",
         label: "Name",
-        type: "VARCHAR",
         required: 1,
         unique: 1,
         hidden: 1,

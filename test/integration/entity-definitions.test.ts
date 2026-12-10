@@ -2,7 +2,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { loopar } from "loopar";
+import { loopar, fileManage } from "loopar";
+import { resetDefinitionSync } from "loopar/core/document/definition-sync";
 import { bootTestTenant } from "loopar/testing";
 import { readDefinition, writeDefinition, parseStructure, DEFINITION_SUFFIX } from "loopar/core/global/definition-file";
 
@@ -65,5 +66,20 @@ test("the designer writes the .def.ts, never a .json", async () => {
     assert.match(source, /element: TEXTAREA/);
     assert.match(source, /name: "summary"/);
     assert.ok((await columns()).includes("summary"));
+  });
+});
+
+test("a changed definition of Entity itself is applied once (applying it loads Entity documents)", async () => {
+  await t.run(async () => {
+    const state = fileManage.getConfigFile("definitions") || {};
+    await fileManage.setConfigFile("definitions", { ...state, Entity: "an older definition" });
+    resetDefinitionSync();
+
+    const entity = await Promise.race([
+      loopar.getDocument("Entity", "Probe Def"),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("the apply never ended")), 20000)),
+    ]);
+    assert.equal(entity.name, "Probe Def");
+    assert.notEqual((fileManage.getConfigFile("definitions") || {}).Entity, "an older definition");
   });
 });

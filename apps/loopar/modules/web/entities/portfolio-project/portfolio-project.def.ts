@@ -25,7 +25,6 @@ export default defineEntity({
             name: "name",
             label: "Name",
             required: 1,
-            type: "VARCHAR",
             in_list_view: 1,
             unique: 1,
             searchable: 1,
@@ -68,15 +67,7 @@ export default defineEntity({
                 {
                   node: "f_title",
                   element: INPUT,
-                  data: {
-                    label: "Title",
-                    name: "title",
-                    type: "VARCHAR",
-                    required: 1,
-                    in_list_view: 1,
-                    searchable: 1,
-                    translatable: 1,
-                  },
+                  data: { label: "Title", name: "title", required: 1, in_list_view: 1, searchable: 1, translatable: 1 },
                 },
                 {
                   node: "f_slug",
@@ -84,7 +75,6 @@ export default defineEntity({
                   data: {
                     label: "Slug",
                     name: "slug",
-                    type: "VARCHAR",
                     unique: 1,
                     in_list_view: 1,
                     searchable: 1,
@@ -124,7 +114,6 @@ export default defineEntity({
                   data: {
                     label: "Custom URL",
                     name: "custom_url",
-                    type: "VARCHAR",
                     description: "Optional. If set, the project card in the listing links here instead of /Project/<slug>.",
                   },
                 },
@@ -240,11 +229,7 @@ export default defineEntity({
               elements: [
                 { node: "f_start_date", element: DATE, data: { label: "Start Date", name: "start_date" } },
                 { node: "f_end_date", element: DATE, data: { label: "End Date", name: "end_date" } },
-                {
-                  node: "f_client",
-                  element: INPUT,
-                  data: { label: "Client", name: "client", type: "VARCHAR", searchable: 1 },
-                },
+                { node: "f_client", element: INPUT, data: { label: "Client", name: "client", searchable: 1 } },
               ],
             },
             {
@@ -252,15 +237,11 @@ export default defineEntity({
               element: COL,
               data: {},
               elements: [
-                {
-                  node: "f_external_url",
-                  element: INPUT,
-                  data: { label: "External URL", name: "external_url", type: "VARCHAR" },
-                },
+                { node: "f_external_url", element: INPUT, data: { label: "External URL", name: "external_url" } },
                 {
                   node: "f_tags",
                   element: INPUT,
-                  data: { label: "Tags", name: "tags", type: "VARCHAR", searchable: 1, description: "Comma-separated." },
+                  data: { label: "Tags", name: "tags", searchable: 1, description: "Comma-separated." },
                 },
               ],
             },

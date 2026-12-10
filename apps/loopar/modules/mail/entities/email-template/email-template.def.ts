@@ -29,7 +29,6 @@ export default defineEntity({
               data: {
                 name: "name",
                 label: "Name",
-                type: "VARCHAR",
                 required: 1,
                 unique: 1,
                 in_list_view: 1,
@@ -75,7 +74,6 @@ export default defineEntity({
               data: {
                 name: "subject",
                 label: "Subject",
-                type: "text",
                 required: 1,
                 description: "Supports variables: {{variable_name}}",
               },
@@ -87,11 +85,7 @@ export default defineEntity({
           element: COL,
           data: {},
           elements: [
-            {
-              node: "rppymdpjr",
-              element: INPUT,
-              data: { name: "description", label: "Description", type: "text" },
-            },
+            { node: "rppymdpjr", element: INPUT, data: { name: "description", label: "Description" } },
           ],
         },
       ],

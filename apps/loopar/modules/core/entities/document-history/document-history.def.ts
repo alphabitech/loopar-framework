@@ -39,7 +39,6 @@ export default defineEntity({
                 name: "name",
                 label: "Name",
                 required: 1,
-                type: "VARCHAR",
                 in_list_view: 1,
                 unique: 1,
                 searchable: 1,
@@ -78,14 +77,7 @@ export default defineEntity({
         {
           node: "wa8mswdv8fay2udqik9rzq",
           element: INPUT,
-          data: {
-            name: "document_name",
-            label: "Document Name",
-            type: "text",
-            in_list_view: 1,
-            searchable: 1,
-            required: 1,
-          },
+          data: { name: "document_name", label: "Document Name", in_list_view: 1, searchable: 1, required: 1 },
         },
       ],
     },
@@ -120,7 +112,7 @@ Restored`,
         {
           node: "o8m9e1q3nzkmsmcxl06j8h",
           element: INPUT,
-          data: { name: "user", label: "User", type: "text", in_list_view: 1, searchable: 1 },
+          data: { name: "user", label: "User", in_list_view: 1, searchable: 1 },
         },
         {
           node: "1r0tyd58e0jijmg70hl08fa",

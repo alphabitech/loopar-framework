@@ -28,7 +28,6 @@ export default defineEntity({
             name: "name",
             required: 1,
             unique: 1,
-            type: "VARCHAR",
             in_list_view: 0,
             searchable: 0,
             write_policy: "create_only",

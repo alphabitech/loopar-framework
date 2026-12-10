@@ -24,7 +24,6 @@ export default defineEntity({
       data: {
         label: "Name",
         name: "name",
-        type: "text",
         required: 1,
         unique: 1,
         in_list_view: 1,
@@ -50,14 +49,13 @@ export default defineEntity({
                 label: "Cloud Name",
                 name: "cloud_name",
                 required: 1,
-                type: "text",
                 description: "Your Cloudinary cloud name (dashboard → Product Environment, e.g. dxwex1ys6).",
               },
             },
             {
               node: "k_api_key",
               element: INPUT,
-              data: { label: "API Key", name: "api_key", required: 1, type: "text", description: "Cloudinary API key." },
+              data: { label: "API Key", name: "api_key", required: 1, description: "Cloudinary API key." },
             },
           ],
         },
@@ -82,7 +80,6 @@ export default defineEntity({
               data: {
                 label: "Folder Root",
                 name: "folder_root",
-                type: "text",
                 default_value: "loopar",
                 description: "Top-level folder under which per-tenant/app subfolders are created.",
               },

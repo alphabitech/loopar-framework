@@ -9,38 +9,28 @@
  *   getValue("status");   // "Draft" | "Sent" | …
  *
  * The element constants (INPUT, SELECT…) keep their literal names, so walking
- * the structure gives each field. Nothing is generated. The two tables below
- * are what TypeScript can't derive from the element definitions at runtime
- * (they are built in code, not literals); the unit test definition-file.test
- * keeps them in step with element-definition.ts.
+ * the structure gives each field. What each field's value is comes from where
+ * Loopar itself reads it: the column formats (their `kind`) and the writable
+ * elements (their `format` and `value`) in element-definition.ts. Nothing is
+ * generated or copied.
  */
+import type { CORE_ELEMENTS, CORE_FORMATS, ELEMENT_GROUPS } from "./element-definition.ts";
 import type { EntityDefinition, StructureNode } from "./definition-shape.ts";
 
 export type { EntityDefinition, StructureNode };
 
-/** How each column format's value reads in code. */
-export const FORMAT_KIND = {
-  data: "string", email: "string", phone: "string", url: "string", password: "string",
-  text: "string", mediumtext: "string", longtext: "string", uuid: "string",
-  date: "string", datetime: "string", time: "string",
-  percent: "numeric", int: "numeric", long_int: "numeric", float: "numeric",
-  double: "numeric", decimal: "numeric", currency: "numeric", increments: "numeric",
-  boolean: "flag",
-  json: "any", jsonb: "any", blob: "any",
-} as const;
+type Formats = typeof CORE_FORMATS;
+type Format = keyof Formats;
 
-/** The column format each writable element stores when its field sets none (resolveColumnFormatKey). */
-export const ELEMENT_FORMAT = {
-  input: "data", password: "text", date: "date", date_time: "datetime", time: "time",
-  select: "text", connection: "data", textarea: "longtext", checkbox: "int", switch: "int",
-  form_table: "data", markdown_input: "text", file_input: "longtext", image_input: "longtext",
-  color_picker: "text", icon_input: "text", radio_group: "text", range: "decimal", rating: "int",
-  id: "increments", tailwind: "longtext", designer: "longtext", slot: "data", metadata: "json",
-  form_field: "text",
-} as const;
+/** Other names of a format: its aliases that aren't formats themselves (resolveColumnFormat). */
+type AliasOf<F extends Format> = Formats[F] extends { readonly aliases: readonly (infer A extends string)[] } ? Exclude<A, Format> : never;
+type FormatAliases = { [A in { [F in Format]: AliasOf<F> }[Format]]: { [F in Format]: A extends AliasOf<F> ? F : never }[Format] };
 
-/** Other names of a format (COLUMN_FORMATS aliases that aren't formats themselves). */
-export const FORMAT_ALIAS = { integer: "int", bigint: "long_int", read_only: "data" } as const;
+/** The groups whose elements are fields (ELEMENT_GROUPS[group].writable). */
+type WritableGroup = { [G in keyof typeof ELEMENT_GROUPS]: (typeof ELEMENT_GROUPS)[G]["writable"] extends true ? G : never }[keyof typeof ELEMENT_GROUPS];
+type WritableDefinition = (typeof CORE_ELEMENTS)[WritableGroup][number];
+type WritableElement = WritableDefinition["element"];
+type ElementOf<E> = Extract<WritableDefinition, { readonly element: E }>;
 
 /** A number read from the database or a form can still be a string. */
 type Numeric = number | string;
@@ -49,8 +39,6 @@ type Flag = 0 | 1 | boolean | string;
 
 interface KindValue { string: string; numeric: Numeric; flag: Flag; any: any }
 
-type Format = keyof typeof FORMAT_KIND;
-type WritableElement = keyof typeof ELEMENT_FORMAT;
 
 /** Every node of a structure, nested ones included. */
 type Nodes<L> = L extends readonly (infer N)[]
@@ -87,37 +75,39 @@ type OptionValues<O> = O extends string
       : string
   : string;
 
-/** The format a format/type name stands for (resolveColumnFormat), or never when none. */
+/** The format a format name stands for (resolveColumnFormat), or never when none. */
 type FormatKey<F extends string> = Lowercase<F> extends Format ? Lowercase<F>
-  : Lowercase<F> extends keyof typeof FORMAT_ALIAS ? (typeof FORMAT_ALIAS)[Lowercase<F>]
+  : Lowercase<F> extends keyof FormatAliases ? FormatAliases[Lowercase<F>]
   : never;
 
-type ElementDefault<N> = N extends { readonly element: infer E extends WritableElement } ? (typeof ELEMENT_FORMAT)[E] : "data";
+/** The element's own format (resolveColumnFormatKey). */
+type ElementFormat<N> = N extends { readonly element: infer E } ? ElementOf<E>["format"] : "data";
 
-/** resolveColumnFormatKey: data.format, else data.type, else the element's own. */
+/** resolveColumnFormatKey: data.format, else the element's own. */
 type FormatOf<N> =
   N extends { readonly data: { readonly format: infer F extends string } }
-    ? [FormatKey<F>] extends [never] ? ElementDefault<N> : FormatKey<F>
-  : N extends { readonly data: { readonly type: infer T extends string } }
-    ? [FormatKey<T>] extends [never] ? ElementDefault<N> : FormatKey<T>
-  : ElementDefault<N>;
+    ? [FormatKey<F>] extends [never] ? ElementFormat<N> : FormatKey<F>
+    : ElementFormat<N>;
+
+/** The element's own reading of its value, when it isn't its format's. */
+type ValueRule<N> = N extends { readonly element: infer E } ? ElementOf<E> extends { readonly value: infer V } ? V : never : never;
 
 type Multiple = { readonly data: { readonly multiple: 1 | "1" | true | "true" } };
 
-export type FieldValue<N> =
+type RuleValue<N, R> =
   // Child rows: read (a promise of the rows) and written (the rows) differently.
-  N extends { readonly element: "form_table" } ? any
+  R extends "rows" ? any
   // A structure: its JSON text or its parsed nodes.
-  : N extends { readonly element: "designer" } ? any
-  : N extends { readonly element: "checkbox" | "switch" } ? Flag
-  : N extends { readonly element: "connection" } ? string
-  : N extends { readonly element: "select" | "radio_group" } & Multiple ? string
-  : N extends { readonly element: "select" | "radio_group"; readonly data: { readonly options: infer O } } ? OptionValues<O>
-  // `type: "number"` is the input's type, not a column format: the column is
-  // text (the element's own), the values numbers.
-  : N extends { readonly data: { readonly format: string } } ? KindValue[(typeof FORMAT_KIND)[FormatOf<N>]]
-  : N extends { readonly data: { readonly type: "number" } } ? Numeric
-  : KindValue[(typeof FORMAT_KIND)[FormatOf<N>]];
+  : R extends "structure" ? any
+  : R extends "flag" ? Flag
+  : R extends "record" ? string
+  : N extends Multiple ? string
+  : N extends { readonly data: { readonly options: infer O } } ? OptionValues<O>
+  : string;
+
+export type FieldValue<N> = [ValueRule<N>] extends [never]
+  ? KindValue[Formats[FormatOf<N>]["kind"]]
+  : RuleValue<N, ValueRule<N>>;
 
 /** Fields CoreDocument itself declares: a model never redeclares them. */
 export type BaseFields = "id" | "name";

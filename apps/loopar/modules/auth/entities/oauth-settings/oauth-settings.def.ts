@@ -19,7 +19,6 @@ export default defineEntity({
       data: {
         label: "Name",
         name: "name",
-        type: "VARCHAR",
         required: 1,
         unique: 1,
         in_list_view: 1,
@@ -50,7 +49,7 @@ github`,
           element: COL,
           data: { name: "oa_col_cid", id: "oa_col_cid" },
           elements: [
-            { node: "oa_cid", element: INPUT, data: { label: "Client ID", name: "client_id", type: "text" } },
+            { node: "oa_cid", element: INPUT, data: { label: "Client ID", name: "client_id" } },
           ],
         },
         {
@@ -58,11 +57,7 @@ github`,
           element: COL,
           data: { name: "oa_col_csec", id: "oa_col_csec" },
           elements: [
-            {
-              node: "oa_csec",
-              element: INPUT,
-              data: { label: "Client Secret", name: "client_secret", type: "text" },
-            },
+            { node: "oa_csec", element: INPUT, data: { label: "Client Secret", name: "client_secret" } },
           ],
         },
       ],
@@ -70,7 +65,7 @@ github`,
     {
       node: "oa_scopes",
       element: INPUT,
-      data: { label: "Scopes (optional, space or comma separated)", name: "scopes", type: "text" },
+      data: { label: "Scopes (optional, space or comma separated)", name: "scopes" },
     },
     {
       node: "k4926yl9vq",

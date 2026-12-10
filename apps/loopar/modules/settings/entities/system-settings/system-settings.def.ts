@@ -334,7 +334,6 @@ Cloudinary`,
       data: {
         label: "Name",
         name: "name",
-        type: "text",
         unique: 1,
         in_list_view: 1,
         hidden: 1,

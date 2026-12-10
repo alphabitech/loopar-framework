@@ -30,7 +30,6 @@ export default defineEntity({
                 name: "name",
                 id: "input557_el745916358795",
                 label: "Name",
-                type: "VARCHAR",
                 required: 1,
                 in_list_view: 1,
                 unique: 1,

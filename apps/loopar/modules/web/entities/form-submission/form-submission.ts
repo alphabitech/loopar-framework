@@ -47,7 +47,7 @@ export default class FormSubmission extends BaseDocument {
       reasons.push('fast-fill');
     }
 
-    this.spam_score = String(score); // a text column
+    this.spam_score = score;
     this.spam_reasons = reasons.join(', ');
 
     const isSpam = score >= SPAM_THRESHOLD;

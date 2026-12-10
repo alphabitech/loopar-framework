@@ -16,7 +16,7 @@ export default defineEntity({
     {
       node: "a4e40bc9a",
       element: INPUT,
-      data: { name: "name", label: "Name", type: "VARCHAR", unique: 1, hidden: 1, write_policy: "create_only" },
+      data: { name: "name", label: "Name", unique: 1, hidden: 1, write_policy: "create_only" },
     },
     {
       node: "ee758fe17",
@@ -54,7 +54,6 @@ export default defineEntity({
                   data: {
                     label: "Headline",
                     name: "headline",
-                    type: "VARCHAR",
                     required: 1,
                     in_list_view: 1,
                     searchable: 1,
@@ -85,13 +84,7 @@ export default defineEntity({
                         {
                           node: "6fe8648cd",
                           element: INPUT,
-                          data: {
-                            label: "Link Text",
-                            name: "link_label",
-                            type: "VARCHAR",
-                            placeholder: "Learn more",
-                            translatable: 1,
-                          },
+                          data: { label: "Link Text", name: "link_label", placeholder: "Learn more", translatable: 1 },
                         },
                       ],
                     },
@@ -106,7 +99,6 @@ export default defineEntity({
                           data: {
                             label: "Link URL",
                             name: "link_url",
-                            type: "VARCHAR",
                             placeholder: "/about-us",
                             description: "A page of the site (/about-us) or a full address.",
                           },

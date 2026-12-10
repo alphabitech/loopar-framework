@@ -9,7 +9,6 @@
 import type DynamicField from "../document/dynamic-field.ts";
 import type { BaseFields, ContactFormOwnFields, EntityDefinition, FieldNode, FieldValue, NameOf } from "./definition-values.ts";
 
-export { ELEMENT_FORMAT, FORMAT_ALIAS, FORMAT_KIND } from "./definition-values.ts";
 export type { ContactFormOwnFields, EntityDefinition, FieldName, FieldValues, StructureNode } from "./definition-values.ts";
 
 /** "tax_id_label" → "TaxIdLabel" (the getter a field gets: getTaxIdLabel). */

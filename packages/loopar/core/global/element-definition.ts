@@ -2,56 +2,40 @@ import { __ } from './i18n.ts';
 import {getTime, isValidDate} from './date-utils.ts';
 import { evaluateCondition } from './condition.ts';
 
-export const TYPES = Object.freeze({
-  increments: 'increments',
-  timestamps: 'timestamps',
-  integer: 'INTEGER',
-  bigInteger: 'BIGINT',
-  smallint: 'SMALLINT',
-  tinyint: 'TINYINT',
-  float: 'FLOAT',
-  decimal: 'DECIMAL',
-  double: 'DOUBLE',
-
-  string: 'VARCHAR',
-  text: 'TEXT',
-  mediumtext: 'MEDIUMTEXT',
-  longtext: 'LONGTEXT',
-
-  uuid: 'UUID',
-  enum: 'ENUM',
-  boolean: 'BOOLEAN',
-
-  date: 'DATE',
-  dateTime: 'DATETIME',
-  time: 'TIME',
-  timestamp: 'TIMESTAMP',
-
-  binary: 'BLOB',
-  json: 'JSON',
-  jsonb: 'JSONB',
-
-  geometry: 'GEOMETRY',
-  point: 'POINT',
-  multiPoint: 'MULTIPOINT',
-});
-
-/** How a field's `format` stores its value: the column (sql) and the input it renders. */
+/** How a field's `format` stores its value: the column, the input, its type in code and its check. */
 export interface ColumnFormatDef {
   description: string;
+  /** How the value reads in code (definition-values.ts types fields with it). */
+  kind: "string" | "numeric" | "flag" | "any";
   inputType?: string;
   /** Other names that mean this format. */
-  aliases?: string[];
-  /** Old SQL tags (VARCHAR, INT…) that map to it. */
-  legacyTags?: string[];
+  aliases?: readonly string[];
   sql: (table: any, name: string, def: Record<string, any>) => any;
+  /** Checks a value that isn't empty: true, or the message of what is wrong. */
+  validate?: (value: any) => true | string;
+  /** How its value prints; text when none. */
+  print?: PrintKind;
   [key: string]: unknown;
 }
+
+/** How a field's value reads when its element decides it rather than its format. */
+export type ElementValue = "flag" | "options" | "record" | "rows" | "structure";
+
+/** How a field prints (print-value.ts); "skip": never printed. */
+export type PrintKind =
+  | "text" | "money" | "decimal" | "int" | "date" | "datetime" | "time" | "bool"
+  | "multiline" | "markdown" | "images" | "files" | "keyvalue" | "option" | "table" | "skip";
 
 /** An element of the palette, as elementsDefinition lists it. */
 export interface ElementDefinition {
   element: string;
   icon?: string;
+  /** Writable elements: the column format of a field that declares none. */
+  format?: string;
+  /** Writable elements whose value isn't the format's (a checkbox's flag, a select's options…). */
+  value?: ElementValue;
+  /** Writable elements that print their own way, whatever their format. */
+  print?: PrintKind;
   droppable?: boolean;
   designerClasses?: string | null;
   app?: string;
@@ -74,155 +58,214 @@ interface DocumentContext {
   paletteGroups?: string[];
 }
 
-export const COLUMN_FORMATS: Record<string, ColumnFormatDef> = {
+const EMAIL = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
+const URL_ADDRESS = /^(?:(?:https?|ftp):\/\/)?(?:(?!(?:10|127)(?:\.\d{1,3}){3})(?!(?:169\.254|192\.168)(?:\.\d{1,3}){2})(?!172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2})(?:[1-9]\d?|1\d\d|2[01]\d|22[0-3])(?:\.(?:1?\d{1,2}|2[0-4]\d|25[0-5])){2}(?:\.(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-4]))|(?:(?:[a-z¡-￿0-9]-*)*[a-z¡-￿0-9]+)(?:\.(?:[a-z¡-￿0-9]-*)*[a-z¡-￿0-9]+)*(?:\.(?:[a-z¡-￿]{2,})))(?::\d{2,5})?(?:\/\S*)?$/;
+const PHONE = /^\(?([0-9]{3})\)?[-. ]?([0-9]{3})[-. ]?([0-9]{4})$/;
+/** Signed: stock adjustments, discounts. */
+const WHOLE = /^-?\d+$/;
+const NUMBER = /^-?\d+(?:\.\d+)?$/;
+
+const wholeNumber = (v) => WHOLE.test(String(v).trim()) || "Please enter a whole number";
+const number = (v) => NUMBER.test(String(v).trim()) || "Please enter a valid number";
+const date = (v) => isValidDate(new Date(v)) || "Please enter a valid date";
+
+/**
+ * The column formats: each one is everything a field's format means — its
+ * column, its input, how its value reads in code (`kind`, which types the
+ * fields: definition-values.ts) and its check. `as const` keeps them literal
+ * for TypeScript; COLUMN_FORMATS is the runtime registry (registerColumnFormat
+ * adds to it).
+ */
+export const CORE_FORMATS = {
   data: {
     description: "Short generic text. VARCHAR (length default 255).",
+    kind: "string",
     inputType: "text",
-    aliases: ["text", "read_only"],
-    legacyTags: ["VARCHAR"],
+    aliases: ["read_only"],
     sql: (t, name, d) => t.string(name, d.length || 255),
   },
   email: {
     description: "Email address. VARCHAR.",
+    kind: "string",
     inputType: "email",
     sql: (t, name, d) => t.string(name, d.length || 255),
+    validate: (v) => EMAIL.test(v) || "Invalid email address",
   },
   phone: {
     description: "Phone number (opens the phone keypad on mobile). VARCHAR.",
+    kind: "string",
     inputType: "tel",
     sql: (t, name, d) => t.string(name, d.length || 50),
+    validate: (v) => PHONE.test(v) || "Please enter a valid phone number",
   },
   url: {
     description: "Web address. VARCHAR.",
+    kind: "string",
     inputType: "url",
     sql: (t, name, d) => t.string(name, d.length || 2048),
+    validate: (v) => URL_ADDRESS.test(v) || "Please enter a valid URL",
   },
   percent: {
     description: "Percentage (0–100, decimals allowed). DECIMAL.",
+    kind: "numeric",
+    print: "decimal",
     inputType: "number",
     sql: (t, name, d) => t.decimal(name, d.precision || 7, d.scale || 4),
+    validate: (v) => {
+      const n = Number(String(v).trim());
+      return (!Number.isNaN(n) && n >= 0 && n <= 100) || "Please enter a percentage between 0 and 100";
+    },
   },
   password: {
     description: "Hashed password. VARCHAR (never store in plain text).",
+    kind: "string",
+    print: "skip",
     inputType: "password",
     sql: (t, name, d) => t.string(name, d.length || 255),
   },
   text: {
     description: "Long-form text. SQL TEXT (no key-length on UNIQUE).",
+    kind: "string",
     inputType: "text",
-    legacyTags: ["TEXT"],
     sql: (t, name) => t.text(name),
   },
   mediumtext: {
     description: "Medium-sized text (MySQL MEDIUMTEXT, TEXT elsewhere).",
+    kind: "string",
     inputType: "text",
-    legacyTags: ["MEDIUMTEXT"],
     sql: (t, name) => t.text(name, "mediumtext"),
   },
   longtext: {
     description: "Large text blob (MySQL LONGTEXT, TEXT elsewhere).",
+    kind: "string",
     inputType: "text",
-    legacyTags: ["LONGTEXT"],
     sql: (t, name) => t.text(name, "longtext"),
   },
 
   int: {
     description: "32-bit signed integer.",
+    kind: "numeric",
+    print: "int",
     inputType: "number",
     aliases: ["integer"],
-    legacyTags: ["INTEGER"],
     sql: (t, name) => t.integer(name),
+    validate: wholeNumber,
   },
   long_int: {
     description: "64-bit signed integer.",
+    kind: "numeric",
+    print: "int",
     inputType: "number",
     aliases: ["bigint"],
-    legacyTags: ["BIGINT"],
     sql: (t, name) => t.bigInteger(name),
+    validate: wholeNumber,
   },
   float: {
     description: "Single-precision float.",
+    kind: "numeric",
+    print: "decimal",
     inputType: "number",
-    legacyTags: ["FLOAT"],
     sql: (t, name) => t.float(name),
+    validate: number,
   },
   double: {
     description: "Double-precision float (DOUBLE / DOUBLE PRECISION).",
+    kind: "numeric",
+    print: "decimal",
     inputType: "number",
-    legacyTags: ["DOUBLE"],
     sql: (t, name) => t.double(name),
+    validate: number,
   },
   decimal: {
     description: "Fixed-precision decimal. precision/scale from data.",
+    kind: "numeric",
+    print: "decimal",
     inputType: "number",
-    aliases: ["percent"],
-    legacyTags: ["DECIMAL"],
     sql: (t, name, d) => t.decimal(name, d.precision || 10, d.scale || 2),
+    validate: number,
   },
   currency: {
     description:
       "Money amount. Stored as DECIMAL — no native CURRENCY type exists " +
       "across MySQL/PG/SQLite, so we fall back to fixed-precision decimal.",
+    kind: "numeric",
+    print: "money",
     inputType: "text",
     sql: (t, name, d) => t.decimal(name, d.precision || 18, d.scale || 4),
+    // Money can be 0 (untouched totals), negative (discounts) and below 1:
+    // any plain decimal number; rounding to cents is the caller's job.
+    validate: (v) => NUMBER.test(String(v).trim()) || "Invalid Currency",
   },
 
   date: {
     description: "Calendar date (no time).",
+    kind: "string",
+    print: "date",
     inputType: "date",
-    legacyTags: ["DATE"],
     sql: (t, name) => t.date(name),
+    validate: date,
   },
   datetime: {
     description: "Date + time (TIMESTAMP / DATETIME depending on dialect).",
+    kind: "string",
+    print: "datetime",
     inputType: "datetime-local",
-    legacyTags: ["DATETIME", "TIMESTAMP"],
     sql: (t, name) => t.timestamp(name),
+    validate: date,
   },
   time: {
     description: "Time of day.",
+    kind: "string",
+    print: "time",
     inputType: "time",
-    legacyTags: ["TIME"],
     sql: (t, name) => t.time(name),
+    validate: (v) => isValidDate(new Date(getTime(v) as any)) || "Please enter a valid time",
   },
 
   boolean: {
     description: "True/false (BOOLEAN — INTEGER on SQLite via Knex).",
+    kind: "flag",
+    print: "bool",
     inputType: "checkbox",
-    legacyTags: ["BOOLEAN"],
     sql: (t, name) => t.boolean(name),
   },
   json: {
     description: "JSON object. Maps to native JSON where supported.",
+    kind: "any",
+    print: "skip",
     inputType: "text",
-    legacyTags: ["JSON"],
     sql: (t, name) => t.json(name),
   },
   jsonb: {
     description: "Binary JSON (PG-only; falls back to JSON elsewhere).",
+    kind: "any",
+    print: "skip",
     inputType: "text",
-    legacyTags: ["JSONB"],
     sql: (t, name) => t.jsonb(name),
   },
   uuid: {
     description: "UUID. CHAR(36) on most dialects, native UUID on PG.",
+    kind: "string",
     inputType: "text",
-    legacyTags: ["UUID"],
     sql: (t, name) => t.uuid(name),
   },
   blob: {
     description: "Binary blob (BLOB / BYTEA).",
+    kind: "any",
+    print: "skip",
     inputType: "file",
-    legacyTags: ["BLOB"],
     sql: (t, name) => t.binary(name),
   },
   increments: {
     description: "Auto-increment primary key (SERIAL / AUTO_INCREMENT).",
-    inputType:   "number",
-    legacyTags:  ["increments"],
+    kind: "numeric",
+    inputType: "number",
     sql: (t, name) => t.increments(name),
   },
-};
+} as const satisfies Record<string, ColumnFormatDef>;
+
+/** Every column format, the ones apps register included. */
+export const COLUMN_FORMATS: Record<string, ColumnFormatDef> = { ...CORE_FORMATS };
 
 /**
  * Register a new column format at runtime (plugins / extensions).
@@ -243,20 +286,14 @@ export function registerColumnFormat(name, def) {
 
 export const inputType = {};
 export const COLUMN_FORMAT = {};
-export const LEGACY_TAG_TO_FORMAT = new Map();
 
 function rebuildDerivedMaps() {
   const it  = {};
   const cf  = {};
-  LEGACY_TAG_TO_FORMAT.clear();
 
   for (const [key, def] of Object.entries(COLUMN_FORMATS)) {
     it[key] = def.inputType || "text";
     cf[key] = key;
-
-    for (const tag of def.legacyTags || []) {
-      LEGACY_TAG_TO_FORMAT.set(tag, key);
-    }
   }
 
   for (const [key, def] of Object.entries(COLUMN_FORMATS)) {
@@ -275,39 +312,29 @@ function rebuildDerivedMaps() {
 rebuildDerivedMaps();
 
 export function resolveColumnFormat(field) {
-  if (!field?.data) return null;
-  const { format, type } = field.data;
-  // `format` names a column format (the designer's options): an exact key wins
-  // over aliases, so format "text" is TEXT even though "text" is also the
-  // input-type alias of `data` (the meaning `type: "text"` keeps).
-  if (format) {
-    const key = String(format).toLowerCase();
-    return COLUMN_FORMATS[key] ? key : COLUMN_FORMAT[key] || null;
-  }
-  if (!type) return null;
-  return COLUMN_FORMAT[String(type).toLowerCase()] || null;
+  const format = field?.data?.format;
+  if (!format) return null;
+  // An exact key wins over aliases.
+  const key = String(format).toLowerCase();
+  return COLUMN_FORMATS[key] ? key : COLUMN_FORMAT[key] || null;
 }
 
+/** Whether a select / connection / radio group holds several values (JSON). */
+const isMultiple = (field) => [1, "1", true, "true"].includes(field?.data?.multiple);
+
 /**
- * Format key a field's column is built with: data.format/type → a simple
- * connection's VARCHAR → the element's default → data. The ORM builds the
- * column from it; the entity types generator types the field from it.
+ * Format key a field's column is built with: its own format, else its
+ * element's (a multiple connection holds JSON text), else data. The ORM
+ * builds the column from it; definition-values.ts types the field the same way.
  */
 export function resolveColumnFormatKey(field) {
   const fmt = resolveColumnFormat(field);
   if (fmt && COLUMN_FORMATS[fmt]) return fmt;
-
-  // A simple connection holds one record name: VARCHAR like the `name` it
-  // points to (a foreign key needs the same type). Multiple ones hold JSON.
-  if (field?.element === "connection" && ![1, "1", true, "true"].includes(field?.data?.multiple)) return "data";
-
-  const tag = elementsDict[field?.element]?.def?.type;
-  if (tag && LEGACY_TAG_TO_FORMAT.has(tag)) {
-    const key = LEGACY_TAG_TO_FORMAT.get(tag);
-    if (COLUMN_FORMATS[key]) return key;
-  }
-  return "data";
+  if (field?.element === "connection" && isMultiple(field)) return "text";
+  const own = elementsDict[field?.element]?.def?.format;
+  return own && COLUMN_FORMATS[own] ? own : "data";
 }
+
 /**
  * Element groups: palette categories for the designer sidebar.
  *
@@ -340,9 +367,15 @@ export const ELEMENT_GROUPS = Object.freeze({
   // Desk page building blocks (shortcuts, KPIs, lists): offered only by the
   // Desk Page Builder context — they read desk data, never on web pages.
   desk:       { label: "Desk",       writable: false, contextOnly: true },
-});
+} as const);
 
-export const elementsDefinition: Record<string, ElementDefinition[]> = {
+/**
+ * The palette. Writable elements declare the format of a field that sets
+ * none, and `value` when their value isn't that format's (definition-values.ts
+ * types fields from both). `as const` keeps it literal for TypeScript;
+ * elementsDefinition is the runtime list (apps add their elements to it).
+ */
+export const CORE_ELEMENTS = {
   layout: [
     { element: "section", icon: "GalleryVertical", content: { label: "line" } },
     { element: "div", icon: "Box", droppable: true, content: { text: "text", label: "line" } },
@@ -409,40 +442,42 @@ export const elementsDefinition: Record<string, ElementDefinition[]> = {
   meta: [
   ],
   form: [
-    { element: "input", icon: "RectangleEllipsis", type: TYPES.string },
-    { element: "password", icon: "KeyRound", type: TYPES.text },
-    { element: "date", icon: "Calendar", type: TYPES.date, format: 'YYYY-MM-DD' },
-    { element: "date_time", icon: "CalendarClock", type: TYPES.dateTime, format: 'YYYY-MM-DD HH:mm:ss' },
-    { element: "time", icon: "Clock10", type: TYPES.time, format: 'HH:mm:ss' },
-    { element: "select", icon: "ChevronDown", type: TYPES.text },
+    { element: "input", icon: "RectangleEllipsis", format: "data" },
+    { element: "password", icon: "KeyRound", format: "text", print: "skip" },
+    { element: "date", icon: "Calendar", format: "date" },
+    { element: "date_time", icon: "CalendarClock", format: "datetime" },
+    { element: "time", icon: "Clock10", format: "time" },
+    { element: "select", icon: "ChevronDown", format: "text", value: "options", print: "option" },
     // Records of another entity (`options` = entity name).
-    { element: "connection", icon: "Cable", type: TYPES.text },
-    { element: "textarea", icon: "FileText", type: TYPES.longtext },
-    { element: "checkbox", icon: "SquareCheck", type: TYPES.integer },
-    { element: "switch", icon: "ToggleLeft", type: TYPES.integer },
-    { element: "form_table", icon: "Table", type: TYPES.string },
-    { element: "markdown_input", icon: "BookOpenCheck", type: TYPES.text, clientOnly: true },
-    { element: "file_input", icon: "FileInput", type: TYPES.longtext },
-    { element: "image_input", icon: "FileImage", type: TYPES.longtext },
-    { element: "color_picker", icon: "Palette", type: TYPES.text },
-    { element: "icon_input", icon: "Shapes", type: TYPES.text },
-    { element: "radio_group", icon: "CircleDot", type: TYPES.text },
-    { element: "range", icon: "SlidersHorizontal", type: TYPES.decimal },
-    { element: "rating", icon: "Star", type: TYPES.integer },
+    { element: "connection", icon: "Cable", format: "data", value: "record", print: "option" },
+    { element: "textarea", icon: "FileText", format: "longtext", print: "multiline" },
+    { element: "checkbox", icon: "SquareCheck", format: "int", value: "flag", print: "bool" },
+    { element: "switch", icon: "ToggleLeft", format: "int", value: "flag", print: "bool" },
+    // Child rows: read (a promise of the rows) and written (the rows) differently.
+    { element: "form_table", icon: "Table", format: "data", value: "rows", print: "table" },
+    { element: "markdown_input", icon: "BookOpenCheck", format: "text", print: "markdown", clientOnly: true },
+    { element: "file_input", icon: "FileInput", format: "longtext", print: "files" },
+    { element: "image_input", icon: "FileImage", format: "longtext", print: "images" },
+    { element: "color_picker", icon: "Palette", format: "text" },
+    { element: "icon_input", icon: "Shapes", format: "text", print: "skip" },
+    { element: "radio_group", icon: "CircleDot", format: "text", value: "options", print: "option" },
+    { element: "range", icon: "SlidersHorizontal", format: "decimal" },
+    { element: "rating", icon: "Star", format: "int" },
   ],
   // Writable like `form` (they persist DB columns), but framework-facing:
   // style/config inputs and system-managed fields, not fields a person fills
   // in a business form. Kept out of every AI generation context.
   system: [
-    { element: "id", icon: "BookKey", type: TYPES.increments, show_in_design: false },
-    { element: "tailwind", icon: "SiTailwindcss", type: TYPES.longtext },
+    { element: "id", icon: "BookKey", format: "increments", print: "skip", show_in_design: false },
+    { element: "tailwind", icon: "SiTailwindcss", format: "longtext", print: "skip" },
     // ownsDraft: keeps its own unsaved-work persistence (undo history, server
     // base hash, conflict UI) — the generic form draft must leave it alone.
-    { element: "designer", icon: "Brush", type: TYPES.longtext, ownsDraft: true },
-    { element: "slot", icon: "Plug"},
-    { element: "metadata", icon: "Code", type: TYPES.json},
+    // Its value: the structure's JSON text or its parsed nodes.
+    { element: "designer", icon: "Brush", format: "longtext", value: "structure", print: "skip", ownsDraft: true },
+    { element: "slot", icon: "Plug", format: "data", print: "skip" },
+    { element: "metadata", icon: "Code", format: "json", print: "keyvalue" },
     // Element Editor only: picks another field of the form being designed.
-    { element: "form_field", icon: "ListTree", type: TYPES.text, show_in_design: false },
+    { element: "form_field", icon: "ListTree", format: "text", show_in_design: false },
   ],
   // Read the record being printed (src/document/print/record.jsx); outside a
   // print they render a design placeholder.
@@ -471,7 +506,11 @@ export const elementsDefinition: Record<string, ElementDefinition[]> = {
     { element: "system_stats", icon: "Gauge", droppable: false },
     { element: "activity_feed", icon: "Activity", droppable: false },
   ]
-}
+} as const satisfies Record<string, readonly ElementDefinition[]>;
+
+export const elementsDefinition: Record<string, ElementDefinition[]> = Object.fromEntries(
+  Object.entries(CORE_ELEMENTS).map(([group, elements]) => [group, [...elements]]),
+);
 
 const makeDef = (element: ElementDefinition, group: string): { def: ElementDef } => ({
   def: {
@@ -540,10 +579,6 @@ export function registerElements(definitions = [], app = null) {
   }
 }
 
-export const elementsNameByType = (type) => {
-  return elementsNames.filter(element => elementsDict[element].def.type.includes(type));
-}
-
 class DataInterface {
   declare value: any;
   /** The record's other field values (conditions). */
@@ -578,163 +613,22 @@ class DataInterface {
     return def.element;
   }
 
+  /**
+   * The field's format check (COLUMN_FORMATS[format].validate). Elements whose
+   * value isn't their format's (checkbox, select…) have none.
+   */
   validatorRules() {
-    var type = (this.element === INPUT ? this.data.format || this.element : this.element) || 'text';
-    type = type.charAt(0).toUpperCase() + type.slice(1);
-
-    if (this['is' + type]) {
-      // Every format rule below is regex-based and only meaningful for short
-      // values. Bounding the length BEFORE running any regex neutralizes
-      // catastrophic backtracking (ReDoS) — these validators also run
-      // server-side on attacker-controlled input (publicActionSubmitForm).
-      if (String(this.value).length > 2048) {
-        return { valid: false, message: 'Value is too long' };
-      }
-      return this['is' + type]();
-    }
-
-    return {
-      valid: true
-    };
-  }
-
-  isCurrency() {
-    // Money amounts can be 0 (untouched computed totals), negative (discounts,
-    // volume-tier adjustments) and fractional below 1. Any plain
-    // decimal number is valid; rounding to cents is the caller's job.
-    var regex = /^-?\d+(?:\.\d+)?$/;
-    return {
-      valid: regex.test(String(this.value).trim()),
-      message: 'Invalid Currency'
-    }
-  }
-
-  isEmail() {
-    var regex = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Invalid email address'
-    }
-  }
-
-  isUrl() {
-    var regex = /^(?:(?:https?|ftp):\/\/)?(?:(?!(?:10|127)(?:\.\d{1,3}){3})(?!(?:169\.254|192\.168)(?:\.\d{1,3}){2})(?!172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2})(?:[1-9]\d?|1\d\d|2[01]\d|22[0-3])(?:\.(?:1?\d{1,2}|2[0-4]\d|25[0-5])){2}(?:\.(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-4]))|(?:(?:[a-z\u00a1-\uffff0-9]-*)*[a-z\u00a1-\uffff0-9]+)(?:\.(?:[a-z\u00a1-\uffff0-9]-*)*[a-z\u00a1-\uffff0-9]+)*(?:\.(?:[a-z\u00a1-\uffff]{2,})))(?::\d{2,5})?(?:\/\S*)?$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Please enter a valid URL'
-    }
-  }
-
-  isPassword() {
-    var regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-    return {
-      valid: true,// regex.test(this.value),
-      message: 'Password must contain at least 8 characters, one uppercase, one lowercase, one number and one special character'
-    }
-  }
-
-  isDate() {
-    return {
-      valid: isValidDate(new Date(this.value)),
-      message: 'Please enter a valid date'
-    }
-  }
-
-  isTime() {
-    return {
-      valid: isValidDate(new Date(getTime(this.value) as any)),
-      message: 'Please enter a valid date'
-    }
-  }
-
-  isDateTime() {
-    return this.isDate();
-  }
-
-  isPhone() {
-    var regex = /^\(?([0-9]{3})\)?[-. ]?([0-9]{3})[-. ]?([0-9]{4})$/;
-    return {
-      valid: regex.test(this.value),
-      message:  'Please enter a valid phone number'
-    }
-  }
-
-  isPostalCode() {
-    var regex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Please enter a valid postal code'
-    }
-  }
-
-  isNumber() {
-    var regex = /^[0-9]+$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Please enter a valid number'
-    }
-  }
-
-  // Column formats (COLUMN_FORMAT): int / long_int whole numbers, float /
-  // decimal / double any decimal number. Signed: stock adjustments, discounts.
-  // (`isIn` was a typo for `isInt`, so int fields were never checked, and
-  // isFloat accepted only digits: "1.5" failed on a float field.)
-  isInt() {
-    return {
-      valid: /^-?\d+$/.test(String(this.value).trim()),
-      message: 'Please enter a whole number'
-    }
-  }
-
-  isLong_int() {
-    return this.isInt();
-  }
-
-  isFloat() {
-    return {
-      valid: /^-?\d+(?:\.\d+)?$/.test(String(this.value).trim()),
-      message: 'Please enter a valid number'
-    }
-  }
-
-  isDecimal() {
-    return this.isFloat();
-  }
-
-  isDouble() {
-    return this.isFloat();
-  }
-
-  isAlpha() {
-    var regex = /^[a-zA-Z]+$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Please enter a valid number'
-    }
-  }
-
-  isAlphaNumeric() {
-    var regex = /^[a-zA-Z0-9]+$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Please enter a valid number'
-    }
-  }
-
-  isAlphaDash() {
-    var regex = /^[a-zA-Z0-9_\-]+$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Please enter a valid number'
-    }
-  }
-
-  isAlphaDashSpace() {
-    var regex = /^[a-zA-Z0-9_\-\s]+$/;
-    return {
-      valid: regex.test(this.value),
-      message: 'Please enter a valid number'
-    }
+    const field = { element: this.element, data: this.data };
+    if (elementsDict[field.element]?.def?.value) return { valid: true };
+    const validate = COLUMN_FORMATS[resolveColumnFormatKey(field)]?.validate;
+    if (!validate) return { valid: true };
+    // Every check is regex-based and only meaningful for short values. Bounding
+    // the length BEFORE running any regex neutralizes catastrophic backtracking
+    // (ReDoS) — these checks also run server-side on attacker-controlled input
+    // (publicActionSubmitForm).
+    if (String(this.value).length > 2048) return { valid: false, message: 'Value is too long' };
+    const result = validate(this.value);
+    return result === true ? { valid: true } : { valid: false, message: result };
   }
 
   isEmptyValue() {
@@ -753,11 +647,6 @@ class DataInterface {
     if ([true, 'true', 1, '1'].includes(this.data.required)) return true;
     const condition = String(this.data.required_on ?? "").trim();
     return condition ? evaluateCondition(condition, this.values) : false;
-  }
-
-  isPercent() {
-    const n = Number(String(this.value).trim());
-    return { valid: !Number.isNaN(n) && n >= 0 && n <= 100, message: 'Please enter a percentage between 0 and 100' };
   }
 
   /** min_length / max_length / pattern authored on the field; min/max values of a multiple. */

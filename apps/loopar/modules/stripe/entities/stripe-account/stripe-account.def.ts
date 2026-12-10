@@ -28,7 +28,6 @@ export default defineEntity({
               data: {
                 name: "name",
                 label: "Name",
-                type: "text",
                 required: 1,
                 unique: 1,
                 in_list_view: 1,
@@ -94,7 +93,6 @@ live`,
               data: {
                 name: "publishable_key",
                 label: "Publishable Key",
-                type: "text",
                 description: "Stripe publishable key (not a secret).",
               },
             },

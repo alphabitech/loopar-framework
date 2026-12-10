@@ -111,7 +111,7 @@ export default class ContactMessage extends BaseDocument {
     const { score, hits } = await this.computeSpamScore(context);
 
     this.normalized_email = normalizeEmail(this.email);
-    this.spam_score = String(score); // a text column
+    this.spam_score = score;
     this.spam_reasons = hits.join(', ');
 
     if (score >= REJECT_THRESHOLD) {

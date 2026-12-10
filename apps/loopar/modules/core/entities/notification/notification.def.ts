@@ -21,15 +21,7 @@ export default defineEntity({
         {
           node: "notification_name",
           element: INPUT,
-          data: {
-            name: "name",
-            label: "Name",
-            required: 1,
-            unique: 1,
-            type: "VARCHAR",
-            write_policy: "create_only",
-            hidden: 1,
-          },
+          data: { name: "name", label: "Name", required: 1, unique: 1, write_policy: "create_only", hidden: 1 },
         },
       ],
     },

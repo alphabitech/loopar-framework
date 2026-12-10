@@ -106,7 +106,6 @@ export default defineEntity({
           data: {
             name: "name",
             label: "Name",
-            type: "text",
             id: "name_field",
             required: 1,
             unique: 1,
@@ -142,7 +141,7 @@ Deleted`,
         {
           element: ID,
           node: "id_field",
-          data: { name: "id", label: "ID", type: "integer", id: "id_field", required: 1, hidden: 1 },
+          data: { name: "id", label: "ID", id: "id_field", required: 1, hidden: 1, format: "int" },
           imageProps: {},
           style: {},
         },

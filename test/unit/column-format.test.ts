@@ -5,15 +5,15 @@ import { resolveColumnFormat } from "../../packages/loopar/core/global/element-d
 
 const field = (data?) => ({ element: "input", data });
 
-test("column format: format \"text\" is TEXT, not the `data` input-type alias", () => {
+test("column format: format \"text\" is TEXT, whatever its case", () => {
   assert.equal(resolveColumnFormat(field({ format: "text" })), "text");
   assert.equal(resolveColumnFormat(field({ format: "TEXT" })), "text");
   assert.equal(resolveColumnFormat(field({ format: "longtext" })), "longtext");
 });
 
-test("column format: type \"text\" keeps meaning a plain string (data)", () => {
-  assert.equal(resolveColumnFormat(field({ type: "text" })), "data");
-  assert.equal(resolveColumnFormat(field({ type: "VARCHAR" })), null);
+test("column format: a field's format is its `format` alone (the input's `type` is not one)", () => {
+  assert.equal(resolveColumnFormat(field({ type: "integer" })), null);
+  assert.equal(resolveColumnFormat(field({ type: "number" })), null);
 });
 
 test("column format: aliases still resolve through format", () => {

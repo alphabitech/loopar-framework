@@ -97,6 +97,8 @@ const CONVERTIBLE_TEXT = {
   uuid: (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
   json: (v) => { try { JSON.parse(v); return true; } catch { return false; } },
 };
+/** "2.0", "-1.00": a whole number with a zero fraction. */
+const ZERO_FRACTION = /^[-+]?\d+\.0+$/;
 /** Distinct values read to check a change of type (a sample on bigger columns: the engine checks the rest). */
 const RETYPE_SAMPLE = 50000;
 
@@ -643,7 +645,7 @@ export default abstract class Core {
     if (!newFields.length && !changedFields.length && !addAudit) return;
 
     for (const { field, existing } of changedFields) {
-      const declared = resolveColumnFormat(field) || elementsDict[field.element]?.def?.type || "data";
+      const declared = resolveColumnFormatKey(field);
       const note = this.isSQLiteLike ? " (SQLite: emulated via table-rebuild)" : "";
       console.log([
         `[alterTable] ${literalName}.${field.data.name}: column change`,
@@ -951,7 +953,8 @@ export default abstract class Core {
 
   /**
    * Before text columns change to another type: empty texts become NULL
-   * (they hold no value of the new type) and any value the new type can't
+   * (they hold no value of the new type), whole numbers written with a zero
+   * fraction become whole numbers (to int), and any value the new type can't
    * take stops the change with a message that says which — instead of the
    * engine's error halfway through the ALTER (Postgres, MySQL) or values of
    * the wrong type copied as they are (SQLite's table rebuild).
@@ -970,7 +973,16 @@ export default abstract class Core {
         await this.qx()(literalName).whereRaw("TRIM(??) = ?", [col, ""]).update({ [col]: null });
       }
 
-      const rows = await this.qx()(literalName).distinct(col).whereNotNull(col).limit(RETYPE_SAMPLE);
+      let rows = await this.qx()(literalName).distinct(col).whereNotNull(col).limit(RETYPE_SAMPLE);
+      // A whole number written with a zero fraction ("2.0", a number kept as
+      // text) is that whole number: written as one, nothing is lost.
+      if (to === "int") {
+        const zeroFraction = rows.map((row) => row[col]).filter((v) => ZERO_FRACTION.test(String(v).trim()));
+        for (const value of zeroFraction) {
+          await this.qx()(literalName).where(col, value).update({ [col]: String(value).trim().replace(/\.0+$/, "") });
+        }
+        if (zeroFraction.length) rows = await this.qx()(literalName).distinct(col).whereNotNull(col).limit(RETYPE_SAMPLE);
+      }
       const bad = rows.map((row) => row[col]).filter((v) => !check(String(v).trim()));
       if (!bad.length) continue;
 

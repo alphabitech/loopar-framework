@@ -24,7 +24,6 @@ export default defineEntity({
       data: {
         label: "Name",
         name: "name",
-        type: "text",
         required: 1,
         unique: 1,
         in_list_view: 1,
@@ -59,7 +58,6 @@ export default defineEntity({
               data: {
                 label: "Site Key",
                 name: "site_key",
-                type: "text",
                 description: "Cloudflare Turnstile site key (public, rendered in the browser widget). Dashboard → Turnstile → your site. Env var TURNSTILE_SITE_KEY overrides this.",
               },
             },

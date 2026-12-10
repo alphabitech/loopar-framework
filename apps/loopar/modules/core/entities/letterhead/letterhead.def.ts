@@ -33,7 +33,6 @@ export default defineEntity({
             name: "name",
             label: "Name",
             required: 1,
-            type: "VARCHAR",
             in_list_view: 1,
             unique: 1,
             searchable: 1,
@@ -72,7 +71,7 @@ export default defineEntity({
               element: COL,
               data: {},
               elements: [
-                { node: "lh_tagline", element: INPUT, data: { name: "tagline", label: "Tagline", type: "VARCHAR" } },
+                { node: "lh_tagline", element: INPUT, data: { name: "tagline", label: "Tagline" } },
                 {
                   node: "lh_default",
                   element: SWITCH,

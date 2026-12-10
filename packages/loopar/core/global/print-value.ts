@@ -1,6 +1,6 @@
 import { parseOptionLines } from "./select-options.ts";
-import { multipleValues } from "./element-definition.ts";
-import { resolveColumnFormat } from "./element-definition.ts";
+import { COLUMN_FORMATS, elementsDict, multipleValues, resolveColumnFormatKey } from "./element-definition.ts";
+import type { PrintKind } from "./element-definition.ts";
 import { __ } from "./i18n.ts";
 import { regional, formatNumber, formatCurrency, formatDate, formatDateTime } from "./format.ts";
 
@@ -27,40 +27,17 @@ const NUMBER_FORMATS = {
   int: { maximumFractionDigits: 0 },
 };
 
-/** Column format (`input` with data.format) → print kind. */
-const FORMAT_KIND = {
-  currency: "money",
-  decimal: "decimal", float: "decimal", double: "decimal",
-  int: "int", long_int: "int",
-  date: "date", datetime: "datetime", time: "time",
-  boolean: "bool",
-  json: "skip", jsonb: "skip", blob: "skip", password: "skip",
-};
-
-/** Element → print kind. Anything writable and not listed prints as text. */
-const ELEMENT_KIND = {
-  checkbox: "bool", switch: "bool",
-  date: "date", date_time: "datetime", time: "time",
-  currency: "money", decimal: "decimal", integer: "int",
-  textarea: "multiline",
-  markdown_input: "markdown",
-  image_input: "images",
-  file_input: "files", file_uploader: "files",
-  metadata: "keyvalue",
-  select: "option", radio_group: "option", connection: "option",
-  form_table: "table",
-  // Not printable: secrets, framework/style fields, rich JSON editors.
-  password: "skip", radio_item: "skip", id: "skip", designer: "skip",
-  padding: "skip", margin: "skip", tailwind: "skip", slot: "skip",
-  text_editor: "skip", icon_input: "skip",
-};
-
-export function printKind(element, data: Record<string, any> = {}) {
-  if (element === "input") {
-    const format = resolveColumnFormat({ data });
-    return FORMAT_KIND[format] || "text";
-  }
-  return ELEMENT_KIND[element] || "text";
+/**
+ * How a field prints: its element's own way (a select prints its option's
+ * label, a checkbox yes/no…), else its column format's (currency as money,
+ * dates…), else text. Both declare it in element-definition.ts, beside the
+ * column and the check they also decide.
+ */
+export function printKind(element, data: Record<string, any> = {}): PrintKind {
+  const def = elementsDict[element]?.def;
+  if (def?.print) return def.print;
+  if (!def?.isWritable) return "text";
+  return COLUMN_FORMATS[resolveColumnFormatKey({ element, data })]?.print || "text";
 }
 
 export const isEmptyValue = (v) =>

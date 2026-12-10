@@ -16,7 +16,7 @@ export default defineEntity({
     {
       node: "ti71wo35u",
       element: INPUT,
-      data: { name: "name", label: "Name", type: "VARCHAR", unique: 1, hidden: 1, write_policy: "create_only" },
+      data: { name: "name", label: "Name", unique: 1, hidden: 1, write_policy: "create_only" },
     },
     {
       node: "auy7u06lq",
@@ -54,7 +54,6 @@ export default defineEntity({
                   data: {
                     label: "Title",
                     name: "title",
-                    type: "VARCHAR",
                     required: 1,
                     in_list_view: 1,
                     searchable: 1,
@@ -68,7 +67,6 @@ export default defineEntity({
                   data: {
                     label: "Slug",
                     name: "slug",
-                    type: "VARCHAR",
                     in_list_view: 1,
                     searchable: 1,
                     description: "Last part of the public address (/legal/<slug>). Generated from the title when empty. Links and forms point to it, so change it with care.",

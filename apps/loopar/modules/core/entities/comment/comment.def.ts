@@ -19,7 +19,6 @@ export default defineEntity({
       data: {
         name: "name",
         label: "Name",
-        type: "VARCHAR",
         required: 1,
         unique: 1,
         in_list_view: 1,
@@ -161,10 +160,10 @@ export default defineEntity({
               data: {
                 name: "status",
                 label: "Status",
-                type: "integer",
                 default_value: 4,
                 in_list_view: 1,
                 description: "Moderation state (DOC_STATUS): 4=PENDING, 5=APPROVED, 6=REJECTED.",
+                format: "int",
               },
             },
           ],

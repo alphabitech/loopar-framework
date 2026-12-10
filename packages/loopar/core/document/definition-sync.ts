@@ -9,9 +9,10 @@
  * the entity has one, and the entity's record takes the new structure (the
  * designer reads it from there).
  *
- * An entity this tenant has no hash for yet (just installed, or from before
- * definitions were files) is taken as applied: installs and updates build
- * its table.
+ * An entity this tenant has no hash for yet (just installed, from before
+ * definitions were files, or never used here since) gets its table aligned
+ * with the file — nothing says it matches; a table that does is left as it
+ * is. Its record and the refs already come from the files.
  *
  * Only while the source is editable (dev). With the source lock on
  * (production) definitions change through an app install or update.
@@ -50,10 +51,6 @@ export async function syncDefinition(entity: Record<string, any>): Promise<boole
   if (verified.get(key) === hash) return false;
 
   const applied = appliedHashes()[entity.name];
-  if (!applied) {
-    await markDefinitionApplied(entity.name, hash);
-    return false;
-  }
   if (applied === hash) {
     verified.set(key, hash);
     return false;
@@ -67,6 +64,26 @@ export async function syncDefinition(entity: Record<string, any>): Promise<boole
     return false;
   }
 
+  // Applying it uses documents of its holder entity — when the entity is
+  // Entity itself, its own: from here they read the file as it is, or the
+  // apply would start again inside itself, forever.
+  verified.set(key, hash);
+  try {
+    await applyDefinition(entity, holderEntity, { tableOnly: !applied });
+  } catch (e) {
+    verified.delete(key);
+    throw e;
+  }
+  if (!applied) return false;
+  console.log(`[definitions] ${entity.name}: applied its definition file on ${loopar.tenantId}.`);
+  return true;
+}
+
+/**
+ * The designer's save, from the file: normalized structure, table, entity
+ * record, refs. `tableOnly`: the table alone (the rest already comes from the file).
+ */
+async function applyDefinition(entity: Record<string, any>, holderEntity: string, { tableOnly = false } = {}) {
   // The entity's own document normalizes the structure as a designer save does
   // (meta fields, elements): the table is built from that, never from the raw file.
   const holder = await loopar.getDocument(holderEntity, entity.name);
@@ -86,14 +103,14 @@ export async function syncDefinition(entity: Record<string, any>): Promise<boole
         },
       });
     }
-    await loopar.db.setValue(holderEntity, "doc_structure", typeof structure === "string" ? structure : JSON.stringify(structure), entity.name);
+    if (!tableOnly) {
+      await loopar.db.setValue(holderEntity, "doc_structure", typeof structure === "string" ? structure : JSON.stringify(structure), entity.name);
+    }
   });
 
   // The refs (fields, columns) come from the files: read them again.
-  await loopar.buildRefs();
-  await markDefinitionApplied(entity.name, hash);
-  console.log(`[definitions] ${entity.name}: applied its definition file on ${loopar.tenantId}.`);
-  return true;
+  if (!tableOnly) await loopar.buildRefs();
+  await markDefinitionApplied(entity.name, entity.__DEF_HASH__);
 }
 
 /** Forget what was checked (tests, a tenant reset). */

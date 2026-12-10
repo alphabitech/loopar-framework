@@ -24,7 +24,6 @@ export default defineEntity({
       data: {
         label: "Name",
         name: "name",
-        type: "text",
         required: 1,
         unique: 1,
         in_list_view: 1,
@@ -54,7 +53,6 @@ export default defineEntity({
                   data: {
                     label: "Map style",
                     name: "map_style",
-                    type: "text",
                     description: "URL of a MapLibre style (vector tiles). Empty: OpenFreeMap's \"liberty\", free and without a key. A provider that needs a key carries it in this URL.",
                   },
                 },
@@ -71,7 +69,6 @@ export default defineEntity({
                   data: {
                     label: "Map style (dark theme)",
                     name: "map_style_dark",
-                    type: "text",
                     description: "Style shown while the dark theme is on. Empty: OpenFreeMap's \"dark\" with the default map, or your own style in both themes.",
                   },
                 },
@@ -102,7 +99,6 @@ export default defineEntity({
                   data: {
                     label: "Geocoder URL",
                     name: "geocoder_url",
-                    type: "text",
                     description: "Search endpoint of a Nominatim-compatible geocoder (it answers ?q=<address>&format=json with lat / lon), yours or a hosted one. Empty: addresses are not looked up and the point of a record is placed by hand. The public nominatim.openstreetmap.org has a strict usage policy (https://operations.osmfoundation.org/policies/nominatim/): read it before pointing here.",
                   },
                 },
@@ -112,7 +108,6 @@ export default defineEntity({
                   data: {
                     label: "Contact email",
                     name: "geocoder_contact",
-                    type: "text",
                     description: "Sent with each lookup so the geocoder's operator can reach whoever runs this site.",
                   },
                 },

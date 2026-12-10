@@ -24,7 +24,6 @@ export default defineEntity({
       data: {
         label: "Name",
         name: "name",
-        type: "text",
         required: 1,
         unique: 1,
         in_list_view: 1,
@@ -59,9 +58,9 @@ export default defineEntity({
               data: {
                 label: "Difficulty (max number)",
                 name: "max_number",
-                type: "number",
                 default: 100000,
                 description: "Proof-of-work cost. Higher = more CPU per submission (slower for bots AND visitors). 100000 ≈ imperceptible; 1000000 ≈ a few seconds.",
+                format: "int",
               },
             },
           ],
