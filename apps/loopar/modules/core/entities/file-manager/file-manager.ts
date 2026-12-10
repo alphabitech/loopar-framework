@@ -14,6 +14,7 @@ const SORTS = new Set(['name', 'size', 'date']);
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 
 export default interface FileManager extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], FileManager> {} }
 
 export default class FileManager extends BaseDocument {
   declare created_at?: Date | string;

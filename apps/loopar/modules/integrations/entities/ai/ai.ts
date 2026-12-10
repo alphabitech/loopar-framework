@@ -6,6 +6,7 @@ import OpenAI from "openai";
 import type definition from './ai.def.ts';
 
 export default interface AI extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], AI> {} }
 
 export default class AI extends BaseDocument {
   constructor(props) {

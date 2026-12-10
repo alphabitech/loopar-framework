@@ -5,6 +5,7 @@ import { BaseDocument, loopar } from 'loopar';
 import type definition from './document-history.def.ts';
 
 export default interface DocumentHistory extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], DocumentHistory> {} }
 
 export default class DocumentHistory extends BaseDocument {
   /** Not a field of the entity. */

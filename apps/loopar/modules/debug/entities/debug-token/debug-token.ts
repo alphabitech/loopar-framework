@@ -12,6 +12,7 @@ import type definition from './debug-token.def.ts';
  * entity must never be a way to forge a token or widen one.
  */
 export default interface DebugToken extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], DebugToken> {} }
 
 export default class DebugToken extends BaseDocument {
   constructor(props) {

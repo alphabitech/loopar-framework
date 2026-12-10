@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type DeskPageBuilder from "./desk-page-builder.ts";
-
-declare global { interface LooparDocuments { "Desk Page Builder": DeskPageBuilder } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Desk Page Builder",
   build: "Desk Page",

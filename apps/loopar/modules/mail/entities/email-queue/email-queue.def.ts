@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type EmailQueue from "./email-queue.ts";
-
-declare global { interface LooparDocuments { "Email Queue": EmailQueue } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Email Queue",
   module: "mail",

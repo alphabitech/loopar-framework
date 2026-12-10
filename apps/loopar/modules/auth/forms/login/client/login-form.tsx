@@ -10,6 +10,7 @@ import { Input } from '@cn/components/ui/input';
 import { cn } from '@cn/lib/utils';
 import { SystemHeader } from '@workspace/system/system-shell';
 import { __ } from "loopar";
+import type definition from '../login.def.ts';
 
 /** Inline brand logos, keyed by provider. Avoids any icon-package dependency. */
 const ProviderIcons = {
@@ -318,7 +319,7 @@ export const config = {
 
 export default function LoginForm() {
   const { inModal, onClose, Document } = useDocument();
-  const { send, setError, getValue } = useForm();
+  const { send, setError, getValue } = useForm<typeof definition>();
   const navigate = useNavigate();
   // Second step (2FA code). Starts on after a full-page OAuth / claim flow
   // that redirected here with ?mfa=1; set after mount to keep SSR in sync.

@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type Post from "./post.ts";
-
-declare global { interface LooparDocuments { "Post": Post } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Post",
   module: "Web",

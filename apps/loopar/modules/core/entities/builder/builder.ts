@@ -6,6 +6,7 @@ import { Helpers } from "loopar";
 import type definition from './builder.def.ts';
 
 export default interface BuilderFactory extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], BuilderFactory> {} }
 
 export default class BuilderFactory extends Entity {
   type = "Builder";

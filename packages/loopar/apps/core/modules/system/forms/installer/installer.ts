@@ -58,6 +58,7 @@ function entryRoot(ent, entryKey) {
 }
 
 export default interface Installer extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Installer> {} }
 
 export default class Installer extends BaseDocument {
   /** The app being installed (not a field of the install form). */

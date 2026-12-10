@@ -27,6 +27,7 @@ const NOT_SCALAR = new Set(['form_table', 'textarea', 'markdown_input', 'passwor
  * Values stored are entity names (or field names in fields mode).
  */
 export default interface EntityDirectory extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], EntityDirectory> {} }
 
 export default class EntityDirectory extends BaseDocument {
   constructor(props) {

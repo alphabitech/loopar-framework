@@ -69,23 +69,25 @@ controllers, installers and migrations as `.ts`.
   on every push (`.github/workflows/tests.yml`, job `typecheck`).
 - Every entity, builder, page, form, report and controller is defined as code:
   `modules/<module>/<type>/<name>/<name>.def.ts`, its only source (no `.json`).
-  The designer writes it (`core/global/definition-file.ts`). Only the
-  definition runs — `export default defineEntity({ name, doc_structure, … })`,
-  data with the element constants (`INPUT`, `SELECT`…) and `defineEntity` as
-  globals. What comes before it is types only: the entity's entry in
-  `LooparDocuments`, so `loopar.getDocument("Invoice")` gives its model (an
-  entity without a model: a document with its fields; pages and controllers
-  get none — template sites share their names). Loopar reads the file at
-  runtime and re-reads it when it changes. A tenant applies a changed
-  definition the first time it uses the entity (table, entity record, refs —
-  `core/document/definition-sync.ts`), in dev; with the source lock on, app
-  installs and updates do it. The model only takes its fields
-  (`FieldsOf` is a global type of the server project, `types/definitions.d.ts`):
+  The designer writes it (`core/global/definition-file.ts`). It is data and
+  imports nothing — `export default defineEntity({ name, doc_structure, … })`,
+  with the element constants (`INPUT`, `SELECT`…) and `defineEntity` as
+  globals — so both projects read it: the server for the models, the client
+  for the forms. Loopar reads the file at runtime and re-reads it when it
+  changes. A tenant applies a changed definition the first time it uses the
+  entity (table, entity record, refs — `core/document/definition-sync.ts`), in
+  dev; with the source lock on, app installs and updates do it. The model takes
+  its fields from it and registers itself in `LooparDocuments` under the name
+  the definition declares, so `loopar.getDocument("Invoice")` gives the model
+  (`FieldsOf` is a global type of the server project, `types/definitions.d.ts`).
+  Both lines are the same in every model; the designer writes them:
 
   ```ts
   import type definition from './invoice.def.ts';
 
   export default interface Invoice extends FieldsOf<typeof definition> {}
+  declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Invoice> {} }
+
   export default class Invoice extends BaseDocument { … }
   ```
 
@@ -94,7 +96,22 @@ controllers, installers and migrations as `.ts`.
   values. A contact form model passes `ContactFormOwnFields` as the second
   argument (its base class declares those). `CoreDocument` has no
   `[field: string]: any`: a property that is not a field of the entity is
-  declared in the class (`declare __ACTOR__?: string;`).
+  declared in the class (`declare __ACTOR__?: string;`). An entity without a
+  model is not in `LooparDocuments` (`getDocument` gives `any`).
+- In the client, an entity's form gives its definition to the form hooks, and
+  field names and values are checked (`core/global/definition-values.ts`,
+  client-safe: values only, no getters):
+
+  ```tsx
+  import type definition from '../invoice.def.ts';
+
+  const { getValue, setValue } = useForm<typeof definition>();
+  getValue('status');                                   // its type
+  useFieldEvent<typeof definition>('customer', 'change', …);
+  ```
+
+  An extension's form also takes the extended entity's fields
+  (`<extends_field>__<field>`). Without the generic, the hooks stay untyped.
 - Client aliases (`@<file>`, `@@<dir>`, `@loopar/*`, `@global`, `@services`…)
   have one source: `clientAliases()` in `packages/vite-env/aliases.ts`, used by
   `vite.config.ts`. `yarn types:aliases` writes the same map to

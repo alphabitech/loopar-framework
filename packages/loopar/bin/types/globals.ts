@@ -43,7 +43,7 @@ const out = [
   '  function ELEMENT_DEFINITION(element: string, or?: any): any;',
   '  var AJAX: string;',
   '  /** Marks an entity definition (<entity>.def.ts); TypeScript keeps its literals for the field types. */',
-  '  /** Entity name → its model: each model adds itself (`declare global { interface LooparDocuments { "Invoice": Invoice } }`). */',
+  '  /** Entity name → its model: each model adds itself, under the name its definition declares (`interface LooparDocuments extends Record<(typeof definition)["name"], Invoice> {}`). */',
   '  interface LooparDocuments {}',
   '  function defineEntity<const T extends import("../core/global/definition-shape.ts").EntityDefinition>(definition: T): T;',
   '}',

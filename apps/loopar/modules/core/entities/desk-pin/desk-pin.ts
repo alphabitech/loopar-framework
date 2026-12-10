@@ -9,6 +9,7 @@ import type definition from './desk-pin.def.ts';
  * core/document/desk-pins.ts.
  */
 export default interface DeskPin extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], DeskPin> {} }
 
 export default class DeskPin extends BaseDocument {
   constructor(props) {

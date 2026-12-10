@@ -9,6 +9,7 @@ import { renameFieldInEntityRecord, renameFieldInFiles, fieldCodeUsages } from "
 import type definition from './entity.def.ts';
 
 export default interface Entity extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Entity> {} }
 
 export default class Entity extends BaseDocument {
   declare is_audited?: boolean;

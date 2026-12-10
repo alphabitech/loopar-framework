@@ -13,6 +13,7 @@ const PAGE_SIZE = 20;
  * out. Values stored by the selects are User names.
  */
 export default interface UserDirectory extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], UserDirectory> {} }
 
 export default class UserDirectory extends BaseDocument {
   constructor(props) {

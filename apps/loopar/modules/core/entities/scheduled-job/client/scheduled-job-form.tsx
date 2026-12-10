@@ -4,9 +4,10 @@ import { useForm, FormLayout } from '@loopar/form';
 import { loopar } from 'loopar';
 import { Play } from 'lucide-react';
 import { __ } from "loopar";
+import type definition from '../scheduled-job.def.ts';
 
 export default function ScheduledJobForm() {
-  const { getValue } = useForm();
+  const { getValue } = useForm<typeof definition>();
   const name = getValue('name');
 
   const runNow = (e?) => {

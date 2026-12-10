@@ -11,6 +11,7 @@ const TEXT_FIELDS = ['company_name', 'legal_name', 'tax_id_label', 'tax_id', 'em
  * defaults. One per tenant (single). Read it with `getCompany()` from loopar.
  */
 export default interface Company extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Company> {} }
 
 export default class Company extends BaseDocument {
   constructor(props) {

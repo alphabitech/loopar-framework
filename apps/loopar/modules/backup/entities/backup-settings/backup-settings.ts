@@ -9,6 +9,7 @@ import type definition from './backup-settings.def.ts';
  * (core/backup) — in the core and, without the framework, by the CLI/TUI.
  */
 export default interface BackupSettings extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], BackupSettings> {} }
 
 export default class BackupSettings extends BaseDocument {
   constructor(props) {

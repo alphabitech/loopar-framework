@@ -10,6 +10,7 @@ import type definition from './saved-view.def.ts';
  * packages/loopar/core/document/saved-views.ts.
  */
 export default interface SavedView extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], SavedView> {} }
 
 export default class SavedView extends BaseDocument {
   constructor(props) {

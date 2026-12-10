@@ -9,6 +9,7 @@ import type definition from './oauth-settings.def.ts';
  * (controllers/auth/oauth.ts + oauth-providers.ts). No outward coupling.
  */
 export default interface OauthSettings extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], OauthSettings> {} }
 
 export default class OauthSettings extends BaseDocument {
   constructor(props) {

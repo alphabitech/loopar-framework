@@ -14,6 +14,7 @@ const rowsOf = (v) => {
 };
 
 export default interface Role extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Role> {} }
 
 export default class Role extends BaseDocument {
     constructor(props){

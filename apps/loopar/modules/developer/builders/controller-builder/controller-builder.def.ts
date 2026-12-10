@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type ControllerBuilder from "./controller-builder.ts";
-
-declare global { interface LooparDocuments { "Controller Builder": ControllerBuilder } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Controller Builder",
   build: "Controller",

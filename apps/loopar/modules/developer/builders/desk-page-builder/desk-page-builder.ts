@@ -5,6 +5,7 @@ import { loopar, fileManage, listDeskPages } from "loopar";
 import type definition from './desk-page-builder.def.ts';
 
 export default interface DeskPageBuilder extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], DeskPageBuilder> {} }
 
 export default class DeskPageBuilder extends Builder {
   constructor(props) {

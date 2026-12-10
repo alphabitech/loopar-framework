@@ -5,13 +5,14 @@ import { useForm, FormLayout } from '@loopar/form';
 import { loopar, __ } from 'loopar';
 import { Button } from '@cn/components/ui/button';
 import { CheckIcon, CopyIcon, Loader2, RefreshCwIcon } from 'lucide-react';
+import type definition from '../calendar.def.ts';
 
 /**
  * Slot `feed` of the Calendar form: the link calendar apps subscribe to
  * (iCalendar feed) to show this calendar's events on a phone or a computer.
  */
 function Feed() {
-  const { getValue } = useForm();
+  const { getValue } = useForm<typeof definition>();
   const name = getValue('name');
   const [state, setState] = useState({ loading: true, url: '', denied: false });
   const [copied, setCopied] = useState(false);

@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type Event from "./event.ts";
-
-declare global { interface LooparDocuments { "Event": Event } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Event",
   module: "calendar",

@@ -11,6 +11,7 @@ import type definition from './user.def.ts';
 export const ACCOUNT_STATUS = Object.freeze({ ACTIVE: 'Active', INVITED: 'Invited' });
 
 export default interface User extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], User> {} }
 
 export default class User extends BaseDocument {
   constructor(props) {

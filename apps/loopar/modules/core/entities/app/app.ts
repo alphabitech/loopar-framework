@@ -9,6 +9,7 @@ import path from 'path';
 import type definition from './app.def.ts';
 
 export default interface App extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], App> {} }
 
 export default class App extends BaseDocument {
   constructor(props) {

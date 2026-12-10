@@ -5,6 +5,7 @@ import type definition from './letterhead.def.ts';
 
 /** Tagline and footer printed with the Company identity. One can be the default (see print formats). */
 export default interface Letterhead extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Letterhead> {} }
 
 export default class Letterhead extends BaseDocument {
   constructor(props) {

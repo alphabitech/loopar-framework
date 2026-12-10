@@ -7,6 +7,7 @@ import fs from 'fs'
 import type definition from './system-settings.def.ts';
 
 export default interface SystemSettings extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], SystemSettings> {} }
 
 export default class SystemSettings extends BaseDocument {
   constructor(props) {

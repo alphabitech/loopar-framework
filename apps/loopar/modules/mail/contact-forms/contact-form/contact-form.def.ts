@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type ContactForm from "./contact-form.ts";
-
-declare global { interface LooparDocuments { "Contact Form": ContactForm } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Contact Form",
   module: "mail",

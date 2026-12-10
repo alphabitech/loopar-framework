@@ -3,9 +3,10 @@
 import { useHandlers } from '@loopar/document';
 import { useForm, FormLayout } from '@loopar/form';
 import { loopar } from "loopar";
+import type definition from '../email-settings.def.ts';
 
 export default function EmailSettingsForm() {
-  const { send, getFormValues } = useForm();
+  const { send, getFormValues } = useForm<typeof definition>();
 
   useHandlers({
     /** "Test Connection" button (`data.action: "testConnection"`). */

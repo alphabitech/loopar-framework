@@ -13,6 +13,7 @@ const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
  * entity's keys while `enabled`. No keys anywhere → every check is a no-op.
  */
 export default interface Turnstile extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Turnstile> {} }
 
 export default class Turnstile extends BaseDocument {
   getKeys() {

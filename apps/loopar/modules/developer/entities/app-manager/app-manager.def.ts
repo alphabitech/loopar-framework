@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type AppManager from "./app-manager.ts";
-
-declare global { interface LooparDocuments { "App Manager": AppManager } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "App Manager",
   module: "developer",

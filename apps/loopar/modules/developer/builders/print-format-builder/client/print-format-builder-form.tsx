@@ -6,15 +6,16 @@ import Emitter from "@services/emitter/emitter";
 import { useDocument, useFieldEvent, useHandlers } from "@loopar/document";
 import { useForm, FormLayout } from "@loopar/form";
 import { setPrintDesignFields } from "@loopar/print/record";
+import type definition from "../print-format-builder.def.ts";
 
 const DESIGN_FIELD = "doc_structure";
 
 export default function PrintFormatBuilderForm() {
   const { Document, ctrl } = useDocument();
-  const { getValue } = useForm();
+  const { getValue } = useForm<typeof definition>();
   const [entity, setEntity] = useState(Document?.data?.for_entity || "");
 
-  useFieldEvent("for_entity", "change", (e) => setEntity(e?.target?.value ?? e?.value ?? ""));
+  useFieldEvent<typeof definition>("for_entity", "change", (e) => setEntity(e?.target?.value ?? e?.value ?? ""));
 
   useEffect(() => {
     let alive = true;

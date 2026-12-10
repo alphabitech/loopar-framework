@@ -6,6 +6,7 @@ import { ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 import ThemeCustomizer from '../../../../settings/entities/system-settings/client/src/theme';
 import { __ } from "loopar";
+import type definition from '../app.def.ts';
 
 /**
  * Optional per-app theme, used on the app's site domains. Off = no value, so
@@ -13,7 +14,7 @@ import { __ } from "loopar";
  * emits a value as soon as it mounts.
  */
 function AppThemeSlot(props?) {
-  const { getValue, setValue } = useForm();
+  const { getValue, setValue } = useForm<typeof definition>();
   const [own, setOwn] = useState(() => !!loopar.utils.JSONparse(getValue('theme'), {})?.theme);
 
   return (
@@ -40,7 +41,7 @@ function AppThemeSlot(props?) {
 const SLOTS = { theme: AppThemeSlot };
 
 export default function AppForm() {
-  const { getValue, setValue } = useForm();
+  const { getValue, setValue } = useForm<typeof definition>();
 
   const incrementVersion = (type?) => ({
     label: `Increment ${type}`,

@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type Turnstile from "./turnstile.ts";
-
-declare global { interface LooparDocuments { "Turnstile": Turnstile } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Turnstile",
   module: "Integrations",

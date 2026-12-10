@@ -10,6 +10,7 @@ import type definition from './git-account.def.ts';
  * user — see GitAccountController and resolveGitAccount().
  */
 export default interface GitAccount extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], GitAccount> {} }
 
 export default class GitAccount extends BaseDocument {
   constructor(props) {

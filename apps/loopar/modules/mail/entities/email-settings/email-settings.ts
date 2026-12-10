@@ -6,6 +6,7 @@ import { bumpInheritedEmail } from 'loopar/core/email';
 import type definition from './email-settings.def.ts';
 
 export default interface EmailSettings extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], EmailSettings> {} }
 
 export default class EmailSettings extends BaseDocument {
     constructor(props){

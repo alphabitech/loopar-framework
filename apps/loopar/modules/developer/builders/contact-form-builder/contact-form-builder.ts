@@ -52,6 +52,7 @@ function fieldNamesOf(nodes, acc = new Set()) {
 }
 
 export default interface ContactFormBuilder extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], ContactFormBuilder> {} }
 
 export default class ContactFormBuilder extends Entity {
   constructor(props) {

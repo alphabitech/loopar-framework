@@ -21,6 +21,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * is unique per app, so every site can have its own "privacy-notice".
  */
 export default interface LegalNotice extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], LegalNotice> {} }
 
 export default class LegalNotice extends BaseDocument {
   constructor(props) {

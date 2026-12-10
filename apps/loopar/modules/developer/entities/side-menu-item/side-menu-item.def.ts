@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type SideMenuItem from "./side-menu-item.ts";
-
-declare global { interface LooparDocuments { "Side Menu Item": SideMenuItem } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Side Menu Item",
   module: "developer",

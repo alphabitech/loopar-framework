@@ -6,10 +6,11 @@ import { loopar } from 'loopar';
 import { Button } from '@cn/components/ui/button';
 import { Ban, Copy, ExternalLink, Send } from 'lucide-react';
 import { __ } from "loopar";
+import type definition from '../signature-request.def.ts';
 
 /** The exact document sent to the signer, as stored (sandboxed: no scripts, no navigation). */
 function Preview() {
-  const { getValue } = useForm();
+  const { getValue } = useForm<typeof definition>();
   const { Document } = useDocument();
   // Hidden field: not always registered in the form, the record data has it.
   const html = getValue('content_html') || Document?.data?.content_html;
@@ -43,7 +44,7 @@ function LinkDialog({ url, emailed }: Record<string, any>) {
 }
 
 export default function SignatureRequestForm() {
-  const { getValue } = useForm();
+  const { getValue } = useForm<typeof definition>();
   const name = getValue('name');
   const status = getValue('status');
   const source = getValue('document') && getValue('document_name');

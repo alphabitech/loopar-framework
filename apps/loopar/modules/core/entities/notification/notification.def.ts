@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type Notification from "./notification.ts";
-
-declare global { interface LooparDocuments { "Notification": Notification } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Notification",
   module: "core",

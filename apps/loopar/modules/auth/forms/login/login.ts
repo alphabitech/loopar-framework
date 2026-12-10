@@ -4,6 +4,7 @@ import { BaseDocument, loopar } from "loopar";
 import type definition from './login.def.ts';
 
 export default interface Login extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Login> {} }
 
 export default class Login extends BaseDocument {
   constructor(props) {

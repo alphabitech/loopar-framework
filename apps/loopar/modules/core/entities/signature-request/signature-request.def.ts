@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type SignatureRequest from "./signature-request.ts";
-
-declare global { interface LooparDocuments { "Signature Request": SignatureRequest } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Signature Request",
   module: "core",

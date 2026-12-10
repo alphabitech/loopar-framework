@@ -14,6 +14,7 @@ function slugify(input = '') {
 }
 
 export default interface ProjectCategory extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], ProjectCategory> {} }
 
 export default class ProjectCategory extends BaseDocument {
   constructor(props) {

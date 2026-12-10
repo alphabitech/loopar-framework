@@ -13,6 +13,7 @@ export const CALENDAR_COLORS = ['blue', 'amber', 'green', 'red', 'violet', 'gray
  * from the website (../../booking.ts).
  */
 export default interface Calendar extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Calendar> {} }
 
 export default class Calendar extends BaseDocument {
   constructor(props) {

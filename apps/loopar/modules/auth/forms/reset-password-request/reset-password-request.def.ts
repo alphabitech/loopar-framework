@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type ResetPasswordRequest from "./reset-password-request.ts";
-
-declare global { interface LooparDocuments { "Reset Password Request": ResetPasswordRequest } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Reset Password Request",
   module: "auth",

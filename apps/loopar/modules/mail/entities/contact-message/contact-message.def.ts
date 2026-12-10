@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type ContactMessage from "./contact-message.ts";
-
-declare global { interface LooparDocuments { "Contact Message": ContactMessage } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Contact Message",
   module: "mail",

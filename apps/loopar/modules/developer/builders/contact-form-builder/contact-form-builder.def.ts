@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type ContactFormBuilder from "./contact-form-builder.ts";
-
-declare global { interface LooparDocuments { "Contact Form Builder": ContactFormBuilder } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Contact Form Builder",
   build: "Contact Form",

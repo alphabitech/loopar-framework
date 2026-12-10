@@ -5,6 +5,7 @@ import { BaseDocument, loopar, Op } from 'loopar';
 import type definition from './connected-document.def.ts';
 
 export default interface ConnectedDocument extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], ConnectedDocument> {} }
 
 export default class ConnectedDocument extends BaseDocument {
     constructor(props) {

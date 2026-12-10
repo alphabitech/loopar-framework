@@ -11,6 +11,7 @@ const day = (v) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10
  * active one of highest priority is shown; dates make it temporary.
  */
 export default interface Announcement extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Announcement> {} }
 
 export default class Announcement extends BaseDocument {
   constructor(props) {

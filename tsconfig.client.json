@@ -14,6 +14,8 @@
     "packages/loopar/core/global/calendar.ts",
     "packages/loopar/core/global/condition.ts",
     "packages/loopar/core/global/cookie-manager.ts",
+    "packages/loopar/core/global/definition-shape.ts",
+    "packages/loopar/core/global/definition-values.ts",
     "packages/loopar/core/global/csv.ts",
     "packages/loopar/core/global/custom-attributes.ts",
     "packages/loopar/core/global/date-buckets.ts",
@@ -51,6 +53,9 @@
     "packages/loopar/apps/**/client/**/*.tsx",
     "apps/*/modules/**/client/**/*.ts",
     "apps/*/elements/**/*.ts",
+    // Entity definitions: data only, read by the form hooks for their fields.
+    "apps/**/*.def.ts",
+    "packages/loopar/apps/**/*.def.ts",
     "packages/loopar/types/globals.d.ts",
     "packages/loopar/types/loose.d.ts"
   ],

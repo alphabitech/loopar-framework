@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type PrintFormatBuilder from "./print-format-builder.ts";
-
-declare global { interface LooparDocuments { "Print Format Builder": PrintFormatBuilder } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Print Format Builder",
   build: "Print Format",

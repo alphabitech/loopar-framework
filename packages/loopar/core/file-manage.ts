@@ -170,8 +170,10 @@ class FileManage {
   }
 
   /**
-   * Writes a class file. `FIELDS` (an entity name) adds the declaration that
-   * gives the model its entity's fields, read from its definition (<name>.def.ts).
+   * Writes a class file. `FIELDS` (an entity name) adds the declarations that
+   * give the model its entity's fields, read from its definition
+   * (<name>.def.ts), and register it in LooparDocuments under the entity's
+   * name (read from the definition too: the line is the same in every model).
    */
   async makeClass(destiny, name, { IMPORTS = {}, EXTENDS = null, FIELDS = null }: { IMPORTS?: Record<string, string>; EXTENDS?: string | null; FIELDS?: string | null } = {}, importer_type = '', ext = GENERATED_SOURCE_EXTENSION) {
     const _EXTENDS = EXTENDS ? ` extends ${EXTENDS}` : '';
@@ -188,7 +190,7 @@ class FileManage {
 
 ${Object.entries(IMPORTS).map(([ref, file]) => `import ${o}${ref}${c} from '${file}';`).join('\n')}${FIELDS ? `\nimport type definition from './${fileName.replace(/\.js$/, '')}.def.ts';` : ''}
 
-${FIELDS ? `export default interface ${name} extends FieldsOf<typeof definition> {}\n\n` : ''}export default class ${name}${_EXTENDS} {
+${FIELDS ? `export default interface ${name} extends FieldsOf<typeof definition> {}\ndeclare global { interface LooparDocuments extends Record<(typeof definition)["name"], ${name}> {} }\n\n` : ''}export default class ${name}${_EXTENDS} {
     constructor(props){
         ${CONSTRUCTOR}
     }

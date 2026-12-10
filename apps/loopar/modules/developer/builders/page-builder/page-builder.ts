@@ -7,6 +7,7 @@ import { compactPageSeo } from 'loopar/core/global/page-seo';
 import type definition from './page-builder.def.ts';
 
 export default interface PageBuilder extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], PageBuilder> {} }
 
 export default class PageBuilder extends Entity {
   constructor(props) {

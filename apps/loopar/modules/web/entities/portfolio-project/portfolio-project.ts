@@ -14,6 +14,7 @@ function slugify(input = '') {
 }
 
 export default interface PortfolioProject extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], PortfolioProject> {} }
 
 export default class PortfolioProject extends BaseDocument {
   constructor(props) {

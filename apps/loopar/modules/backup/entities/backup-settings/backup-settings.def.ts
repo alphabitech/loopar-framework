@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type BackupSettings from "./backup-settings.ts";
-
-declare global { interface LooparDocuments { "Backup Settings": BackupSettings } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Backup Settings",
   module: "backup",

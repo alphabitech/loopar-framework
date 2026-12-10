@@ -36,6 +36,7 @@ function spaced(task) {
  * Without a geocoder URL nothing is looked up: points are placed by hand.
  */
 export default interface Maps extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Maps> {} }
 
 export default class Maps extends BaseDocument {
   /** What a browser needs to draw a map: no key of the geocoder ever leaves the server. */

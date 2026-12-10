@@ -3,11 +3,12 @@
 import { useHandlers } from '@loopar/document';
 import { useForm, FormLayout } from '@loopar/form';
 import loopar from "loopar";
+import type definition from '../tenant-manager.def.ts';
 
 export const config = { notRequireChanges: true };
 
 export default function TenantManagerForm() {
-  const { getValue } = useForm();
+  const { getValue } = useForm<typeof definition>();
 
   useHandlers({
     setOnProduction: () => {

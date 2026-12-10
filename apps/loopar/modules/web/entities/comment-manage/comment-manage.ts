@@ -7,6 +7,7 @@ const COMMENT_TABLE = 'Comment';
 const PAGE_SIZE = 10;
 
 export default interface CommentManage extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], CommentManage> {} }
 
 export default class CommentManage extends BaseDocument {
   constructor(props) {

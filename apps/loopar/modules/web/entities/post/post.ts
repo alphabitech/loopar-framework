@@ -29,6 +29,7 @@ function today() {
 }
 
 export default interface Post extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Post> {} }
 
 export default class Post extends BaseDocument {
   constructor(props) {

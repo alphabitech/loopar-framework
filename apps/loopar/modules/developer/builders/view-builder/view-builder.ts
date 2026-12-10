@@ -6,6 +6,7 @@ import { loopar } from "loopar";
 import type definition from './view-builder.def.ts';
 
 export default interface ViewBuilder extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], ViewBuilder> {} }
 
 export default class ViewBuilder extends Builder {
   constructor(props) {

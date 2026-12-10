@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type DashboardChart from "./dashboard-chart.ts";
-
-declare global { interface LooparDocuments { "Dashboard Chart": DashboardChart } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Dashboard Chart",
   module: "core",

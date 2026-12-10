@@ -11,6 +11,7 @@ import type definition from './stripe-account.def.ts';
  * the Billing account: the one the site charges with.
  */
 export default interface StripeAccount extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], StripeAccount> {} }
 
 export default class StripeAccount extends BaseDocument {
   constructor(props) {

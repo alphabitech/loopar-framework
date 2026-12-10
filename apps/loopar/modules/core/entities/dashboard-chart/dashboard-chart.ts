@@ -7,6 +7,7 @@ const CHART_TYPES = ["bar", "line", "area", "donut"];
 
 /** A chart over the records of an entity: see packages/loopar/core/document/dashboard-data.ts. */
 export default interface DashboardChart extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], DashboardChart> {} }
 
 export default class DashboardChart extends BaseDocument {
   constructor(props) {

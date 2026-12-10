@@ -23,6 +23,7 @@ const isOn = (v) => v === true || v === 1 || v === '1' || v === 'true';
  * Lifecycle and git actions live in the controller.
  */
 export default interface AppManager extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], AppManager> {} }
 
 export default class AppManager extends BaseDocument {
   constructor(props) {

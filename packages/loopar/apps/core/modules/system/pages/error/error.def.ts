@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type Error from "./error.ts";
-
-declare global { interface LooparDocuments { "Error": Error } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   id: 21,
   name: "Error",

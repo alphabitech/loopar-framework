@@ -7,13 +7,14 @@ import { cn } from '@cn/lib/utils';
 import { useForm } from '@loopar/form';
 import { __ } from "loopar";
 import { JobProgress } from '@@components/job-progress';
+import type definition from '../installer.def.ts';
 
 /** The browser's time zone and language, as installer defaults. */
 function browserDefaults() {
-  if (typeof window === 'undefined') return {};
+  if (typeof window === 'undefined') return { time_zone: '', language: null };
   let time_zone = '';
   try { time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* old browser */ }
-  const language = String(navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en';
+  const language: 'es' | 'en' = String(navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en';
   return { time_zone, language };
 }
 
@@ -117,7 +118,7 @@ function Stepper({ steps, current, onSelect }: Record<string, any>) {
  * administrator in one atomic action.
  */
 export default function InstallerForm() {
-  const { ctrl, getValue, setValue, getFormValues, send } = useForm();
+  const { ctrl, getValue, setValue, getFormValues, send } = useForm<typeof definition>();
   const data: Record<string, any> = ctrl.Document?.data || {};
 
   const steps = useMemo(
@@ -142,10 +143,9 @@ export default function InstallerForm() {
   const nonceRef = useRef(null);
 
   useEffect(() => {
-    const defaults = browserDefaults();
-    for (const [field, value] of Object.entries(defaults)) {
-      if (value && !getValue?.(field)) setValue?.(field, value);
-    }
+    const { time_zone, language } = browserDefaults();
+    if (time_zone && !getValue?.('time_zone')) setValue?.('time_zone', time_zone);
+    if (language && !getValue?.('language')) setValue?.('language', language);
   }, []);
 
   const isDatabaseStep = (index?) => steps[index]?.fields.includes('db_dialect');

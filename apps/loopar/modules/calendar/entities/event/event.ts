@@ -46,6 +46,7 @@ function same(field, a, b) {
  * `rescheduleFromEvent({ starts_at, ends_at, all_day }, user)`.
  */
 export default interface Event extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Event> {} }
 
 export default class Event extends BaseDocument {
   /** Saved by the calendar manager / a booking, not by hand. */

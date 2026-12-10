@@ -9,6 +9,7 @@ import type definition from './list-view-setting.def.ts';
  * ListViewSettingController.actionSave; see core/global/list-settings.ts.
  */
 export default interface ListViewSetting extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], ListViewSetting> {} }
 
 export default class ListViewSetting extends BaseDocument {
   constructor(props) {

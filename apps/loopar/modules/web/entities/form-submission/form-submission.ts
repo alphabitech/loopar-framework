@@ -16,6 +16,7 @@ const SPAM_THRESHOLD = 2;
  * sends the optional notification the form's metadata asks for.
  */
 export default interface FormSubmission extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], FormSubmission> {} }
 
 export default class FormSubmission extends BaseDocument {
   async beforeSave() {

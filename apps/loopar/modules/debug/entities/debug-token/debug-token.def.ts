@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type DebugToken from "./debug-token.ts";
-
-declare global { interface LooparDocuments { "Debug Token": DebugToken } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Debug Token",
   module: "debug",

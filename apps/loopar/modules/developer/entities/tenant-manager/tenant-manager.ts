@@ -35,6 +35,7 @@ function mailFields(app) {
 }
 
 export default interface TenantManager extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], TenantManager> {} }
 
 export default class TenantManager extends BaseDocument {
   declare port?: number | string;

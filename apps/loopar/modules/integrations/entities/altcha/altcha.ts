@@ -33,6 +33,7 @@ function pruneUsedPayloads() {
  * API as Turnstile: isActive() / assertHuman(token, ip).
  */
 export default interface Altcha extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Altcha> {} }
 
 export default class Altcha extends BaseDocument {
   isActive() {

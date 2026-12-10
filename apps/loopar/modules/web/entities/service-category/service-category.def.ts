@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type ServiceCategory from "./service-category.ts";
-
-declare global { interface LooparDocuments { "Service Category": ServiceCategory } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Service Category",
   module: "Web",

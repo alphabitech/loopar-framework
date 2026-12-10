@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type AI from "./ai.ts";
-
-declare global { interface LooparDocuments { "AI": AI } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "AI",
   module: "Integrations",

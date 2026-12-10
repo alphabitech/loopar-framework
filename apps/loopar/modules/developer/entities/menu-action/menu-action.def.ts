@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type MenuAction from "./menu-action.ts";
-
-declare global { interface LooparDocuments { "Menu Action": MenuAction } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Menu Action",
   module: "developer",

@@ -63,6 +63,7 @@ const escapeHTML = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
  * `rotate()` (resend), which invalidates the previous one.
  */
 export default interface SignatureRequest extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], SignatureRequest> {} }
 
 export default class SignatureRequest extends BaseDocument {
   constructor(props) {

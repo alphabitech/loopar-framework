@@ -13,6 +13,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * when the account leaves it empty.
  */
 export default interface EmailAccount extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], EmailAccount> {} }
 
 export default class EmailAccount extends BaseDocument {
   constructor(props) {

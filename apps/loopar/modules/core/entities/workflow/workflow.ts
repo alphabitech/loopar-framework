@@ -9,6 +9,7 @@ const isTrue = (v) => [1, '1', true, 'true'].includes(v);
 
 /** One workflow per entity: see packages/loopar/core/document/workflow.ts. */
 export default interface Workflow extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Workflow> {} }
 
 export default class Workflow extends BaseDocument {
   constructor(props) {

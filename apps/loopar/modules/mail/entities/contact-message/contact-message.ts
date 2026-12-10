@@ -87,6 +87,7 @@ function detectSpamHeuristics(text) {
 }
 
 export default interface ContactMessage extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], ContactMessage> {} }
 
 export default class ContactMessage extends BaseDocument {
   async beforeSave() {

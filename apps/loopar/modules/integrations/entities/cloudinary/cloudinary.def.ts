@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type Cloudinary from "./cloudinary.ts";
-
-declare global { interface LooparDocuments { "Cloudinary": Cloudinary } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "Cloudinary",
   module: "Integrations",

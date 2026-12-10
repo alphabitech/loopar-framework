@@ -5,6 +5,7 @@ import { loopar, fileManage, listPrintFormats } from "loopar";
 import type definition from './print-format-builder.def.ts';
 
 export default interface PrintFormatBuilder extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], PrintFormatBuilder> {} }
 
 export default class PrintFormatBuilder extends Builder {
   constructor(props) {

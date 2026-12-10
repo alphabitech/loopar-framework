@@ -4,6 +4,7 @@ import { useForm, FormLayout } from '@loopar/form';
 import { useDocumentConfig } from '@loopar/document';
 import { loopar, __ } from 'loopar';
 import { ExternalLink, Info, Video } from 'lucide-react';
+import type definition from '../event.def.ts';
 
 /** A desk address of this site opens here, in this tab; any other (Zoom, Meet…) in a new tab. */
 function openLink(url?) {
@@ -25,7 +26,7 @@ function openLink(url?) {
  * record. Any event with a video call link gets a Join button.
  */
 export default function EventForm() {
-  const { getValue } = useForm();
+  const { getValue } = useForm<typeof definition>();
   const name = getValue('name');
   const managed = getValue('source') === 'Managed' && !!getValue('managed_by');
   const managedBy = getValue('managed_by');

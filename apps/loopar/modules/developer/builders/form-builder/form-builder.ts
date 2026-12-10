@@ -6,6 +6,7 @@ import { loopar } from "loopar";
 import type definition from './form-builder.def.ts';
 
 export default interface FormBuilder extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], FormBuilder> {} }
 
 export default class FormBuilder extends Entity {
   constructor(props) {

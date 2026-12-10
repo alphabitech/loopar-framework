@@ -6,6 +6,7 @@ import { systemPolicy, passwordProblem } from 'loopar/core/global/system-policy'
 import type definition from './profile.def.ts';
 
 export default interface Profile extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], Profile> {} }
 
 export default class Profile extends BaseDocument {
   constructor(props){

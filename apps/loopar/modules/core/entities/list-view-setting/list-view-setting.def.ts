@@ -1,9 +1,4 @@
-// The entity's definition, written by the Loopar designer. Loopar runs the
-// definition below; what comes before it is types only.
-import type ListViewSetting from "./list-view-setting.ts";
-
-declare global { interface LooparDocuments { "List View Setting": ListViewSetting } }
-
+// The entity's definition, written by the Loopar designer.
 export default defineEntity({
   name: "List View Setting",
   module: "core",
