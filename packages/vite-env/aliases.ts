@@ -18,10 +18,15 @@ export const real = (path) => {
 
 /**
  * `@<file>` for every source file under `dir` (recursively), `@@<folder>` for
- * every folder; with `dirOnly`, folders are not walked.
+ * every folder; with `dirOnly`, folders are not walked. A file wins over a
+ * same-named file deeper in the tree (components/particles.tsx over
+ * components/particles/particles.tsx): folders are walked first, then the
+ * folder's own files. Never left to readdir's order, which no OS guarantees.
  */
 const Alias = (dir, dirOnly = false) => {
-  return readdirSync(dir).reduce((acc, name) => {
+  const names = readdirSync(dir).sort();
+  const isDir = (name) => lstatSync(resolve(dir, name)).isDirectory();
+  return [...names.filter(isDir), ...names.filter((name) => !isDir(name))].reduce((acc, name) => {
     const fullPath = resolve(dir, name);
     const baseName = name.split(".")[0];
     const ext = name.split(".").pop()?.toLowerCase();
