@@ -4,8 +4,8 @@
  * Tenant database dump/restore, without the framework (works from the CLI
  * and the TUI too): the connection comes from sites/<tenant>/config/db.config.json.
  *
- *   sqlite         → online copy with better-sqlite3's backup API (consistent
- *                    while the tenant keeps serving).
+ *   sqlite         → online copy with VACUUM INTO (consistent while the tenant
+ *                    keeps serving; the -wal content included).
  *   mysql/mariadb  → logical NDJSON dump through Knex: per table its
  *                    `SHOW CREATE TABLE` and its rows in batches. Restored the
  *                    same way, so no mysql client binaries are needed.
@@ -17,6 +17,8 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import knexFactory from 'knex';
+import { Database } from 'bun:sqlite';
+import { BunSQLiteClient } from 'db-env/bun-sqlite';
 
 const BATCH = 500;
 
@@ -63,7 +65,7 @@ export function openKnex(root: string, tenant: string, { readonly = false } = {}
   const dialect = dialectOf(cfg);
   if (dialect === 'sqlite') {
     return knexFactory({
-      client: 'better-sqlite3',
+      client: BunSQLiteClient,
       connection: { filename: sqlitePath(root, tenant), options: { readonly } },
       useNullAsDefault: true,
       pool: { min: 1, max: 1 },
@@ -169,10 +171,9 @@ async function dumpNative(root: string, tenant: string, outDir: string, cfg: Ten
   if (dialect === 'sqlite') {
     const src = sqlitePath(root, tenant);
     if (!fs.existsSync(src)) throw new Error(`Database file not found: ${src}`);
-    const { default: Database } = await import('better-sqlite3');
-    const db = new Database(src, { readonly: true, fileMustExist: true });
+    const db = new Database(src, { readonly: true });
     try {
-      await db.backup(path.join(outDir, 'database.sqlite'));
+      db.run('VACUUM INTO ?', [path.join(outDir, 'database.sqlite')]);
     } finally {
       db.close();
     }

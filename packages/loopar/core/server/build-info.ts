@@ -18,7 +18,7 @@
  *                        instead of failing on a 404 chunk.
  *
  * The id is resolved once per process: a worker serves ONE SSR bundle for its
- * whole life (pm2 reload swaps workers), so its answer never changes.
+ * whole life (a restart replaces the process), so its answer never changes.
  */
 
 import fs from 'fs';

@@ -29,7 +29,7 @@ ignored by this monorepo. Its tests must travel with it:
   `apps/<app>/test/`.
 - Helpers come from `import { bootTestTenant, ADMIN } from "loopar/testing";`
   — never from a relative path into the repo root.
-- Run: `yarn test` (all), `yarn test core`, `yarn test erp`, `yarn test erp --unit`.
+- Run: `bun run test` (all), `bun run test core`, `bun run test erp`, `bun run test erp --unit`.
   The TUI (Tests tab) and the Debugger find the same files.
 
 ## Source files: TypeScript
@@ -39,11 +39,14 @@ and `test/`, and every app under `apps/` (server, `client/`, `elements/`,
 tests). New files are TypeScript too; the framework writes new models,
 controllers, installers and migrations as `.ts`.
 
-- Four entry points stay `.js` on purpose, because they must load on an old
-  Node to tell the user to upgrade: `packages/loopar/bin/check-node.js`,
-  `packages/loopar/bin/core.js` (PM2's script), `bin/cli/index.js` (the
-  CLI) and `packages/tui/src/index.js` (`yarn start`). The last three import
-  check-node first and load every `.ts` module dynamically after it.
+- Loopar runs on Bun only (`engines.bun` in packages/loopar/package.json):
+  Bun installs (`bun install`, `bun.lock`), runs and tests it, and provides
+  its SQLite and password hashing. Never run it with Node, Yarn or npm.
+- Four entry points stay `.js` on purpose, because they must load on any
+  runtime to tell the user what to install: `packages/loopar/bin/check-runtime.js`,
+  `packages/loopar/bin/core.js` (the supervisor's script), `bin/cli/index.js`
+  (the CLI) and `packages/tui/src/index.js` (`bun run start`). The last three
+  import check-runtime first and load every `.ts` module dynamically after it.
 - Files the framework loads by convention (entity model and controller,
   `<entity>.api`, `installer`, `jobs`, migrations, app hooks like `hr`,
   `fiscal`, `portal`, `badges`, `clear-data`) are resolved with `findSource()`
@@ -54,15 +57,18 @@ controllers, installers and migrations as `.ts`.
 - Import the framework from apps without extension: `loopar/core/...`,
   `loopar/bin/...`, `loopar/testing` (the `exports` of packages/loopar map
   them to the real file). Client imports go without extension too.
-- `.ts` code must run as written: Node strips types, nothing compiles it.
+- `.ts` code must run as written: Bun runs it directly, nothing compiles it.
   No `enum`/`namespace`/parameter properties, `import type` for types,
   relative server imports with their real extension (`./invoice.ts`).
   Classes declare the fields they assign with `declare` (`declare name: string;`),
   never as plain class fields: a plain field would reset what the base
   constructor set.
-- A script that PM2 runs and is `.ts` needs `interpreter: 'node'` (PM2 hands
-  `.ts` to bun otherwise).
-- `yarn typecheck` checks everything (it doesn't block running) with two
+- Processes (the core, build-watch) are kept running by Loopar's own
+  supervisor (`packages/loopar/bin/supervisor/`, driven through
+  `loopar/bin/process-manager`), not pm2: its socket, pid and logs live in
+  `<root>/.loopar/`. Child processes are started with `process.execPath`
+  (the running Bun), never a hard-coded `node`/`bun`.
+- `bun run typecheck` checks everything (it doesn't block running) with two
   projects: `tsconfig.server.json` (`loopar` = index.ts) and
   `tsconfig.client.json` (`loopar` = src/loopar.tsx). Typing is loose on
   purpose (`strict: false`); both projects must stay at 0 errors. CI runs it
@@ -123,14 +129,14 @@ controllers, installers and migrations as `.ts`.
   (`<extends_field>__<field>`). Without the generic, the hooks stay untyped.
 - Client aliases (`@<file>`, `@@<dir>`, `@loopar/*`, `@global`, `@services`…)
   have one source: `clientAliases()` in `packages/vite-env/aliases.ts`, used by
-  `vite.config.ts`. `yarn types:aliases` writes the same map to
+  `vite.config.ts`. `bun run types:aliases` writes the same map to
   `tsconfig.aliases.json` (generated, extended by the client project);
-  `yarn typecheck` regenerates it first.
+  `bun run typecheck` regenerates it first.
 - Ambient types: `packages/loopar/src/client.d.ts` (browser only: Window
   props, React CSS custom properties, `vite/client`),
   `packages/loopar/types/loose.d.ts` (both: `Object.values/entries` of loose
   data yield `any`) and `packages/loopar/types/globals.d.ts` (runtime globals
-  like `INPUT`, `fieldHasColumn`…; regenerate it with `yarn types:globals`
+  like `INPUT`, `fieldHasColumn`…; regenerate it with `bun run types:globals`
   after adding an element).
 - `core/global` holds the helpers shared by server and client; the client
   project in `tsconfig.client.json` lists the shared ones by name, so a new

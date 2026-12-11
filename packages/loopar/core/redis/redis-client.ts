@@ -6,7 +6,7 @@ import { redisConfig } from '../config/core-config.ts';
 
 /**
  * Shared Redis client factory for the core (the "generator"). Redis is the
- * coherence layer that makes multi-worker (PM2 cluster) safe: the shared cache,
+ * coherence layer that makes multi-worker safe: the shared cache,
  * the socket.io cross-worker adapter, and the global rate-limit store all ride
  * on it. With no Redis host configured (single-process deployments) these
  * callers fall back to in-process behavior — correct for ONE worker, not many.

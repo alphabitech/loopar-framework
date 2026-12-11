@@ -74,7 +74,8 @@ export async function verifyWebhook(rawBody, signature) {
     const account = await loopar.getDocument(ENTITY, row.name, null, { ifNotFound: null });
     if (!account?.secret_key || !account?.webhook_secret) continue;
     try {
-      const event = new Stripe(account.secret_key).webhooks.constructEvent(rawBody, signature, account.webhook_secret);
+      // Async: Bun's crypto is the Web Crypto API, which the sync variant can't use.
+      const event = await new Stripe(account.secret_key).webhooks.constructEventAsync(rawBody, signature, account.webhook_secret);
       return { event, account, billing: !!loopar.utils.trueValue(row.billing) };
     } catch {
       // Not signed by this account: try the next one.

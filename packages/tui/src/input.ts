@@ -6,7 +6,7 @@ import { quit } from "./term.ts";
 import { workingModal, hideWorking, allowedWhileWorking } from "./working.ts";
 import { closeNotice } from "./notice.ts";
 import { state, findButton } from "./state.ts";
-import { CORE_PROCESS_NAME } from "loopar/bin/pm2";
+import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { render } from "./render.ts";
 import { run, advanceWizard, submitModal } from "./actions.ts";
 import { openLogs, closeLogs, reloadLogs } from "./logs.ts";
@@ -329,7 +329,7 @@ function handleKey(ch, seq) {
     switch (ch?.toLowerCase()) {
       case "q": return quit();
       case "\x03": return quit(); // Ctrl+C
-      case "a": // toggle scope: the core ↔ every pm2 process
+      case "a": // toggle scope: the core ↔ every process
         return void openLogs(L?.name ? null : CORE_PROCESS_NAME);
       case "f": if (L) { L.follow = true; render(); } return;
     }

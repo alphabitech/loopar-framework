@@ -2,7 +2,7 @@
 
 /**
  * Shared build orchestrator: one build process at a time, behind a queue.
- * Jobs carry a `kind`: 'install' runs yarn install, 'activate' deploys the
+ * Jobs carry a `kind`: 'install' runs bun install, 'activate' deploys the
  * build/staging snapshot, anything else runs the full `build` script.
  * Imported by both the Tenant Manager and App Manager controllers, which
  * share this module's singleton state. Each queued job is also a background
@@ -102,19 +102,18 @@ function runNext() {
   const isInstall = job.kind === 'install';
   const isActivate = job.kind === 'activate';
 
-  // install → yarn; activate → deploy build/staging snapshot; else → full build.
-  let cmd, args, tag;
+  // install → bun install; activate → deploy build/staging snapshot; else → full build.
+  // Always the runtime running the core (process.execPath): Bun is the installer too.
+  const cmd = process.execPath;
+  let args, tag;
   if (isInstall) {
-    cmd = 'yarn';
-    args = ['install', ...(job.immutable === false ? [] : ['--immutable']), '--inline-builds'];
+    args = ['install', ...(job.immutable === false ? [] : ['--frozen-lockfile'])];
     tag = job.scope === 'install' ? 'install' : job.scope;
   } else if (isActivate) {
-    cmd = 'node';
     args = ['bin/build/activate-staging.ts'];
     tag = 'activate';
   } else {
-    cmd = 'yarn';
-    args = ['build'];
+    args = ['run', 'build'];
     tag = 'build';
   }
 
@@ -122,7 +121,7 @@ function runNext() {
     cwd: job.cwd,
     env: {
       ...process.env,
-      // Don't force NODE_ENV=production for install (Yarn must keep devDeps).
+      // Don't force NODE_ENV=production for install (it must keep devDependencies).
       ...(isInstall ? {} : { NODE_ENV: 'production' }),
       BUILD_INITIATOR: job.initiator || undefined,
       FORCE_COLOR: '0',
@@ -210,9 +209,9 @@ export function enqueueBuild({ scope = 'all', cwd, initiator }: Record<string, a
 }
 
 /**
- * yarn install. By default the framework's (root) install; with a `scope`
- * (and its `cwd`) another Yarn project — an app's own libraries
- * (apps/<app>) — deduplicated per scope. `immutable: false` lets Yarn write
+ * bun install. By default the framework's (root) install; with a `scope`
+ * (and its `cwd`) another package — an app's own libraries
+ * (apps/<app>) — deduplicated per scope. `immutable: false` lets Bun write
  * the lockfile (development); `onSuccess` runs once the install completed.
  */
 export function enqueueInstall({ cwd, initiator, scope = 'install', title = 'Install dependencies', immutable = true, onSuccess = null }: Record<string, any> = {}): Record<string, any> {

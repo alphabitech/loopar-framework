@@ -30,7 +30,7 @@ import { setupDocumentLifecycle } from "./document/document-lifecycle.ts";
 import { setupComments } from "./document/comment.ts";
 import { setupNotifications } from "./global/notifications.ts";
 import { StorageManager } from "./global/storage/index.ts";
-import argon2 from 'argon2';
+import { hashPassword, isArgon2, verifyArgon2 } from './auth/password-hash.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { tenant } from '../bin/tenant/tenant-builder.ts';
@@ -198,7 +198,7 @@ export class Loopar extends Document {
    *
    * The secret is now random (256 bits), generated once per tenant and
    * persisted to `sites/<tenant>/.env` as JWT_SECRET so it survives restarts
-   * (PM2 injects the tenant .env into process.env on start). Rotating or
+   * (the supervisor injects the core env into process.env on start). Rotating or
    * first-generating it invalidates active sessions — users just log in
    * again.
    */
@@ -406,15 +406,15 @@ export class Loopar extends Document {
 
   async hash (plain){
     if (!plain) return null;
-    return argon2.hash(plain, { type: argon2.argon2id });
+    return hashPassword(plain);
   };
 
   async verifyHash(plain, stored){
     if (!plain || !stored) return false;
   
     try {
-      if (stored.startsWith('$argon2')) {
-        return await argon2.verify(stored, plain);
+      if (isArgon2(stored)) {
+        return await verifyArgon2(plain, stored);
       }
 
       return sha1(plain) === stored;
@@ -638,13 +638,21 @@ export async function startCore() {
   await coreInstance.server.initialize();
 
   // Domains-from-boot: ensure Caddy is up and routing every tenant domain to
-  // this core no matter WHO booted us (PM2 resurrect after a reboot, `node
-  // bin/core.js`, `yarn serve`) — not only the CLI. Fire-and-forget and
+  // this core no matter WHO booted us (the supervisor resurrecting it after a reboot, `bun
+  // bin/core.js`, `bun run serve`) — not only the CLI. Fire-and-forget and
   // best-effort: a Caddy failure never blocks the core; domains just stay
-  // port-only until the next refreshCaddy() (tenant On/Off, `yarn serve`).
-  import("../bin/tenant/tenant-ops.ts")
-    .then(({ refreshCaddy }) => refreshCaddy())
+  // port-only until the next refreshCaddy() (tenant On/Off, `bun run serve`).
+  // Off when config/core.json says `"caddy": { "enabled": false }`.
+  import("./config/core-config.ts")
+    .then(({ caddyEnabled }) => {
+      if (!caddyEnabled()) {
+        console.log("ℹ️  Caddy disabled (config/core.json caddy.enabled = false): tenants are served on the core port only");
+        return null;
+      }
+      return import("../bin/tenant/tenant-ops.ts").then(({ refreshCaddy }) => refreshCaddy());
+    })
     .then((suffix) => {
+      if (suffix === null) return;
       if (suffix) console.warn(`⚠️  Caddy bootstrap:${suffix}`);
       else console.log("✅ Caddy bootstrap: tenant domains routed to the core");
     })
@@ -656,7 +664,7 @@ export async function startCore() {
     .catch((err) => console.warn(`⚠️  Scheduler not started: ${err.message}`));
 
   // Connect active tenants and preload their apps' server code, then tell
-  // PM2 this worker is ready (zero-downtime reload — see warm-boot.js).
+  // the supervisor this core is ready (see warm-boot.ts).
   await warmAndSignalReady({
     server: coreInstance.server,
     getOrCreateTenantInstance,

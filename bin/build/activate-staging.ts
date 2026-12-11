@@ -1,7 +1,7 @@
 /**
  * Snapshot build/staging/ into a versioned release and activate it atomically.
  *
- *   node bin/build/activate-staging.ts   (or: yarn activate)
+ *   node bin/build/activate-staging.ts   (or: bun run activate)
  *
  * Reuses build/activate.js for the symlink swap + tenant reload + prune. Run
  * this when the watcher (build/watch.js) is idle (not mid-rebuild), so the
@@ -18,7 +18,7 @@ if (
   !fs.existsSync(path.join(STAGING, 'client')) ||
   !fs.existsSync(path.join(STAGING, 'server'))
 ) {
-  console.error('❌ build/staging incomplete (missing client/server). Run `yarn watch` first.');
+  console.error('❌ build/staging incomplete (missing client/server). Run `bun run watch` first.');
   process.exit(1);
 }
 
@@ -29,4 +29,4 @@ fs.cpSync(STAGING, releaseDir(tag), { recursive: true });
 writeTag(tag);
 
 console.log('🚀 Activating…\n');
-execFileSync('node', ['bin/build/activate.ts'], { stdio: 'inherit', cwd: ROOT });
+execFileSync(process.execPath, ['bin/build/activate.ts'], { stdio: 'inherit', cwd: ROOT });

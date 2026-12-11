@@ -2,28 +2,22 @@
  * Build step 3/3 — Activate the staged release.
  *
  *   1. Atomically swap `dist` → `build/releases/<tag>` via rename(2).
- *      Existing PM2 workers keep serving the OLD bundle until reload — their
+ *      The running core keeps serving the OLD bundle until it restarts — its
  *      ESM module cache still holds the previous dist/server/entry-server.js.
  *      Static file lookups (main.html, client assets) flip instantly because
  *      they're resolved per request.
  *
- *   2. `pm2.reload` the core process.
- *      In cluster mode (exec_mode: 'cluster'), reload forks a fresh worker —
- *      which loads the new SSR bundle from scratch — waits for it to come
- *      online, then kills the old worker. New requests hit new code, no
- *      blank-screen window.
+ *   2. Restart the core process (the supervisor drains the old one, then boots
+ *      a new one that loads the new SSR bundle from scratch).
  *
  *   3. Prune old releases.
  *      Keep the last N timestamped releases so rollback is just
- *      `ln -sfn build/releases/<previous> dist && pm2 reload all`.
+ *      `ln -sfn build/releases/<previous> dist && bun run restart`.
  */
-import "loopar/bin/pm2-home";
 import fs from 'fs';
 import path from 'pathe';
-import { promisify } from 'util';
-import pm2 from 'pm2';
 import { ROOT, RELEASES_DIR, readTag, clearTag } from './lib/release.ts';
-import { CORE_PROCESS_NAME } from 'loopar/bin/pm2';
+import { CORE_PROCESS_NAME, coreProcessStatus, restartCoreProcess } from 'loopar/bin/process-manager';
 
 // Current + 2 previous: rollback targets AND the source of hashed chunks for
 // tabs still running an older client (core/server/build-info.js).
@@ -55,25 +49,15 @@ if (existing && existing.isDirectory() && !existing.isSymbolicLink()) {
 fs.renameSync(tmpLink, distPath);
 console.log(`🔗 dist → ${releaseTarget}`);
 
-const pm2Connect = () => new Promise<void>((res, rej) => pm2.connect(e => e ? rej(e) : res()));
-const pm2Reload = promisify(pm2.reload.bind(pm2));
-const pm2Describe = promisify(pm2.describe.bind(pm2));
-
-await pm2Connect();
 try {
-  const desc = await pm2Describe(CORE_PROCESS_NAME).catch(() => []);
-  const status = desc[0]?.pm2_env?.status;
+  const status = await coreProcessStatus();
   if (status === 'online') {
-    // Cluster mode → zero-downtime reload; fork mode → in-place restart.
-    await pm2Reload(CORE_PROCESS_NAME);
-    console.log(`♻️  core (${CORE_PROCESS_NAME}) reloaded`);
+    if (await restartCoreProcess()) console.log(`♻️  core (${CORE_PROCESS_NAME}) restarted`);
   } else {
-    console.log(`⏭  core (${status || 'stopped'}) — not online; start it with \`yarn start\``);
+    console.log(`⏭  core (${status}) — not online; start it with \`bun run start\``);
   }
 } catch (err) {
-  console.error(`❌ core reload failed: ${err.message || err}`);
-} finally {
-  pm2.disconnect();
+  console.error(`❌ core restart failed: ${err.message || err}`);
 }
 
 const allReleases = fs.readdirSync(RELEASES_DIR)

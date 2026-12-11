@@ -44,7 +44,7 @@ class CacheManager {
     } else {
       this.#store = new MemoryStore();
       console.info(`[Cache] No Redis config, using MemoryStore (in-process, per-tenant keys)`);
-      // CLUSTER SAFETY: MemoryStore lives in ONE worker's heap. Under PM2
+      // CLUSTER SAFETY: MemoryStore lives in ONE worker's heap. With several
       // cluster (NODE_APP_INSTANCE set) each worker gets its own copy, so an
       // invalidation in one worker is invisible to the others. Redis is
       // required for a coherent cache across workers.

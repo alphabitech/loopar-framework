@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import knex from "knex";
 import { Op } from "../../packages/db-env/database/core/shared/operators.ts";
 import { applyCondition } from "../../packages/db-env/database/core/knex/op-translator.ts";
+import { BunSQLiteClient } from "../../packages/db-env/database/core/knex/bun-sqlite-client.ts";
 
 /** Op conditions → SQL, run against an in-memory SQLite table. */
 let db;
 before(async () => {
-  db = knex({ client: "better-sqlite3", connection: { filename: ":memory:" }, useNullAsDefault: true });
+  db = knex({ client: BunSQLiteClient, connection: { filename: ":memory:" }, useNullAsDefault: true });
   await db.schema.createTable("t", (tb) => { tb.string("name"); tb.integer("qty"); tb.string("city"); });
   await db("t").insert([
     { name: "a", qty: 1, city: "Boston" },

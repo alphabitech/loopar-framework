@@ -18,7 +18,6 @@
  */
 import fs from "node:fs";
 import { createHash } from "node:crypto";
-import module from "node:module";
 import { elementsDict } from "./element-definition.ts";
 
 export const DEFINITION_SUFFIX = ".def.ts";
@@ -43,6 +42,9 @@ const DEFINITION = /^export\s+default\s+defineEntity\(/m;
 
 const cache = new Map<string, { mtimeMs: number; data: Record<string, any> }>();
 
+let transpiler: InstanceType<typeof Bun.Transpiler> | null = null;
+const tsTranspiler = () => (transpiler ??= new Bun.Transpiler({ loader: "ts", trimUnusedImports: false }));
+
 /**
  * Evaluates a definition's source. Not through import(): a module, once
  * loaded, is never read again, and a definition changes while the server
@@ -55,8 +57,8 @@ function evaluate(file: string, source: string) {
     return run(source);
   } catch (e) {
     // Type annotations someone added by hand: strip them and try again.
-    if (!(e instanceof SyntaxError) || !(module as any).stripTypeScriptTypes) throw e;
-    return run((module as any).stripTypeScriptTypes(source));
+    if (!(e instanceof SyntaxError)) throw e;
+    return run(tsTranspiler().transformSync(source));
   }
 }
 

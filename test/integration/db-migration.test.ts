@@ -2,7 +2,7 @@
  * Moving a tenant's database to another engine (core/db-migration).
  *
  * Needs a reachable PostgreSQL server; skipped otherwise:
- *   LOOPAR_TEST_PG='{"host":"localhost","port":5432,"user":"postgres","password":"…"}' yarn test
+ *   LOOPAR_TEST_PG='{"host":"localhost","port":5432,"user":"postgres","password":"…"}' bun run test
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";

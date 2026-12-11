@@ -10,7 +10,7 @@ import path from 'pathe';
 import { tenant, getTenantData, RESERVED_TENANT_NAMES } from './tenant-builder.ts';
 import CaddyManager from './caddy-manager.ts';
 import http from 'node:http';
-import { corePort, coreHost } from '../../core/config/core-config.ts';
+import { corePort, coreHost, caddyEnabled } from '../../core/config/core-config.ts';
 import knexFactory from 'knex';
 import { readDbConfig, dialectOf } from '../../core/backup/database.ts';
 
@@ -24,6 +24,7 @@ export { corePort };
  * @returns {Promise<string>} status suffix for UI messages ("" on success)
  */
 export async function refreshCaddy() {
+  if (!caddyEnabled()) return '';
   try {
     // Even with no domains left the route is rewritten: the last deleted
     // tenant must stop being proxied.

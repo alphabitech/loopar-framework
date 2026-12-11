@@ -1,18 +1,17 @@
 'use strict';
 
 /**
- * Backups over pm2's process messages — how the terminal Tenant Manager (TUI)
- * asks the RUNNING core to restore, so a terminal restore is the very same
- * job the desk's Backups page runs (requests gated, tenant unplugged and
- * re-initialized, Loopar's format copied with the framework's own code).
+ * Backups over the supervisor's process messages — how the terminal Tenant
+ * Manager (TUI) asks the RUNNING core to restore, so a terminal restore is the
+ * very same job the desk's Backups page runs (requests gated, tenant unplugged
+ * and re-initialized, Loopar's format copied with the framework's own code).
  *
- * Only someone who can talk to this project's pm2 daemon (same OS user,
- * PM2_HOME = <root>/.pm2) can send these — the same trust as a shell on the
- * server, so no further auth is asked.
+ * Only someone who can talk to this project's supervisor (its unix socket in
+ * <root>/.loopar/, same OS user) can send these — the same trust as a shell on
+ * the server, so no further auth is asked.
  *
- * Request  (pm2 sendDataToProcessId): { topic: 'loopar:backup', data: { id, op, tenant, file?, passphrase?, masters? } }
- * Reply    (process.send → pm2 bus):  { type: 'process:msg', data: { topic: 'loopar:backup:reply', id, ok, job?, error? } }
- *          (pm2 forwards only `data` to the bus, so the topic travels inside it)
+ * Request  (supervisor `send`):            { type: 'process:msg', topic: 'loopar:backup', data: { id, op, tenant, file?, passphrase?, masters? } }
+ * Reply    (process.send → subscribers):   { type: 'process:msg', data: { topic: 'loopar:backup:reply', id, ok, job?, error? } }
  * ops: restore / clear → start the job; job → the tenant's current/last job (poll until finishedAt).
  */
 
@@ -24,7 +23,7 @@ export const BACKUP_IPC_TOPIC = 'loopar:backup';
 let installed = false;
 
 export function installBackupIpc() {
-  if (installed || typeof process.send !== 'function') return; // not under pm2
+  if (installed || typeof process.send !== 'function') return; // not under the supervisor
   installed = true;
   process.on('message', async (packet: { topic?: string; data?: Record<string, any> }) => {
     if (packet?.topic !== BACKUP_IPC_TOPIC) return;

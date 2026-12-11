@@ -5,7 +5,7 @@
  * Reads `.release-tag` (set by build/prepare) and tells Vite to bundle into
  * `build/releases/<tag>/<target>/` instead of the live `dist/`.
  *
- * Usage: node bin/build/run-vite.ts <client|server>
+ * Usage: bun bin/build/run-vite.ts <client|server>
  */
 import { build } from 'vite';
 import path from 'pathe';
@@ -14,7 +14,7 @@ import { ROOT, readTag, releaseDir } from './lib/release.ts';
 const target = process.argv[2];
 
 if (!['client', 'server'].includes(target)) {
-  console.error('Usage: node bin/build/run-vite.ts <client|server>');
+  console.error('Usage: bun bin/build/run-vite.ts <client|server>');
   process.exit(1);
 }
 

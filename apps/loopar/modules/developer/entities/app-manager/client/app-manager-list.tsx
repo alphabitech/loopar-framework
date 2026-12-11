@@ -824,7 +824,7 @@ function sendAppAction(appName?, action?, optsOrSlide: boolean | Record<string, 
       : `<span class='text-amber-500'>Local uncommitted changes in this app will block this operation. Commit, push, or <code>git reset --hard</code> first.</span>`,
     push: `<span class='text-amber-500'>Working tree must be clean and up-to-date with remote.</span>`,
     remove: `Deletes <code>apps/${appName}</code> from this server — its code and libraries — for every site. Only when no site has it installed and its code is committed and pushed: Get App brings it back.`,
-    libraries: `Installs the libraries declared in <code>apps/${appName}/package.json</code> on this server, for every site (yarn install in the app's folder). A full build follows when the app has client code.`,
+    libraries: `Installs the libraries declared in <code>apps/${appName}/package.json</code> on this server, for every site (bun install in the app's folder). A full build follows when the app has client code.`,
     discard: `<strong class='text-red-500'>This is destructive and cannot be undone.</strong> All uncommitted changes${isFramework ? ' anywhere in the monorepo' : ` in apps/${appName}`} will be lost, and untracked files will be removed.`,
   };
 

@@ -669,7 +669,7 @@ export async function restoreBackup({ root = process.cwd(), tenant, file, passph
         throw Object.assign(new Error('This backup is in Loopar\'s format: restore it in place from the Backups page, with the site running.'), { status: 400 });
       }
       if (!portable && requireMadeHere && dialect !== 'sqlite' && !(await madeHere(root, tenant, archive))) {
-        throw Object.assign(new Error(`This ${dialect} backup was not made by this server: restore it with \`yarn backup restore\` on the server.`), { status: 400 });
+        throw Object.assign(new Error(`This ${dialect} backup was not made by this server: restore it with \`bun run backup restore\` on the server.`), { status: 400 });
       }
       const staged = path.join(work, 'site');
       await fs.promises.mkdir(path.join(staged, 'database'), { recursive: true });

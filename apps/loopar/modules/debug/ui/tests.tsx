@@ -200,7 +200,7 @@ export function TestsPanel() {
     <div className="space-y-4">
       <Panel>
         {!allowed && files.data && (
-          <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">{__("Test runs are only available while the core runs in development mode. From a terminal:")} <code>yarn test</code> {__("or the TUI (")}<code>yarn tui</code> {__("→ Tests).")}</div>
+          <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">{__("Test runs are only available while the core runs in development mode. From a terminal:")} <code>bun run test</code> {__("or the TUI (")}<code>bun run tui</code> {__("→ Tests).")}</div>
         )}
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" disabled={disabled} onClick={() => start({ suite: "all" })}><PlayIcon className="mr-1 h-3.5 w-3.5" />{__("All")}</Button>

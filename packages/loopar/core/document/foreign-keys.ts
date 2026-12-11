@@ -10,7 +10,7 @@
  * refs declare and the framework's constraints the database has (named
  * `fk_…`), drops what no longer matches and creates what is missing. It runs
  * at the end of every loopar.build() (boot, entity saves, installs), after a
- * tenant migration, and from `yarn integrity <tenant> --sync`.
+ * tenant migration, and from `bun run integrity <tenant> --sync`.
  *
  *   - link:  <entity>.<connection field> → <target>.name, for simple (not
  *            multiple) connections between tables. Links to structure records
@@ -22,7 +22,7 @@
  * Before creating one, the column is prepared: '' becomes NULL, a TEXT column
  * becomes VARCHAR, and the target gets UNIQUE(name). A key whose data still
  * has orphans (or whose target has duplicate names) is not created: it is
- * reported, and `yarn integrity <tenant>` lists the rows to fix.
+ * reported, and `bun run integrity <tenant>` lists the rows to fix.
  *
  * In "warn" integrity mode the framework's keys are removed instead.
  */
@@ -247,7 +247,7 @@ export async function syncForeignKeys(db = loopar.db, { strict = isStrict() } = 
     console.log(`[foreign-keys] ${loopar.tenantId || ''}: ${result.created.length} created, ${result.dropped.length} dropped, ${result.kept.length} kept`);
   }
   if (result.issues.length) {
-    console.warn(`[foreign-keys] ${loopar.tenantId || ''}: ${result.issues.length} key(s) not created — run \`yarn integrity ${loopar.tenantId || '<tenant>'}\``);
+    console.warn(`[foreign-keys] ${loopar.tenantId || ''}: ${result.issues.length} key(s) not created — run \`bun run integrity ${loopar.tenantId || '<tenant>'}\``);
   }
   return result;
 }

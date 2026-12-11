@@ -3,7 +3,7 @@
   // `loopar` is the client entry, src/loopar.tsx. core/global is shared
   // with the client (@global) and checked here.
   // Aliases: tsconfig.aliases.json, generated from the map Vite uses
-  // (packages/vite-env/aliases.ts) by `yarn typecheck`.
+  // (packages/vite-env/aliases.ts) by `bun run typecheck`.
   "extends": ["./tsconfig.base.json", "./tsconfig.aliases.json"],
   "include": [
     "packages/loopar/src/**/*.ts",

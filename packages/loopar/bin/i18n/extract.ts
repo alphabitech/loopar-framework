@@ -1,9 +1,9 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Adds the strings an app (or the framework) introduces to its dictionary,
  * with an empty translation (see core/i18n/catalog.ts):
  *
- *   yarn i18n:extract <app|framework> <lang> [--prune]
+ *   bun run i18n:extract <app|framework> <lang> [--prune]
  *
  * Existing translations are never touched. Strings the framework, the core
  * app or the apps it requires already translate are not added. Keys no
@@ -19,7 +19,7 @@ const [target, lang, ...flags] = process.argv.slice(2);
 const root = process.cwd();
 
 if (!target || !isLanguageCode(lang)) {
-  console.error("Usage: yarn i18n:extract <app|framework> <lang> [--prune]   e.g. yarn i18n:extract loopar es");
+  console.error("Usage: bun run i18n:extract <app|framework> <lang> [--prune]   e.g. bun run i18n:extract loopar es");
   process.exit(1);
 }
 if (target !== "framework" && !fs.existsSync(path.join(root, "apps", target))) {

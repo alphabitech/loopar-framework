@@ -1,25 +1,33 @@
 import os from 'os';
-import { spawnSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { spawn, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import chalk from 'chalk';
 import {
-  pm2Command,
-  withPm2,
+  runCommand,
   startProcess,
   startCoreProcess,
   ensureCoreProcess,
   restartCoreProcess,
+  stopProcess,
+  deleteProcess,
+  killDaemon,
+  saveProcesses,
   corePort,
   projectName,
+  projectPath,
   CORE_PROCESS_NAME,
-} from 'loopar/bin/pm2';
+} from 'loopar/bin/process-manager';
+import { logPaths, DAEMON_SCRIPT, STATE_DIR } from 'loopar/bin/supervisor/protocol';
 const {yellow, green, cyan, red, gray, white} = chalk;
 const log = console.log;
 
 /**
- * `yarn serve` → boot THE core (the generator).
+ * `bun run serve` → boot THE core (the generator).
  *
- * One tenant-less process serves every tenant in-process. PM2 supervises it.
+ * One tenant-less process serves every tenant in-process. Loopar's supervisor
+ * (packages/loopar/bin/supervisor/) keeps it running.
  * Caddy routes ALL tenant domains to the core port via one catch-all route.
  *
  */
@@ -29,37 +37,42 @@ export async function host() {
     import('loopar/bin/tenant/caddy-manager'),
   ]);
 
-  pm2Command('node bin/setup/ensure-site.ts', true);
+  runCommand(`"${process.execPath}" bin/setup/ensure-site.ts`, true);
 
   // Stopped → start. Online → graceful reload (picks up a git pull or a
   // config/core.json change without dropping requests). Never a hard
   // restart of a live core — see startCoreProcess.
-  const ok = await withPm2(() => ensureCoreProcess());
+  const ok = await ensureCoreProcess();
   if (!ok) {
     // We still (re)apply the Caddy config below: a genuine start failure just
     // points Caddy at a not-yet-up upstream (502 until it boots).
     console.warn(yellow(`⚠️  Core start/reload reported a failure — re-applying Caddy config anyway.`));
   }
 
-  try {
-    const port = corePort();
-    const { domains, redirects } = routingTable();
+  const { caddyEnabled } = await import('loopar/core/config/core-config');
+  if (!caddyEnabled()) {
+    log(gray('Caddy disabled (config/core.json caddy.enabled = false) — routes left untouched.'));
+  } else {
+    try {
+      const port = corePort();
+      const { domains, redirects } = routingTable();
 
-    if (port && domains.length) {
-      const caddy = new CaddyManager();
-      await caddy.ensureReady();
-      await caddy.registerHostCatchAll(port, domains, redirects);
+      if (port && domains.length) {
+        const caddy = new CaddyManager();
+        await caddy.ensureReady();
+        await caddy.registerHostCatchAll(port, domains, redirects);
+      }
+    } catch (err) {
+      console.warn(yellow(`⚠️  Caddy host route not configured: ${err.message}`));
     }
-  } catch (err) {
-    console.warn(yellow(`⚠️  Caddy host route not configured: ${err.message}`));
   }
 
-  log(green(`\n✅ Core is up. Turn tenants On to serve them:  yarn tenant on <name>\n`));
+  log(green(`\n✅ Core is up. Turn tenants On to serve them:  bun run tenant on <name>\n`));
 }
 
 /**
- * `yarn dev`  → set config/core.json nodeEnv=development, then boot the core.
- * `yarn prod` → same but production (see prod below).
+ * `bun run dev`  → set config/core.json nodeEnv=development, then boot the core.
+ * `bun run prod` → same but production (see prod below).
  *
  * `serve` (host) boots in whatever mode the config already says; these are
  * the convenience shortcuts that also SET the mode.
@@ -72,9 +85,9 @@ export async function dev() {
 }
 
 /**
- * `yarn prod` → set config/core.json nodeEnv=production, then boot the core.
+ * `bun run prod` → set config/core.json nodeEnv=production, then boot the core.
  * Production serves the prebuilt dist and uses cluster mode. Refuses when no
- * build exists — run `yarn build` first (or `yarn dev` to develop).
+ * build exists — run `bun run build` first (or `bun run dev` to develop).
  */
 export async function prod() {
   const [{ setCoreMode }, { distIsReady }] = await Promise.all([
@@ -83,7 +96,7 @@ export async function prod() {
   ]);
   if (!distIsReady()) {
     console.error(red('❌ No production build found in dist/.'));
-    console.error(gray('   Run `yarn build` first (or `yarn dev` to run in development).'));
+    console.error(gray('   Run `bun run build` first (or `bun run dev` to run in development).'));
     process.exit(1);
   }
   setCoreMode('production');
@@ -92,7 +105,7 @@ export async function prod() {
 }
 
 /**
- * `yarn tenant <on|off|list> [name]` — the switchboard for the core.
+ * `bun run tenant <on|off|list> [name]` — the switchboard for the core.
  *
  * The core process is headless: tenants are turned On/Off by their STATUS in
  * sites/<name>/.env. The running core picks up the change within its registry
@@ -129,7 +142,7 @@ export async function tenantCmd(sub?, name?) {
   }
 
   if (!name) {
-    console.error(red(`Usage: yarn tenant ${action} <name>`));
+    console.error(red(`Usage: bun run tenant ${action} <name>`));
     process.exit(1);
   }
   if (!tenants().some(t => t.name === name)) {
@@ -166,35 +179,35 @@ export async function tenantCmd(sub?, name?) {
 export async function stop(name?) {
   const target = name || CORE_PROCESS_NAME;
   log(yellow(`Stopping ${target}...`));
-  pm2Command(`pm2 stop ${target}`);
+  const info = await stopProcess(target);
+  if (!info) log(gray(`${target} is not running.`));
 }
 
 export async function restart() {
-  await withPm2(() => restartCoreProcess());
+  await restartCoreProcess();
 }
 
 /**
- * Remove a pm2 process from the registry — the core by default, or a named
+ * Remove a process from the supervisor — the core by default, or a named
  * helper. sites/ folders stay on disk (a tenant is config, not a process).
  */
 export async function del(name?) {
   const target = name || CORE_PROCESS_NAME;
-  log(red(`Deleting ${target} from PM2...`));
-  pm2Command(`pm2 delete ${target}`);
+  log(red(`Removing ${target} from the supervisor...`));
+  if (!(await deleteProcess(target))) log(gray(`${target} was not registered.`));
 }
 
 /**
- * Stops every Loopar process AND the daemon itself, scoped to the project's
- * PM2_HOME (set by loopar/bin/pm2-home.ts). The next yarn start will
- * spawn a fresh daemon under <project>/.pm2/.
+ * Stops every Loopar process AND the supervisor itself (<project>/.loopar/).
+ * The next start brings up a fresh supervisor.
  */
-export function kill() {
-  log(red(`Killing Loopar PM2 daemon at ${process.env.PM2_HOME}`));
-  pm2Command('pm2 kill');
+export async function kill() {
+  log(red(`Stopping the Loopar supervisor of ${projectName}`));
+  if (!(await killDaemon())) log(gray('The supervisor was not running.'));
 }
 
-
-export function logs(target?, extra?) {
+/** Last lines of a process' logs (stdout and stderr), then follow them. */
+export async function logs(target?, extra?) {
   let name = target;
   let lines = 100;
 
@@ -202,83 +215,130 @@ export function logs(target?, extra?) {
     lines = parseInt(extra, 10) || lines;
     name = null;
   } else if (extra && /^-+lines$/.test(extra)) {
-    // `yarn logs <proc> --lines N` puts N in argv[5]; index.js forwards it as `lines`
+    // `bun run logs <proc> --lines N` puts N in argv[5]; index.js forwards it as `lines`
     lines = parseInt(process.argv[5], 10) || lines;
   }
 
   name = name || CORE_PROCESS_NAME;
-  log(cyan(`Showing logs for ${name}...\n`));
-  pm2Command(`pm2 logs ${name} --lines ${lines}`);
+  const { out, err } = logPaths(name);
+  const files = [out, err].filter((f) => fs.existsSync(f));
+  if (!files.length) {
+    log(gray(`No logs for ${name} yet.`));
+    return;
+  }
+  log(cyan(`Showing logs for ${name}... (Ctrl+C to quit)\n`));
+  const tail = spawn('tail', ['-n', String(lines), '-F', ...files], { stdio: 'inherit' });
+  await new Promise((res) => tail.on('close', res));
 }
 
 export async function watch() {
-  log(cyan('Starting build-watch under pm2...'));
-  const ok = await withPm2(() => startProcess({
+  log(cyan('Starting build-watch under the supervisor...'));
+  const ok = await startProcess({
     name: 'build-watch',
-    namespace: projectName,
     script: 'bin/build/watch.ts',
-    // pm2 would hand a .ts script to bun; Node runs it (type stripping).
-    interpreter: 'node',
+    cwd: projectPath,
     autorestart: true,
-    max_memory_restart: '1G',
     env: { NODE_ENV: 'production' },
-  }));
+  });
   if (ok) {
     log(green('build-watch online — build/staging/ rebuilds on every source edit.'));
-    log(gray('Logs: yarn logs build-watch · Stop: yarn stop build-watch · Deploy snapshot: yarn activate'));
+    log(gray('Logs: bun run logs build-watch · Stop: bun run stop build-watch · Deploy snapshot: bun run activate'));
   }
-}
-
-export function startup() {
-  const user = os.userInfo().username;
-  const home = os.homedir();
-  const platform = process.platform === 'darwin' ? 'launchd' : 'systemd';
-
-  log(cyan('\n📋 Loopar startup setup\n'));
-  log(gray(`PM2_HOME = ${process.env.PM2_HOME}`));
-  log(gray(`User     = ${user}`));
-  log(gray(`Home     = ${home}`));
-  log(gray(`Platform = ${platform}\n`));
-
-  if (user === 'root') {
-    console.error(red('❌ Run this as your normal user, NOT with sudo.'));
-    console.error(red('   Registering pm2 as root makes every project file root-owned.\n'));
-    process.exit(1);
-  }
-
-  log(cyan('Step 1: saving current pm2 process list...\n'));
-  const saved = pm2Command('pm2 save');
-  if (!saved) {
-    console.error(red('\n❌ pm2 save failed. Ensure the daemon is running (yarn start all) and try again.\n'));
-    process.exit(1);
-  }
-
-  // Step 2 — generate the boot unit, explicitly scoped to this user so the
-  // daemon is never registered to run as root.
-  log(cyan('\nStep 2: generating boot-time unit...\n'));
-  log(yellow('⚠️  pm2 will print a sudo command below. Copy and run it AS-IS.'));
-  log(yellow('   That is the ONLY pm2 command that should ever use sudo.\n'));
-  pm2Command(`pm2 startup ${platform} -u ${user} --hp ${home}`);
-
-  log(green(`\n✅ After running the sudo command, all tenants currently online will`));
-  log(green(`   resurrect automatically on every reboot — owned by ${user}, not root.\n`));
-  log(red('🚫 Never run pm2 / yarn / npm with sudo again. Doing so makes project'));
-  log(red('   files root-owned and you lose read/write access in your editor.\n'));
-  log(gray('Verify:'));
-  log(cyan('  sudo reboot'));
-  log(cyan('  yarn tui    # all previously-online tenants should be online again\n'));
-  log(gray('Remove auto-start later (if needed):'));
-  log(cyan(`  pm2 unstartup ${platform}\n`));
 }
 
 /**
- * `yarn mfa-reset <tenant> <user>` → turn 2FA off for a user (name or email)
+ * Start Loopar on boot: save the running processes, then register the
+ * supervisor as a boot service (systemd on Linux, launchd on macOS) that
+ * brings them back (`daemon.ts --resurrect`).
+ */
+export async function startup() {
+  const user = os.userInfo().username;
+  const home = os.homedir();
+  const bun = process.execPath;
+  const service = `loopar-${projectName}`.replace(/[^A-Za-z0-9_.-]/g, '-');
+
+  log(cyan('\n📋 Loopar startup setup\n'));
+  log(gray(`Project  = ${projectPath}`));
+  log(gray(`User     = ${user}`));
+  log(gray(`Runtime  = ${bun}\n`));
+
+  if (user === 'root') {
+    console.error(red('❌ Run this as your normal user, NOT with sudo.'));
+    console.error(red('   A root-owned supervisor makes every project file root-owned.\n'));
+    process.exit(1);
+  }
+
+  log(cyan('Step 1: saving the running processes...\n'));
+  let saved;
+  try { saved = await saveProcesses(); }
+  catch (e) {
+    console.error(red(`\n❌ Could not save the process list: ${e.message}\n`));
+    process.exit(1);
+  }
+  log(gray(`   saved: ${saved.length ? saved.join(', ') : '(none — start the core first: bun run serve)'}`));
+
+  log(cyan('\nStep 2: boot service...\n'));
+  if (process.platform === 'darwin') {
+    const label = `build.loopar.${service}`;
+    const plist = path.join(home, 'Library', 'LaunchAgents', `${label}.plist`);
+    fs.mkdirSync(path.dirname(plist), { recursive: true });
+    fs.writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>${label}</string>
+  <key>ProgramArguments</key>
+  <array><string>${bun}</string><string>${DAEMON_SCRIPT}</string><string>--resurrect</string></array>
+  <key>WorkingDirectory</key><string>${projectPath}</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
+  <key>StandardErrorPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
+</dict>
+</plist>
+`);
+    log(gray(`   wrote ${plist}`));
+    log(yellow('\nRun (no sudo):'));
+    log(cyan(`  launchctl bootstrap gui/$(id -u) ${plist}\n`));
+    log(gray('Remove auto-start later:'));
+    log(cyan(`  launchctl bootout gui/$(id -u)/${label} && rm ${plist}\n`));
+  } else {
+    const unitFile = path.join(STATE_DIR, `${service}.service`);
+    fs.writeFileSync(unitFile, `[Unit]
+Description=Loopar (${projectName})
+After=network.target
+
+[Service]
+Type=simple
+User=${user}
+WorkingDirectory=${projectPath}
+ExecStart=${bun} ${DAEMON_SCRIPT} --resurrect
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+`);
+    log(gray(`   wrote ${unitFile}`));
+    log(yellow('\n⚠️  Run these as-is (the only commands that ever need sudo):'));
+    log(cyan(`  sudo cp ${unitFile} /etc/systemd/system/${service}.service`));
+    log(cyan(`  sudo systemctl daemon-reload && sudo systemctl enable ${service}\n`));
+    log(gray('The service starts on the next boot. Remove auto-start later:'));
+    log(cyan(`  sudo systemctl disable ${service} && sudo rm /etc/systemd/system/${service}.service\n`));
+  }
+
+  log(green(`✅ The processes running now come back on every reboot — owned by ${user}, not root.`));
+  log(red('🚫 Never run bun / loopar commands with sudo: project files would become root-owned.\n'));
+}
+
+/**
+ * `bun run mfa-reset <tenant> <user>` → turn 2FA off for a user (name or email)
  * who lost the phone AND the recovery codes. The way back in for the
  * Administrator, who has nobody above to reset it from the desk.
  */
 export async function mfaReset(tenantName?, userName?) {
   if (!tenantName || !userName) {
-    log(red('\nUsage: yarn mfa-reset <tenant> <user>\n'));
+    log(red('\nUsage: bun run mfa-reset <tenant> <user>\n'));
     process.exit(1);
   }
 
@@ -311,14 +371,14 @@ export async function mfaReset(tenantName?, userName?) {
 }
 
 /**
- * `yarn admin-reset <tenant> [email]` → create the Administrator, or give it a
+ * `bun run admin-reset <tenant> [email]` → create the Administrator, or give it a
  * new random password. The way back in for a tenant whose install broke after
  * the tables but before the Administrator, and for a forgotten Administrator
  * password. The password is printed once and flagged must-change.
  */
 export async function adminReset(tenantName?, email?) {
   if (!tenantName) {
-    log(red('\nUsage: yarn admin-reset <tenant> [email]\n'));
+    log(red('\nUsage: bun run admin-reset <tenant> [email]\n'));
     process.exit(1);
   }
 
@@ -342,7 +402,7 @@ export async function adminReset(tenantName?, email?) {
       .where({ name: 'Administrator' }).select('email').first();
     const adminEmail = email || existing?.email;
     if (!adminEmail) {
-      return { error: 'there is no Administrator yet, pass its email: yarn admin-reset <tenant> <email>' };
+      return { error: 'there is no Administrator yet, pass its email: bun run admin-reset <tenant> <email>' };
     }
 
     const password = crypto.randomBytes(15).toString('base64url') + 'aA1!';
@@ -365,12 +425,12 @@ export async function adminReset(tenantName?, email?) {
   log(green(`\n✅ Administrator ${result.created ? 'created' : 'password reset'} on "${tenantName}" (${result.email}).`));
   log(white('   Temporary password: ') + cyan(result.password));
   log(gray('   It is shown only now; the desk asks to change it after signing in.'));
-  log(gray('   Restart the core (yarn restart) so a running server sees the tenant as installed.\n'));
+  log(gray('   Restart the core (bun run restart) so a running server sees the tenant as installed.\n'));
   process.exit(0);
 }
 
 /**
- * `yarn integrity <tenant> [--fix-empty] [--sync] [--json]` → what in the
+ * `bun run integrity <tenant> [--fix-empty] [--sync] [--json]` → what in the
  * tenant's data breaks referential integrity (read only): connections to
  * missing records, orphan child rows, '' connections, duplicate names.
  *   --fix-empty  store '' connections as NULL
@@ -379,7 +439,7 @@ export async function adminReset(tenantName?, email?) {
 export async function integrity(tenantName?, argv = []) {
   const flags = new Set(argv.filter((a) => a.startsWith('--')));
   if (!tenantName || tenantName.startsWith('--')) {
-    log(red('\nUsage: yarn integrity <tenant> [--fix-empty] [--sync] [--json]\n'));
+    log(red('\nUsage: bun run integrity <tenant> [--fix-empty] [--sync] [--json]\n'));
     process.exit(1);
   }
 
@@ -434,33 +494,33 @@ export async function integrity(tenantName?, argv = []) {
 
 export function help() {
   log(cyan('\nLoopar CLI\n'));
-  log(white('Usage: ') + cyan('yarn <command> [siteName]') + gray('  (or: node bin/cli/index.js <command>)\n'));
+  log(white('Usage: ') + cyan('bun run <command> [siteName]') + gray('  (or: bun bin/cli/index.js <command>)\n'));
   log(white('Lifecycle:'));
   log(cyan('  start             ') + gray('Open the interactive tenant manager (TUI) — local entrypoint'));
   log(cyan('  serve             ') + gray('Headless boot of the core in the mode config/core.json says'));
   log(cyan('  prod              ') + gray('Set the core to production (guards a build exists) and boot'));
   log(cyan('  tenant <on|off|list> [name]') + gray('  Turn a tenant on/off or list them'));
   log(cyan('  tenant <grant|revoke> <name>') + gray('  Grant/revoke the control plane (Tenant Manager)'));
-  log(cyan('  stop [proc]       ') + gray('Stop the core (or a named pm2 process, e.g. build-watch)'));
+  log(cyan('  stop [proc]       ') + gray('Stop the core (or a named process, e.g. build-watch)'));
   log(cyan('  restart           ') + gray('Restart the core (re-reads config/core.json)'));
-  log(cyan('  delete [proc]     ') + gray('Remove the core (or a named process) from pm2'));
-  log(cyan('  kill              ') + gray('Kill processes AND the daemon (clean slate)'));
+  log(cyan('  delete [proc]     ') + gray('Remove the core (or a named process) from the supervisor'));
+  log(cyan('  kill              ') + gray('Stop every process AND the supervisor (clean slate)'));
   log();
   log(white('Inspection:'));
   log(cyan('  tui               ') + gray('Interactive tenant manager (same as bare start)'));
   log(cyan('  logs [proc]       ') + gray('Tail logs — all processes, or one named process'));
   log();
   log(white('Operations:'));
-  log(cyan('  watch             ') + gray('Warm release builder → build/staging under pm2 (stop: yarn stop build-watch)'));
-  log(cyan('  startup           ') + gray('Register reboot-safe boot hook (run once after first deploy)'));
+  log(cyan('  watch             ') + gray('Warm release builder → build/staging (stop: bun run stop build-watch)'));
+  log(cyan('  startup           ') + gray('Start Loopar on boot (run once after first deploy)'));
   log(cyan('  mfa-reset <tenant> <user>') + gray('  Turn 2FA off for a user who lost the phone and recovery codes'));
   log(cyan('  admin-reset <tenant> [email]') + gray('  Create the Administrator or give it a new temporary password'));
-  log(cyan('  backup [create|list|restore|delete]') + gray('  Tenant backups (yarn backup for details)'));
+  log(cyan('  backup [create|list|restore|delete]') + gray('  Tenant backups (bun run backup for details)'));
   log(cyan('  integrity <tenant> [--fix-empty] [--sync]') + gray('  Data integrity report; fix empty links; sync foreign keys'));
   log(cyan('  help              ') + gray('Show this message'));
   log();
   log(gray('dev/prod is a GLOBAL core switch (config/core.json → nodeEnv), toggled from'));
-  log(gray('the TUI ([p]) or `yarn prod` — not a per-tenant or per-command mode.'));
-  log(gray('\nAll commands operate on the project-local pm2 daemon at:'));
-  log(gray(`  ${process.env.PM2_HOME}\n`));
+  log(gray('the TUI ([p]) or `bun run prod` — not a per-tenant or per-command mode.'));
+  log(gray('\nAll commands operate on the project-local supervisor at:'));
+  log(gray(`  ${STATE_DIR}\n`));
 }

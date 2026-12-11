@@ -581,7 +581,7 @@ export default class Installer extends BaseDocument {
       && await loopar.appStatus(this.app_name) !== "installed";
 
     // An installed site gets a local snapshot first: an update that breaks
-    // half-way has a point to go back to (Backups page / yarn backup restore).
+    // half-way has a point to go back to (Backups page / bun run backup restore).
     let snapshot = null;
     if (loopar.__installed__ && loopar.tenantId) {
       snapshot = await this.#safetySnapshot(reinstall ? "updating" : "installing");

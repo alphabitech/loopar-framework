@@ -1,7 +1,12 @@
 {
-  // Server code: `loopar` is packages/loopar/index.ts (what Node loads).
+  // Server code: `loopar` is packages/loopar/index.ts (what Bun loads).
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    // Bun's own APIs (Bun.password, bun:sqlite…): server only.
+    "types": [
+      "node",
+      "bun"
+    ],
     "paths": {
       "loopar": [
         "./packages/loopar/index.ts"

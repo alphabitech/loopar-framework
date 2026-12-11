@@ -20,7 +20,7 @@ const FAIL_WINDOW_MS = 15 * 60 * 1000;
 
 // Failures are ALSO counted per tenant+user in process memory: the session
 // counter alone resets when a client drops its session cookie while keeping
-// the (JWT) login cookie. One core process serves the tenants (pm2 instances: 1).
+// the (JWT) login cookie. One core process serves the tenants (instances: 1).
 const failsByUser = new Map();
 const userKey = (user) => `${loopar.tenantId || ''}:${user || ''}`;
 const freshFails = (f) => !!f && Date.now() - f.since <= FAIL_WINDOW_MS;

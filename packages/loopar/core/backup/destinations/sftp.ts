@@ -51,7 +51,7 @@ export class SftpDestination implements BackupDestination {
       const mod = await import('ssh2');
       Client = mod.Client ?? mod.default?.Client; // CommonJS package
     } catch {
-      throw new Error('SFTP backups need the "ssh2" package: run `yarn install`.');
+      throw new Error('SFTP backups need the "ssh2" package: run `bun install`.');
     }
     const s = this.s;
     const client = new Client();

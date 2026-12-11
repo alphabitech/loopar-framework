@@ -1,10 +1,10 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 /**
- * Loopar CLI — lifecycle for the project-local pm2 daemon.
+ * Loopar CLI — lifecycle of the project's core, run by Loopar's supervisor.
  *
  */
-import '../../packages/loopar/bin/check-node.js';
+import '../../packages/loopar/bin/check-runtime.js';
 import { existsSync } from 'fs';
 import { spawnSync, execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';

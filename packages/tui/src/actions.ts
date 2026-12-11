@@ -4,14 +4,13 @@
  * control plane) uses — so every surface manages tenants identically.
  */
 import { spawn } from "child_process";
-import "loopar/bin/pm2-home";
 import { tenantList, isLocalDomain } from "loopar/bin/tenant/tenant-builder";
 import * as tenantOps from "loopar/bin/tenant/tenant-ops";
 import { coreEnv, setCoreMode, corePort } from "loopar/core/config/core-config";
 import { distIsReady } from "loopar/core/server/runtime-mode";
-import { withPm2, restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/pm2";
+import { restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { silenced, quit } from "./term.ts";
-import { state, NO_PM2 } from "./state.ts";
+import { state, NO_SUPERVISOR } from "./state.ts";
 import { render } from "./render.ts";
 import { openLogs } from "./logs.ts";
 import { forgetBackups, reloadBackups } from "./backups.ts";
@@ -45,7 +44,7 @@ async function probeCaddy() {
 export async function loadRows(withStatus = true) {
   const caddy = withStatus ? await probeCaddy() : caddyState;
 
-  if (withStatus && !NO_PM2) {
+  if (withStatus && !NO_SUPERVISOR) {
     try { state.coreStatus = await coreProcessStatus(); }
     catch { /* keep last known */ }
   }
@@ -148,7 +147,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CORE_READY_MS = 45_000;
 
 /**
- * After a restart pm2 says "online" long before the core serves: wait until
+ * After a restart the core may report "online" before its port answers: wait until
  * its port answers anything (any HTTP status counts), or give up.
  */
 async function waitForCore() {
@@ -166,7 +165,7 @@ async function waitForCore() {
 /** Restart the core process and wait until it serves. */
 async function restartCore(step) {
   step("Restarting the core process");
-  await silenced(() => withPm2(() => restartCoreProcess()));
+  await silenced(() => restartCoreProcess());
   step(`Waiting for :${corePort()} to answer`);
   await waitForCore();
 }
@@ -335,7 +334,7 @@ export async function run(action) {
     const cur = coreEnv();
     const next = cur === "production" ? "development" : "production";
     if (next === "production" && !distIsReady()) {
-      notice("No build found. Run `yarn build` (or Deploy) before switching to production.", "warn", "Production");
+      notice("No build found. Run `bun run build` (or Deploy) before switching to production.", "warn", "Production");
       return render();
     }
     state.mode = "confirm";

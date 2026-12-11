@@ -73,16 +73,16 @@ test("the Billing account can't be deleted while others exist", async () => {
 test("verifyWebhook() tells which account signed a delivery", async () => {
   await t.run(async () => {
     const payload = JSON.stringify({ id: "evt_1", object: "event", type: "ping" });
-    const sign = (secret?) => Stripe.webhooks.generateTestHeaderString({ payload, secret });
+    const sign = (secret?) => Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret });
 
-    const live = await verifyWebhook(payload, sign("whsec_live"));
+    const live = await verifyWebhook(payload, await sign("whsec_live"));
     assert.equal(live.account.name, "Live");
     assert.equal(live.billing, true);
 
-    const other = await verifyWebhook(payload, sign("whsec_test"));
+    const other = await verifyWebhook(payload, await sign("whsec_test"));
     assert.equal(other.account.name, "Test");
     assert.equal(other.billing, false);
 
-    assert.equal(await verifyWebhook(payload, sign("whsec_unknown")), null);
+    assert.equal(await verifyWebhook(payload, await sign("whsec_unknown")), null);
   });
 });

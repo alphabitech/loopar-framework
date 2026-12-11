@@ -2,9 +2,11 @@
   "name": "db-env",
   "version": "1.0.0",
   "type": "module",
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./bun-sqlite": "./database/core/knex/bun-sqlite-client.ts"
+  },
   "dependencies": {
-    "better-sqlite3": "13.0.3",
     "knex": "3.3.0",
     "mysql2": "3.24.6",
     "oracledb": "26.0.0",

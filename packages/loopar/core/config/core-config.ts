@@ -3,7 +3,7 @@
 /**
  * Core config — server-global settings (port, mode, shared cache, Caddy;
  * nothing per-tenant — the control plane is a tenant flag, see tenant-builder), read from config/core.json at the
- * project root. Bare-mode safe (fs + JSON only) so CLI/PM2 can read it
+ * project root. Bare-mode safe (fs + JSON only) so the CLI and the supervisor can read it
  * pre-framework; every getter falls back to process.env and then a sane
  * default, so a missing core.json never breaks boot.
  */
@@ -24,7 +24,7 @@ export interface CoreConfigFile {
   instances?: number | string;
   socketCorsOrigin?: string;
   redis?: { host?: string; port?: number | string; password?: string; ttlPermissions?: number | string };
-  caddy?: { acmeEmail?: string };
+  caddy?: { enabled?: boolean | string | number; acmeEmail?: string };
   cloud?: { verifierUrl?: string; claimSecret?: string };
   [key: string]: unknown;
 }
@@ -143,6 +143,19 @@ export function redisConfig(): RedisConfig {
   };
 }
 
+/**
+ * Whether this core manages Caddy (installs it, starts it, rewrites its routes
+ * on boot and on tenant changes). On by default; `"caddy": { "enabled": false }`
+ * in config/core.json (or LOOPAR_CADDY=0) leaves Caddy untouched — for a second
+ * install on the same machine (Caddy's admin API is machine-global, so its
+ * routes would replace the first install's) or a host with its own proxy.
+ */
+export function caddyEnabled() {
+  const v = pick(load().caddy?.enabled, process.env.LOOPAR_CADDY);
+  if (v === undefined || v === null || v === '') return true;
+  return v === true || v === 'true' || v === 1 || v === '1';
+}
+
 export function caddyAcmeEmail() {
   return pick(load().caddy?.acmeEmail, process.env.CADDY_ACME_EMAIL, null);
 }
@@ -160,7 +173,7 @@ export function cloudConfig() {
 }
 
 /**
- * Flattened env map injected at spawn (PM2) — the single point that turns
+ * Flattened env map injected at spawn (the supervisor) — the single point that turns
  * config/core.json into the process.env.* the runtime reads.
  */
 export function coreEnvVars(): Record<string, string | boolean> {
@@ -188,7 +201,7 @@ export function coreEnvVars(): Record<string, string | boolean> {
 }
 
 /**
- * PM2 worker count, from core.json `instances` (positive int or "max",
+ * Core worker count, from core.json `instances` (positive int or "max",
  * default 1). Only effective in production; dev stays fork/1.
  */
 export function coreInstances() {

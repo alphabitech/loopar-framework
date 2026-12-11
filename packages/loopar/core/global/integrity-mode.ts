@@ -9,7 +9,7 @@
  *     the database carries the foreign keys (PostgreSQL / MySQL).
  *   - warn: the same checks only log what they would refuse, and the
  *     framework's foreign keys are removed. For a tenant whose existing data
- *     still has to be cleaned up (see `yarn integrity <tenant>`).
+ *     still has to be cleaned up (see `bun run integrity <tenant>`).
  */
 
 import { loopar } from '../loopar.ts';

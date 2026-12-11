@@ -16,17 +16,15 @@ import { optimizeImage } from './image-optimize.ts';
  * `/assets/{visibility}/{name}`, served by the static middleware in
  * `core/server/server.ts`.
  *
- * Sharp is loaded lazily on first thumbnail request so the package stays
- * importable on hosts where Sharp can't compile. Thumbnail failures are
- * non-fatal: the upload still succeeds.
+ * Thumbnails are made with Bun.Image. Thumbnail failures are non-fatal: the
+ * upload still succeeds.
  */
 /** Thumbnails fit in a square of this side (2x the explorer's tiles). */
 const THUMBNAIL_SIZE = 400;
+/** Formats Bun.Image writes a thumbnail in (the thumbnail keeps the file's name). */
+const THUMBNAIL_FORMAT = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', webp: 'webp' } as const;
 
 export class LocalDriver extends StorageDriver {
-  #sharp = null;
-  #sharpLoadAttempted = false;
-
   get name() {
     return 'local';
   }
@@ -60,19 +58,6 @@ export class LocalDriver extends StorageDriver {
     }
     
     return normalized.normalize('NFKC').replace(/\s+/g, ' ').trim();
-  }
-
-  async #getSharp() {
-    if (this.#sharp || this.#sharpLoadAttempted) return this.#sharp;
-    this.#sharpLoadAttempted = true;
-    try {
-      const mod = await import('sharp');
-      this.#sharp = mod.default || mod;
-    } catch (err) {
-      console.warn('[LocalDriver] sharp not available; image thumbnails disabled.', err?.message || err);
-      this.#sharp = null;
-    }
-    return this.#sharp;
   }
 
   /**
@@ -116,22 +101,24 @@ export class LocalDriver extends StorageDriver {
     const storedPath = path.join(base, storedName);
 
     if ((contentType || '').startsWith('image/')) {
-      const sharp = await this.#getSharp();
-      if (sharp) {
-        try {
-          const thumbDir = this.#thumbnailDir(base);
-          fs.mkdirSync(thumbDir, { recursive: true });
-          const thumbPath = path.join(thumbDir, storedName);
-          if (!fs.existsSync(thumbPath)) {
-            // The whole image, fitted (not cropped), sharp on high-density screens.
-            await sharp(buffer, { failOn: 'none' })
-              .rotate()
-              .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: 'inside', withoutEnlargement: true })
-              .toFile(thumbPath);
+      try {
+        const thumbDir = this.#thumbnailDir(base);
+        fs.mkdirSync(thumbDir, { recursive: true });
+        const thumbPath = path.join(thumbDir, storedName);
+        const format = THUMBNAIL_FORMAT[path.extname(storedName).slice(1).toLowerCase()];
+        if (!fs.existsSync(thumbPath)) {
+          if (format) {
+            // The whole image, upright and fitted (not cropped), sharp on high-density screens.
+            await new Bun.Image(buffer)
+              .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: 'inside', withoutEnlargement: true })[format]()
+              .write(thumbPath);
+          } else if (storedName.toLowerCase().endsWith('.gif')) {
+            // Bun.Image can't write GIF: the original is its own thumbnail (animation kept).
+            await fs.promises.copyFile(storedPath, thumbPath);
           }
-        } catch (err) {
-          console.warn('[LocalDriver] thumbnail generation failed:', err?.message || err);
         }
+      } catch (err) {
+        console.warn('[LocalDriver] thumbnail generation failed:', err?.message || err);
       }
     }
 

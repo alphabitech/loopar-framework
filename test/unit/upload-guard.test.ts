@@ -13,10 +13,10 @@ test("isPrivateIp: IPv4-mapped IPv6 in dotted and hex form", () => {
 test("fetchPublicUrl: a redirect to an internal address is refused", async () => {
   const realFetch = globalThis.fetch;
   const calls = [];
-  globalThis.fetch = async (url, init) => {
+  globalThis.fetch = (async (url, init) => {
     calls.push({ url, redirect: init?.redirect });
     return new Response(null, { status: 302, headers: { location: "http://127.0.0.1:8080/admin" } });
-  };
+  }) as unknown as typeof fetch;
   try {
     await assert.rejects(() => fetchPublicUrl("http://93.184.216.34/image.png"), /disallowed address/);
     assert.equal(calls.length, 1);               // the internal hop was never requested
@@ -29,12 +29,12 @@ test("fetchPublicUrl: a redirect to an internal address is refused", async () =>
 test("fetchPublicUrl: public redirects are followed, capped", async () => {
   const realFetch = globalThis.fetch;
   let n = 0;
-  globalThis.fetch = async () => {
+  globalThis.fetch = (async () => {
     n++;
     return n < 3
       ? new Response(null, { status: 301, headers: { location: `http://93.184.216.34/hop${n}` } })
       : new Response("ok", { status: 200 });
-  };
+  }) as unknown as typeof fetch;
   try {
     const res = await fetchPublicUrl("http://93.184.216.34/start");
     assert.equal(res.status, 200);

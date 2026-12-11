@@ -7,9 +7,9 @@
   "repository": "github:alphabitech/loopar-framework",
   "type": "module",
   "engines": {
-    "node": ">=26.0.0"
+    "bun": ">=1.4.0"
   },
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "bun@1.4.5",
   "workspaces": [
     "packages/*"
   ],
@@ -17,33 +17,36 @@
     "loopar": "./bin/cli/index.js"
   },
   "scripts": {
-    "preinstall": "node packages/loopar/bin/check-node.js && node bin/setup/installer-clean.ts",
-    "postinstall": "node bin/setup/ensure-site.ts",
-    "start": "node packages/tui/src/index.js",
-    "tui": "node packages/tui/src/index.js",
-    "serve": "node bin/cli/index.js serve",
-    "prod": "node bin/cli/index.js prod",
-    "tenant": "node bin/cli/index.js tenant",
-    "stop": "node bin/cli/index.js stop",
-    "restart": "node bin/cli/index.js restart",
-    "kill": "node bin/cli/index.js kill",
-    "startup": "node bin/cli/index.js startup",
-    "logs": "node bin/cli/index.js logs",
-    "mfa-reset": "node bin/cli/index.js mfa-reset",
-    "admin-reset": "node bin/cli/index.js admin-reset",
-    "backup": "node bin/cli/index.js backup",
-    "integrity": "node bin/cli/index.js integrity",
-    "build": "node bin/build/prepare.ts && yarn build:client && yarn build:server && node bin/build/activate.ts",
-    "build:client": "node bin/build/run-vite.ts client",
-    "build:server": "node bin/build/run-vite.ts server",
-    "activate": "node bin/build/activate-staging.ts",
-    "watch": "node bin/cli/index.js watch",
-    "deps": "yarn install --immutable --inline-builds",
-    "i18n:extract": "node packages/loopar/bin/i18n/extract.ts",
-    "test": "node bin/test.ts",
-    "test:unit": "node bin/test.ts --unit",
-    "typecheck": "node packages/loopar/bin/types/aliases.ts && node node_modules/typescript/bin/tsc -p tsconfig.server.json && node node_modules/typescript/bin/tsc -p tsconfig.client.json",
-    "types:aliases": "node packages/loopar/bin/types/aliases.ts",
-    "types:globals": "node packages/loopar/bin/types/globals.ts"
+    "preinstall": "bun packages/loopar/bin/check-runtime.js && bun bin/setup/installer-clean.ts",
+    "postinstall": "bun bin/setup/ensure-site.ts",
+    "start": "bun packages/tui/src/index.js",
+    "tui": "bun packages/tui/src/index.js",
+    "serve": "bun bin/cli/index.js serve",
+    "prod": "bun bin/cli/index.js prod",
+    "tenant": "bun bin/cli/index.js tenant",
+    "stop": "bun bin/cli/index.js stop",
+    "restart": "bun bin/cli/index.js restart",
+    "kill": "bun bin/cli/index.js kill",
+    "startup": "bun bin/cli/index.js startup",
+    "logs": "bun bin/cli/index.js logs",
+    "mfa-reset": "bun bin/cli/index.js mfa-reset",
+    "admin-reset": "bun bin/cli/index.js admin-reset",
+    "backup": "bun bin/cli/index.js backup",
+    "integrity": "bun bin/cli/index.js integrity",
+    "build": "bun bin/build/prepare.ts && bun run build:client && bun run build:server && bun bin/build/activate.ts",
+    "build:client": "bun bin/build/run-vite.ts client",
+    "build:server": "bun bin/build/run-vite.ts server",
+    "activate": "bun bin/build/activate-staging.ts",
+    "watch": "bun bin/cli/index.js watch",
+    "deps": "bun install --frozen-lockfile",
+    "i18n:extract": "bun packages/loopar/bin/i18n/extract.ts",
+    "test": "bun bin/test.ts",
+    "test:unit": "bun bin/test.ts --unit",
+    "typecheck": "bun packages/loopar/bin/types/aliases.ts && bun node_modules/typescript/bin/tsc -p tsconfig.server.json && bun node_modules/typescript/bin/tsc -p tsconfig.client.json",
+    "types:aliases": "bun packages/loopar/bin/types/aliases.ts",
+    "types:globals": "bun packages/loopar/bin/types/globals.ts"
+  },
+  "overrides": {
+    "mdast-util-to-markdown": "2.2.0"
   }
 }

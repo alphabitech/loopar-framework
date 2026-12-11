@@ -4,8 +4,9 @@
  * Knex-backed connector for loopar.
  *
  * Per-dialect drivers:
- *   - SQLite          → better-sqlite3 (synchronous, no event-loop cost
- *                       on per-tenant file I/O).
+ *   - SQLite          → bun:sqlite, Bun's built-in driver (synchronous, no
+ *                       event-loop cost on per-tenant file I/O; see
+ *                       bun-sqlite-client.ts).
  *   - MySQL / MariaDB → mysql2.
  *   - Postgres        → pg.
  *   - MSSQL           → tedious.
@@ -20,6 +21,7 @@ import { loopar, fileManage } from "loopar";
 import knex from "knex";
 import Core from "./core.ts";
 import { serverConnectionOptions } from "./server-connection.ts";
+import { BunSQLiteClient } from "./bun-sqlite-client.ts";
 
 
 /** IANA zone of this process (TZ or the system's), or null when unusable in SQL. */
@@ -48,7 +50,7 @@ export default class Connector extends Core {
       );
 
       this.knex = knex({
-        client: "better-sqlite3",
+        client: BunSQLiteClient,
         connection: { filename: dbPath },
         useNullAsDefault: true,
         pool: {
@@ -56,16 +58,16 @@ export default class Connector extends Core {
           // WAL: a write appends to the -wal file instead of rewriting a
           // rollback journal, and reads never wait on it (backups, the TUI).
           // NORMAL is durable in WAL mode (a crash loses at most the last
-          // transactions, never corrupts). Backups use the online backup API,
-          // which includes the -wal content.
+          // transactions, never corrupts). Backups use VACUUM INTO, which
+          // includes the -wal content.
           afterCreate: (db, done) => {
             try {
-              db.pragma('journal_mode = WAL');
-              db.pragma('synchronous = NORMAL');
-              db.pragma('busy_timeout = 5000');
-              db.pragma('cache_size = -32000');     // 32 MB of page cache
-              db.pragma('mmap_size = 134217728');   // 128 MB memory-mapped reads
-              db.pragma('temp_store = MEMORY');
+              db.exec('PRAGMA journal_mode = WAL');
+              db.exec('PRAGMA synchronous = NORMAL');
+              db.exec('PRAGMA busy_timeout = 5000');
+              db.exec('PRAGMA cache_size = -32000');     // 32 MB of page cache
+              db.exec('PRAGMA mmap_size = 134217728');   // 128 MB memory-mapped reads
+              db.exec('PRAGMA temp_store = MEMORY');
               done(null, db);
             } catch (err) {
               done(err, db);

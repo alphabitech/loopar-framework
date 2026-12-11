@@ -7,9 +7,9 @@ packages/*/node_modules/
 .pnp.js
 
 # -----------------------------------
-# 🛡️  PM2 (Loopar's isolated daemon home, set by bin/pm2-home.js)
+# 🛡️  Supervisor (Loopar's process manager: socket, pid, logs)
 # -----------------------------------
-.pm2/
+.loopar/
 
 # -----------------------------------
 # ⚡ PACKAGE MANAGERS
@@ -18,8 +18,10 @@ packages/*/node_modules/
 package-lock.json
 npm-debug.log*
 
-# yarn — yarn.lock and .yarnrc.yml are versioned (same dependency tree and
-# nodeLinker everywhere); .yarn/ (cache, install state) stays local.
+# bun — bun.lock is versioned (same dependency tree everywhere).
+
+# yarn (not used: bin/setup/installer-clean.ts removes its files)
+yarn.lock
 .yarn/
 .pnp.*
 yarn-debug.log*
@@ -34,7 +36,7 @@ pnpm-lock.yaml
 # 🧪 TESTING
 # -----------------------------------
 coverage/
-# test/ holds the framework's test suite (yarn test); only the manual scripts stay local.
+# test/ holds the framework's test suite (bun run test); only the manual scripts stay local.
 test/test-webhook.js
 
 # -----------------------------------
@@ -79,8 +81,6 @@ yarn-error.log*
 .pnpm-debug.log*
 *.err
 /.*
-# Yarn's config is shared (see the yarn section above).
-!/.yarnrc.yml
 
 # -----------------------------------
 # 🖥️ IDE CONFIGURATIONS

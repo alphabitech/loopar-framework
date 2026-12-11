@@ -1,0 +1,121 @@
+/**
+ * Process management for the CLI, the TUI (loopar-tui) and the build: the
+ * core (`loopar-core`) and helpers such as build-watch, run by Loopar's own
+ * supervisor (packages/loopar/bin/supervisor/). No per-tenant processes: the
+ * core serves every tenant in-process. Its config comes from config/core.json.
+ */
+import { execSync } from 'node:child_process';
+import chalk from 'chalk';
+import { corePort, coreEnv, coreEnvVars } from 'loopar/core/config/core-config';
+import {
+  connect,
+  describeProcess,
+  startProcess as supervisorStart,
+  restartProcess,
+} from './supervisor/client.ts';
+import { projectPath, projectName, LOG_DATE_FORMAT, type ProcessConfig } from './supervisor/protocol.ts';
+
+export { corePort, coreEnv, projectPath, projectName, LOG_DATE_FORMAT };
+export {
+  listProcesses, describeProcess, stopProcess, deleteProcess,
+  saveProcesses, killDaemon, daemonRunning,
+} from './supervisor/client.ts';
+
+export const CORE_PROCESS_NAME = 'loopar-core';
+
+/**
+ * Run a shell command and return success as a boolean (stdio:'inherit'
+ * returns null on success too: only a thrown error means failure).
+ */
+export function runCommand(cmd: string, silent = false) {
+  try {
+    execSync(cmd, { stdio: silent ? 'pipe' : 'inherit', encoding: 'utf8' });
+    return true;
+  } catch (err) {
+    if (!silent) console.error(chalk.red(`Error: ${err}`));
+    return false;
+  }
+}
+
+/** Start an arbitrary process (helpers like build-watch). */
+export async function startProcess(config: ProcessConfig) {
+  try { await supervisorStart(config); return true; }
+  catch (e) { console.error(chalk.red(`❌ ${(e as Error).message}`)); return false; }
+}
+
+/**
+ * Supervisor config for THE core process — the generator. One process,
+ * tenant-less, serves every tenant in-process. Its env comes from config/core.json.
+ */
+export function coreConfig(): ProcessConfig {
+  return {
+    name: CORE_PROCESS_NAME,
+    script: 'packages/loopar/bin/core.js',
+    cwd: projectPath,
+    // Online only once the core listens and has warmed the active tenants
+    // (process.send('ready') in core/server/warm-boot.ts); listenTimeout caps
+    // the wait if a tenant hangs, killTimeout lets the old process drain.
+    waitReady: true,
+    listenTimeout: 60000,
+    killTimeout: 10000,
+    env: coreEnvVars() as Record<string, string | boolean>,
+  };
+}
+
+/** Supervisor status of the core: 'online' | 'launching' | 'stopped' | 'errored' | … */
+export async function coreProcessStatus(): Promise<string> {
+  return (await describeProcess(CORE_PROCESS_NAME))?.status || 'stopped';
+}
+
+/** Start the core. A core that is already online is left untouched. */
+export async function startCoreProcess() {
+  const config = coreConfig();
+  if ((await coreProcessStatus()) === 'online') {
+    console.log(chalk.gray(`Core "${config.name}" already online — left untouched.`));
+    return true;
+  }
+  console.log(chalk.cyan(`Starting core "${config.name}" (${config.env!.NODE_ENV}) on :${config.env!.PORT} — serves all tenants`));
+  return startProcess(config);
+}
+
+/**
+ * Restart the core, re-reading config/core.json: the running core drains
+ * (SIGINT) and a new one boots — a brief restart, as pm2's fork mode did.
+ */
+export async function restartCoreProcess() {
+  const config = coreConfig();
+  console.log(chalk.cyan(`Restarting core "${config.name}"…`));
+  try { await restartProcess(CORE_PROCESS_NAME, config); return true; }
+  catch (e) { console.error(chalk.red(`❌ ${(e as Error).message}`)); return false; }
+}
+
+/** Stopped → start; online → restart with the current code and config/core.json. */
+export async function ensureCoreProcess() {
+  return (await coreProcessStatus()) === 'online' ? restartCoreProcess() : startCoreProcess();
+}
+
+/**
+ * Send a message to a managed process and wait for its reply: the first
+ * message from that process for which `match` returns true.
+ */
+export async function askProcess(name: string, packet: unknown, match: (data: any) => boolean, { timeoutMs = 8000 } = {}) {
+  const c = await connect({ autostart: false }).catch(() => null);
+  if (!c) throw Object.assign(new Error('the server is not running'), { code: 'CORE_DOWN' });
+  try {
+    const info = await c.request('describe', { name });
+    if (info?.status !== 'online') throw Object.assign(new Error('the server is not running'), { code: 'CORE_DOWN' });
+    await c.request('subscribe');
+    const reply = new Promise<any>((resolve, reject) => {
+      const timer = setTimeout(() => reject(Object.assign(new Error('the server did not answer (restart it to load the new code)'), { code: 'CORE_TIMEOUT' })), timeoutMs);
+      c.onMessage((from, data) => {
+        if (from !== name || !match(data)) return;
+        clearTimeout(timer);
+        resolve(data);
+      });
+    });
+    await c.request('send', { name, data: packet });
+    return await reply;
+  } finally {
+    c.close();
+  }
+}

@@ -13,7 +13,7 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=26.0.0"
+    "bun": ">=1.4.0"
   },
   "author": "",
   "license": "ISC",
@@ -23,7 +23,6 @@
     "src/"
   ],
   "dependencies": {
-    "argon2": "0.45.1",
     "chalk": "6.0.1",
     "cn": "workspace:*",
     "db-env": "workspace:*",
@@ -33,7 +32,6 @@
     "isbot": "5.2.2",
     "markdown": "workspace:*",
     "mime-types": "3.0.2",
-    "pm2": "^7.0.4",
     "radix-env": "workspace:*",
     "rate-limit-redis": "6.0.1",
     "react-env": "workspace:*",

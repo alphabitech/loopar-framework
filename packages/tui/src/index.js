@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 /**
  * Loopar TUI — interactive tenant manager for the terminal.
@@ -14,24 +14,24 @@
  *   state.ts   shared mutable state
  *   render.ts  frame drawing + clickable regions (tabs, sidebar + panel, modals)
  *   actions.ts tenant actions, dispatcher, wizard/confirm flows
- *   logs.ts    log-tail tab (fs tail of PM2_HOME/logs, no pm2 bus to read)
+ *   logs.ts    log-tail tab (the supervisor's log files + its live stream)
  *   tests.ts   tests tab (node:test in a child process, live results)
  *   backups.ts the selected tenant's backups (tenants panel: tree, back up, restore, delete)
  *   backup-tree.ts lineage tree (same model as the desk's Backups page)
- *   core-ipc.ts asks the running core to restore (pm2 messages)
+ *   core-ipc.ts asks the running core to restore (supervisor messages)
  *   input.ts   keyboard + SGR mouse decoding
  *
  * Usage:
- *   loopar-tui          interactive TUI (or: yarn start / yarn tui)
+ *   loopar-tui          interactive TUI (or: bun run start / bun run tui)
  *   loopar-tui --list   print tenants as JSON and exit (no TTY)
  *
  * Env:
- *   LOOPAR_TUI_NO_PM2=1   never touch PM2 (statuses show as "n/a")
+ *   LOOPAR_TUI_NO_SUPERVISOR=1   never touch the supervisor (statuses show as "n/a")
  */
 
 // This entry stays .js on purpose (like bin/core.js): it must load on any
-// Node to tell an outdated install to upgrade, before a .ts module is touched.
-import "../../loopar/bin/check-node.js";
+// runtime to tell an outdated install to upgrade, before a .ts module is touched.
+import "../../loopar/bin/check-runtime.js";
 
 const IS_LIST = process.argv.includes("--list");
 let bootTimer = null;
@@ -45,14 +45,13 @@ if (!IS_LIST && process.stdout.isTTY) {
   bootTimer = setInterval(draw, 80);
 }
 
-await import("loopar/bin/pm2-home");
 const { enterScreen, exitScreen, quit, silenced } = await import("./term.ts");
-const { state, NO_PM2 } = await import("./state.ts");
+const { state, NO_SUPERVISOR } = await import("./state.ts");
 const { render } = await import("./render.ts");
 const { loadRows, actions } = await import("./actions.ts");
 const { onData } = await import("./input.ts");
 const { notice, errText } = await import("./notice.ts");
-const { withPm2, startCoreProcess, coreProcessStatus } = await import("loopar/bin/pm2");
+const { startCoreProcess, coreProcessStatus } = await import("loopar/bin/process-manager");
 
 if (bootTimer) {
   clearInterval(bootTimer);
@@ -98,20 +97,20 @@ async function main() {
   await loadRows(false);
   render();
 
-  // Statuses arrive async so the UI paints instantly even if PM2 is cold.
+  // Statuses arrive async so the UI paints instantly even if the supervisor is cold.
   await loadRows();
 
   // Ensure the core is up. The TUI manages tenants, but a tenant only serves
   // while loopar-core is running — so opening the manager should also bring the
   // server up.
-  if (!NO_PM2) {
+  if (!NO_SUPERVISOR) {
     try {
       const status = await coreProcessStatus();
       if (status !== "online") {
         state.busy = true;
         state.message = "core is down — starting it…";
         render();
-        await silenced(() => withPm2(() => startCoreProcess()));
+        await silenced(() => startCoreProcess());
         state.message = "core started";
         state.messageKind = "ok";
         state.busy = false;
@@ -125,7 +124,7 @@ async function main() {
 
   // First-boot fast path: exactly one tenant and it's stopped — the state
   // right after a fresh install (ensure-site creates `dev`)
-  if (!NO_PM2 && state.rows.length === 1 && state.rows[0].status === "stopped") {
+  if (!NO_SUPERVISOR && state.rows.length === 1 && state.rows[0].status === "stopped") {
     const only = state.rows[0];
     state.busy = true;
     state.message = `only tenant is stopped — starting ${only.name}...`;

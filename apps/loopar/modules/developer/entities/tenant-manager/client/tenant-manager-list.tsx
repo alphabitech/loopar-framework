@@ -671,7 +671,7 @@ const InstallButton = () => {
     e.preventDefault();
     if (running) return;
     loopar.confirm(
-      "Run 'yarn install' now? Installs new/updated dependencies from the lockfile. Run this when libraries changed, before building.",
+      "Run 'bun install' now? Installs new/updated dependencies from the lockfile. Run this when libraries changed, before building.",
       () => {
         setRunning(true);
         loopar.call("Tenant Manager", "install", {
@@ -688,7 +688,7 @@ const InstallButton = () => {
       variant={running ? "outline" : "secondary"}
       onClick={onClick}
       disabled={running}
-      title={__("Install dependencies (yarn install) — run when libraries changed, before building")}
+      title={__("Install dependencies (bun install) — run when libraries changed, before building")}
     >
       <PackageIcon className={`mr-2 ${running ? "animate-pulse" : ""}`} />
       {running ? "Installing…" : "Install"}

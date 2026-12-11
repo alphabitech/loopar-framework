@@ -1,7 +1,7 @@
 /**
  * Translation catalog of an app (or of the framework): which strings it
  * introduces, where they are used, and their state in a language.
- * Shared by `yarn i18n:extract` and the desk's Translator page.
+ * Shared by `bun run i18n:extract` and the desk's Translator page.
  *
  *   packages/loopar/translations/<lang>.json   target "framework"
  *   apps/<app>/translations/<lang>.json        target "<app>"

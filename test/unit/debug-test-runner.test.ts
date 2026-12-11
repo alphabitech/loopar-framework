@@ -57,8 +57,8 @@ test("runTests(): structured counts, failures with assertion detail, captured ou
   assert.equal(result.files[0].file, "test/unit/sample.test.js");
   assert.equal(result.failures.length, 1);
   assert.equal(result.failures[0].name, "fails");
-  assert.equal(result.failures[0].error.actual, "{ a: 1 }");
-  assert.equal(result.failures[0].error.expected, "{ a: 2 }");
+  assert.equal(result.failures[0].error.name, "AssertionError");
+  assert.match(result.failures[0].error.message, /a: 1[\s\S]*a: 2/);
   assert.ok(result.tests.find((t) => t.name === "inner passes").path.includes("group"));
   assert.ok(result.output.some((o) => o.text.includes("hello from the fixture")));
   assert.ok(seen.includes("done"));

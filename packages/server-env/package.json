@@ -16,7 +16,6 @@
     "jsonwebtoken": "9.0.3",
     "multer": "2.4.0",
     "sha1": "1.1.1",
-    "sharp": "0.35.5",
     "simple-git": "4.0.2",
     "socket.io": "4.8.4",
     "socket.io-client": "4.8.4",

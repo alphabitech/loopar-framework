@@ -1,0 +1,57 @@
+/**
+ * Knex client for SQLite on Bun's built-in driver (bun:sqlite) — no native
+ * addon to download or compile.
+ *
+ * Knex's SQL (query builder, schema, sqlite3 dialect quirks) is untouched: this
+ * only swaps the driver under Knex's better-sqlite3 client, whose API bun:sqlite
+ * mirrors. Statements are compiled once per connection (db.query caches them).
+ *
+ *   knex({ client: BunSQLiteClient, connection: { filename }, useNullAsDefault: true })
+ */
+import { Database } from 'bun:sqlite';
+import type { Knex } from 'knex';
+import Client_BetterSQLite3 from 'knex/lib/dialects/better-sqlite3/index.js';
+
+class BunSQLite extends Client_BetterSQLite3 {
+  declare connectionSettings: { filename: string; options?: { readonly?: boolean } };
+  declare _formatBindings: (bindings?: unknown[]) => any[];
+
+  _driver() {
+    return Database;
+  }
+
+  async acquireRawConnection() {
+    const options = this.connectionSettings.options || {};
+    return options.readonly
+      ? new Database(this.connectionSettings.filename, { readonly: true })
+      : new Database(this.connectionSettings.filename, { create: true, readwrite: true });
+  }
+
+  async destroyRawConnection(connection: Database) {
+    connection.close();
+  }
+
+  async _query(connection: Database, obj: { sql?: string; bindings?: unknown[]; response?: unknown; context?: unknown }) {
+    if (!obj.sql) throw new Error('The query is empty');
+    if (!connection) throw new Error('No connection provided');
+
+    const statement = connection.query(obj.sql);
+    const bindings = this._formatBindings(obj.bindings);
+
+    // A statement that returns rows (select, pragma, … returning).
+    if (statement.columnNames.length > 0) {
+      obj.response = statement.all(...bindings);
+      return obj;
+    }
+
+    const response = statement.run(...bindings);
+    obj.response = response;
+    obj.context = { lastID: response.lastInsertRowid, changes: response.changes };
+    return obj;
+  }
+}
+
+Object.assign(BunSQLite.prototype, { driverName: 'bun:sqlite' });
+
+/** Pass as Knex's `client`. */
+export const BunSQLiteClient = BunSQLite as unknown as typeof Knex.Client;

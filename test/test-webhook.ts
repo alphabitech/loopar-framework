@@ -49,9 +49,9 @@ const event = {
 const payload = JSON.stringify(event);
 
 // Usamos el helper de la propia librería para que la firma sea
-// exactamente lo que `constructEvent` espera del otro lado.
+// exactamente lo que `constructEventAsync` espera del otro lado.
 const stripe = new Stripe('sk_test_dummy');
-const sigHeader = stripe.webhooks.generateTestHeaderString({ payload, secret: whsec });
+const sigHeader = await stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: whsec });
 
 (async () => {
   console.log(`POST ${url}`);

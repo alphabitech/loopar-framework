@@ -1,12 +1,14 @@
 'use strict';
 
 /**
- * Test runner shared by the TUI (Tests tab), the Debugger page and the
- * /api/Debugger/* surface. It runs the `node:test` suites (the framework's test/
- * and each app's apps/<app>/test/) in a CHILD
- * process — never inside the core: integration tests boot throwaway tenants
- * under sites/ and force-exit — and turns the NDJSON of test-reporter.ts
- * into a structured, incrementally updated run.
+ * Test runner shared by the TUI (Tests tab), the Debugger page, `bun run test`
+ * and the /api/Debugger/* surface. It runs the test files (the framework's
+ * test/ and each app's apps/<app>/test/, written with node:test, which Bun
+ * runs) with `bun test` in CHILD processes — never inside the core:
+ * integration tests boot throwaway tenants under sites/. One process per file:
+ * `bun test` shares one process between the files it is given, and each
+ * integration file owns its tenant. Each file's JUnit report becomes
+ * events of a structured, incrementally updated run.
  *
  * Bare-mode safe (fs + child_process only): the TUI imports it without the
  * framework.
@@ -16,17 +18,19 @@
  *   run.cancel();
  *
  * Only files that listTestFiles() returns can be selected: a caller (the
- * API) can never point node at an arbitrary path.
+ * API) can never point the runtime at an arbitrary path.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { coreEnv } from '../config/core-config.ts';
 
-const REPORTER = fileURLToPath(new URL('./test-reporter.ts', import.meta.url));
+/** Per-test timeout: integration tests boot a tenant (Bun's default is 5 s). */
+export const TEST_TIMEOUT_MS = 120_000;
 
 /**
  * Suites a run can ask for. Files are found by listTestFiles(): the
@@ -86,7 +90,7 @@ interface OutputLine {
   text: string;
 }
 
-/** One NDJSON line of test-reporter.ts. */
+/** One event of a run (from a file's JUnit report, or the runner itself). */
 export interface ReporterEvent {
   type: string;
   file?: string;
@@ -181,17 +185,83 @@ export function selectTestFiles(root = process.cwd(), { suite = 'all', app = nul
     .map((f) => f.file);
 }
 
-/** Child env: the caller's, minus the PM2 process identity it may carry. */
+/** Child env: the caller's, minus the supervised-process identity it may carry. */
 function childEnv(extra: Record<string, string> = {}) {
   const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
   for (const k of Object.keys(env)) {
-    if (/^(pm_|PM2_|NODE_APP_INSTANCE$|unique_id$|axm_|automation$|autorestart$|exec_|instance_var$|vizion)/.test(k)) delete env[k];
+    if (/^(LOOPAR_PROCESS_NAME$|LOOPAR_LOG_)/.test(k)) delete env[k];
   }
-  // Started from inside a node:test process (our own unit test), the child
-  // would otherwise report to that parent instead of through our reporter.
-  delete env.NODE_TEST_CONTEXT;
   env.FORCE_COLOR = '0';
+  env.NO_COLOR = '1';
   return env;
+}
+
+// ─── JUnit (bun test --reporter=junit) → events ─────────────────────────────
+
+const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unescapeXml = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
+  e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : XML_ENTITIES[e.toLowerCase()]);
+
+function xmlAttrs(tag: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of tag.matchAll(/([\w:-]+)="([^"]*)"/g)) out[m[1]] = unescapeXml(m[2]);
+  return out;
+}
+
+/**
+ * The tests of one file's JUnit report, as runner events. Nested
+ * <testsuite> elements (describe blocks) become the test's ancestors.
+ */
+export function junitEvents(xml: string, file: string): ReporterEvent[] {
+  const events: ReporterEvent[] = [];
+  const suites: string[] = [];
+  let current: { attrs: Record<string, string>; failure: { attrs: Record<string, string>; text: string } | null; skipped: boolean } | null = null;
+  const tags = /<(\/?)(testsuites|testsuite|testcase|failure|error|skipped)\b([^>]*?)(\/?)>|<\/(failure|error)>/g;
+  let failureStart = -1;
+  let m: RegExpExecArray | null;
+  while ((m = tags.exec(xml))) {
+    const [whole, closing, name, rest, selfClosing, endFailure] = m;
+    if (endFailure) {
+      if (current?.failure && failureStart >= 0) current.failure.text = unescapeXml(xml.slice(failureStart, m.index)).trim();
+      failureStart = -1;
+      continue;
+    }
+    if (name === 'testsuite') {
+      if (closing) suites.pop();
+      else if (!selfClosing) suites.push(xmlAttrs(rest).name || '');
+      continue;
+    }
+    if (name === 'testcase') {
+      if (closing || selfClosing) {
+        const tc = closing ? current : { attrs: xmlAttrs(rest), failure: null, skipped: false };
+        if (tc) {
+          // suites[0] is the file itself; deeper ones are describe blocks.
+          const ancestors = suites.slice(1);
+          const nesting = ancestors.length;
+          ancestors.forEach((n, i) => events.push({ type: 'start', file, name: n, nesting: i }));
+          const base = { file, name: tc.attrs.name, nesting, kind: 'test', line: Number(tc.attrs.line) || undefined, durationMs: Math.round(Number(tc.attrs.time || 0) * 100000) / 100 };
+          events.push({ type: 'start', file, name: tc.attrs.name, nesting });
+          if (tc.failure) {
+            const text = tc.failure.text || tc.failure.attrs.message || '';
+            events.push({ ...base, type: 'fail', error: { failureType: 'testCodeFailure', name: tc.failure.attrs.type || null, message: tc.failure.attrs.message || text.split('\n')[0], stack: text } });
+          } else {
+            events.push({ ...base, type: 'pass', skip: tc.skipped });
+          }
+        }
+        current = null;
+      } else {
+        current = { attrs: xmlAttrs(rest), failure: null, skipped: false };
+      }
+      continue;
+    }
+    if (!current) continue;
+    if (name === 'skipped') current.skipped = true;
+    else if ((name === 'failure' || name === 'error') && !closing) {
+      current.failure = { attrs: xmlAttrs(rest), text: '' };
+      failureStart = selfClosing ? -1 : m.index + whole.length;
+    }
+  }
+  return events;
 }
 
 // Throwaway tenants of integration tests (test/support/tenant.js and the
@@ -410,54 +480,68 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
   if (!targets.length) throw new Error(`No test files for suite "${suite}"${app ? ` of "${app}"` : ''}.`);
 
   const run = new TestRun({ root, files: selected, suite: selected.length ? null : suite, app: selected.length ? null : app, namePattern });
-  const args = ['--test', '--test-force-exit', `--test-reporter=${REPORTER}`, '--test-reporter-destination=stdout'];
-  if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
-  args.push(...targets);
-
-  const tenantsBefore = new Set(testTenantDirs(root));
-  const child = spawn(process.execPath, args, { cwd: root, env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
   const notify = (ev: ReporterEvent) => { try { onEvent?.(ev, run); } catch { /* a broken listener never stops the run */ } };
+  const tenantsBefore = new Set(testTenantDirs(root));
+  const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'loopar-tests-'));
 
-  let buffer = '';
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => {
-    buffer += chunk;
-    let nl;
-    while ((nl = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, nl).trim();
-      buffer = buffer.slice(nl + 1);
-      if (!line) continue;
-      let ev: ReporterEvent | null = null;
-      try { ev = JSON.parse(line); } catch { run.stderr(line); notify({ type: 'output', text: line }); continue; }
-      run.apply(ev);
-      notify(ev);
-    }
-  });
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => { run.stderr(chunk); notify({ type: 'output', text: chunk }); });
-
+  let child: ReturnType<typeof spawn> | null = null;
   let stopReason: 'cancel' | 'timeout' | 'error' | null = null;
-  const timer = setTimeout(() => { stopReason = 'timeout'; child.kill('SIGTERM'); }, timeoutMs);
+  let lastCode: number | null = 0;
+  const timer = setTimeout(() => { stopReason = 'timeout'; child?.kill('SIGTERM'); }, timeoutMs);
   timer.unref?.();
 
-  const promise = new Promise<ReturnType<TestRun['toJSON']>>((resolve) => {
-    child.on('error', (err) => {
-      run.stderr(err?.message || String(err));
-      stopReason ??= 'error';
-    });
+  const output = (stream: 'stdout' | 'stderr', file: string, chunk: string) => {
+    const ev: ReporterEvent = { type: stream, file, text: chunk };
+    run.apply(ev);
+    notify(ev);
+  };
+
+  /** One file → its own `bun test` process; its JUnit report → events. */
+  const runFile = (file: string, i: number) => new Promise<number | null>((resolve) => {
+    const report = path.join(reportDir, `${i}.xml`);
+    const args = ['test', `--timeout=${TEST_TIMEOUT_MS}`, '--reporter=junit', `--reporter-outfile=${report}`];
+    if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
+    args.push(`./${file}`);
+    run.apply({ type: 'start', file, name: file, nesting: 0 });
+    child = spawn(process.execPath, args, { cwd: root, env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk) => output('stdout', file, chunk));
+    // bun test writes its own progress (✓ / ✗ lines, summary) to stderr.
+    child.stderr?.on('data', (chunk) => output('stderr', file, chunk));
+    child.on('error', (err) => { run.stderr(err?.message || String(err)); stopReason ??= 'error'; });
     child.on('close', (code) => {
-      clearTimeout(timer);
-      const removed = removeLeftoverTenants(root, tenantsBefore);
-      if (removed.length) run.stderr(`removed leftover test tenants: ${removed.join(', ')}`);
-      const status = stopReason === 'cancel' ? 'cancelled'
-        : stopReason === 'timeout' ? 'timeout'
-        : stopReason === 'error' ? 'error'
-        : run.counts.fail > 0 || code !== 0 ? 'failed' : 'passed';
-      run.finish(status, code);
-      notify({ type: 'done', status });
-      resolve(run.toJSON());
+      let xml = '';
+      try { xml = fs.readFileSync(report, 'utf8'); } catch { /* crashed before writing it */ }
+      const events = junitEvents(xml, file);
+      for (const ev of events) { run.apply(ev); notify(ev); }
+      if (!events.some((e) => e.type === 'pass' || e.type === 'fail') && code !== 0) {
+        // The file never got to its tests (a syntax or import error): one failure for it.
+        const ev: ReporterEvent = { type: 'fail', file, name: file, nesting: 0, kind: 'test', error: { failureType: 'fileFailure', name: null, message: `${file} exited with code ${code} before reporting its tests (see the output)`, stack: null } };
+        run.apply(ev);
+        notify(ev);
+      }
+      resolve(code);
     });
   });
+
+  const promise = (async () => {
+    for (let i = 0; i < targets.length && !stopReason; i++) {
+      const code = await runFile(targets[i], i);
+      if (code !== 0) lastCode = code;
+    }
+    clearTimeout(timer);
+    try { fs.rmSync(reportDir, { recursive: true, force: true }); } catch { /* tmp */ }
+    const removed = removeLeftoverTenants(root, tenantsBefore);
+    if (removed.length) run.stderr(`removed leftover test tenants: ${removed.join(', ')}`);
+    const status = stopReason === 'cancel' ? 'cancelled'
+      : stopReason === 'timeout' ? 'timeout'
+      : stopReason === 'error' ? 'error'
+      : run.counts.fail > 0 || lastCode !== 0 ? 'failed' : 'passed';
+    run.finish(status, stopReason ? null : lastCode);
+    notify({ type: 'done', status });
+    return run.toJSON();
+  })();
 
   return {
     id: run.id,
@@ -467,7 +551,7 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
     cancel() {
       if (run.status !== 'running') return false;
       stopReason = 'cancel';
-      child.kill('SIGTERM');
+      child?.kill('SIGTERM');
       return true;
     },
   };

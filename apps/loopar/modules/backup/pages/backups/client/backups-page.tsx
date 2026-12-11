@@ -541,7 +541,7 @@ function Backups({ data }: Record<string, any>) {
           {page.isAdministrator && (
             <>
               <input ref={fileInput} type="file" accept=".gz,.enc" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-              <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} title={__("An archive made on another server, or downloaded earlier (up to 50 MB here; larger ones, or MySQL/PostgreSQL archives from elsewhere, with `yarn backup restore`)")}><UploadIcon className="mr-1 h-3.5 w-3.5" />{__("Upload")}</Button>
+              <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} title={__("An archive made on another server, or downloaded earlier (up to 50 MB here; larger ones, or MySQL/PostgreSQL archives from elsewhere, with `bun run backup restore`)")}><UploadIcon className="mr-1 h-3.5 w-3.5" />{__("Upload")}</Button>
             </>
           )}
           <Link to="/desk/Backup Settings/update" variant="outline" className="inline-flex h-9 items-center rounded-md border border-input px-3 text-sm hover:bg-accent"><SettingsIcon className="mr-1 h-3.5 w-3.5" />{__("Settings")}</Link>
@@ -662,7 +662,7 @@ function Backups({ data }: Record<string, any>) {
         )}
       </Panel>
       <p className="text-xs text-muted-foreground">
-        {__("Kept on this server under")} <code>backups/{page.tenant}/</code>{s.destination !== "local" ? ` and copied to ${s.destinationLabel}` : ""}{__(". A snapshot is taken automatically before installing, updating or uninstalling an app and before every restore. From a terminal:")} <code>yarn backup</code>.
+        {__("Kept on this server under")} <code>backups/{page.tenant}/</code>{s.destination !== "local" ? ` and copied to ${s.destinationLabel}` : ""}{__(". A snapshot is taken automatically before installing, updating or uninstalling an app and before every restore. From a terminal:")} <code>bun run backup</code>.
         {page.database && (
           <span className="mt-1 block">
             {page.database.chosen === "native" && Object.values(page.database.tools || {}).some((ok) => !ok)

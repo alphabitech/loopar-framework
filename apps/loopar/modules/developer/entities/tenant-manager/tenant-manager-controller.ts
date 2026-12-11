@@ -1,16 +1,13 @@
 
 'use strict';
 
-import 'loopar/bin/pm2-home';
 import {BaseController, loopar, tenant} from 'loopar';
-import pm2 from 'pm2';
+import { restartCoreProcess } from 'loopar/bin/process-manager';
 import { coreEnv, setCoreMode } from 'loopar/core/config/core-config';
 import { distIsReady } from 'loopar/core/server/runtime-mode';
 import { enqueueBuild, enqueueInstall, enqueueActivate, getBuildStatus, setEmitter } from '../../build-service.ts';
 
 setEmitter((event, payload) => loopar.emit(event, payload));
-
-const CORE_PROCESS_NAME = 'loopar-core';
 
 export default class TenantManagerController extends BaseController {
   unRestrictedActions = ["list", "create", "update"]
@@ -37,20 +34,15 @@ export default class TenantManagerController extends BaseController {
 
   #applyCoreMode(mode) {
     if (mode === 'production' && !distIsReady()) {
-      return loopar.throw('No production build found. Deploy (or run `yarn build`) before switching to production.');
+      return loopar.throw('No production build found. Deploy (or run `bun run build`) before switching to production.');
     }
     const applied = setCoreMode(mode).nodeEnv;
 
     // Deferred restart so THIS response reaches the browser before the core
-    // reloads (the Desk itself is served by the core). The daemon performs the
-    // restart, so the current process can safely schedule its own.
+    // reloads (the Desk itself is served by the core). The supervisor performs
+    // the restart, so the current process can safely schedule its own.
     setTimeout(() => {
-      try {
-        pm2.connect((err) => {
-          if (err) return;
-          pm2.restart(CORE_PROCESS_NAME, () => { try { pm2.disconnect(); } catch (_) {} });
-        });
-      } catch (_) { /* best-effort */ }
+      restartCoreProcess().catch(() => { /* best-effort */ });
     }, 600);
 
     return this.success(`Core → ${applied}. Restarting… (tenants briefly disconnect)`, {
@@ -139,7 +131,7 @@ export default class TenantManagerController extends BaseController {
       notify: {
         type: res.queued ? 'info' : 'warning',
         message: res.queued
-          ? 'Installing dependencies (yarn install)…'
+          ? 'Installing dependencies (bun install)…'
           : 'An install is already in progress.',
       },
     };

@@ -9,10 +9,10 @@
  * Installing the app in a tenant only touches that tenant's database and
  * requires the libraries to be there already.
  *
- * Each app with dependencies is its own Yarn project: its yarn.lock lives in
- * the app's repo (the framework's yarn.lock never changes per server, and
- * apps/ isn't part of the framework's repo), and its node_modules sit in
- * apps/<app>/node_modules — Node and Vite resolve an app's imports from its
+ * Each app with dependencies is its own Bun project: its bun.lock lives in
+ * the app's repo (the framework's bun.lock never changes per server, and
+ * apps/ isn't part of the framework's workspaces), and its node_modules sit in
+ * apps/<app>/node_modules — Bun and Vite resolve an app's imports from its
  * folder upwards, so the app sees its own libraries first and the framework's
  * after. Removing the app's folder takes its libraries with it.
  *
@@ -48,7 +48,7 @@ export function declaredLibraries(folder) {
 function fingerprint(dir) {
   const pkg = readJson(path.join(dir, 'package.json')) || {};
   let lock = '';
-  try { lock = fs.readFileSync(path.join(dir, 'yarn.lock'), 'utf8'); } catch { /* none yet */ }
+  try { lock = fs.readFileSync(path.join(dir, 'bun.lock'), 'utf8'); } catch { /* none yet */ }
   return crypto.createHash('sha1')
     .update(JSON.stringify([pkg.dependencies || {}, pkg.peerDependencies || {}]))
     .update(lock)
@@ -61,7 +61,7 @@ const MARKER = '.loopar-libraries';
  * The state of the app's libraries on this server:
  *   none    — the app declares no libraries
  *   missing — declared, never installed
- *   stale   — package.json or yarn.lock changed since the last install
+ *   stale   — package.json or bun.lock changed since the last install
  *   ok      — installed and current
  * Cheap (two small reads): read on every App Manager row.
  */
@@ -79,7 +79,7 @@ export function librariesState(folder) {
   return { state, libraries: deps };
 }
 
-/** After a successful install: what was installed (the lockfile Yarn just wrote included). */
+/** After a successful install: what was installed (the lockfile Bun just wrote included). */
 export function markLibrariesInstalled(folder) {
   const dir = appDir(folder);
   fs.writeFileSync(path.join(dir, 'node_modules', MARKER), `${fingerprint(dir)}\n`);
@@ -89,7 +89,7 @@ export function markLibrariesInstalled(folder) {
 export const librariesReady = (folder) => ['none', 'ok'].includes(librariesState(folder).state);
 
 /**
- * Checks the app's package.json and prepares its folder as its own Yarn
+ * Checks the app's package.json and prepares its folder as its own Bun
  * project. Returns what the install runs with. Throws on what would break
  * the page (a framework singleton declared as a dependency).
  */
@@ -109,8 +109,8 @@ export function prepareLibrariesInstall(folder) {
     });
   }
 
-  // The same Yarn as the framework's (corepack picks it from packageManager):
-  // without it the app's folder could get another Yarn and lockfile format.
+  // The same package manager as the framework's (packageManager says which
+  // one): an app's lockfile stays in the framework's format.
   const notes = [];
   const pkgFile = path.join(dir, 'package.json');
   const pkg = readJson(pkgFile);
@@ -121,16 +121,15 @@ export function prepareLibrariesInstall(folder) {
     fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
   }
 
-  // A yarn.lock in the folder makes it its own Yarn project (otherwise Yarn
-  // looks for the framework's project above and refuses).
-  const lockFile = path.join(dir, 'yarn.lock');
+  // apps/ is not one of the framework's workspaces, so `bun install` in the
+  // folder makes it its own project with its own bun.lock.
+  const lockFile = path.join(dir, 'bun.lock');
   const hadLock = fs.existsSync(lockFile) && fs.statSync(lockFile).size > 0;
-  if (!fs.existsSync(lockFile)) fs.writeFileSync(lockFile, '');
 
   // Installed files never go into the app's repo.
   const ignoreFile = path.join(dir, '.gitignore');
   const ignore = fs.existsSync(ignoreFile) ? fs.readFileSync(ignoreFile, 'utf8') : '';
-  const missing = ['node_modules/', '.yarn/'].filter((p) => !ignore.split(/\r?\n/).some((l) => l.trim() === p || l.trim() === p.slice(0, -1)));
+  const missing = ['node_modules/'].filter((p) => !ignore.split(/\r?\n/).some((l) => l.trim() === p || l.trim() === p.slice(0, -1)));
   if (missing.length) {
     fs.writeFileSync(ignoreFile, `${ignore}${ignore && !ignore.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
   }

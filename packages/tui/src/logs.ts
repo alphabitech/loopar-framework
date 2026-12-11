@@ -1,15 +1,14 @@
 /**
- * Logs — realtime log stream, pm2-logs style. Shown by the LOGS tab (the
+ * Logs — realtime log stream, `tail -f` style. Shown by the LOGS tab (the
  * whole server) and, filtered to one tenant, by the "Logs" sub-tab of the
  * Tenants panel (`embedded`). The core stamps a tenant's lines with
  * "[<tenant>] " (core/server/tenant-log-prefix.ts); continuation lines (a
  * stack trace) belong to the line above them. Scopes:
  */
 import fs from "fs";
-import pm2 from "pm2";
-import { withPm2 } from "loopar/bin/pm2";
+import { connect, describeProcess, listProcesses } from "loopar/bin/supervisor/client";
 import { silenced } from "./term.ts";
-import { state, NO_PM2 } from "./state.ts";
+import { state, NO_SUPERVISOR } from "./state.ts";
 import { render } from "./render.ts";
 import { lineState, parseLine, unstamp, readTail, readStreams, coreLogFiles } from "loopar/core/logging/tenant-log";
 
@@ -28,7 +27,7 @@ let lastSig = "";
 const meta = (text) => ({ s: "meta", text });
 
 // The ONE parser of the core's log files (shared with the desk Debugger's
-// Logs): pm2's time stamps, "[tenant] " stamps, continuation lines.
+// Logs): the supervisor's time stamps, "[tenant] " stamps, continuation lines.
 const entryOf = (L, stream, raw, extra = {}) => {
   const e = parseLine(L, stream, raw);
   return e ? { s: e.s, text: e.text, t: e.t, ...(e.at ? { at: e.at } : {}), ...extra } : null;
@@ -45,11 +44,11 @@ function scheduleRender() {
   }, 80);
 }
 
-// A process's log paths only change when pm2 recreates it: ask once, F5 asks again.
+// A process's log paths never change: ask once, F5 asks again.
 const pathsCache = new Map();
 
 async function describePaths(name) {
-  if (NO_PM2) return null;
+  if (NO_SUPERVISOR) return null;
   if (pathsCache.has(name)) return pathsCache.get(name);
   const found = await describePathsNow(name);
   if (found) pathsCache.set(name, found);
@@ -58,28 +57,19 @@ async function describePaths(name) {
 
 async function describePathsNow(name) {
   try {
-    return await silenced(() => withPm2(() => new Promise((res) =>
-      pm2.describe(name, (err, desc) => {
-        const env = !err && desc?.[0]?.pm2_env;
-        res(env ? { out: env.pm_out_log_path || null, err: env.pm_err_log_path || null } : null);
-      })
-    )));
+    const p = await silenced(() => describeProcess(name));
+    return p ? { out: p.out, err: p.err } : null;
   } catch (_) {
     return null;
   }
 }
 
-/** Every process pm2 knows about (any status), with its exact log paths. */
+/** Every process the supervisor knows about (any status), with its log paths. */
 async function listProcs() {
-  if (NO_PM2) return [];
+  if (NO_SUPERVISOR) return [];
   try {
-    return await silenced(() => withPm2(() => new Promise((res) =>
-      pm2.list((err, list) => res(err ? [] : (list || []).map((p) => ({
-        name: p.name,
-        out: p.pm2_env?.pm_out_log_path || null,
-        err: p.pm2_env?.pm_err_log_path || null,
-      }))))
-    )));
+    const list = await silenced(() => listProcesses());
+    return list.map((p) => ({ name: p.name, out: p.out, err: p.err }));
   } catch (_) {
     return [];
   }
@@ -99,7 +89,7 @@ function buildHistory(L) {
   }
   // Timed lines: one chronological stream (stdout and stderr interleaved,
   // newest at the bottom). Untimed files (before log_date_format): one block
-  // per stream, as pm2 wrote them.
+  // per stream, as they were written.
   if (r.timed) {
     const merged = r.merged.slice(-HIST_LINES).map(show);
     return [meta(`── last ${merged.length} lines ──`), ...merged];
@@ -120,21 +110,19 @@ function buildHistoryAll(L) {
     lines.push(...out.slice(-HIST_ALL).map((t) => ({ s: "out", ...unstamp(L, "out", t), p: p.name })));
     lines.push(...err.slice(-HIST_ALL_ERR).map((t) => ({ s: "err", ...unstamp(L, "err", t), p: p.name })));
   }
-  if (!lines.length) lines.push(meta("(no pm2 processes with logs — is anything running?)"));
+  if (!lines.length) lines.push(meta("(no processes with logs — is anything running?)"));
   return lines.slice(-MAX_LINES);
 }
 
-// ─── Live stream (pm2 event bus — what `pm2 logs` uses) ─────────────────────
+// ─── Live stream (the supervisor's log events) ──────────────────────────────
 
-function onPacket(kind, packet) {
+function onLine(pname, kind, raw, at) {
   const L = state.logs;
   if (!L) return;
-  const pname = packet?.process?.name;
   if (L.name && pname !== L.name) return; // one-process scope filters
-  for (const raw of String(packet.data ?? "").split("\n")) {
-    if (raw === "") continue;
+  if (raw !== "") {
     const e = entryOf(L, kind, raw, { p: L.name ? undefined : pname });
-    if (e && !e.at) e.at = packet.at || Date.now();
+    if (e && !e.at) e.at = at || Date.now();
     if (e) L.lines.push(e);
   }
   if (L.lines.length > MAX_LINES) L.lines.splice(0, L.lines.length - MAX_LINES);
@@ -142,36 +130,29 @@ function onPacket(kind, packet) {
 }
 
 /**
- * The live stream: ONE pm2 bus for the whole session, opened the first time a
- * log view needs it and kept. Every view (the Logs tab, a tenant's panel)
- * reads from it — onPacket() hands each line to whatever view is open — so
- * moving through the tenants only changes the filter, never reconnects.
- *
- * It has its own pm2 client: withPm2() disconnects the shared one after every
- * call, which used to cut the stream. A failed connection is retried on the
- * next view that opens (until then the views poll the log files).
+ * The live stream: ONE supervisor subscription for the whole session, opened
+ * the first time a log view needs it and kept. Every view (the Logs tab, a
+ * tenant's panel) reads from it — onLine() hands each line to whatever view is
+ * open — so moving through the tenants only changes the filter, never
+ * reconnects. A failed connection is retried on the next view that opens
+ * (until then the views poll the log files).
  */
 let busReady = null; // Promise<boolean> while connecting / once connected
 
 function ensureBus() {
-  if (NO_PM2) return Promise.resolve(false);
-  busReady ??= new Promise((resolve) => {
-    const client = new (pm2 as any).custom({ pm2_home: process.env.PM2_HOME });
-    const fail = () => {
-      try { client.disconnect(); } catch (_) { /* never connected */ }
-      busReady = null; // the next view tries again
-      resolve(false);
-    };
-    client.connect((err) => {
-      if (err) return fail();
-      client.launchBus((err2, bus) => {
-        if (err2 || !bus) return fail();
-        bus.on("log:out", (p) => onPacket("out", p));
-        bus.on("log:err", (p) => onPacket("err", p));
-        resolve(true);
-      });
-    });
-  });
+  if (NO_SUPERVISOR) return Promise.resolve(false);
+  busReady ??= (async () => {
+    try {
+      const c = await connect({ autostart: false });
+      c.onLog(onLine);
+      c.onClose(() => { busReady = null; }); // the next view tries again
+      await c.request("subscribe");
+      return true;
+    } catch (_) {
+      busReady = null;
+      return false;
+    }
+  })();
   return busReady;
 }
 
@@ -192,7 +173,7 @@ function pollFallback() {
 
 
 /**
- * name = one pm2 process (the core); null = every pm2 process, merged.
+ * name = one process (the core); null = every process, merged.
  * opts.tenant: only that tenant's lines. opts.embedded: shown inside the
  * Tenants panel (doesn't switch to the LOGS tab).
  */
@@ -243,7 +224,7 @@ export async function openLogs(name = null, { tenant = null, embedded = false } 
 export function closeLogs() {
   const wasEmbedded = !!state.logs?.embedded;
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-  // The pm2 bus stays open for the next view (see ensureBus).
+  // The subscription stays open for the next view (see ensureBus).
   lastSig = "";
   state.logs = null;
   if (!wasEmbedded) state.view = "tenants";

@@ -1,19 +1,19 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Console test runner: the framework's tests (test/) and each app's
- * (apps/<app>/test/), with node's own reporter.
+ * (apps/<app>/test/), one `bun test` process per file.
  *
- *   yarn test                    # everything
- *   yarn test core               # the framework only (test/)
- *   yarn test erp gym            # those apps only
- *   yarn test erp --unit         # a suite of an owner (--unit | --integration)
- *   yarn test -- --test-name-pattern=invoice   # anything after `--` goes to node --test
+ *   bun run test                    # everything
+ *   bun run test core               # the framework only (test/)
+ *   bun run test erp gym            # those apps only
+ *   bun run test erp --unit         # a suite of an owner (--unit | --integration)
+ *   bun run test -- -t invoice      # anything after `--` goes to bun test
  *
  * Same file discovery as the TUI and the Debugger
  * (packages/loopar/core/debug/test-runner.ts).
  */
 import { spawn } from "node:child_process";
-import { listTestFiles, selectTestFiles } from "loopar/core/debug/test-runner";
+import { listTestFiles, selectTestFiles, TEST_TIMEOUT_MS } from "loopar/core/debug/test-runner";
 
 const argv = process.argv.slice(2);
 const sep = argv.indexOf("--");
@@ -39,5 +39,18 @@ if (!files.length) {
   process.exit(1);
 }
 
-const child = spawn(process.execPath, ["--test", "--test-force-exit", ...passThrough, ...files], { cwd: root, stdio: "inherit" });
-child.on("close", (code) => process.exit(code ?? 1));
+// One process per file: integration files each own a throwaway tenant.
+const failed = [];
+for (const file of files) {
+  const code = await new Promise((resolve) => {
+    const child = spawn(process.execPath, ["test", `--timeout=${TEST_TIMEOUT_MS}`, ...passThrough, `./${file}`], { cwd: root, stdio: "inherit" });
+    child.on("close", (c) => resolve(c ?? 1));
+  });
+  if (code !== 0) failed.push(file);
+}
+
+console.log(`\n${files.length - failed.length}/${files.length} test files passed.`);
+if (failed.length) {
+  console.log(`Failed:\n${failed.map((f) => `  ${f}`).join("\n")}`);
+  process.exit(1);
+}
