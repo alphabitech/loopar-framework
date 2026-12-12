@@ -41,7 +41,7 @@ export class LocalDriver extends StorageDriver {
     return loopar.makePath(base, 'thumbnails');
   }
 
-  /** Detect latin1-encoded utf8 (multer mojibake) without Unicode literals. */
+  /** Detect latin1-encoded utf8 (mojibake of a latin1-decoded name) without Unicode literals. */
   #hasC1Controls(s) {
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i);

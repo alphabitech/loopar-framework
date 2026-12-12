@@ -72,7 +72,6 @@ export default class ContactMessageController extends BaseController {
     return (this.req?.headers?.['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ||
            (Array.isArray(realIp) ? realIp[0] : realIp) ||
            this.req?.socket?.remoteAddress ||
-           this.req?.connection?.remoteAddress ||
            '';
   }
 }

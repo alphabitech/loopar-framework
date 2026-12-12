@@ -4,12 +4,10 @@ import { loopar } from '../../loopar.ts';
 /** Page Builder page `/portal` opens (apps/loopar web module). */
 const PORTAL_HOME = 'Portal Home';
 import { fileManage } from "../../file-manage.ts";
-import multer from "multer";
 import { pageCacheMiddleware } from "../page-cache.ts";
 import { RouterUtils } from './router-utils.ts';
 import { merge } from 'es-toolkit/object';
 import { Middleware } from "./middleware.ts";
-import { requestContext } from './request-context.ts';
 import { loadRegional } from '../i18n.ts';
 import { noWebsitePage, noWebsiteStatus } from '../no-website-page.ts';
 import { systemPolicy, uploadProblem } from '../../global/system-policy.ts';
@@ -69,25 +67,8 @@ function collectPrototypeMethods(cls) {
  *      pipeline expects).
  */
 export default class Router extends Middleware {
-  /** multer: parses a multipart request's files into req.files. */
-  declare uploader: (req: unknown, res: unknown, callback: (err?: unknown) => void) => void;
-
   constructor(options?: Record<string, unknown>) {
     super(options);
-
-    // memoryStorage() with NO limits meant multer buffered files of arbitrary
-    // size straight into RAM — in the single-core model one 2 GB upload takes
-    // down the process that serves EVERY tenant. Cap file size, file count and
-    // non-file field size. Generous enough for real uploads, bounded enough to
-    // stop a memory-exhaustion DoS.
-    this.uploader = multer({
-      storage: multer.memoryStorage(),
-      limits: {
-        fileSize: 50 * 1024 * 1024,   // 50 MB per file
-        files: 20,                    // at most 20 files per request
-        fieldSize: 10 * 1024 * 1024,  // 10 MB per non-file field
-      },
-    }).any();
   }
 
   route() {
@@ -124,8 +105,8 @@ export default class Router extends Middleware {
 
   /**
    * Creates and executes controller
-   * @param {Object} req - Express request object
-   * @param {Object} res - Express response object
+   * @param {Object} req -  Request
+   * @param {Object} res -  Response
    */
   async makeController(req, res, next) {
     const params = req.__params__;
@@ -200,8 +181,8 @@ export default class Router extends Middleware {
 
   /**
    * Executes controller logic
-   * @param {Object} req - Express request object
-   * @param {Object} res - Express response object
+   * @param {Object} req -  Request
+   * @param {Object} res -  Response
    * @param {Object} params - Request parameters
    * @param {Object} ref - Document reference
    */
@@ -281,43 +262,14 @@ export default class Router extends Middleware {
         }
       }
     };
-
-    const contentType = req.headers['content-type'];
-    const isMultipart = RouterUtils.isMultipartFormData(contentType);
-
-    if (isMultipart) {
-      // Multer's callback breaks the AsyncLocalStorage chain, so we re-enter
-      // the context below. Capture the CURRENT store first (while it's still
-      // live) so the re-run preserves everything it carried — notably the
-      // resolved tenant — instead of rebuilding a partial {req,res} store.
-      const parentContext = requestContext.getStore() || {};
-
-      return new Promise((resolve, reject) => {
-        this.uploader(req, res, async err => {
-          if (err) {
-            reject(err);
-            return;
-          }
-
-          try {
-            requestContext.run({ ...parentContext, req, res }, async () => {
-              try {
-                // System Settings → Files: size and types this workspace accepts.
-                const policy = await systemPolicy();
-                for (const file of (req.files || [])) {
-                  const problem = uploadProblem(file, policy);
-                  if (problem) loopar.throw({ code: 413, title: "File not accepted", message: problem });
-                }
-                resolve(await makeController(req.query, req.body));
-              } catch (controllerErr) {
-                reject(controllerErr);
-              }
-            });
-          } catch (controllerErr) {
-            reject(controllerErr);
-          }
-        });
-      });
+    // which bounds size and count). System Settings → Files says what this
+    // workspace accepts.
+    if (req.files?.length) {
+      const policy = await systemPolicy();
+      for (const file of req.files) {
+        const problem = uploadProblem(file, policy);
+        if (problem) loopar.throw({ code: 413, title: "File not accepted", message: problem });
+      }
     }
 
     return await makeController(req.query, req.body);

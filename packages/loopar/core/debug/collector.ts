@@ -282,7 +282,7 @@ export class DebugCollector {
     this.#stream = stream && typeof stream.publish === 'function' ? stream : null;
     if (!this.#enabled) return this;
 
-    // Node keeps 10 frames by default: express, knex and the async hops eat
+    // Node keeps 10 frames by default: the pipeline, knex and the async hops eat
     // them and the frame of our code that started it all is gone.
     if (!(Error.stackTraceLimit >= DEBUG_LIMITS.stackFrames)) Error.stackTraceLimit = DEBUG_LIMITS.stackFrames;
 
@@ -412,7 +412,7 @@ export class DebugCollector {
 
   // ─── Requests ─────────────────────────────────────────────────────────────
 
-  /** Express middleware; mount right after tenant resolution (inside the ALS store). */
+  /** Pipeline middleware; mount right after tenant resolution (inside the ALS store). */
   middleware() {
     return (req, res, next) => {
       if (!this.#enabled) return next();

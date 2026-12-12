@@ -1,6 +1,6 @@
 import { Server } from "socket.io";
 import type { Namespace, ServerOptions, Socket } from "socket.io";
-import type { Server as HttpServer } from "node:http";
+import type { Server as SocketEngine } from "@socket.io/bun-engine";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
 
@@ -60,8 +60,8 @@ class _RealtimeManager {
     this._getJwtSecret = null;
   }
 
-  /** Attach Socket.IO to the core's HTTP server: one namespace per tenant (`/<tenant>`). */
-  attach(httpServer: HttpServer, options: RealtimeAttachOptions = {}) {
+  /** Attach Socket.IO to the core's engine (Bun WebSockets): one namespace per tenant (`/<tenant>`). */
+  attach(engine: SocketEngine, options: RealtimeAttachOptions = {}) {
     if (this.io) return this;
 
     const { tenantId, getJwtSecret, getJwtSecretFor, getTokenNameFor, isKnownTenant, canJoin, ...ioOptions } = options;
@@ -72,15 +72,9 @@ class _RealtimeManager {
     this._getTokenNameFor = typeof getTokenNameFor === "function" ? getTokenNameFor : null;
     this._isKnownTenant = typeof isKnownTenant === "function" ? isKnownTenant : null;
 
-    this.io = new Server(httpServer, {
-      path: "/ws/socket.io",
-      cors: {
-        origin: process.env.SOCKET_CORS_ORIGIN || "*",
-        credentials: true,
-      },
-      transports: ["websocket", "polling"],
-      ...ioOptions,
-    });
+    // Path, CORS and transports belong to the engine (server.ts); io keeps the rest.
+    this.io = new Server(ioOptions);
+    this.io.bind(engine as any);
 
     const dynamicNs = this.io.of(/^\/[a-zA-Z0-9_-]+$/);
 
@@ -94,7 +88,7 @@ class _RealtimeManager {
       this._onConnection(socket, siteName);
     });
 
-    console.log("[Realtime] Socket.IO attached to HTTP server");
+    console.log("[Realtime] Socket.IO attached (Bun engine)");
     return this;
   }
 

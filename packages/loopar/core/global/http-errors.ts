@@ -409,7 +409,7 @@ function errorFrame(input) {
 export function getHttpError(err) {
   const input = (err && typeof err === "object") ? err : { code: err };
 
-  // HTTP status comes from an explicit `status` (or Express' `statusCode`),
+  // HTTP status comes from an explicit `status` (or a `statusCode`),
   // then from a numeric `code`; symbolic codes ('GIT_ERROR') never become a status.
   const isHttp = (n) => Number.isInteger(n) && n >= 100 && n <= 599;
   const status = [input.status, input.statusCode, input.code].map(Number).find(isHttp) ?? 500;

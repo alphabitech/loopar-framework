@@ -23,7 +23,8 @@
 
 import fs from 'fs';
 import path from 'pathe';
-import express from 'express';
+import { serveStatic } from './http/static.ts';
+import type { Handler } from './http/app.ts';
 import { shouldServeProduction } from './runtime-mode.ts';
 
 const ROOT = process.cwd();
@@ -83,7 +84,7 @@ export function buildEndpoint(req, res) {
  * client/assets folders is reachable.
  */
 export function previousAssetsMiddleware() {
-  let statics = [];
+  let statics: Handler[] = [];
   let scannedAt = 0;
 
   const refresh = () => {
@@ -98,9 +99,7 @@ export function previousAssetsMiddleware() {
         .filter(name => name !== current && fs.existsSync(path.join(RELEASES_DIR, name, 'client', 'assets')))
         .sort().reverse();
     } catch { /* no releases dir */ }
-    statics = releases.map(name => express.static(path.join(RELEASES_DIR, name, 'client'), {
-      index: false,
-      fallthrough: true,
+    statics = releases.map(name => serveStatic(path.join(RELEASES_DIR, name, 'client'), {
       immutable: true,
       maxAge: '1y',
     }));

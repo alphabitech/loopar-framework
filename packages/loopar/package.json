@@ -23,6 +23,7 @@
     "src/"
   ],
   "dependencies": {
+    "@socket.io/bun-engine": "^0.1.2",
     "chalk": "6.0.1",
     "cn": "workspace:*",
     "db-env": "workspace:*",
@@ -33,11 +34,11 @@
     "mime-types": "3.0.2",
     "pm2": "^7.0.4",
     "radix-env": "workspace:*",
-    "rate-limit-redis": "6.0.1",
     "react-env": "workspace:*",
     "semver": "^7.8.5",
     "server-env": "workspace:*",
     "shared": "workspace:*",
+    "srvx": "^1.0.10",
     "tailwind-env": "workspace:*",
     "types-env": "workspace:*",
     "ua-parser-js": "2.0.10",

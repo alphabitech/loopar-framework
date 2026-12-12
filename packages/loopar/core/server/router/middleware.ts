@@ -11,17 +11,15 @@ import { getHttpError } from '../../global/http-errors.ts';
 import { mayReadPrivateFile } from '../../global/private-files.ts';
 import BaseController from '../../controller/base-controller.ts';
 import { merge } from 'es-toolkit/object';
-import rateLimit from 'express-rate-limit';
-import { RedisStore as RateLimitRedisStore } from 'rate-limit-redis';
+import { rateLimit } from '../http/rate-limit.ts';
 import { redisEnabled, createRedisClient } from '../../redis/redis-client.ts';
 import { debugCollector } from '../../debug/collector.ts';
-import { parse as parseUrl } from 'node:url';
 import { normalizeLanguage } from '../../global/i18n.ts';
 import { siteLanguages, siteDefaultLanguage, resolveUserLanguage } from '../i18n.ts';
 import { learnInternalNetwork, clientIp, isControlPlaneTenant } from '../../global/internal-networks.ts';
 import { PermissionManager } from '../../auth/PermissionManager.ts';
 import { systemPolicy } from '../../global/system-policy.ts';
-import type { Express } from 'express';
+import type { HttpApp } from '../http/app.ts';
 import type { LooparRequest, LooparResponse } from '../../types.ts';
 
 type Next = (err?: unknown) => void;
@@ -31,8 +29,8 @@ type Next = (err?: unknown) => void;
  * says the order of the steps and resolves the controller (makeController).
  */
 export abstract class Middleware {
-  /** The Express app (set by Server). */
-  declare server: Express;
+  /** The request pipeline (set by Server). */
+  declare server: HttpApp;
 
   constructor(options: Record<string, unknown> = {}) {
     Object.assign(this, options);
@@ -89,7 +87,6 @@ export abstract class Middleware {
             if (req.method === "GET") return res.redirect(301, rest + search);
           } else {
             req.url = rest + search;
-            req._parsedUrl = parseUrl(req.url);
           }
           req.__LANGUAGE__ = code;
         } else {
@@ -396,7 +393,7 @@ export abstract class Middleware {
    * the binary lives outside the local filesystem.
    *
    * Resolution is filesystem-only: the asset's mirror file
-   * (`{name}.meta.json`) lives in the same roots `express.static` serves.
+   * (`{name}.meta.json`) lives in the same roots the public file handlers serve.
    *
    * Scope is intentionally narrow: only URLs under `/assets/public/`
    * (with an optional `/thumbnails/` segment) are resolved. Any other 404
@@ -599,7 +596,9 @@ export abstract class Middleware {
         // to render with — fall back to the bare HTML error template.
         if (!req.__APP__) return this.throw(err, res);
 
-        return this.render(req, res, await req.__APP__.render(req.__WORKSPACE__, true));
+        // The page carries the error's status (a 404 is not a 200 with an error view).
+        const page = await req.__APP__.render(req.__WORKSPACE__, true);
+        return this.render(req, res, { ...page, status: Number(err.status) || 500 });
       } catch (renderErr) {
         console.error('[500] error page itself failed to render:', renderErr);
         return this.throw(renderErr, res);
@@ -610,25 +609,14 @@ export abstract class Middleware {
   setupRateLimitMiddleware() {
     const minutes = 15;
     // Global limit across workers: with Redis the counter is shared, so N
-    // cluster workers enforce ONE 15/window budget. Without Redis each worker
-    // counts alone (limit x N) \u2014 fine single-process, weak in cluster.
-    let store;
-    if (redisEnabled()) {
-      const client = createRedisClient();
-      if (client) {
-        store = new RateLimitRedisStore({
-          prefix: 'rl:login:',
-          sendCommand: (command: string, ...args: string[]) => client.send(command, args),
-        });
-      }
-    }
+    // cluster workers enforce ONE budget per window. Without Redis each worker
+    // counts alone (limit x N): fine single-process, weak in cluster.
     const loginLimiter = rateLimit({
       windowMs: minutes * 60 * 1000,
       // Per workspace: System Settings → Security (15 while nothing was saved).
       max: async () => (await systemPolicy()).maxLoginAttempts,
-      standardHeaders: true,
-      legacyHeaders: false,
-      ...(store ? { store } : {}),
+      redis: redisEnabled() ? createRedisClient() : null,
+      prefix: 'rl:login:',
       handler: (req, res) => {
         res.status(429).json({
           status: 429,
@@ -761,7 +749,7 @@ export abstract class Middleware {
 
   /**
    * @param {*} err - Error to throw
-   * @param {Object} res - Express response object
+   * @param {Object} res - The response
    * @returns {string|undefined} Error string if no response sent
    */
   throw(err, res) {

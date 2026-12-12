@@ -8,7 +8,7 @@ import { __ } from "@global/i18n";
 
 /** Requests in flight at once. */
 const CONCURRENCY = 3;
-/** Same limit as the server (multer `fileSize`): refused here before sending. */
+/** Same limit as the server (body parser `fileSize`, core/server/http/body.ts): refused here before sending. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 /** Same list as the server's upload guard (active content). */
 const BLOCKED = new Set(["html", "htm", "xhtml", "xht", "shtml", "shtm", "htc", "mhtml", "mht", "svg", "svgz", "xml", "xsl", "xslt", "js", "mjs", "cjs", "jse", "swf"]);

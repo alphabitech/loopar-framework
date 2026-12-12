@@ -67,7 +67,7 @@ function hasSession(req, tenant) {
   return !!(
     (auth?.tokenName && cookies[auth.tokenName]) ||
     (auth?.loggedCookieName && cookies[auth.loggedCookieName]) ||
-    cookies[`loopar_${tenant}`]          // express-session (tenant-context.js)
+    cookies[`loopar_${tenant}`]          // server-side session (tenant-context.ts)
   );
 }
 

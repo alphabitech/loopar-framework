@@ -1,61 +1,89 @@
-import session from 'express-session';
-import { FileSessionStore } from './lib/FileSessionStorage.ts';
 import path from 'path';
 import crypto from 'node:crypto';
 import { loopar } from '../loopar.ts';
+import { FileSessionStore } from './lib/FileSessionStorage.ts';
+import { signValue, unsignValue } from './http/cookies.ts';
+import type { HttpRequest } from './http/request.ts';
+import type { HttpResponse } from './http/response.ts';
+import type { Next } from './http/app.ts';
 
-/**
- * Tenant-scoped session middleware.
- *
- * Built lazily and cached PER TENANT (Map keyed by tenant id). Each entry is
- * an express-session middleware whose store, cookie name and secret are the
- * tenant's own.
- *
- */
-const middlewareByTenant = new Map();
+/** A session lives a day after its last change. */
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
-function buildMiddleware(tenantId) {
-  if (!tenantId) return null;
-
-  const sessionsPath = path.join(loopar.pathRoot, 'sites', tenantId, 'sessions');
-
-  const sessionStore = new FileSessionStore({
-    path: sessionsPath,
-    ttl: 86400,
-    reapInterval: 3600,
-  });
-
-  const sessionSecret = crypto.createHash('sha256').update(`${loopar.jwtSecret}:session`).digest('hex');
-
-  return session({
-    name: `loopar_${tenantId}`,
-    secret: sessionSecret,
-    store: sessionStore,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      // 'auto' = Secure only when the request is actually HTTPS (req.secure,
-      // resolved from Caddy's X-Forwarded-Proto via `trust proxy`). Keeps
-      // Secure on the domain/HTTPS path; allows login over plain HTTP by IP.
-      secure: 'auto',
-      maxAge: 24 * 60 * 60 * 1000,
-      sameSite: 'lax',
-    },
-  });
+interface TenantSessions {
+  name: string;
+  secret: string;
+  store: FileSessionStore;
 }
 
-export default function tenantContextMiddleware(req, res, next) {
-  const tenantId = loopar.requestTenantId;
+/** Per tenant: its cookie name, signing secret and file store under sites/<tenant>/sessions. */
+const sessionsByTenant = new Map<string, TenantSessions>();
 
-  let mw = middlewareByTenant.get(tenantId);
-  if (!mw) {
-    mw = buildMiddleware(tenantId);
-    if (!mw) {
-      return res.status(400).json({ error: 'Tenant not identified' });
+function tenantSessions(tenantId: string): TenantSessions {
+  let entry = sessionsByTenant.get(tenantId);
+  if (!entry) {
+    entry = {
+      name: `loopar_${tenantId}`,
+      secret: crypto.createHash('sha256').update(`${loopar.jwtSecret}:session`).digest('hex'),
+      store: new FileSessionStore({ path: path.join(loopar.pathRoot, 'sites', tenantId, 'sessions'), reapInterval: 3600 }),
+    };
+    sessionsByTenant.set(tenantId, entry);
+  }
+  return entry;
+}
+
+/** The session's own keys (what is saved). */
+const ownData = (session: Record<string, unknown>) => JSON.stringify(session);
+
+/**
+ * The tenant's server-side session (`loopar.session`): a signed cookie
+ * `loopar_<tenant>` naming a file in the tenant's sessions folder. Read only
+ * when the cookie comes; written, and the cookie set, only when the request
+ * changed it. `req.session.destroy()` deletes it.
+ */
+export default async function tenantContextMiddleware(req: HttpRequest, res: HttpResponse, next: Next) {
+  const tenantId = loopar.requestTenantId;
+  if (!tenantId) return res.status(400).json({ error: 'Tenant not identified' });
+
+  const { name, secret, store } = tenantSessions(tenantId);
+  const cookie = req.cookies[name];
+  let sid = cookie?.startsWith('s:') ? unsignValue(cookie.slice(2), secret) : null;
+  let data: Record<string, unknown> = {};
+  if (sid) {
+    const stored = await store.get(sid);
+    if (stored) {
+      const { cookie: _expiry, ...rest } = stored;
+      data = rest;
+    } else {
+      sid = null;
     }
-    middlewareByTenant.set(tenantId, mw);
   }
 
-  return mw(req, res, next);
+  const initial = ownData(data);
+  let destroyed = false;
+  Object.defineProperty(data, 'destroy', {
+    enumerable: false,
+    value(callback?: (err?: unknown) => void) {
+      destroyed = true;
+      for (const key of Object.keys(data)) delete data[key];
+      const done = sid ? store.destroy(sid) : Promise.resolve();
+      done.then(() => callback?.(), (err) => callback?.(err));
+    },
+  });
+  req.session = data;
+
+  res.beforeSend(async () => {
+    if (destroyed || ownData(data) === initial) return;
+    sid ??= crypto.randomBytes(24).toString('base64url');
+    await store.set(sid, { ...data, cookie: { expires: new Date(Date.now() + SESSION_TTL_MS) } });
+    res.cookie(name, `s:${signValue(sid, secret)}`, {
+      httpOnly: true,
+      // Secure only when the request really is HTTPS (behind Caddy).
+      secure: req.secure,
+      sameSite: 'lax',
+      maxAge: SESSION_TTL_MS,
+    });
+  });
+
+  next();
 }

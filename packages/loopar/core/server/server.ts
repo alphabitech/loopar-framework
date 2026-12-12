@@ -1,18 +1,18 @@
 'use strict';
 
-import cookieParser from "cookie-parser";
-import { express as useragent } from "express-useragent";
-import express from "express";
 import { loopar, getOrCreateTenantInstance, getTenantInstance } from "../loopar.ts";
 import Router from "./router/router.ts";
 import path from "pathe";
-import compression from 'compression';
 import tenantContextMiddleware from "./tenant-context.ts"
-import { zstdMiddleware } from './zstd-compression.ts';
+import { HttpApp } from "./http/app.ts";
+import { HttpRequest } from "./http/request.ts";
+import { HttpResponse } from "./http/response.ts";
+import { bodyParser } from "./http/body.ts";
+import { serveStatic } from "./http/static.ts";
 import { requestContext } from './router/request-context.ts';
 import { tenantRegistry } from './tenant-registry.ts';
 import { shouldServeProduction } from './runtime-mode.ts';
-import http from "http";
+import { Server as SocketEngine } from "@socket.io/bun-engine";
 import { RealtimeManager } from "../realtime/RealtimeManager.ts";
 import { kioskManifest } from "../global/kiosk-manifest.ts";
 import { robotsTxt, sitemapXml } from "../global/seo.ts";
@@ -22,7 +22,6 @@ import { debugCollector } from "../debug/collector.ts";
 import { isRestoring, maintenanceReason, unplugTenant } from "../backup/core-ops.ts";
 import { installBackupIpc } from "../backup/ipc.ts";
 import { PermissionManager } from "../auth/PermissionManager.ts";
-import type { Server as HttpServer } from "node:http";
 import type { ViteDevServer } from "vite";
 import type { Loopar } from "../loopar.ts";
 
@@ -48,18 +47,69 @@ const MAINTENANCE_NOTICES: Record<string, { code: string; title: string; heading
   },
 };
 
-const server = new express();
+// The request pipeline. Only loopback hops (Caddy → core) may set
+// X-Forwarded-For/Proto/Host: see HttpRequest.
+const server = new HttpApp();
 
-// Trust the loopback hop only (Caddy → app) so req.secure comes from Caddy's
-// X-Forwarded-Proto; a direct external client isn't loopback and can't spoof it.
-server.set('trust proxy', 'loopback');
+/** Bodies the pipeline reads (core/server/http/body.ts). */
+const BODY_LIMITS = {
+  body: 50 * 1024 * 1024,       // JSON / urlencoded
+  // One upload must never exhaust the process that serves every tenant.
+  fileSize: 50 * 1024 * 1024,   // per file
+  files: 20,                    // per request
+  fieldSize: 10 * 1024 * 1024,  // per non-file field
+};
 
-// Don't advertise the server stack.
-server.disable('x-powered-by');
+/** Marks a request Vite's middlewares didn't answer (development, see #viteResponse). */
+const VITE_PASS = 'x-loopar-vite-pass';
+
+/** Vite's HMR socket (development): next to the core's own port. */
+const hmrPort = () => Number(process.env.PORT) + 1;
+
+/** Precompressed variants of build files, best first, with their Content-Encoding. */
+const ENCODED_VARIANTS = [['zstd', '.zst'], ['br', '.br'], ['gzip', '.gz']] as const;
+type BuildFile = { path: string; type: string; variants: Array<{ encoding: string; path: string }> };
+/** url path → the build file on disk and its variants (null: not a build file). */
+const buildFiles = new Map<string, BuildFile | null>();
+
+/**
+ * The build's own files (dist/client), served by Bun straight from disk —
+ * precompressed variant first — before the pipeline. Anything else (tenant
+ * files, a chunk of a previous release) returns null: the pipeline has it.
+ */
+async function buildFileResponse(request: Request, pathname: string): Promise<Response | null> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (!pathname.startsWith('/assets/') || pathname.startsWith('/assets/public/')) return null;
+
+  let entry = buildFiles.get(pathname);
+  if (entry === undefined) {
+    const distClient = path.join(loopar.pathRoot, 'dist/client');
+    const filePath = path.join(distClient, decodeURIComponent(pathname));
+    entry = null;
+    if (filePath.startsWith(distClient + '/') && await Bun.file(filePath).exists()) {
+      const variants = [];
+      for (const [encoding, ext] of ENCODED_VARIANTS) {
+        if (await Bun.file(filePath + ext).exists()) variants.push({ encoding, path: filePath + ext });
+      }
+      entry = { path: filePath, type: Bun.file(filePath).type, variants };
+    }
+    buildFiles.set(pathname, entry);
+  }
+  if (!entry) return null;
+
+  const accepts = request.headers.get('accept-encoding') || '';
+  const variant = entry.variants.find((v) => accepts.includes(v.encoding));
+  const headers: Record<string, string> = { 'content-type': entry.type, vary: 'Accept-Encoding', 'x-content-type-options': 'nosniff' };
+  if (variant) headers['content-encoding'] = variant.encoding;
+  if (isBuildAsset(pathname)) headers['cache-control'] = IMMUTABLE_CACHE;
+  return new Response(Bun.file(variant ? variant.path : entry.path), { headers });
+}
 
 export class Server extends Router {
-  /** One HTTP server for Express, realtime and Vite HMR. */
-  declare httpServer: HttpServer;
+  /** The core's HTTP server (Bun.serve). */
+  declare httpServer: ReturnType<typeof Bun.serve> | null;
+  /** Socket.IO's engine on Bun's native WebSockets. */
+  declare socketEngine: SocketEngine;
   /** Vite in middleware mode (development only). */
   declare vite: ViteDevServer;
   server = server;
@@ -78,8 +128,7 @@ export class Server extends Router {
       throw new Error(`Invalid PORT env: "${process.env.PORT}"`);
     }
 
-    // One HTTP server for Express, realtime and Vite HMR — so HMR rides it
-    this.httpServer = http.createServer(server);
+    this.httpServer = null;
     this.#installSecurityHeaders();
     // Build identity: X-Loopar-Build on every response + a tenant-less probe,
     // so open tabs detect a newer deploy (see build-info.ts / version-watch).
@@ -89,28 +138,22 @@ export class Server extends Router {
     // Debugger: one entry per request, inside the tenant's ALS store (no-op when off).
     this.server.use(debugCollector.middleware());
 
-    if (this.serveProduction) {
-      server.use(compression());
-      server.use(zstdMiddleware({
-        root: 'dist/client',
-        priority: ['zst', 'br', 'gz'],
-      }));
-    } else {
+    if (!this.serveProduction) {
       // Loaded only in dev: production never touches Vite, and code that
       // imports `loopar` without serving (tests, CLI scripts) doesn't need it.
+      // Its middlewares answer before the pipeline (see #viteResponse).
       const { createServer: createViteServer } = await import('vite');
       this.vite = await createViteServer({
         server: {
           middlewareMode: true,
-          ws: { server: this.httpServer },
+          // HMR on its own port: there is no node:http server to share.
+          ws: { port: hmrPort() },
         },
         appType: 'custom'
       });
-      server.use(this.vite.middlewares);
     }
 
     await this.#exposePublicDirectories();
-    server.use(useragent());
     this.#initializeSession();
     this.route();
     this.#start();
@@ -245,15 +288,9 @@ export class Server extends Router {
   }
 
   #initializeSession() {
-    server.use(cookieParser());
-    server.use(express.json({
-      limit: '50mb',
-      // JSON media types too (application/webhook+json, …): webhooks verify
-      // their signature against the raw body.
-      type: ['application/json', 'application/*+json'],
-      verify: (req, res, buf) => { req.rawBody = buf; }
-    }));
-    server.use(express.urlencoded({ extended: true, limit: '50mb' }));
+    // JSON (application/*+json too, raw bytes kept for webhook signatures),
+    // forms and multipart uploads.
+    server.use(bodyParser(BODY_LIMITS));
     server.use(tenantContextMiddleware);
   }
 
@@ -297,9 +334,9 @@ export class Server extends Router {
 
     if (this.serveProduction) {
       // Build files with no precompressed variant (under the plugin's size
-      // threshold) land here: same forever-cache as the ones zstdMiddleware serves.
+      // threshold) land here: same forever-cache as the ones buildFileResponse serves.
       const distClient = path.join(loopar.pathRoot, 'dist/client');
-      server.use(express.static(distClient, {
+      server.use(serveStatic(distClient, {
         setHeaders: (res, filePath) => {
           const urlPath = '/' + path.relative(distClient, filePath).split(path.sep).join('/');
           if (isBuildAsset(urlPath)) res.setHeader('Cache-Control', IMMUTABLE_CACHE);
@@ -329,8 +366,8 @@ export class Server extends Router {
         // Two handlers per root: a URL carrying the files' stamp (?v=…) names
         // one content for good; a bare URL is revalidated on every use.
         chain = loopar.getAssetRoots("public").map((root) => ({
-          plain: express.static(root),
-          versioned: express.static(root, { maxAge: '1y', immutable: true }),
+          plain: serveStatic(root),
+          versioned: serveStatic(root, { maxAge: '1y', immutable: true }),
         }));
         assetChains.set(key, chain);
       }
@@ -354,20 +391,12 @@ export class Server extends Router {
       ? (loopar.__installed__ ? '' : '\n\nContinue in your browser to complete the installation')
       : '';
 
-    const httpServer = this.httpServer;
-
-    httpServer.on("error", (err: NodeJS.ErrnoException) => {
-      if (err && err.code === "EADDRINUSE") {
-        console.error(`\n❌ Core port ${port} is already in use.`);
-        console.error(`   Inspect:  lsof -nP -iTCP:${port} -sTCP:LISTEN`);
-        console.error(`   Change:   edit config/core.json (port) and restart.`);
-        console.error(`   The core port is fixed — Caddy routes every tenant domain here — so it is not auto-shifted.\n`);
-        process.exit(1);
-      }
-      throw err;
+    this.socketEngine = new SocketEngine({
+      path: "/ws/socket.io/",
+      cors: { origin: process.env.SOCKET_CORS_ORIGIN || "*", credentials: true },
     });
 
-    RealtimeManager.attach(httpServer, {
+    RealtimeManager.attach(this.socketEngine, {
       tenantId: null,
       getJwtSecret: () => null,
       getJwtSecretFor: (siteName) => {
@@ -402,8 +431,70 @@ export class Server extends Router {
     installBackupIpc();
 
     // PORT was checked in initialize(): a number.
-    httpServer.listen(Number(port), host, () => {
-      console.log(`Core server listening on ${host ? `${host}:` : ''}${port} — turn tenants On to serve them.` + installMessage);
-    });
+    try {
+      this.httpServer = Bun.serve({
+        port: Number(port),
+        hostname: host,
+        // Above socket.io's ping interval (25 s), or Bun drops idle realtime sockets.
+        idleTimeout: 60,
+        maxRequestBodySize: 100 * 1024 * 1024,
+        ...this.socketEngine.handler(),
+        fetch: (request, bunServer) => this.#handle(request, bunServer),
+      });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === "EADDRINUSE") {
+        console.error(`\n❌ Core port ${port} is already in use.`);
+        console.error(`   Inspect:  lsof -nP -iTCP:${port} -sTCP:LISTEN`);
+        console.error(`   Change:   edit config/core.json (port) and restart.`);
+        console.error(`   The core port is fixed — Caddy routes every tenant domain here — so it is not auto-shifted.\n`);
+        process.exit(1);
+      }
+      throw err;
+    }
+    console.log(`Core server listening on ${host ? `${host}:` : ''}${port} — turn tenants On to serve them.` + installMessage);
+  }
+
+  /**
+   * Every request: realtime to socket.io's engine, build files straight from
+   * disk (production), Vite's modules (development), the rest through the
+   * pipeline.
+   */
+  async #handle(request: Request, bunServer: ReturnType<typeof Bun.serve>) {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/ws/socket.io/")) {
+      return this.socketEngine.handleRequest(request, bunServer as any);
+    }
+    if (this.serveProduction) {
+      const built = await buildFileResponse(request, pathname);
+      if (built) return built;
+    } else if (this.vite) {
+      const fromVite = await this.#viteResponse(request);
+      if (fromVite) return fromVite;
+    }
+    const req = new HttpRequest(request, bunServer.requestIP(request)?.address ?? '');
+    const res = new HttpResponse(req, { compress: this.serveProduction });
+    server.handle(req, res);
+    return res.done;
+  }
+
+  /** srvx's Node-style request/response for Vite's connect middlewares (development only). */
+  #toNode: ((handler: unknown, request: Request) => Promise<Response>) | null = null;
+
+  /**
+   * Vite's dev middlewares (modules, HMR client, transforms) are Node
+   * middlewares: GET/HEAD requests go through them first; what they pass on
+   * comes back marked and the pipeline answers it.
+   */
+  async #viteResponse(request: Request): Promise<Response | null> {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+    this.#toNode ??= (await import('srvx/node')).fetchNodeHandler as (handler: unknown, request: Request) => Promise<Response>;
+    const response = await this.#toNode((req, res, _next) => {
+      this.vite.middlewares(req, res, () => {
+        res.statusCode = 404;
+        res.setHeader(VITE_PASS, '1');
+        res.end();
+      });
+    }, request);
+    return response.headers.has(VITE_PASS) ? null : response;
   }
 }

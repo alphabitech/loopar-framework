@@ -62,8 +62,8 @@ export default class FileManager extends BaseDocument {
   }
 
   /**
-   * "Web"-origin counterpart of `reqUploadFile`: takes a URL instead of a
-   * multer buffer. `name` must match the doc reference so the post-save
+   * "Web"-origin counterpart of `reqUploadFile`: takes a URL instead of
+   * an upload buffer. `name` must match the doc reference so the post-save
    * patcher can rewrite it (derived from the URL if missing). `mode`:
    * "reference" (record the URL as-is) or "download" (fetch bytes via the
    * active driver).

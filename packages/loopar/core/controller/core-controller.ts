@@ -1,7 +1,6 @@
 'use strict'
 
 import { __ } from '../global/i18n.ts';
-import express from "express";
 import AuthController from "../auth/AuthController.ts";
 import { loopar } from "loopar";
 import { titleize } from "inflection";
@@ -64,7 +63,7 @@ export default class CoreController extends AuthController {
       return await this.notFound({
         code: 404,
         title: "Action not found",
-        description: `The action ${action} not found.`
+        description: `The action "${requested}" was not found.`
       });
     }
 
@@ -77,13 +76,11 @@ export default class CoreController extends AuthController {
   }
 
   /**
-   * The Error document: `{ code, title, description }`, or
+   * Not found: the error data for AJAX callers; a page throws it to the error
+   * pipeline. `{ code, title, description }`, or
    * `notFound(title, description)` / `notFound(description)`.
    */
   async notFound(options: { code?: number | string; title?: string; description?: string } | string = {}, detail?: string) {
-    const doc = await loopar.newDocument("Error");
-    const document = await doc.__meta__();
-
     let { code = 404, title = "Not Found", description = "The page you are looking for does not exist" } =
       typeof options === 'string' ? {} : options;
     if (typeof options === 'string') {
@@ -92,7 +89,7 @@ export default class CoreController extends AuthController {
       description = detail || options;
     }
 
-    document.data = {
+    const data = {
       code: code || 404,
       title: title || `Document ${titleize(this.document)} not found`,
       description: description || "The document you are looking for does not exist",
@@ -100,9 +97,11 @@ export default class CoreController extends AuthController {
 
     const isAjax = this.method === "POST" || this.req?.__WORKSPACE_NAME__ === "api";
     if (isAjax) {
-      return document.data;
+      return data;
     }
-    return await this.render(document);
+    // A page: the error pipeline renders it (standalone error view, real status).
+    // Rendered here as a document view, it lost its data and answered 200.
+    return loopar.throw({ code: Number(data.code) || 404, title: data.title, message: data.description });
   }
 
   async servePrivateFile(file) {

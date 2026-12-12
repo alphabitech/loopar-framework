@@ -2,9 +2,8 @@
  * Shapes shared by the server side of the framework. Types only: erased at
  * runtime.
  */
-import type { IncomingMessage, ServerResponse } from 'node:http';
 
-/** Options of an HTTP cookie (Express' res.cookie). */
+/** Options of an HTTP cookie (res.cookie; maxAge in milliseconds). */
 export interface CookieOptions {
   maxAge?: number;
   expires?: Date;
@@ -15,45 +14,10 @@ export interface CookieOptions {
   domain?: string;
 }
 
-/** An Express request with what Loopar's router and middleware attach to it. */
-export interface LooparRequest extends IncomingMessage {
-  // Express
-  body?: any;
-  query?: Record<string, any>;
-  params?: Record<string, string>;
-  cookies?: Record<string, string>;
-  /** The raw JSON body (set by the body parser; webhooks verify signatures over it). */
-  rawBody?: Buffer;
-  originalUrl?: string;
-  ip?: string;
-  hostname?: string;
-  protocol?: string;
-  secure?: boolean;
-  get?(header: string): string | undefined;
-  files?: unknown;
-  _parsedUrl?: { pathname: string; search?: string | null; query?: string | null; href?: string };
-  // Loopar
-  /** Workspace of the request: desk, web, auth, api, portal… */
-  __WORKSPACE_NAME__?: string;
-  /** The workspace's render payload (set by the workspace middleware). */
-  __WORKSPACE__?: any;
-  /** 'rpc' for workspace-less /{Document}/{action} calls. */
-  __ROUTE_MODE__?: string;
-  __LANGUAGE__?: string;
-  /** Route params (document, action, name…) built by the router. */
-  __params__?: Record<string, any>;
-  __IS_AJAX__?: boolean;
-  /** The request's WorkspaceController. */
-  __APP__?: any;
-  /** The controller running the request's action. */
-  __CONTROLLER__?: any;
-  /** Memo of the signed-in user's name for this request. */
-  __authUserName__?: string | null;
-  /** The Debugger's entry for this request (core/debug/collector.ts), when debugging is on. */
-  __DEBUG__?: any;
-  /** express-session's session, when a route mounts it. */
-  session?: Record<string, any> & { destroy?(callback: (err?: unknown) => void): void };
-}
+/** An HTTP request as the pipeline hands it over (core/server/http/request.ts). */
+import type { HttpRequest as LooparRequest } from './server/http/request.ts';
+export type { LooparRequest };
+export type { UploadedFile } from './server/http/request.ts';
 
 /** A tenant this core serves, as the registry resolves it from the Host (core/server/tenant-registry.ts). */
 export interface TenantEntry {
@@ -76,19 +40,9 @@ export interface RequestStore {
 }
 
 
-/** An Express response (the members the framework uses). */
-export interface LooparResponse extends ServerResponse {
-  cookie(name: string, value: string, options?: CookieOptions): this;
-  clearCookie(name: string, options?: CookieOptions): this;
-  redirect(status: number, url: string): void;
-  redirect(url: string): void;
-  status(code: number): this;
-  send(body?: unknown): this;
-  json(body?: unknown): this;
-  set(field: string, value?: string | string[]): this;
-  sendFile?(path: string, options?: unknown, callback?: (err?: Error) => void): void;
-  download?(path: string, filename?: string, callback?: (err?: Error) => void): void;
-}
+/** An HTTP response as the pipeline builds it (core/server/http/response.ts). */
+import type { HttpResponse as LooparResponse } from './server/http/response.ts';
+export type { LooparResponse };
 
 /** Signed-in session (the JWT payload Auth issues). */
 export interface SessionUser {

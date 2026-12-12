@@ -489,7 +489,7 @@ export class Loopar extends Document {
   /**
    * Filesystem roots that back `/assets/{visibility}/` URLs.
    *
-   * `Server#exposePublicDirectories` mounts `express.static` on these
+   * `Server#exposePublicDirectories` mounts a static file handler on these
    * (in this order) so the framework can serve user-uploaded files
    * regardless of which scope they belong to. The asset middleware
    * uses the same list to locate mirror `.meta.json` files for assets

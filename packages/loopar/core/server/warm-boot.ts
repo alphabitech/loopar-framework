@@ -20,7 +20,6 @@
  * already serves every tenant without a cold first request.
  */
 
-import { once } from 'node:events';
 import { fileManage } from '../file-manage.ts';
 import { requestContext } from './router/request-context.ts';
 import type { Loopar } from '../loopar.ts';
@@ -111,7 +110,7 @@ async function warmTenants(getOrCreateTenantInstance: GetInstance, appsBasePath?
  * is ready): stop accepting connections, let in-flight requests finish, exit.
  * Long-lived sockets (realtime) are cut by the grace timer.
  */
-function installGracefulShutdown(httpServer) {
+function installGracefulShutdown(httpServer: ReturnType<typeof Bun.serve>) {
   let closing = false;
 
   const shutdown = (signal) => {
@@ -119,8 +118,8 @@ function installGracefulShutdown(httpServer) {
     closing = true;
     console.log(`[core] ${signal} — draining connections…`);
 
-    httpServer.close(() => process.exit(0));
-    httpServer.closeIdleConnections?.();
+    // stop() refuses new connections and resolves once in-flight requests end.
+    httpServer.stop().then(() => process.exit(0));
     setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS).unref();
   };
 
@@ -134,7 +133,7 @@ function installGracefulShutdown(httpServer) {
  * bad tenant never blocks a reload (PM2's listen_timeout is the backstop).
  */
 export async function warmAndSignalReady({ server, getOrCreateTenantInstance, appsBasePath }: {
-  server: { httpServer?: import('node:http').Server; serveProduction?: boolean };
+  server: { httpServer?: ReturnType<typeof Bun.serve> | null; serveProduction?: boolean };
   getOrCreateTenantInstance: GetInstance;
   appsBasePath?: string;
 }) {
@@ -142,8 +141,6 @@ export async function warmAndSignalReady({ server, getOrCreateTenantInstance, ap
   const httpServer = server.httpServer;
 
   try {
-    if (httpServer && !httpServer.listening) await once(httpServer, 'listening');
-
     const stats = await warmTenants(getOrCreateTenantInstance, appsBasePath);
     console.log(
       `[boot] warmed ${stats.tenants} tenant(s), preloaded ${stats.modules} server module(s)` +
