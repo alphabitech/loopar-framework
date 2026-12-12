@@ -12,6 +12,19 @@ const THUMBNAIL_SIZE = 400;
 const THUMBNAIL_FORMAT = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', webp: 'webp' } as const;
 // Longest a SigV4 presigned URL may live (7 days).
 const MAX_PRESIGN_SECONDS = 7 * 24 * 3600;
+// Bun's S3 client has no timeout of its own: an endpoint that accepts the
+// connection but never answers would hold the upload request forever.
+const S3_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(promise: Promise<T>, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`S3 storage did not answer (${what}) in ${S3_TIMEOUT_MS / 1000}s — check the endpoint`)), S3_TIMEOUT_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
 
 /**
  * S3Driver — persists assets on any S3-compatible bucket (AWS S3, Cloudflare
@@ -102,7 +115,7 @@ export class S3Driver extends StorageDriver {
     const key = `${dir}/${name}`;
     const type = contentType || 'application/octet-stream';
 
-    await this.#client.write(key, buffer, { type });
+    await withTimeout(this.#client.write(key, buffer, { type }), `upload ${key}`);
 
     const format = THUMBNAIL_FORMAT[path.extname(name).slice(1).toLowerCase()];
     if (format && type.startsWith('image/')) {
@@ -110,7 +123,7 @@ export class S3Driver extends StorageDriver {
         const thumb = await new Bun.Image(buffer)
           .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: 'inside', withoutEnlargement: true })[format]()
           .bytes();
-        await this.#client.write(`${dir}/thumbnails/${name}`, thumb, { type });
+        await withTimeout(this.#client.write(`${dir}/thumbnails/${name}`, thumb, { type }), 'thumbnail');
       } catch (err) {
         console.warn('[S3Driver] thumbnail generation failed:', err?.message || err);
       }
@@ -157,7 +170,7 @@ export class S3Driver extends StorageDriver {
     const name = path.basename(externalId);
     for (const key of [externalId, `${dir}/thumbnails/${name}`]) {
       try {
-        await this.#client.delete(key);
+        await withTimeout(this.#client.delete(key), `delete ${key}`);
       } catch (err) {
         console.warn('[S3Driver] delete failed:', err?.message || err);
       }

@@ -6,7 +6,7 @@
 import { spawn } from "child_process";
 import { tenantList, isLocalDomain } from "loopar/bin/tenant/tenant-builder";
 import * as tenantOps from "loopar/bin/tenant/tenant-ops";
-import { coreEnv, setCoreMode, corePort } from "loopar/core/config/core-config";
+import { coreEnv, setCoreMode, corePort, caddyEnabled } from "loopar/core/config/core-config";
 import { distIsReady } from "loopar/core/server/runtime-mode";
 import { restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { silenced, quit } from "./term.ts";
@@ -42,7 +42,9 @@ async function probeCaddy() {
 }
 
 export async function loadRows(withStatus = true) {
-  const caddy = withStatus ? await probeCaddy() : caddyState;
+  // With Caddy off for this project (config/core.json), the Caddy on the
+  // machine — if any — routes another install: its hosts say nothing here.
+  const caddy = !caddyEnabled() ? null : withStatus ? await probeCaddy() : caddyState;
 
   if (withStatus && !NO_PM2) {
     try { state.coreStatus = await coreProcessStatus(); }
@@ -52,8 +54,8 @@ export async function loadRows(withStatus = true) {
   const all = tenantList()
     .map((t) => {
       // All tenant domains route to the CORE via Caddy's catch-all. When
-      // Caddy doesn't route a local domain (not installed, down), the core
-      // answers it on its own port: <name>.localhost:<port>.
+      // Caddy doesn't route a local domain (off, not installed, down), the
+      // core answers it on its own port: <name>.localhost:<port>.
       const routed = !!caddy?.hosts.has(t.domain);
       const url = routed
         ? (caddy.port !== 80 ? `http://${t.domain}:${caddy.port}/desk` : `http://${t.domain}/desk`)

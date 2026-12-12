@@ -16,7 +16,11 @@ export default class SystemSettings extends BaseDocument {
 
   async save(options?) {
     await super.save(options);
+    // loopar.getSettings() caches the row: drop it so readers see this save.
+    loopar.systemSettings = undefined;
     await this.setTheme();
+    // A new Active Storage takes effect now, not at the next restart.
+    await loopar.applyStorage();
 
     await loopar.build();
   }
