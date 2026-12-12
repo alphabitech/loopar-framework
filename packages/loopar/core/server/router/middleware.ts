@@ -618,7 +618,7 @@ export abstract class Middleware {
       if (client) {
         store = new RateLimitRedisStore({
           prefix: 'rl:login:',
-          sendCommand: (command: string, ...args: string[]) => client.call(command, ...args) as Promise<any>,
+          sendCommand: (command: string, ...args: string[]) => client.send(command, args),
         });
       }
     }

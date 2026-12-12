@@ -185,11 +185,11 @@ export function selectTestFiles(root = process.cwd(), { suite = 'all', app = nul
     .map((f) => f.file);
 }
 
-/** Child env: the caller's, minus the supervised-process identity it may carry. */
+/** Child env: the caller's, minus the pm2 process identity it may carry. */
 function childEnv(extra: Record<string, string> = {}) {
   const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
   for (const k of Object.keys(env)) {
-    if (/^(LOOPAR_PROCESS_NAME$|LOOPAR_LOG_)/.test(k)) delete env[k];
+    if (/^(pm_|PM2_|NODE_APP_INSTANCE$|unique_id$|axm_|automation$|autorestart$|exec_|instance_var$|vizion)/.test(k)) delete env[k];
   }
   env.FORCE_COLOR = '0';
   env.NO_COLOR = '1';

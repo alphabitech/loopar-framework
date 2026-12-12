@@ -5,6 +5,7 @@ import { useCookies } from "@services/cookie";
 import { usePersist } from "@services/persist-state";
 import { documentLoaders } from "../document-loaders";
 import { DocumentComponentsLoader } from "@loopar/components-loader";
+import { ProgressiveLoad } from "@loopar/progressive-load";
 import {useAuth} from "@context/permissions"
 import Emitter from "@services/emitter/emitter";
 import { LoopSocket } from "@services/realtime/LoopSocket";
@@ -192,7 +193,13 @@ export function WorkspaceProvider({
       .filter(doc => doc.active)
       .map(doc => {
         const { View } = doc;
-        return View && <View Document={doc.Document} inModal={!primary} onClose={onClose} onSaved={onSaved} key={doc.key} />;
+        // A document loaded by navigation fills in progressively; the one the
+        // server rendered hydrates as rendered (see useMetaModule).
+        return View && (
+          <ProgressiveLoad.Provider value={!!doc.progressive} key={doc.key}>
+            <View Document={doc.Document} inModal={!primary} onClose={onClose} onSaved={onSaved} />
+          </ProgressiveLoad.Provider>
+        );
       });
   }, [Documents, primary, onClose, onSaved]);
 
@@ -303,7 +310,7 @@ export function WorkspaceProvider({
 
   const loadDocument = useCallback((__META__?, Module?) => {
     try {
-      activateDocument({ View: Module.default, ...__META__ });
+      activateDocument({ View: Module.default, ...__META__, progressive: true });
     } catch (err) {
       goToErrorView(err);
     }
@@ -331,10 +338,9 @@ export function WorkspaceProvider({
       cache[r.instance] = __META__
     }
 
-    Promise.all([
-      documentLoaders().AppSourceLoader(__META__.Document),
-      DocumentComponentsLoader(__META__),
-    ]).then(([Module]) => {
+    // Only the view's code is awaited: its elements load as they render, so the
+    // page fills in top to bottom instead of waiting for all of them.
+    documentLoaders().AppSourceLoader(__META__.Document).then((Module) => {
       if (!isCurrentFetch(fetchId)) {
         navTrace('stale-document-dropped', { path, key: __META__.key });
         return;

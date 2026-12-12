@@ -7,6 +7,7 @@
  */
 import knex from "knex";
 import type { DbConfig } from "../../types.ts";
+import { BunPostgresClient } from "./bun-postgres-client.ts";
 
 export const DEFAULT_PORTS = { mysql: 3306, mariadb: 3306, postgres: 5432, mssql: 1433 };
 
@@ -23,7 +24,7 @@ export function serverConnectionOptions(config: DbConfig = {}) {
     client = "mysql2";
     // mysql2 doesn't require `database` for CREATE DATABASE — leave it.
   } else if (/postgres|cockroach|redshift/i.test(dialect)) {
-    client = "pg";
+    client = BunPostgresClient;
     // PG always wants a DB to connect to: the maintenance DB.
     connection.database = "postgres";
   } else if (/mssql|sqlserver|tedious/i.test(dialect)) {

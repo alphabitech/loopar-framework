@@ -3,7 +3,7 @@
 /**
  * Core config — server-global settings (port, mode, shared cache, Caddy;
  * nothing per-tenant — the control plane is a tenant flag, see tenant-builder), read from config/core.json at the
- * project root. Bare-mode safe (fs + JSON only) so the CLI and the supervisor can read it
+ * project root. Bare-mode safe (fs + JSON only) so CLI/PM2 can read it
  * pre-framework; every getter falls back to process.env and then a sane
  * default, so a missing core.json never breaks boot.
  */
@@ -173,7 +173,7 @@ export function cloudConfig() {
 }
 
 /**
- * Flattened env map injected at spawn (the supervisor) — the single point that turns
+ * Flattened env map injected at spawn (PM2) — the single point that turns
  * config/core.json into the process.env.* the runtime reads.
  */
 export function coreEnvVars(): Record<string, string | boolean> {

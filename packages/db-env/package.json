@@ -4,13 +4,13 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./bun-sqlite": "./database/core/knex/bun-sqlite-client.ts"
+    "./bun-sqlite": "./database/core/knex/bun-sqlite-client.ts",
+    "./bun-postgres": "./database/core/knex/bun-postgres-client.ts"
   },
   "dependencies": {
     "knex": "3.3.0",
     "mysql2": "3.24.6",
     "oracledb": "26.0.0",
-    "pg": "8.23.1",
     "tedious": "20.3.8"
   }
 }

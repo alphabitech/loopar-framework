@@ -3,6 +3,7 @@
 import { StorageDriver } from './storage-driver.ts';
 import { LocalDriver } from './local-driver.ts';
 import { CloudinaryDriver } from './cloudinary-driver.ts';
+import { S3Driver } from './s3-driver.ts';
 
 /**
  * StorageManager — central registry of asset persistence drivers.
@@ -105,5 +106,5 @@ export class StorageManager {
   }
 }
 
-export { StorageDriver, LocalDriver, CloudinaryDriver };
+export { StorageDriver, LocalDriver, CloudinaryDriver, S3Driver };
 export default StorageManager;

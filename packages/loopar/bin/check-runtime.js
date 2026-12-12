@@ -1,7 +1,7 @@
 /**
  * Enforces `engines.bun` from packages/loopar/package.json. Runs at
  * preinstall, in the CLI and when the core boots: Loopar runs on Bun only
- * (its SQLite, password hashing and process supervisor come from Bun).
+ * (its SQLite, password hashing and image processing come from Bun).
  */
 import pkg from '../package.json' with { type: 'json' };
 

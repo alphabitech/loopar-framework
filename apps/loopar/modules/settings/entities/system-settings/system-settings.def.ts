@@ -177,7 +177,8 @@ export default defineEntity({
                             name: "active_storage",
                             description: "Storage provider used for new uploads. Each option is a framework-provided storage Single (configure its credentials in its own page). Leave empty to use the local filesystem.",
                             options: `Local
-Cloudinary`,
+Cloudinary
+S3 Storage`,
                           },
                         },
                       ],

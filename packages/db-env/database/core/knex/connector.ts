@@ -8,7 +8,7 @@
  *                       event-loop cost on per-tenant file I/O; see
  *                       bun-sqlite-client.ts).
  *   - MySQL / MariaDB → mysql2.
- *   - Postgres        → pg.
+ *   - Postgres        → Bun.SQL, Bun's built-in driver (bun-postgres-client.ts).
  *   - MSSQL           → tedious.
  *
  * Each `connectXxx` method handles the same fall-back chain: try the
@@ -22,6 +22,7 @@ import knex from "knex";
 import Core from "./core.ts";
 import { serverConnectionOptions } from "./server-connection.ts";
 import { BunSQLiteClient } from "./bun-sqlite-client.ts";
+import { BunPostgresClient } from "./bun-postgres-client.ts";
 
 
 /** IANA zone of this process (TZ or the system's), or null when unusable in SQL. */
@@ -132,7 +133,7 @@ export default class Connector extends Core {
 
     try {
       this.knex = knex({
-        client: "pg",
+        client: BunPostgresClient,
         connection: {
           host: connection.host || dbConfig.host || "localhost",
           port: connection.port || dbConfig.port || 5432,
@@ -152,7 +153,7 @@ export default class Connector extends Core {
           afterCreate: (conn, done) => {
             const zone = processTimeZone();
             if (!zone) return done(null, conn);
-            conn.query(`SET TIME ZONE '${zone}'`, (err) => done(err, conn));
+            conn.unsafe(`SET TIME ZONE '${zone}'`).then(() => done(null, conn), (err) => done(err, conn));
           },
         },
         ...dbConfig.options,
@@ -257,7 +258,7 @@ export default class Connector extends Core {
    *
    * The `client` and target-DB conventions differ per dialect:
    * - mysql/mariadb → client `mysql2`, no target DB needed for CREATE
-   * - postgres → client `pg`, must connect to an existing DB
+   * - postgres → Bun.SQL client, must connect to an existing DB
    * (`postgres` is the conventional maintenance DB)
    */
   get coreConnection() {

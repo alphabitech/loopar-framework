@@ -13,6 +13,7 @@ import {
   StorageDriver,
   LocalDriver,
   CloudinaryDriver,
+  S3Driver,
 } from "./core/global/storage/index.ts";
 import { documentManage } from "./core/document/document-manage.ts";
 import { fileManage } from "./core/file-manage.ts";
@@ -200,6 +201,7 @@ export {
   StorageDriver,
   LocalDriver,
   CloudinaryDriver,
+  S3Driver,
   BaseController,
   readListSettings,
   writeListSettings,

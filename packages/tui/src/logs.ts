@@ -6,9 +6,9 @@
  * stack trace) belong to the line above them. Scopes:
  */
 import fs from "fs";
-import { connect, describeProcess, listProcesses } from "loopar/bin/supervisor/client";
+import { describeProcess, listProcesses, subscribeLogs } from "loopar/bin/process-manager";
 import { silenced } from "./term.ts";
-import { state, NO_SUPERVISOR } from "./state.ts";
+import { state, NO_PM2 } from "./state.ts";
 import { render } from "./render.ts";
 import { lineState, parseLine, unstamp, readTail, readStreams, coreLogFiles } from "loopar/core/logging/tenant-log";
 
@@ -27,7 +27,7 @@ let lastSig = "";
 const meta = (text) => ({ s: "meta", text });
 
 // The ONE parser of the core's log files (shared with the desk Debugger's
-// Logs): the supervisor's time stamps, "[tenant] " stamps, continuation lines.
+// Logs): pm2's time stamps, "[tenant] " stamps, continuation lines.
 const entryOf = (L, stream, raw, extra = {}) => {
   const e = parseLine(L, stream, raw);
   return e ? { s: e.s, text: e.text, t: e.t, ...(e.at ? { at: e.at } : {}), ...extra } : null;
@@ -48,7 +48,7 @@ function scheduleRender() {
 const pathsCache = new Map();
 
 async function describePaths(name) {
-  if (NO_SUPERVISOR) return null;
+  if (NO_PM2) return null;
   if (pathsCache.has(name)) return pathsCache.get(name);
   const found = await describePathsNow(name);
   if (found) pathsCache.set(name, found);
@@ -64,9 +64,9 @@ async function describePathsNow(name) {
   }
 }
 
-/** Every process the supervisor knows about (any status), with its log paths. */
+/** Every process pm2 knows about (any status), with its exact log paths. */
 async function listProcs() {
-  if (NO_SUPERVISOR) return [];
+  if (NO_PM2) return [];
   try {
     const list = await silenced(() => listProcesses());
     return list.map((p) => ({ name: p.name, out: p.out, err: p.err }));
@@ -114,7 +114,7 @@ function buildHistoryAll(L) {
   return lines.slice(-MAX_LINES);
 }
 
-// ─── Live stream (the supervisor's log events) ──────────────────────────────
+// ─── Live stream (pm2's event bus — what `pm2 logs` uses) ───────────────────
 
 function onLine(pname, kind, raw, at) {
   const L = state.logs;
@@ -130,7 +130,7 @@ function onLine(pname, kind, raw, at) {
 }
 
 /**
- * The live stream: ONE supervisor subscription for the whole session, opened
+ * The live stream: ONE pm2 bus subscription for the whole session, opened
  * the first time a log view needs it and kept. Every view (the Logs tab, a
  * tenant's panel) reads from it — onLine() hands each line to whatever view is
  * open — so moving through the tenants only changes the filter, never
@@ -140,19 +140,9 @@ function onLine(pname, kind, raw, at) {
 let busReady = null; // Promise<boolean> while connecting / once connected
 
 function ensureBus() {
-  if (NO_SUPERVISOR) return Promise.resolve(false);
-  busReady ??= (async () => {
-    try {
-      const c = await connect({ autostart: false });
-      c.onLog(onLine);
-      c.onClose(() => { busReady = null; }); // the next view tries again
-      await c.request("subscribe");
-      return true;
-    } catch (_) {
-      busReady = null;
-      return false;
-    }
-  })();
+  if (NO_PM2) return Promise.resolve(false);
+  busReady ??= subscribeLogs(onLine, () => { busReady = null; }) // the next view tries again
+    .then((ok) => { if (!ok) busReady = null; return ok; });
   return busReady;
 }
 

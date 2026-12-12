@@ -335,45 +335,45 @@ export default class WorkspaceController extends AuthController {
       fragment = fragment.slice(m[0].length);
     }
 
-    let html = template.replace(`<!--ssr-outlet-->`, fragment);
-    if (hoisted) html = html.replace("</head>", `${hoisted}</head>`);
+    // Head additions, in order: hoisted SSR tags, then the site's structured data.
+    let headTags = hoisted;
 
     // The company's structured data (schema.org), on public pages of its site.
     if ((__META__.name || this.workspace) === "web") {
       const jsonLd = await organizationJsonLd(this.req).catch(() => null);
       if (jsonLd) {
         const json = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
-        html = html.replace("</head>", `<script type="application/ld+json">${json}</script></head>`);
+        headTags += `<script type="application/ld+json">${json}</script>`;
       }
     }
     const cookieTheme = loopar.cookie.get('vite-ui-theme');
     const ssrTheme =
       cookieTheme === 'light' || cookieTheme === 'dark' ? cookieTheme : 'dark';
-    html = html.replace('${THEME}', ssrTheme);
 
     const faviconSrc = fileManager.getMappedFiles(__META__.web_app?.favicon)[0]?.src;
 
     const kioskTags = (__META__.name || this.workspace) === "kiosk" ? kioskHeadTags(__META__.Document?.Entity?.name) : "";
-    html = html.replace(`<!--__favicon__-->`, `<link rel="icon" href="${faviconSrc || versioned("/assets/public/loopar-favicon.ico")}"/>${kioskTags}`)
 
     let themeVersion = '0';
     try { themeVersion = Math.floor(fs.statSync(loopar.themeCssPath()).mtimeMs).toString(36); } catch {}
-    html = html.replace(`<!--__theme-definition__-->`, `
-      <link rel="stylesheet" href="/assets/public/theme.css?v=${themeVersion}"/>
-    `)
-
-    html = html.replace(/<html([^>]*?)\slang="[^"]*"/, `<html$1 lang="${language}"`);
 
     // `<` escaped so a translation can never close the script element.
     const i18nJson = JSON.stringify(clientI18nPayload(language)).replace(/</g, "\\u003c");
-    html = html.replace(`<!--__loopar-meta-data__-->`, `
+
+    // What each placeholder comment of the template (main.html) becomes.
+    const slots: Record<string, string> = {
+      'ssr-outlet': fragment,
+      '__favicon__': `<link rel="icon" href="${faviconSrc || versioned("/assets/public/loopar-favicon.ico")}"/>${kioskTags}`,
+      '__theme-definition__': `
+      <link rel="stylesheet" href="/assets/public/theme.css?v=${themeVersion}"/>
+    `,
+      '__loopar-meta-data__': `
       <script>window.__LOOPAR_I18N__ = ${i18nJson};window.__LOOPAR_ASSETS_V__ = ${JSON.stringify(assetsVersion())};</script>
       <script id="__loopar-meta-data__" type="application/json">
         ${JSON.stringify(__META__)}
       </script>
-    `);
-
-    html = html.replace(`<!--__loopar-env__-->`, `
+    `,
+      '__loopar-env__': `
       <script>
         window.process = ${JSON.stringify({
           env: {
@@ -386,7 +386,22 @@ export default class WorkspaceController extends AuthController {
           }
         })};
       </script>
-    `);
+    `,
+    };
+
+    // One streaming pass with Bun's HTMLRewriter over the template: fill the
+    // placeholder comments, set <html lang>, append to <head>. Inserted HTML
+    // is written as-is (never re-parsed), so the SSR fragment arrives intact.
+    const html = new HTMLRewriter()
+      .on('html', { element(el) { el.setAttribute('lang', language); } })
+      .on('head', { element(el) { if (headTags) el.append(headTags, { html: true }); } })
+      .onDocument({
+        comments(comment) {
+          const slot = slots[comment.text];
+          if (slot !== undefined) comment.replace(slot, { html: true });
+        },
+      })
+      .transform(template.replace('${THEME}', ssrTheme));
 
     return {
       status: http?.status || 200,

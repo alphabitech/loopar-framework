@@ -198,7 +198,7 @@ export class Loopar extends Document {
    *
    * The secret is now random (256 bits), generated once per tenant and
    * persisted to `sites/<tenant>/.env` as JWT_SECRET so it survives restarts
-   * (the supervisor injects the core env into process.env on start). Rotating or
+   * (PM2 injects the core env into process.env on start). Rotating or
    * first-generating it invalidates active sessions — users just log in
    * again.
    */
@@ -638,7 +638,7 @@ export async function startCore() {
   await coreInstance.server.initialize();
 
   // Domains-from-boot: ensure Caddy is up and routing every tenant domain to
-  // this core no matter WHO booted us (the supervisor resurrecting it after a reboot, `bun
+  // this core no matter WHO booted us (PM2 resurrect after a reboot, `bun
   // bin/core.js`, `bun run serve`) — not only the CLI. Fire-and-forget and
   // best-effort: a Caddy failure never blocks the core; domains just stay
   // port-only until the next refreshCaddy() (tenant On/Off, `bun run serve`).
@@ -664,7 +664,7 @@ export async function startCore() {
     .catch((err) => console.warn(`⚠️  Scheduler not started: ${err.message}`));
 
   // Connect active tenants and preload their apps' server code, then tell
-  // the supervisor this core is ready (see warm-boot.ts).
+  // PM2 this worker is ready (zero-downtime reload — see warm-boot.ts).
   await warmAndSignalReady({
     server: coreInstance.server,
     getOrCreateTenantInstance,

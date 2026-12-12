@@ -3,15 +3,21 @@
 import fs from "fs";
 import path from "pathe";
 import os from "os";
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import { $ } from 'bun';
 import { coreEnv, caddyAcmeEmail } from 'loopar/core/config/core-config';
 
-const execAsync = promisify(exec);
+/**
+ * Run a command line through Bun's shell — pipes, `&&` and redirects work as
+ * in sh. Resolves { stdout, stderr }; rejects (ShellError) on a non-zero exit.
+ */
+const execAsync = async (cmd: string) => {
+  const r = await $`${{ raw: cmd }}`.quiet();
+  return { stdout: r.stdout.toString(), stderr: r.stderr.toString() };
+};
 
 /**
  * `sudo` may only ask for a password in a plain interactive terminal. Under
- * the supervisor (no terminal) and inside the TUI (raw mode, alternate screen) nobody
+ * PM2 (no terminal) and inside the TUI (raw mode, alternate screen) nobody
  * sees the prompt: -n makes it fail at once instead of hanging.
  */
 const sudo = () => (process.stdin.isTTY && !process.stdin.isRaw ? 'sudo' : 'sudo -n');
@@ -112,7 +118,7 @@ export default class CaddyManager {
     this.isProductionEnv = coreEnv() === 'production';
     this.adminUrl = 'http://localhost:2019';
     this.httpPort = 80;
-    // The supervisor/launchd resurrect the core with a minimal PATH (no /opt/homebrew/bin,
+    // PM2/launchd resurrect the core with a minimal PATH (no /opt/homebrew/bin,
     // no /usr/local/bin), so `caddy`/`brew` as bare names fail exactly in the
     // reboot scenario this class exists for. Resolve absolute paths up front.
     this.caddyBin = this.#resolveBin('caddy');
@@ -460,11 +466,13 @@ export default class CaddyManager {
     const configPath = this._getConfigPath();
     this._writeConfigFile(configPath, port, initialRoutes);
 
-    exec(`${this.caddyBin} start --config ${configPath}`, (error) => {
-      if (error && !error.message.includes('already running')) {
-        console.error("Caddy start error:", error.message);
+    // `caddy start` daemonizes and returns; paths are passed as single arguments.
+    $`${this.caddyBin} start --config ${configPath}`.quiet().nothrow().then((r) => {
+      const err = r.stderr.toString().trim();
+      if (r.exitCode !== 0 && !err.includes('already running')) {
+        console.error("Caddy start error:", err);
       }
-    }).unref();
+    });
 
     for (let i = 0; i < 10; i++) {
       await new Promise(r => setTimeout(r, 500));

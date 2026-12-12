@@ -14,11 +14,11 @@
  *   state.ts   shared mutable state
  *   render.ts  frame drawing + clickable regions (tabs, sidebar + panel, modals)
  *   actions.ts tenant actions, dispatcher, wizard/confirm flows
- *   logs.ts    log-tail tab (the supervisor's log files + its live stream)
+ *   logs.ts    log-tail tab (pm2's log files + its live bus)
  *   tests.ts   tests tab (node:test in a child process, live results)
  *   backups.ts the selected tenant's backups (tenants panel: tree, back up, restore, delete)
  *   backup-tree.ts lineage tree (same model as the desk's Backups page)
- *   core-ipc.ts asks the running core to restore (supervisor messages)
+ *   core-ipc.ts asks the running core to restore (pm2 process messages)
  *   input.ts   keyboard + SGR mouse decoding
  *
  * Usage:
@@ -26,7 +26,7 @@
  *   loopar-tui --list   print tenants as JSON and exit (no TTY)
  *
  * Env:
- *   LOOPAR_TUI_NO_SUPERVISOR=1   never touch the supervisor (statuses show as "n/a")
+ *   LOOPAR_TUI_NO_PM2=1   never touch pm2 (statuses show as "n/a")
  */
 
 // This entry stays .js on purpose (like bin/core.js): it must load on any
@@ -46,7 +46,7 @@ if (!IS_LIST && process.stdout.isTTY) {
 }
 
 const { enterScreen, exitScreen, quit, silenced } = await import("./term.ts");
-const { state, NO_SUPERVISOR } = await import("./state.ts");
+const { state, NO_PM2 } = await import("./state.ts");
 const { render } = await import("./render.ts");
 const { loadRows, actions } = await import("./actions.ts");
 const { onData } = await import("./input.ts");
@@ -97,13 +97,13 @@ async function main() {
   await loadRows(false);
   render();
 
-  // Statuses arrive async so the UI paints instantly even if the supervisor is cold.
+  // Statuses arrive async so the UI paints instantly even if pm2 is cold.
   await loadRows();
 
   // Ensure the core is up. The TUI manages tenants, but a tenant only serves
   // while loopar-core is running — so opening the manager should also bring the
   // server up.
-  if (!NO_SUPERVISOR) {
+  if (!NO_PM2) {
     try {
       const status = await coreProcessStatus();
       if (status !== "online") {
@@ -124,7 +124,7 @@ async function main() {
 
   // First-boot fast path: exactly one tenant and it's stopped — the state
   // right after a fresh install (ensure-site creates `dev`)
-  if (!NO_SUPERVISOR && state.rows.length === 1 && state.rows[0].status === "stopped") {
+  if (!NO_PM2 && state.rows.length === 1 && state.rows[0].status === "stopped") {
     const only = state.rows[0];
     state.busy = true;
     state.message = `only tenant is stopped — starting ${only.name}...`;

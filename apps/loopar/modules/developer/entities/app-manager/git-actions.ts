@@ -1,14 +1,21 @@
 'use strict';
 
-import { execFile as execFileCb } from 'child_process';
-import { promisify } from 'util';
+import { $ } from 'bun';
 import fs from 'fs';
 import { loopar } from 'loopar';
 import { resolveGitAccount, loadGitAccount, getAskpassScript } from './git-accounts.ts';
 import { getRepository, createRepository } from './github-api.ts';
 import { tagName, versionAt } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 
-const execFile = promisify(execFileCb);
+/**
+ * Run git through Bun's shell. Each element of `args` reaches git as one
+ * argument (interpolated arrays are escaped, never re-parsed by a shell).
+ * Throws a ShellError — with `stderr` — on a non-zero exit.
+ */
+async function runGit(args: string[], { cwd, env }: { cwd?: string; env?: Record<string, string | undefined> } = {}) {
+  const r = await $`git ${args}`.cwd(cwd ?? process.cwd()).env(env ?? process.env).quiet();
+  return { stdout: r.stdout.toString(), stderr: r.stderr.toString() };
+}
 
 /**
  * Failures are thrown as typed errors (status + code + title) and rendered by
@@ -58,7 +65,7 @@ const AUTH_FAILURE = /\b403\b|permission to .* denied|authentication failed|coul
  * keychain can't win) and commits are authored as that account.
  */
 async function git(cwd, args, account = null) {
-  const opts: Record<string, any> = { cwd, maxBuffer: 4 * 1024 * 1024 };
+  const opts: Record<string, any> = { cwd };
   let fullArgs = args;
 
   if (account) {
@@ -78,7 +85,7 @@ async function git(cwd, args, account = null) {
   }
 
   try {
-    const { stdout, stderr } = await execFile('git', fullArgs, opts);
+    const { stdout, stderr } = await runGit(fullArgs, opts);
     return { stdout: (stdout || '').trim(), stderr: (stderr || '').trim() };
   } catch (e) {
     const detail = stderrOf(e, `git ${args[0]} failed`);
@@ -94,7 +101,7 @@ async function git(cwd, args, account = null) {
 async function accountFor(cwd) {
   let url = '';
   try {
-    url = (await execFile('git', ['remote', 'get-url', 'origin'], { cwd })).stdout.trim();
+    url = (await runGit(['remote', 'get-url', 'origin'], { cwd })).stdout.trim();
   } catch {
     return null;
   }
@@ -104,11 +111,11 @@ async function accountFor(cwd) {
 /** A working tree pinned to a version (detached HEAD) has no branch to commit to or pull into. */
 async function pinnedAt(cwd) {
   try {
-    await execFile('git', ['symbolic-ref', '-q', 'HEAD'], { cwd });
+    await runGit(['symbolic-ref', '-q', 'HEAD'], { cwd });
     return null;
   } catch {
     try {
-      const { stdout } = await execFile('git', ['describe', '--tags', '--exact-match', 'HEAD'], { cwd });
+      const { stdout } = await runGit(['describe', '--tags', '--exact-match', 'HEAD'], { cwd });
       return stdout.trim() || 'a fixed commit';
     } catch {
       return 'a fixed commit';
@@ -127,7 +134,7 @@ async function failIfPinned(cwd, name, verb) {
 
 async function hasOrigin(cwd) {
   try {
-    await execFile('git', ['remote', 'get-url', 'origin'], { cwd });
+    await runGit(['remote', 'get-url', 'origin'], { cwd });
     return true;
   } catch {
     return false;
@@ -136,7 +143,7 @@ async function hasOrigin(cwd) {
 
 async function tagExists(cwd, tag) {
   try {
-    await execFile('git', ['rev-parse', '-q', '--verify', `refs/tags/${tag}`], { cwd });
+    await runGit(['rev-parse', '-q', '--verify', `refs/tags/${tag}`], { cwd });
     return true;
   } catch {
     return false;
@@ -160,13 +167,13 @@ async function tagVersion(name, cwd, account) {
 /** The branch a pinned app returns to: origin's default, else main/master. */
 async function defaultBranch(cwd) {
   try {
-    const { stdout } = await execFile('git', ['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD'], { cwd });
+    const { stdout } = await runGit(['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD'], { cwd });
     const ref = stdout.trim();
     if (ref) return ref.replace(/^origin\//, '');
   } catch {}
   for (const branch of ['main', 'master']) {
     try {
-      await execFile('git', ['rev-parse', '-q', '--verify', `refs/heads/${branch}`], { cwd });
+      await runGit(['rev-parse', '-q', '--verify', `refs/heads/${branch}`], { cwd });
       return branch;
     } catch {}
   }
@@ -194,8 +201,8 @@ export async function cloneRepo(repoUrl, dest, cwd) {
 
   try {
     // No prompt fallback: fail fast instead of hanging on a username prompt.
-    return await execFile('git', ['clone', repoUrl, dest], {
-      cwd, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    return await runGit(['clone', repoUrl, dest], {
+      cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     });
   } catch (e) {
     const detail = stderrOf(e, 'git clone failed');
@@ -453,7 +460,7 @@ export async function publishApp(name, { account, owner, repo, isPrivate = true,
     // Roll back the connection so a failed publish (auth, missing repo…)
     // doesn't leave the app looking connected. Local commits are kept; the
     // next Publish just re-adds origin and pushes.
-    await execFile('git', ['remote', 'remove', 'origin'], { cwd: appPath }).catch(() => {});
+    await runGit(['remote', 'remove', 'origin'], { cwd: appPath }).catch(() => {});
     fail(Number(e.status) || 500, e.code || 'GIT_ERROR',
       `${stderrOf(e, 'Publish failed')}\n\nThe remote was not connected; fix the issue and Publish again.`,
       e.title || 'Publish');

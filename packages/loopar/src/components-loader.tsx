@@ -1,6 +1,7 @@
 const __META_COMPONENTS__: Record<string, any> = {};
-import { use, useContext } from "react";
+import { use, useContext, useEffect, useState } from "react";
 import { RenderedComponents } from "./rendered-components";
+import { ProgressiveLoad } from "./progressive-load";
 import loopar from "loopar";
 import {MetaComponents} from "@global/require-components";
 import { registerElements } from "@global/element-definition";
@@ -125,18 +126,51 @@ function loadMetaModule(name?) {
   return (inflight[name] = pending);
 }
 
+/** The element's module if it is already loaded (not a failed one). */
+const loadedModule = (name?) => {
+  const cached = name ? __META_COMPONENTS__[name] : null;
+  return cached && !cached.__loadFailed ? cached : null;
+};
+
 /**
- * The element's module, suspending (server and client) until it is loaded.
- * Callers sit inside a <Suspense>: on the server React waits for it, on the
- * client hydration keeps the server HTML of that boundary until it arrives.
+ * The element's module. Three cases:
+ *   - server render, and the client document the server rendered (hydration):
+ *     suspends until it is loaded (`use()`). Callers sit inside a <Suspense>:
+ *     on the server React waits for it, on the client hydration keeps the
+ *     server HTML of that boundary until it arrives. The client preloads what
+ *     the server rendered (__REQUIRE_COMPONENTS__), so this rarely waits.
+ *   - a document the client loaded by navigation (ProgressiveLoad): never
+ *     suspends. A missing module renders nothing, is loaded, and the element
+ *     paints when it arrives — the page fills in top to bottom.
  * `load: false` (designer-only elements outside the designer) → null.
  */
 function useMetaModule(name?, load = true): any {
   const rendered = useContext(RenderedComponents);
-  if (!load || !name) return null;
+  const progressive = useContext(ProgressiveLoad);
+  const wanted = load && name ? name : null;
+  // { name, value }: the element type can change under the same component (designer).
+  const [state, setState] = useState(() => ({ name: wanted, value: loadedModule(wanted) }));
 
-  rendered?.add(name);
-  return use(loadMetaModule(name));
+  useEffect(() => {
+    if (!wanted || !progressive) return;
+    const ready = loadedModule(wanted);
+    if (ready) {
+      if (state.name !== wanted || state.value !== ready) setState({ name: wanted, value: ready });
+      return;
+    }
+    let alive = true;
+    // Failures resolve too (an error placeholder module), never reject.
+    getComponent(wanted).then((value) => { if (alive) setState({ name: wanted, value }); });
+    return () => { alive = false; };
+  }, [wanted, progressive]);
+
+  if (!wanted) return null;
+  if (progressive) {
+    return (state.name === wanted ? state.value : null) || loadedModule(wanted);
+  }
+
+  rendered?.add(wanted);
+  return use(loadMetaModule(wanted));
 }
 
 /**

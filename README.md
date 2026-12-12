@@ -51,7 +51,7 @@ The browser shows a setup wizard: pick your **database** and connection, then yo
 
 # Commands
 
-All commands run through Loopar's own supervisor, one per project (`.loopar/` in the project: socket, pid, logs). Use `bun run <command>` or `bun bin/cli/index.js <command>`.
+All commands run through the project's own pm2 (a dependency, running on Bun; its daemon lives in `.pm2/` in the project — never use a global pm2). Use `bun run <command>` or `bun bin/cli/index.js <command>`.
 
 > One tenant-less **core** process serves every tenant in-process. `dev`/`prod` is a **global** core switch (`config/core.json` → `nodeEnv`), toggled from the TUI (`[p]`) or with `bun run prod` — not a per-tenant or per-command mode. Tenants are turned on/off individually (their `status` in `sites/<name>/config.json`), not started as separate processes.
 
@@ -81,7 +81,7 @@ Most days you only need `start` and `logs`. The rest are situational, grouped by
 | `bun run tenant <on|off|list> [name]` | Turn a tenant on/off or list them (same as the TUI / Desk)                                                      |
 | `bun run stop [site]`                 | Stop one tenant, or everything running in the project namespace                                                 |
 | `bun run restart [site]`              | With a site: delete + fresh start (picks up `.env` changes). No argument: in-place restart of running processes |
-| `bun run delete [proc]`            | Remove a process from the supervisor                                                                            |
+| `bun run delete [proc]`            | Remove a process from pm2                                                                                       |
 | `bun run kill`                        | Kill processes AND the daemon (clean slate)                                                                     |
 | `bun run startup`                     | Register a reboot-safe boot hook (run once after first deploy)                                                  |
 
@@ -100,7 +100,7 @@ A full tenant manager in your terminal, with mouse support (click rows and butto
 - **Open** — launch the selected tenant's URL in your browser (key `o`, click the URL cell, or double-click the row). Tenant names are OSC 8 hyperlinks (Cmd/Ctrl+click) in terminals that support them. When Caddy routes the domain, the URL drops the port (`http://dev.localhost`); otherwise a local domain targets the core port directly (`http://dev.localhost:3000`).
 - **Backups** — key `B` (or the BACKUPS tab): the selected tenant's backups (local and remote), back up now, restore in place or as a new tenant, delete.
 - **Tests** — key `T` (or the TESTS tab) runs the test suite in a child process with live results: per-file status, pass/fail counts, each failure with its assertion diff and the output. `a` all · `u` unit · `i` integration · space picks files, Enter runs them · `f` re-runs the failed files · `x` stops.
-- **Logs** — key `l` / Tab switches to a full-screen realtime log stream of the selected tenant: recent history from the supervisor's log files, then live lines streamed by the supervisor with timestamps, stderr in red. Arrows/wheel scroll (pauses following), `f` resumes.
+- **Logs** — key `l` / Tab switches to a full-screen realtime log stream of the selected tenant: recent history from the pm2 log files, then live lines via the pm2 event bus with timestamps, stderr in red. Arrows/wheel scroll (pauses following), `f` resumes.
 - **Prod/dev** — key `p` switches the **core's** mode (`config/core.json` → `nodeEnv`, with confirmation) and restarts the core process, so cluster/fork mode and prebuilt-dist vs Vite serving actually apply. It's a global switch, not per-tenant.
 - **New** — guided wizard: name, auto-allocated free port, domain — with optional immediate start.
 - **Unregister** — remove from the registry (files stay on disk).

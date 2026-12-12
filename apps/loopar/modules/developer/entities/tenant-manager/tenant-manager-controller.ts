@@ -39,7 +39,7 @@ export default class TenantManagerController extends BaseController {
     const applied = setCoreMode(mode).nodeEnv;
 
     // Deferred restart so THIS response reaches the browser before the core
-    // reloads (the Desk itself is served by the core). The supervisor performs
+    // reloads (the Desk itself is served by the core). pm2 performs
     // the restart, so the current process can safely schedule its own.
     setTimeout(() => {
       restartCoreProcess().catch(() => { /* best-effort */ });

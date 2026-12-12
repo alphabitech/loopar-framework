@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "7.9.49"
+    "version": "7.9.50"
   },
   "documents": {
     "Entity:Module": {
@@ -381,6 +381,9 @@
     "Entity:Cloudinary": {
       "__root__": "/apps/loopar/modules/integrations/entities/cloudinary"
     },
+    "Entity:S3 Storage": {
+      "__root__": "/apps/loopar/modules/integrations/entities/s3-storage"
+    },
     "Entity:Project Category": {
       "__root__": "/apps/loopar/modules/web/entities/project-category"
     },
@@ -605,6 +608,7 @@
     "Entity:Portfolio Project": "link",
     "Entity:Service": "link",
     "Entity:Cloudinary": "link",
+    "Entity:S3 Storage": "link",
     "Entity:Project Category": "link",
     "Entity:Service Category": "link",
     "Entity:Stripe Account": "link",

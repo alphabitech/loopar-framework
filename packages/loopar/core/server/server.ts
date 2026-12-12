@@ -398,7 +398,7 @@ export class Server extends Router {
     // HOST comes from config/core.json `host` (core-config coreEnvVars). Behind
     // Caddy, "127.0.0.1" keeps the core off the public interfaces.
     const host = process.env.HOST || undefined;
-    // The terminal Tenant Manager asks this core to run restores (supervisor messages).
+    // The terminal Tenant Manager asks this core to run restores (pm2 messages).
     installBackupIpc();
 
     // PORT was checked in initialize(): a number.

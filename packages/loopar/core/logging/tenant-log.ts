@@ -6,8 +6,9 @@
  * show the same lines.
  *
  * What the files look like:
- *   - the supervisor writes the core's stdout/stderr to two files, each line
- *     stamped "YYYY-MM-DD HH:mm:ss.SSS: " (supervisor/protocol.ts).
+ *   - pm2 writes the core's stdout/stderr to two files, each line stamped
+ *     "YYYY-MM-DD HH:mm:ss.SSS: " (process-manager.ts LOG_DATE_FORMAT). In
+ *     cluster mode only the first line of a chunk carries it.
  *   - every line written inside a tenant's context starts with "[<tenant>] "
  *     (core/server/tenant-log-prefix.ts), the lines of a multi-line message
  *     included. Unstamped continuation lines (older files) take the tenant of
@@ -65,7 +66,7 @@ export function lineState({ known = [], tenant = null }: { known?: Iterable<stri
   };
 }
 
-/** Split the supervisor's stamp off; unstamped lines take the stream's previous time. */
+/** Split pm2's stamp off; unstamped lines take the stream's previous time. */
 export function unstamp(st: LineState, stream: Stream, raw: string): { text: string; at: number | null } {
   const m = STAMP_RE.exec(raw);
   if (!m) return { text: raw, at: st.lastAt[stream] ?? null };
@@ -162,20 +163,29 @@ export function readStreams(st: LineState, { out = [], err = [] }: { out?: strin
 }
 
 /**
- * Where a process' log files are (the core by default). Inside a supervised
- * process the supervisor puts them in the env (LOOPAR_LOG_OUT / LOOPAR_LOG_ERR);
- * from outside, <root>/.loopar/logs/<name>-{out,error}.log.
+ * Where the core's log files are. Inside the core pm2 puts them in the env
+ * (pm_out_log_path / pm_err_log_path); from outside, the newest
+ * loopar-core-{out,error}-N.log under PM2_HOME/logs.
  */
 export function coreLogFiles({ name = 'loopar-core', root = process.cwd() }: { name?: string; root?: string } = {}): { out: string | null; err: string | null } {
-  if (process.env.LOOPAR_PROCESS_NAME === name && (process.env.LOOPAR_LOG_OUT || process.env.LOOPAR_LOG_ERR)) {
-    return { out: process.env.LOOPAR_LOG_OUT || null, err: process.env.LOOPAR_LOG_ERR || null };
+  if (process.env.pm_out_log_path || process.env.pm_err_log_path) {
+    return { out: process.env.pm_out_log_path || null, err: process.env.pm_err_log_path || null };
   }
-  const dir = path.join(root, '.loopar', 'logs');
-  const file = (kind: string): string | null => {
-    const f = path.join(dir, `${name}-${kind}.log`);
-    return fs.existsSync(f) ? f : null;
+  const dir = path.join(process.env.PM2_HOME || path.join(root, '.pm2'), 'logs');
+  const newest = (kind: string): string | null => {
+    try {
+      const re = new RegExp(`^${name}-${kind}(-\\d+)?\\.log$`);
+      return fs.readdirSync(dir)
+        .filter((f) => re.test(f))
+        .map((f) => ({ f, m: fs.statSync(path.join(dir, f)).mtimeMs }))
+        .sort((a, b) => b.m - a.m)[0]?.f ?? null;
+    } catch {
+      return null;
+    }
   };
-  return { out: file('out'), err: file('error') };
+  const out = newest('out');
+  const err = newest('error');
+  return { out: out ? path.join(dir, out) : null, err: err ? path.join(dir, err) : null };
 }
 
 const ERROR_RE = /^(\[5\d\d\]|\s*(?:[A-Z][A-Za-z]*Error|Error)\b\s*:|Uncaught\b|UnhandledPromiseRejection|FATAL\b)/;

@@ -1,7 +1,7 @@
 /**
  * Warm watcher → build/staging/  (config-driven).
  *
- *   bun run watch                  (under the supervisor: autorestart + bun run logs build-watch)
+ *   bun run watch                  (under pm2: autorestart + bun run logs build-watch)
  *   node bin/build/watch.ts     (foreground, Ctrl+C to stop)
  *
  * Sets WATCH=1 and lets vite.config.ts do the rest (watch on, outDir =

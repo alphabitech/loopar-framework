@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Boot warm-up and supervisor readiness for the core process.
+ * Boot warm-up and PM2 readiness for the core process.
  *
  * Why this exists: app server code (models, controllers) used to load lazily,
  * on the first request that needed it. Node caches each ES module by URL for
@@ -15,8 +15,8 @@
  * reload. Imports use the exact paths the router and documentManage use, so
  * they hit the same ESM cache entries at request time.
  *
- * Only after the warm-up does the process tell the supervisor it is ready
- * (waitReady in packages/loopar/bin/process-manager.ts), so a reload hands traffic to a worker that
+ * Only after the warm-up does the process tell PM2 it is ready
+ * (wait_ready in packages/loopar/bin/pm2.ts), so a reload hands traffic to a worker that
  * already serves every tenant without a cold first request.
  */
 
@@ -107,7 +107,7 @@ async function warmTenants(getOrCreateTenantInstance: GetInstance, appsBasePath?
 }
 
 /**
- * Drain on SIGINT/SIGTERM (the supervisor sends SIGINT to the old core before the new one
+ * Drain on SIGINT/SIGTERM (PM2 sends SIGINT to the old worker once the new one
  * is ready): stop accepting connections, let in-flight requests finish, exit.
  * Long-lived sockets (realtime) are cut by the grace timer.
  */
@@ -130,8 +130,8 @@ function installGracefulShutdown(httpServer) {
 
 /**
  * Called by startCore() after the server is initialized: wait for the port,
- * warm tenants, signal the supervisor. `ready` is sent even if the warm-up fails, so a
- * bad tenant never blocks a reload (the supervisor's listenTimeout is the backstop).
+ * warm tenants, signal PM2. `ready` is sent even if the warm-up fails, so a
+ * bad tenant never blocks a reload (PM2's listen_timeout is the backstop).
  */
 export async function warmAndSignalReady({ server, getOrCreateTenantInstance, appsBasePath }: {
   server: { httpServer?: import('node:http').Server; serveProduction?: boolean };

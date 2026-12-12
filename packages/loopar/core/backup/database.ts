@@ -19,6 +19,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import knexFactory from 'knex';
 import { Database } from 'bun:sqlite';
 import { BunSQLiteClient } from 'db-env/bun-sqlite';
+import { BunPostgresClient } from 'db-env/bun-postgres';
 
 const BATCH = 500;
 
@@ -85,7 +86,7 @@ export function openKnex(root: string, tenant: string, { readonly = false } = {}
   if (dialect === 'postgres') {
     const c = conn(cfg);
     return knexFactory({
-      client: 'pg',
+      client: BunPostgresClient,
       connection: { host: c.host, port: c.port || 5432, user: c.user || cfg.user, password: c.password ?? cfg.password, database: cfg.database },
       pool: { min: 0, max: 2 },
     });

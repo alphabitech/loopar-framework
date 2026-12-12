@@ -53,9 +53,10 @@ export const Meta = memo(function Meta(props: Record<string, any>) {
     return ![true, "true", "1", 1].includes(hiddenFlag);
   }, [displayOn, hiddenFlag, formValues]);
 
-  // Suspends until the element's module is loaded (the <Suspense> around each
-  // Meta in MetaComponentBase scopes the wait). Designer-only elements load
-  // only in the designer.
+  // The element's module: suspends in a server-rendered document (the
+  // <Suspense> around each Meta in MetaComponentBase scopes the wait), arrives
+  // progressively in one loaded by navigation (see useMetaModule).
+  // Designer-only elements load only in the designer.
   const metaModule = useMetaModule(meta.element, isDesigner || def.designerOnly !== true);
   const Comp = metaModule?.default || metaModule;
 

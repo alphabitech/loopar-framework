@@ -44,7 +44,7 @@ controllers, installers and migrations as `.ts`.
   its SQLite and password hashing. Never run it with Node, Yarn or npm.
 - Four entry points stay `.js` on purpose, because they must load on any
   runtime to tell the user what to install: `packages/loopar/bin/check-runtime.js`,
-  `packages/loopar/bin/core.js` (the supervisor's script), `bin/cli/index.js`
+  `packages/loopar/bin/core.js` (pm2's script; no top-level await in it, pm2 loads it with `require()`), `bin/cli/index.js`
   (the CLI) and `packages/tui/src/index.js` (`bun run start`). The last three
   import check-runtime first and load every `.ts` module dynamically after it.
 - Files the framework loads by convention (entity model and controller,
@@ -63,11 +63,13 @@ controllers, installers and migrations as `.ts`.
   Classes declare the fields they assign with `declare` (`declare name: string;`),
   never as plain class fields: a plain field would reset what the base
   constructor set.
-- Processes (the core, build-watch) are kept running by Loopar's own
-  supervisor (`packages/loopar/bin/supervisor/`, driven through
-  `loopar/bin/process-manager`), not pm2: its socket, pid and logs live in
-  `<root>/.loopar/`. Child processes are started with `process.execPath`
-  (the running Bun), never a hard-coded `node`/`bun`.
+- Processes (the core, build-watch) are kept running by pm2 — the project's
+  own (a dependency, never a global install), whose daemon lives in
+  `<root>/.pm2/` and runs on Bun — driven through `loopar/bin/process-manager`.
+  Child processes are started with `process.execPath` (the running Bun), never
+  a hard-coded `node`/`bun`. pm2's CLI file starts with `#!/usr/bin/env node`:
+  run it as `bun node_modules/pm2/bin/pm2 …` (that is what `bun run startup`
+  writes into the boot service).
 - `bun run typecheck` checks everything (it doesn't block running) with two
   projects: `tsconfig.server.json` (`loopar` = index.ts) and
   `tsconfig.client.json` (`loopar` = src/loopar.tsx). Typing is loose on

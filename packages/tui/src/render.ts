@@ -1,6 +1,6 @@
 import { workingSlow, spinFrame, workingSecs, allowedWhileWorking } from "./working.ts";
 import { A, LOG, pad, link, stripAnsi, displayWidth, clipLine } from "./term.ts";
-import { state, NO_SUPERVISOR } from "./state.ts";
+import { state, NO_PM2 } from "./state.ts";
 import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
 import { openLogs } from "./logs.ts";
@@ -487,7 +487,7 @@ function renderPanelLogs(out, sel, L, { panelW, bodyH, bodyTop }) {
 }
 
 // ─── Log line classification ─────────────────────────────────────────────────
-// The log files only tell us the STREAM (stdout/stderr); everything React, Node and the
+// pm2 only tells us the STREAM (stdout/stderr); everything React, Node and the
 // core write as a warning also lands on stderr, so painting the whole stream
 // red buried the actual error. Color by what the line IS instead:
 //   error headline  → bold red      [500] … / SyntaxError: … / Error: …
@@ -516,7 +516,7 @@ function renderLogs(lines, width, height) {
   const L = state.logs;
   const scopeInfo = L.name
     ? (L.paths.out || L.paths.err || "no log file found")
-    : `${L.procs.length} processes, merged live`;
+    : `${L.procs.length} pm2 processes, merged live`;
   lines.push(` ${pill(` ${L.name || "ALL"} `, "cyan")} ${A.dim}${scopeInfo}${A.reset}`);
 
   // header 4 + info 1 + sep 1 + footer 1 → log window fills the rest
@@ -534,7 +534,7 @@ function renderLogs(lines, width, height) {
     // Live lines carry the bus timestamp; history lines don't.
     const time = e.at ? `${A.dim}${new Date(e.at).toTimeString().slice(0, 8)}${A.reset} ` : "";
     const timeW = e.at ? 9 : 0;
-    // All-processes scope: `tail -f`-style name prefix, colored per process.
+    // All-processes scope: pm2-logs style name prefix, colored per process.
     const pName = e.p ? (e.p.length > 12 ? e.p.slice(0, 12) : e.p) : "";
     const pfx = e.p ? `${nameColor(e.p)}${pName.padEnd(12)}${A.reset} ${A.gray}│${A.reset} ` : "";
     const pfxW = e.p ? 15 : 0;

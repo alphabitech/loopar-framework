@@ -1,5 +1,5 @@
 /**
- * Ask the running core to do something (supervisor messages) — see
+ * Ask the running core to do something (pm2 process messages) — see
  * packages/loopar/core/backup/ipc.ts for the other end.
  */
 import { askProcess, CORE_PROCESS_NAME } from "loopar/bin/process-manager";
@@ -12,7 +12,8 @@ const TOPIC = "loopar:backup";
  */
 export async function askCore(op, data: Record<string, any> = {}, { timeoutMs = 8000 } = {}): Promise<any> {
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  // The core replies with process.send({ type: 'process:msg', data: { topic, id, … } }).
+  // The core replies with process.send({ type: 'process:msg', data: { topic, id, … } });
+  // pm2's bus hands over { data, process }.
   const reply = await askProcess(
     CORE_PROCESS_NAME,
     { type: "process:msg", topic: TOPIC, data: { id, op, ...data } },
