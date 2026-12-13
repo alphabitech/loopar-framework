@@ -1,5 +1,5 @@
 import React from "react";
-import { useState, useRef, useEffect } from "react";
+import { useRef, useEffect } from "react";
 import { __META_COMPONENTS__ } from "@loopar/components-loader";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
@@ -12,45 +12,65 @@ const VISIBLE_ON = {
   desktop: "hidden md:contents",
 };
 
+/** `from` of an animation (loopar/animation.ts) → the variables reveal.css reads. */
+const revealVars = (from: Record<string, any> = {}) => {
+  const vars: Record<string, any> = {};
+  if (from.o !== undefined) vars["--lp-o"] = from.o;
+  if (from.x) vars["--lp-x"] = from.x;
+  if (from.y) vars["--lp-y"] = from.y;
+  if (from.s !== undefined) vars["--lp-s"] = from.s;
+  if (from.rx) vars["--lp-rx"] = from.rx;
+  return vars;
+};
+
+/*
+ * Entrance animation of a page element, in CSS (reveal.css):
+ *  - Server HTML and the first client render are the same (no state in the
+ *    class): the element carries `lp-reveal` and its keyframes play as soon
+ *    as it is painted — before any JS, so the hero shows at first paint.
+ *  - After hydration, an element that is off screen is set back to its
+ *    starting point (data-reveal="hidden", unseen) and transitions in when
+ *    it scrolls into view (data-reveal="shown"), as before. The attribute is
+ *    set on the DOM node, not through props: no re-render, works for any
+ *    element that forwards its ref, and stays out of hydration.
+ */
 export const MetaRender = ({ meta, metaProps, Comp, docRef, parent, data, threshold = 0.1 }: Record<string, any>) => {
-  const [isVisible, setIsVisible] = useState(false);
+  const animation = data.animation ? Animations[data.animation] : null;
   const elementRef = useRef(null);
-  
+
   useEffect(() => {
+    const el = elementRef.current;
+    if (!animation || !el?.setAttribute || typeof IntersectionObserver === "undefined") return;
+    let first = true;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setIsVisible(entry.isIntersecting);
+        if (first) {
+          first = false;
+          // On screen at load: its keyframes already ran, leave it.
+          if (entry.isIntersecting) return observer.disconnect();
+          return el.setAttribute("data-reveal", "hidden");
+        }
+        el.setAttribute("data-reveal", entry.isIntersecting ? "shown" : "hidden");
       },
-      { threshold: 0.1 }
+      { threshold }
     );
-
-    if (elementRef.current) {
-      observer.observe(elementRef.current);
-    }
-
+    observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [!!animation]);
 
   let className = metaProps.className;
   let style: Record<string, any> = metaProps.style || {};
 
-  if (data.animation && Animations[data.animation]) {
-    const animation = Animations[data.animation];
-
-    className = cn(
-      className,
-      "transform transition-all ease-in-out",
-      isVisible ? animation.visible : animation.initial,
-      data.class
-    );
-
+  if (animation) {
+    className = cn(className, "lp-reveal", data.class);
     style = {
       ...style || {},
-      transitionDelay: `${(data?.animation_delay || 0)}ms`,
-      transitionDuration: `${(data?.animation_duration || 3000)}ms`,
+      ...revealVars(animation.from),
+      "--lp-delay": `${Number(data?.animation_delay) || 0}ms`,
+      "--lp-dur": `${Number(data?.animation_duration) || 700}ms`,
     };
   }
-  
+
   // Custom attributes (data-*, aria-*…) travel as top-level props; every
   // element forwards them to its root through rootProps().
   const attributes = sanitizeAttributes(data.attributes);

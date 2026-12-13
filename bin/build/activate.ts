@@ -12,13 +12,17 @@
  *      until it is ready — it loads the new SSR bundle from scratch — then
  *      drains the old one: no gap. Elsewhere it is a brief restart.
  *
+ *   2b. Before that reload, clear what the App Manager recorded as waiting for
+ *      a build (config/build-pending.json) up to when this build started.
+ *
  *   3. Prune old releases.
  *      Keep the last N timestamped releases so rollback is just
  *      `ln -sfn build/releases/<previous> dist && bun run restart`.
  */
 import fs from 'fs';
 import path from 'pathe';
-import { ROOT, RELEASES_DIR, readTag, clearTag } from './lib/release.ts';
+import { ROOT, RELEASES_DIR, readTag, clearTag, tagTime } from './lib/release.ts';
+import { clearBuildPending } from 'loopar/bin/build-pending';
 import { CORE_PROCESS_NAME, coreProcessStatus, restartCoreProcess } from 'loopar/bin/process-manager';
 
 // Current + 2 previous: rollback targets AND the source of hashed chunks for
@@ -50,6 +54,13 @@ if (existing && existing.isDirectory() && !existing.isSymbolicLink()) {
 // single syscall. No window where `dist` is missing.
 fs.renameSync(tmpLink, distPath);
 console.log(`🔗 dist → ${releaseTarget}`);
+
+// The release is live: what was waiting for a build before this one started
+// is in it. Done here, before the reload — the core that queued this build
+// (App Manager) is restarted by it and never sees the build end. The tag has
+// second precision: floor to its second so an entry from that same second stays.
+const startedAt = tagTime(tag);
+if (startedAt !== null) clearBuildPending(ROOT, startedAt - 1);
 
 try {
   const status = await coreProcessStatus();

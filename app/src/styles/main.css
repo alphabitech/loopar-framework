@@ -26,6 +26,7 @@
 @import "../../../packages/loopar/src/document/print/print.css";
 @import "../../../packages/loopar/src/document/chrome/toolbar.css";
 @import "../../../packages/loopar/src/components/input/read-field.css";
+@import "../../../packages/loopar/src/components/meta/src/reveal.css";
 
 @variant dark (&:where(.dark, .dark *));
 

@@ -25,6 +25,13 @@ export function makeTag(now = new Date()) {
   ].join('-');
 }
 
+/** When the build with this tag started (ms), or null for a tag that isn't one of ours. */
+export function tagTime(tag?: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})$/.exec(tag || '');
+  if (!m) return null;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+}
+
 export const releaseDir = (tag?) => path.join(RELEASES_DIR, tag);
 
 export function writeTag(tag?) {

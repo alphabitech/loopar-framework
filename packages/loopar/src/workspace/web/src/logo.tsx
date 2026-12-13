@@ -6,9 +6,14 @@ import { Link } from "@link";
 export const Logo = ({ variant = "all", size = "sm" }: Record<string, any>) => {
   const { webApp } = useWorkspace();
 
+  // Four variants (light/dark × full/mini) and only one shows. `lazy` keeps
+  // the hidden ones from downloading (a display:none lazy image is never
+  // fetched) and keeps React from preloading all four in the SSR <head>; the
+  // visible one is in the header, so it still loads right away.
   const imageProps = {
     alt: webApp.name,
-    href: "/",
+    loading: "lazy" as const,
+    decoding: "async" as const,
   };
 
   const showFull = variant === "all" || variant === "desktop";

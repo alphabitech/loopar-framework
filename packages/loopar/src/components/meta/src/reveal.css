@@ -1,0 +1,59 @@
+/*
+ * Entrance animations of page elements (MetaRender, `animation` field).
+ *
+ * Pure CSS so the server HTML paints at once: the keyframes start from the
+ * variables MetaRender sets (from loopar/animation.ts `from`) and end at the
+ * element's own state. After hydration, an element off screen gets
+ * data-reveal="hidden" (back to the start, no transition) and
+ * data-reveal="shown" when it scrolls in (transition to its own state).
+ * Linked from <head> with main.css: imported by the component it would only
+ * arrive with its chunk, after the first paint.
+ */
+.lp-reveal {
+  --lp-o: 0;
+  --lp-x: 0px;
+  --lp-y: 0px;
+  --lp-s: 1;
+  --lp-rx: 0deg;
+  animation: lp-reveal var(--lp-dur, 700ms) ease-out var(--lp-delay, 0ms) both;
+}
+
+@keyframes lp-reveal {
+  from {
+    opacity: var(--lp-o);
+    translate: var(--lp-x) var(--lp-y);
+    scale: var(--lp-s);
+    rotate: x var(--lp-rx);
+  }
+}
+
+.lp-reveal[data-reveal] {
+  animation: none;
+}
+
+.lp-reveal[data-reveal="hidden"] {
+  opacity: var(--lp-o);
+  translate: var(--lp-x) var(--lp-y);
+  scale: var(--lp-s);
+  rotate: x var(--lp-rx);
+  transition: none;
+}
+
+.lp-reveal[data-reveal="shown"] {
+  transition-property: opacity, translate, scale, rotate;
+  transition-duration: var(--lp-dur, 700ms);
+  transition-delay: var(--lp-delay, 0ms);
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-reveal,
+  .lp-reveal[data-reveal] {
+    animation: none;
+    transition: none;
+    opacity: 1;
+    translate: none;
+    scale: none;
+    rotate: none;
+  }
+}

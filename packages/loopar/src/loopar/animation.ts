@@ -1,3 +1,13 @@
+/*
+ * Each animation has two shapes:
+ *  - `initial`/`visible`: Tailwind classes, for components that toggle them
+ *    themselves (banner, carousel).
+ *  - `from`: where a page element's entrance starts (opacity, translate,
+ *    scale, rotateX). MetaRender turns it into CSS variables for the
+ *    `lp-reveal` keyframes (components/meta/src/reveal.css), which run
+ *    without JS: an element is painted from the server HTML and animated by
+ *    the browser, instead of staying invisible until the page hydrates.
+ */
 export const reverses = {
   top: "bottom",
   bottom: "top",
@@ -15,60 +25,74 @@ export const animations = (notContains?) => {
       
     },
     "fade-up": {
+      from: { o: 0, y: '1rem' },
       initial: "opacity-0 translate-y-4",
       visible: "opacity-100 translate-y-0",
     },
     "fade-down": {
+      from: { o: 0, y: '-1rem' },
       initial: "opacity-0 -translate-y-4",
       visible: "opacity-100 translate-y-0",
     },
     "fade-left": {
+      from: { o: 0, x: '1rem' },
       initial: "opacity-0 translate-x-4",
       visible: "opacity-100 translate-x-0",
     },
     "fade-right": {
+      from: { o: 0, x: '-1rem' },
       initial: "opacity-0 -translate-x-4",
       visible: "opacity-100 translate-x-0",
     },
     "slide-up": {
+      from: { o: 0, y: '1rem' },
       initial: "opacity-0 translate-y-4",
       visible: "opacity-100 translate-y-0",
     },
     "slide-down": {
+      from: { o: 0, y: '-1rem' },
       initial: "opacity-0 -translate-y-4",
       visible: "opacity-100 translate-y-0",
     },
     "slide-left": {
+      from: { o: 0, x: '1rem' },
       initial: "opacity-0 translate-x-4",
       visible: "opacity-100 translate-x-0",
     },
     "slide-right": {
+      from: { o: 0, x: '-1rem' },
       initial: "opacity-0 -translate-x-4",
       visible: "opacity-100 translate-x-0",
     },
     // Motion only, no fade: for covers and backgrounds, where a fade would
     // flash whatever is behind them.
     "drift-left": {
+      from: { o: 1, x: '2.5rem' },
       initial: "translate-x-10",
       visible: "translate-x-0",
     },
     "drift-right": {
+      from: { o: 1, x: '-2.5rem' },
       initial: "-translate-x-10",
       visible: "translate-x-0",
     },
     "zoom-in": {
+      from: { o: 0, s: 0.95 },
       initial: "opacity-0 scale-95",
       visible: "opacity-100 scale-100",
     },
     "zoom-out": {
+      from: { o: 0, s: 1.05 },
       initial: "opacity-0 scale-105",
       visible: "opacity-100 scale-100",
     },
     "flip-up": {
+      from: { o: 0, rx: '90deg' },
       initial: "opacity-0 rotateX-90",
       visible: "opacity-100 rotateX-0",
     },
     "flip-down": {
+      from: { o: 0, rx: '-90deg' },
       initial: "opacity-0 rotateX--90",
       visible: "opacity-100 rotateX-0",
     }

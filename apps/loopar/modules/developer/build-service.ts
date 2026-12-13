@@ -10,9 +10,8 @@
  */
 
 import { spawn } from 'child_process';
-import fs from 'fs';
-import path from 'path';
 import { trackJob } from 'loopar/core/jobs/jobs';
+import { readBuildPending, addBuildPending, clearBuildPending } from 'loopar/bin/build-pending';
 
 const queue = [];
 let current = null;
@@ -24,47 +23,24 @@ let emitFn = null;
 // Code that reached the apps folder (a pull, a version switch, an app's
 // libraries or its removal) is not built on the spot: a full build takes
 // minutes and several apps are usually brought in one after the other. Each
-// change is recorded here instead (config/build-pending.json, per server) and
-// the App Manager asks for one build; a successful full build clears what was
-// recorded before it started.
+// change is recorded (loopar/bin/build-pending) and the App Manager asks for
+// one build. The build clears it itself (bin/build/activate.ts), wherever it
+// was started from.
 
 let pendingRoot = null;
-const pendingFile = (root) => path.join(root, 'config', 'build-pending.json');
 
 /** What changed since the last full build: [{ app, reason, at }], oldest first. */
 export function getBuildPending(root = pendingRoot) {
   if (!root) return [];
   pendingRoot = root;
-  try {
-    const data = JSON.parse(fs.readFileSync(pendingFile(root), 'utf8'));
-    return Array.isArray(data?.entries) ? data.entries : [];
-  } catch {
-    return [];
-  }
-}
-
-function writePending(root, entries) {
-  const file = pendingFile(root);
-  if (!entries.length) {
-    try { fs.unlinkSync(file); } catch {}
-    return;
-  }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ entries }, null, 2), 'utf8');
+  return readBuildPending(root);
 }
 
 /** Record that `app`'s code changed and the server needs a full build. */
 export function markBuildPending(root, { app, reason }) {
-  const entries = getBuildPending(root).filter((e) => e.app !== app);
-  entries.push({ app, reason, at: Date.now() });
-  writePending(root, entries);
+  pendingRoot = root;
+  addBuildPending(root, app, reason);
   emit();
-}
-
-/** A full build that started at `since` succeeded: what was recorded before it is built. */
-function clearBuildPending(root, since) {
-  const left = getBuildPending(root).filter((e) => e.at > since);
-  writePending(root, left);
 }
 
 export function setEmitter(fn) {
@@ -152,7 +128,8 @@ function runNext() {
 
   const finish = (patch) => {
     if (patch.state === 'completed') {
-      // A full build covers every change recorded before it started.
+      // A full build covers every change recorded before it started (its
+      // activate step clears it too; this covers a core that outlives it).
       if (!isInstall && !isActivate && job.scope === 'all') clearBuildPending(job.cwd, current.startedAt);
       tracked?.finish({ exitCode: patch.exitCode ?? 0 });
       // What follows a successful job (e.g. a build after an app's libraries).
