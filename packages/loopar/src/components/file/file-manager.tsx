@@ -1,5 +1,5 @@
 import elementManage from "@@tools/element-manage";
-import { versioned, unversioned } from "@global/assets-version";
+import { versioned, unversioned, encodeUrl } from "@global/assets-version";
 
 export const getExtention = (file = "") => {
   const match = file.match(/\.([a-z0-9]+)$/i);
@@ -215,7 +215,7 @@ class FileManager {
       const fileType = this.getFileType(file);
 
       const previewSrc = file.previewSrc
-        ? versioned(encodeURI(file.previewSrc))
+        ? versioned(encodeUrl(file.previewSrc))
         : this.getSrc(file, true, ext);
 
       return file instanceof File ? file : {
@@ -261,7 +261,7 @@ class FileManager {
 
   getSrc(file?, preview = false, ext = null) {
     if (file.src && (file.src.includes("data:") || file.src.includes("http"))) {
-      return encodeURI(file.src);
+      return encodeUrl(file.src);
     }
 
     if (typeof file?.src === "string" && file.src.startsWith("/")) {

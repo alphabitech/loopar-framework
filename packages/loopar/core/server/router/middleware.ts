@@ -369,6 +369,9 @@ export abstract class Middleware {
       try {
         const target = await this.#resolveRemoteAsset(req._parsedUrl.pathname);
         if (target) {
+          // A day: a presigned target lives 7, and while the browser reuses
+          // this redirect it also reuses the image it cached for that link.
+          res.set('Cache-Control', 'public, max-age=86400');
           return res.redirect(302, target);
         }
       } catch (err) {
@@ -436,7 +439,8 @@ export abstract class Middleware {
       if (!await mayReadPrivateFile(meta, user)) return notFound();
 
       if ((meta.storage_driver || 'local') !== 'local') {
-        const target = isThumb ? (meta.previewSrc || meta.src) : meta.src;
+        const urls = loopar.storage.urlsOf(meta);
+        const target = isThumb ? urls.previewSrc : urls.src;
         return target ? res.redirect(302, target) : notFound();
       }
 
@@ -498,7 +502,10 @@ export abstract class Middleware {
       if (isThumb && meta.storage_driver === 'local') {
         return meta.src;
       }
-      return isThumb ? (meta.previewSrc || meta.src) : meta.src;
+      // Asked to the storage that holds it: a presigned link is minted now,
+      // the one in the mirror may have expired.
+      const urls = loopar.storage.urlsOf(meta);
+      return isThumb ? urls.previewSrc : urls.src;
     }
     return null;
   }

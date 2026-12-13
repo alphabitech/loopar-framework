@@ -5,104 +5,82 @@ import { LocalDriver } from './local-driver.ts';
 import { CloudinaryDriver } from './cloudinary-driver.ts';
 import { S3Driver } from './s3-driver.ts';
 
+/** The thumbnail every stored file previews with (File Manager, pickers). */
+export const PREVIEW_TRANSFORM = { width: 200, height: 200, fit: 'cover', format: 'auto', quality: 'auto' };
+
 /**
- * StorageManager — central registry of asset persistence drivers.
+ * StorageManager — the storages of a workspace, exposed as `loopar.storage`.
  *
- * Exposed on the loopar singleton as `loopar.storage`. Concepts:
+ * Every configured storage is registered, not only the active one: each
+ * file's mirror (`{name}.meta.json`) records the storage that holds it
+ * (`storage_driver`), and the file is always read, changed and deleted
+ * there. The active storage only decides where new uploads go.
  *
- *   - `active`: the driver new uploads route through.
- *   - `for(name)`: a specific driver by name — used at READ time, since
- *     every `File Manager` row records the driver that created it in its
- *     `storage_driver` column and must always be served through that
- *     same driver, even after the active driver changes.
- *   - `register` / `setActive`: how a provider gets wired in.
+ *   - `active`: the driver new uploads go through (local when none).
+ *   - `for(name)`: the driver that holds a file; throws when that storage
+ *     is no longer configured — nothing may act on a file through another one.
+ *   - `get(name)`: the same, or null (read paths that must not fail).
+ *   - `urlsOf(meta)`: fresh delivery URLs of a stored file.
+ *   - `replace(drivers, active)`: the whole set at once (`Loopar.#bootstrapStorage`),
+ *     so a request never sees it half rebuilt.
  *
- * Driver activation flow (see `Loopar.#bootstrapStorage`):
- *   1. `System Settings.active_storage` names a storage Single
- *      (e.g. "Cloudinary").
- *   2. That Single's `buildDriver()` returns a driver instance.
- *   3. `register(driver)` + `setActive(driver.name)`.
- *
- * `local` and `reference` are registered up-front: `local` is the
- * fallback when nothing else is active, `reference` is selected
- * per-operation by URL imports.
- *
- * Failure contract: a misconfigured active driver falls back to "local"
- * rather than throwing on every call.
+ * `local` is always there: the fallback for uploads and private files.
  */
 export class StorageManager {
-  #drivers = new Map();
+  #drivers = new Map<string, StorageDriver>([['local', new LocalDriver()]]);
   #activeDriverName = 'local';
-
-  constructor() {
-    // LocalDriver is always available as the default / fallback.
-    // Other drivers (Cloudinary, …) register themselves when a
-    // storage Single is activated at bootstrap.
-    this.register(new LocalDriver());
-  }
-
-  /**
-   * Register a driver. Must extend `StorageDriver`. Driver name is the
-   * key consumers use in `File Manager.storage_driver`.
-   */
-  register(driver) {
-    if (!(driver instanceof StorageDriver)) {
-      throw new Error('StorageManager.register: driver must extend StorageDriver');
-    }
-    this.#drivers.set(driver.name, driver);
-  }
 
   /** Driver names currently registered. */
   get registered() {
     return Array.from(this.#drivers.keys());
   }
 
-  /** The driver new uploads should go through. Falls back to local. */
+  /** The driver new uploads go through. */
   get active() {
     return this.#drivers.get(this.#activeDriverName) || this.#drivers.get('local');
   }
 
-  /**
-   * Look up a driver by name. Returns the local driver as a last-resort
-   * fallback if the requested driver isn't registered — this is what
-   * lets the system keep serving a legacy asset whose driver is no
-   * longer configured (it will resolve to local, fail gracefully when
-   * the file isn't there, and the user gets a broken image rather than
-   * a 500).
-   */
-  for(name) {
-    return this.#drivers.get(name || 'local') || this.#drivers.get('local');
+  /** The driver named `name` (empty = local), or null when it isn't configured. */
+  get(name?: string | null) {
+    return this.#drivers.get(name || 'local') || null;
   }
 
-  /**
-   * Choose the active driver. If `name` is not registered, keep the
-   * current active and log a warning — never throw, never silently swap.
-   */
-  setActive(name) {
-    if (!name) {
-      this.#activeDriverName = 'local';
-      return;
-    }
-    if (this.#drivers.has(name)) {
-      this.#activeDriverName = name;
-    } else {
-      console.warn(`[storage] driver "${name}" is not registered; keeping "${this.#activeDriverName}".`);
-    }
-  }
-
-  /**
-   * Register a driver instance (returned by a storage Single's
-   * `buildDriver()`) and make it the active one in a single step.
-   * Called by `Loopar.#bootstrapStorage`.
-   */
-  activateDriver(driver) {
+  /** The driver that holds a file. Throws when that storage isn't configured. */
+  for(name?: string | null) {
+    const driver = this.get(name);
     if (!driver) {
-      this.setActive('local');
-      return;
+      throw new Error(`The storage "${name}" that holds this file is not configured: set it up again to reach the file.`);
     }
+    return driver;
+  }
 
-    this.register(driver);
-    this.setActive(driver.name);
+  /**
+   * Replace the registered drivers (local stays) and choose the active one.
+   * An `active` that isn't among them leaves uploads on local.
+   */
+  replace(drivers: StorageDriver[], active?: string | null) {
+    const next = new Map<string, StorageDriver>([['local', this.#drivers.get('local')]]);
+    for (const driver of drivers) {
+      if (!(driver instanceof StorageDriver)) throw new Error('StorageManager.replace: drivers must extend StorageDriver');
+      next.set(driver.name, driver);
+    }
+    this.#drivers = next;
+    this.#activeDriverName = active && next.has(active) ? active : 'local';
+  }
+
+  /**
+   * Delivery URLs of a stored file, from its mirror. Presigned links expire,
+   * so the storage that holds the file mints them at read time; a file whose
+   * storage is gone (or a referenced URL) keeps what the mirror says.
+   */
+  urlsOf(meta: { storage_driver?: string; external_id?: string; src?: string; previewSrc?: string }) {
+    const driver = meta?.storage_driver && meta.storage_driver !== 'local' ? this.get(meta.storage_driver) : null;
+    if (!driver || !meta.src) return { src: meta?.src, previewSrc: meta?.previewSrc || meta?.src };
+    const at = { src: meta.src, externalId: meta.external_id };
+    return {
+      src: driver.deliveryUrl(at),
+      previewSrc: driver.deliveryUrl({ ...at, transform: PREVIEW_TRANSFORM }),
+    };
   }
 }
 

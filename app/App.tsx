@@ -155,7 +155,8 @@ const App = ({ __META__, permissions, pathname, primary = true, onClose, onSaved
   return (
     <>
       <CookiesProvider manager={cookieManager} updater={setUpdate}>
-        <PersistStateProvider workspace={__META__.name} cookieManager={cookieManager}>
+        {/* A modal's entity keeps its state in memory: it must not replace the page's context. */}
+        <PersistStateProvider workspace={__META__.name} cookieManager={cookieManager} persistContext={primary}>
           <Main
             __META__={__META__}
             permissions={permissions}

@@ -16,6 +16,32 @@ const MAX_PRESIGN_SECONDS = 7 * 24 * 3600;
 // connection but never answers would hold the upload request forever.
 const S3_TIMEOUT_MS = 30_000;
 
+/**
+ * What an S3 error means for whoever configures the storage. Bun's S3Error
+ * carries the provider's code (AccessDenied…); the bare message ("an
+ * unexpected error has occurred") says nothing on its own.
+ */
+function explainS3Error(err: any, bucket: string): string {
+  const code = String(err?.code || '');
+  switch (code) {
+    case 'AccessDenied':
+      return `Access denied on bucket "${bucket}": the key needs Object Read & Write permission on it.`;
+    case 'SignatureDoesNotMatch':
+      return 'The Secret Access Key does not match the Access Key ID: paste both again.';
+    case 'InvalidAccessKeyId':
+      return 'The Access Key ID is not valid at this endpoint.';
+    case 'NoSuchBucket':
+      return `The bucket "${bucket}" does not exist at this endpoint.`;
+    case 'ConnectionRefused':
+    case 'ConnectionClosed':
+    case 'FailedToOpenSocket':
+    case 'UnknownError':
+      return 'The endpoint could not be reached: check the Endpoint (and Region) of the S3 Storage.';
+    default:
+      return code ? `${code}: ${err?.message || 'request failed'}` : String(err?.message || err);
+  }
+}
+
 function withTimeout<T>(promise: Promise<T>, what: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
@@ -83,6 +109,33 @@ export class S3Driver extends StorageDriver {
     return 's3';
   }
 
+  /** Without a public URL the bucket is private: its links are presigned and expire. */
+  get expiringUrls() {
+    return !this.#publicUrl;
+  }
+
+  /**
+   * Run one S3 call: bounded in time, and a failure becomes a 422 that says
+   * what to fix (not 502: behind Cloudflare a 502 is replaced by its own page
+   * and the reason never reaches the toast). The core log gets the code too.
+   */
+  async #call<T>(what: string, promise: Promise<T>): Promise<T> {
+    try {
+      return await withTimeout(promise, what);
+    } catch (err) {
+      const message = explainS3Error(err, this.#bucket);
+      console.error(`[S3Driver] ${what} failed — ${err?.code || err?.name || 'Error'}: ${err?.message || err}`);
+      return loopar.throw({ status: 422, code: 'S3_STORAGE_ERROR', title: 'S3 storage', message });
+    }
+  }
+
+  /** Writes and deletes a probe object under the folder root ("Test connection"). */
+  async check() {
+    const key = `${this.#folderRoot}/.loopar-check`;
+    await this.#call('write test', this.#client.write(key, 'ok', { type: 'text/plain' }));
+    await this.#call('delete test', this.#client.delete(key));
+  }
+
   #folder({ app, visibility }) {
     const tenantId = loopar.tenantId || 'default';
     const appSeg = app && app.length > 0 ? app : 'shared';
@@ -115,7 +168,7 @@ export class S3Driver extends StorageDriver {
     const key = `${dir}/${name}`;
     const type = contentType || 'application/octet-stream';
 
-    await withTimeout(this.#client.write(key, buffer, { type }), `upload ${key}`);
+    await this.#call(`upload ${key}`, this.#client.write(key, buffer, { type }));
 
     const format = THUMBNAIL_FORMAT[path.extname(name).slice(1).toLowerCase()];
     if (format && type.startsWith('image/')) {
@@ -170,9 +223,10 @@ export class S3Driver extends StorageDriver {
     const name = path.basename(externalId);
     for (const key of [externalId, `${dir}/thumbnails/${name}`]) {
       try {
-        await withTimeout(this.#client.delete(key), `delete ${key}`);
+        await this.#call(`delete ${key}`, this.#client.delete(key));
       } catch (err) {
-        console.warn('[S3Driver] delete failed:', err?.message || err);
+        // The thumbnail may not exist; the original must go.
+        if (key === externalId) throw err;
       }
     }
   }

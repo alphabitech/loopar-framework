@@ -433,6 +433,11 @@ export class Server extends Router {
     // PORT was checked in initialize(): a number.
     try {
       this.httpServer = Bun.serve({
+        // socket.io's engine first (its websocket handlers): it also brings its
+        // own idleTimeout and maxRequestBodySize (1 MB, sized for socket.io
+        // packets), which the options below must override — spread after
+        // them, every upload over 1 MB was cut with a 413.
+        ...this.socketEngine.handler(),
         port: Number(port),
         hostname: host,
         // Above socket.io's ping interval (25 s), or Bun drops idle realtime sockets.
@@ -440,8 +445,8 @@ export class Server extends Router {
         // The supervisor's overlap reload (production, Linux): the next core
         // binds beside this one; the kernel balances until this one drains.
         reusePort: process.env.LOOPAR_REUSE_PORT === '1',
+        // Uploads: up to 20 files of 50 MB are bounded again by the body parser.
         maxRequestBodySize: 100 * 1024 * 1024,
-        ...this.socketEngine.handler(),
         fetch: (request, bunServer) => this.#handle(request, bunServer),
       });
     } catch (err) {

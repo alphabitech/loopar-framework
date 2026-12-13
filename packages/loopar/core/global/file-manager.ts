@@ -1,5 +1,5 @@
 import { loopar } from "loopar";
-import { versioned, unversioned } from "./assets-version.ts";
+import { versioned, unversioned, encodeUrl } from "./assets-version.ts";
 
 export const getExtention = (file = "") => {
   const match = file.match(/\.([a-z0-9]+)$/i);
@@ -250,7 +250,7 @@ class FileManager {
       // absent (legacy rows, ad-hoc objects) we fall back to the path
       // computation in getSrc().
       const previewSrc = file.previewSrc
-        ? versioned(encodeURI(file.previewSrc))
+        ? versioned(encodeUrl(file.previewSrc))
         : this.getSrc(file, true, ext);
 
       return file instanceof File ? file : {
@@ -266,7 +266,7 @@ class FileManager {
 
   getSrc(file, preview = false, ext = null) {
     if (file.src && (file.src.includes("data:") || file.src.includes("http"))) {
-      return encodeURI(file.src);
+      return encodeUrl(file.src);
     }
 
     if (typeof file?.src === "string" && file.src.startsWith("/")) {

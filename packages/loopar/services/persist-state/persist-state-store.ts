@@ -1,25 +1,36 @@
 import Cookies from 'js-cookie';
 
 /**
- * persist-state store: persisted, SSR-consistent UI state.
+ * persist-state store: persisted, SSR-consistent UI state, in two scopes.
  *
- * All keys of a workspace share a SINGLE JSON cookie (`loopar-vs-<workspace>`)
- * instead of one cookie per widget. That keeps the cookie count constant
- * (avoids the per-domain limit and header bloat) while staying readable by
- * the server during SSR — so the server renders the same tab/section/nav
- * state the client will hydrate, with no visual jump.
+ *   workspace  The user's desk-wide choices: collapsed sidebar, active app,
+ *              open modules. Few keys; kept until changed.
+ *              Cookie `loopar-ws-<workspace>`.
+ *   context    The state of what is being worked on: the active entity (its
+ *              list view, designer mode, editor panel, tabs, sections…). One
+ *              context at a time: when the entity changes, its state starts
+ *              from the defaults and the previous one is dropped.
+ *              Cookie `loopar-ctx-<workspace>` = { ctx, data }.
  *
- * The cookie is `Path`-scoped to its workspace, so desk state never travels
+ * Both cookies are read by the server during SSR, so a reload renders the
+ * same state the client hydrates. Size stays bounded by construction (one
+ * entity's state plus a handful of desk keys): keeping every entity ever
+ * visited grew the old single cookie past the ~4 KB browsers accept, and
+ * from then on every write was silently refused.
+ *
+ * Cookies are `Path`-scoped to their workspace, so desk state never travels
  * on web requests and vice versa.
  */
 
-const COOKIE_PREFIX = 'loopar-ps-';
 const COOKIE_EXPIRES_DAYS = 365;
+/** The single cookie (and localStorage copy) of the previous version: removed once read. */
+const LEGACY_PREFIX = 'loopar-ps-';
+
+export type PersistScope = 'workspace' | 'context';
 
 /**
  * Coarse `Path` scope per workspace. Coarse on purpose: one cookie per area
- * (a handful total), not one per route — per-route scoping would reintroduce
- * unbounded cookie growth.
+ * (a handful total), not one per route.
  */
 function workspacePath(workspace?) {
   switch (workspace) {
@@ -34,7 +45,7 @@ function safeParse(raw?) {
   if (!raw || typeof raw !== 'string') return {};
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -49,46 +60,69 @@ function safeParse(raw?) {
  *
  * @param {Object} opts
  * @param {string} opts.workspace - Current workspace name.
- * @param {Object} [opts.serverManager] - Server cookie manager (SSR only);
- * exposes `get(name)`.
- * @returns {{ workspace:string, get:Function, set:Function, subscribe:Function }}
+ * @param {Object} [opts.serverManager] - Server cookie manager (SSR only); exposes `get(name)`.
+ * @param {boolean} [opts.persistContext] - false in modals: their entity's state
+ *   stays in memory and never replaces the page's context.
  */
-export function createPersistStateStore({ workspace, serverManager }: Record<string, any> = {}) {
+export function createPersistStateStore({ workspace, serverManager, persistContext = true }: Record<string, any> = {}) {
   const ws = workspace || 'desk';
-  const cookieName = COOKIE_PREFIX + ws;
+  const workspaceCookie = `loopar-ws-${ws}`;
+  const contextCookie = `loopar-ctx-${ws}`;
   const cookiePath = workspacePath(ws);
   const isServer = typeof window === 'undefined';
+  const read = (name: string) => (isServer ? serverManager?.get?.(name) : Cookies.get(name));
+  const write = (name: string, value: unknown) =>
+    Cookies.set(name, JSON.stringify(value), { path: cookiePath, expires: COOKIE_EXPIRES_DAYS, sameSite: 'lax' });
 
-  const readCookie = () =>
-    isServer ? serverManager?.get?.(cookieName) : Cookies.get(cookieName);
+  let workspaceData: Record<string, unknown> = safeParse(read(workspaceCookie));
+  const storedContext = safeParse(read(contextCookie));
+  /** The context named by the cookie, until the page says which one it is. */
+  let ctx: string | null = typeof storedContext.ctx === 'string' ? storedContext.ctx : null;
+  let contextData: Record<string, unknown> = storedContext.data && typeof storedContext.data === 'object' ? storedContext.data : {};
 
-  let data = safeParse(readCookie());
+  // The previous version kept everything in one cookie (and a localStorage
+  // copy): drop both, the new cookies start from defaults.
+  if (!isServer && Cookies.get(LEGACY_PREFIX + ws) !== undefined) {
+    Cookies.remove(LEGACY_PREFIX + ws, { path: cookiePath });
+    try { localStorage.removeItem(LEGACY_PREFIX + ws); } catch { /* unavailable */ }
+  }
+
   const listeners = new Set<() => void>();
-
-  const persist = () => {
-    // UI state is only ever written from client-side events; there is
-    // nothing to persist during an SSR render.
-    if (isServer) return;
-
-    Cookies.set(cookieName, JSON.stringify(data), {
-      path: cookiePath,
-      expires: COOKIE_EXPIRES_DAYS,
-      sameSite: 'lax',
-    });
-  };
 
   return {
     workspace: ws,
 
-    get(key?) {
-      return data[key];
+    /**
+     * Name the current context (the active entity). Called while rendering,
+     * before the page's components read their state: a different context
+     * starts empty. Idempotent and silent (no notification during render).
+     */
+    setContext(next?: string | null) {
+      // No context yet (a render before the document is active) is not a
+      // change: it must not wipe the state the cookie brought.
+      if (!next || next === ctx) return;
+      ctx = next;
+      contextData = {};
+      // The cookie follows at once: going back to the previous entity starts
+      // from its defaults too, not from what the cookie still held.
+      if (!isServer && persistContext) write(contextCookie, { ctx, data: contextData });
     },
 
-    /** Write `key`, persist the whole cookie, notify subscribers. */
-    set(key?, value?) {
-      if (data[key] === value) return;
-      data = { ...data, [key]: value };
-      persist();
+    get(key?, scope: PersistScope = 'context') {
+      return scope === 'workspace' ? workspaceData[key] : contextData[key];
+    },
+
+    /** Write `key` in its scope, persist that scope's cookie, notify subscribers. */
+    set(key?, value?, scope: PersistScope = 'context') {
+      if (scope === 'workspace') {
+        if (workspaceData[key] === value) return;
+        workspaceData = { ...workspaceData, [key]: value };
+        if (!isServer) write(workspaceCookie, workspaceData);
+      } else {
+        if (contextData[key] === value) return;
+        contextData = { ...contextData, [key]: value };
+        if (!isServer && persistContext && ctx) write(contextCookie, { ctx, data: contextData });
+      }
       listeners.forEach((listener) => listener());
     },
 

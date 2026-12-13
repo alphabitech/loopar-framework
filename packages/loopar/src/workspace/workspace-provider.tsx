@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useMemo, useRef, useTransition } from
 import { loopar } from "loopar";
 import { useLocation } from 'react-router';
 import { useCookies } from "@services/cookie";
-import { usePersist } from "@services/persist-state";
+import { usePersist, usePersistContext } from "@services/persist-state";
 import { documentLoaders } from "../document-loaders";
 import { DocumentComponentsLoader } from "@loopar/components-loader";
 import { ProgressiveLoad } from "@loopar/progressive-load";
@@ -216,7 +216,7 @@ export function WorkspaceProvider({
       });
   }, [Documents, primary, onClose, onSaved]);
 
-  const [openNav, setOpenNav] = usePersist(__WORKSPACE_NAME__);
+  const [openNav, setOpenNav] = usePersist(__WORKSPACE_NAME__, undefined, { scope: "workspace" });
   const ActiveView = useMemo(() => memoizedActiveView, [memoizedActiveView, refreshFlag]);
 
   const handleSetOpenNav = useCallback((newOpenNav?) => {
@@ -530,6 +530,13 @@ export function WorkspaceProvider({
   const getActiveDocument = useCallback(() => {
     return (Object.values(Documents).find(Document => Document.active) || {}).Document
   }, [Documents]);
+
+  // Persisted UI state belongs to the active entity (its list view, designer
+  // mode, panels…): another entity starts from the defaults. Named while
+  // rendering, before the documents below read their state (SSR included).
+  // A website's pages have no entity of their own: the page is the context.
+  const activeEntity = getActiveDocument()?.Entity?.name || null;
+  usePersistContext(__WORKSPACE_NAME__ === "web" ? pathname : activeEntity);
 
   const getActiveParentMenu = useCallback(() => {
     const Document = getActiveDocument();

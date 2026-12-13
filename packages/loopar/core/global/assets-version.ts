@@ -37,3 +37,17 @@ export function versioned(url) {
   const clean = unversioned(url);
   return version && !clean.includes("?") ? `${clean}?v=${version}` : clean;
 }
+
+/**
+ * Percent-encode what a URL can't carry as is (spaces, accented names) and
+ * leave existing escapes alone. encodeURI() re-encodes every "%": a signed
+ * URL (S3/R2 presign, Cloudinary) had its "%2F" turned into "%252F", the
+ * signature no longer matched and the image never loaded.
+ */
+export function encodeUrl(url) {
+  if (typeof url !== "string") return url;
+  return url.replace(/%(?![0-9A-Fa-f]{2})|[^\x21\x23-\x3B\x3D\x3F-\x5F\x61-\x7A\x7C\x7E]+/g, (m) => {
+    if (m === "%") return "%25";
+    try { return encodeURI(m); } catch { return ""; }
+  });
+}

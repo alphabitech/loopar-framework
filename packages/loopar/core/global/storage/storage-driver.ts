@@ -4,7 +4,7 @@
  * StorageDriver — abstract contract for asset persistence.
  *
  * Implementations: LocalDriver (filesystem), CloudinaryDriver (HTTP API),
- * future S3Driver / R2Driver / etc.
+ * S3Driver (any S3-compatible bucket: AWS, R2, MinIO…).
  *
  * The contract is intentionally provider-agnostic: callers pass logical
  * metadata (app, visibility) and let each driver translate it into its own
@@ -12,10 +12,10 @@
  * a R2 object key...). This way the rest of the codebase never has to know
  * which driver is active.
  *
- * Coexistence rule: every `File Manager` row records which driver created
- * it (`storage_driver` column). Reads always go through the **owning**
- * driver, never the currently-active one — that's what makes it safe to
- * switch drivers without breaking legacy assets.
+ * Coexistence rule: every file's mirror records the driver that stored it
+ * (`storage_driver`). Reads, changes and deletes always go through that
+ * **owning** driver, never the currently-active one — that's what makes it
+ * safe to switch storages without breaking existing files.
  */
 export class StorageDriver {
   /**
@@ -103,6 +103,21 @@ export class StorageDriver {
   deliveryUrl(_params: any): any {
     throw new Error(`${this.constructor.name} must implement 'deliveryUrl(params)'`);
   }
+
+  /**
+   * Whether the URLs this driver hands out stop working after a while
+   * (presigned links). Records then keep the file's stable `/assets/...`
+   * path, and every read asks the driver for a fresh link.
+   */
+  get expiringUrls(): boolean {
+    return false;
+  }
+
+  /**
+   * Check that the storage answers and accepts writes ("Test connection").
+   * Throws an Error whose message says what is wrong.
+   */
+  async check(): Promise<void> {}
 }
 
 export default StorageDriver;

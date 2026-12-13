@@ -209,7 +209,9 @@ export default function MetaTabs(props?){
     <div {...rootProps(props)} className={cn("p-2 my-3 pt-0 mt-0 border border-separate", props.className)}>
       {data.label && <h4 className="p-2">{data.label}</h4>}
       <TabFn
-        id={data.id || data.name || data.key || key}
+        // The meta node is stable across reloads; React's useId (same tree →
+        // same id) only for tabs built from children.
+        id={data.id || data.name || data.key || node || key}
         data={data}
         elementsDict={elementsDict}
         asChild={props.asChild}

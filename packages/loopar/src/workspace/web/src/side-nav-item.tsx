@@ -17,7 +17,7 @@ export const SideNavItem = (props?) => {
     solid,
   } = props;
 
-  const [open, setOpen] = usePersist(path, active);
+  const [open, setOpen] = usePersist(path, active, { scope: "workspace" });
 
   const external = {
     href: path,

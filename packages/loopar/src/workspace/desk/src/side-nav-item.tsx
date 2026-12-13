@@ -33,7 +33,7 @@ export const SideNavItem = (props?) => {
   // the user can reach something inside it. No client-side award here — it
   // required a `Module.<x> view` grant that nothing seeds any more.
   
-  const [active, setActive] = usePersist(path);
+  const [active, setActive] = usePersist(path, undefined, { scope: "workspace" });
 
   const pathname = usePathname();
 

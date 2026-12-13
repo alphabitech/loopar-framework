@@ -152,27 +152,50 @@ export class Loopar extends Document {
     await this.#bootstrapStorage();
   }
 
+  /**
+   * Register every configured storage and choose the active one.
+   *
+   * All of them, not only the active: each file's mirror records the storage
+   * that holds it, and the file is read, changed and deleted there — after
+   * the active storage changes too. `System Settings.active_storage` only
+   * says where new uploads go. A storage whose page isn't filled in (its
+   * `buildDriver()` throws) is left out.
+   */
   async #bootstrapStorage() {
-    try {
-      const activeName = await this.#resolveActiveStorageName();
-      if (!activeName) {
-        this.storage.setActive('local');
-        return;
-      }
+    const activeName = await this.#resolveActiveStorageName().catch(() => null);
+    const entities = await this.#storageEntities();
+    const drivers = [];
+    let active = null;
 
-      const doc = await this.getDocument(activeName, null, null, { ifNotFound: null });
-      if (!doc || typeof doc.buildDriver !== 'function') {
-        console.warn(`[storage] "${activeName}" is not a valid storage provider; using local.`);
-        this.storage.setActive('local');
-        return;
+    for (const entity of entities) {
+      try {
+        const doc = await this.getDocument(entity, null, null, { ifNotFound: null });
+        if (!doc) continue;
+        const driver = await doc.buildDriver();
+        drivers.push(driver);
+        if (entity === activeName) active = driver.name;
+      } catch (err) {
+        if (entity === activeName) {
+          console.warn(`[storage] the active storage "${entity}" can't be used (${err?.message || err}); new uploads go to local.`);
+        }
       }
-
-      const driver = await doc.buildDriver();
-      this.storage.activateDriver(driver);
-    } catch (err) {
-      console.log('[storage] bootstrap skipped:', err?.message || err);
-      this.storage.setActive('local');
     }
+
+    if (activeName && activeName !== 'Local' && !entities.includes(activeName)) {
+      console.warn(`[storage] "${activeName}" is not a storage; new uploads go to local.`);
+    }
+    this.storage.replace(drivers, active);
+  }
+
+  /** Single entities whose document builds a storage driver (Cloudinary, S3 Storage…). */
+  async #storageEntities() {
+    const names = [];
+    for (const ref of Object.values(this.__REFS__ || {})) {
+      if (!ref?.is_single) continue;
+      const Class = await fileManage.importClass(this.makePath(ref.__ROOT__, ref.__NAME__), false).catch(() => null);
+      if (typeof Class?.prototype?.buildDriver === 'function') names.push(ref.__NAME__);
+    }
+    return names;
   }
 
   async #resolveActiveStorageName() {

@@ -106,6 +106,16 @@ export default defineEntity({
         },
       ],
     },
+    {
+      node: "s3_test_connection",
+      element: BUTTON,
+      data: {
+        label: "Test Connection",
+        action: "testConnection",
+        variant: "secondary",
+        description: "Checks the saved settings: the storage answers and accepts writes.",
+      },
+    },
   ],
   resources: [],
   __ENTITY__: "Entity",

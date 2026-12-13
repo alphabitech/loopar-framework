@@ -60,6 +60,22 @@ export class CloudinaryDriver extends StorageDriver {
     return 'cloudinary';
   }
 
+  /** Admin API ping with the key and secret ("Test connection"). */
+  async check() {
+    let res;
+    try {
+      res = await fetch(`${this.#uploadBase}/ping`, {
+        headers: { Authorization: `Basic ${Buffer.from(`${this.#apiKey}:${this.#apiSecret}`).toString('base64')}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (err) {
+      throw new Error(`Cloudinary could not be reached: ${err?.message || err}`);
+    }
+    if (res.status === 401 || res.status === 403) throw new Error('Cloudinary rejected the API Key / API Secret.');
+    if (res.status === 404) throw new Error(`The cloud name "${this.#cloudName}" does not exist.`);
+    if (!res.ok) throw new Error(`Cloudinary answered ${res.status} ${res.statusText}.`);
+  }
+
   /**
    * Compute the logical folder for an asset.
    *   {root}/{tenantId}/{app or "shared"}/{visibility}

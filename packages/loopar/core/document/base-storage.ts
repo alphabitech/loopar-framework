@@ -22,12 +22,10 @@ import { loopar } from '../loopar.ts';
  *   - `afterSave` / `afterDelete` hooks call `loopar.applyStorage()`
  *     so a credentials change or a flip in the active selection
  *     takes effect immediately, without a server restart.
- *   - `is_active` field semantics: the framework treats `0` as
- *     "disabled, fall back to the next-active or to local".
+ *   - `testConnection()`: the driver's `check()` ("Test connection" button).
  *
- * The choice of *which* configured Storage Single is the active one
- * lives in `System Settings.active_storage` — `BaseStorage` does
- * not concern itself with selection.
+ * Every filled-in storage is registered (its files stay reachable); the
+ * one new uploads go to is `System Settings.active_storage`.
  */
 export default class BaseStorage extends BaseDocument {
   /**
@@ -57,10 +55,18 @@ export default class BaseStorage extends BaseDocument {
   }
 
   /**
-   * Re-apply the active storage configuration after every save.
-   * `loopar.applyStorage()` re-reads the active integration from
-   * `System Settings.active_storage` and re-builds the driver, so
-   * changes propagate immediately to `loopar.storage.active`.
+   * "Test connection": builds the driver from the saved fields and checks
+   * the storage answers and accepts writes. Throws with the reason.
+   */
+  async testConnection() {
+    const driver = await this.buildDriver() as { check?: () => Promise<void> };
+    await driver.check?.();
+  }
+
+  /**
+   * Re-apply the storages after every save: `loopar.applyStorage()`
+   * re-builds every configured driver and the active one, so a change
+   * takes effect at once (`loopar.storage`).
    */
   async afterSave() {
     if (typeof loopar.applyStorage === 'function') {

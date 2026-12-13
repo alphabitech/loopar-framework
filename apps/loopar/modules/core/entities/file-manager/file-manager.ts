@@ -1,7 +1,7 @@
 
 'use strict';
 
-import { BaseDocument, loopar, getRequest, PermissionManager, SCOPE, sourceLockEnabled, optimizeImage } from 'loopar';
+import { BaseDocument, loopar, getRequest, PermissionManager, SCOPE, sourceLockEnabled, optimizeImage, PREVIEW_TRANSFORM } from 'loopar';
 import mime from "mime-types";
 import fs from "fs";
 import path from 'pathe';
@@ -253,8 +253,7 @@ export default class FileManager extends BaseDocument {
         name: uploadName,
         type: existing.type,
         size: existing.size,
-        src: existing.src,
-        previewSrc: existing.previewSrc,
+        ...this.#referenceUrls(existing.storage_driver, existing),
       }]);
       this.route = uploadName;
       await this.#placeInFolder();
@@ -321,21 +320,14 @@ export default class FileManager extends BaseDocument {
       : loopar.storage.for(driverName).deliveryUrl({
           src: result.src,
           externalId: result.externalId,
-          transform: {
-            width: 200,
-            height: 200,
-            fit: 'cover',
-            format: 'auto',
-            quality: 'auto',
-          },
+          transform: PREVIEW_TRANSFORM,
         });
 
     this.file_ref = JSON.stringify([{
       name: uploadName,
       type: this.type,
       size: result.bytes,
-      src: result.src,
-      previewSrc,
+      ...this.#referenceUrls(driverName, { src: result.src, previewSrc }),
     }]);
     this.route = uploadName;
 
@@ -344,6 +336,19 @@ export default class FileManager extends BaseDocument {
     await this.#writeMirror({ src: result.src, previewSrc, bytes: result.bytes });
     await this.#placeInFolder();
     return this;
+  }
+
+  /**
+   * The URLs a record keeps for this file (`file_ref`). A storage whose links
+   * expire (a private S3 bucket: presigned for 7 days) is referenced by the
+   * file's stable `/assets/...` path instead: the asset middleware redirects
+   * it to a link the storage mints at that moment.
+   */
+  #referenceUrls(driverName, { src, previewSrc }, name = this.name, visibility = this.visible || 'public') {
+    if (!loopar.storage.get(driverName)?.expiringUrls) return { src, previewSrc: previewSrc || src };
+    const base = `/assets/${visibility}`;
+    const file = encodeURIComponent(name);
+    return { src: `${base}/${file}`, previewSrc: `${base}/thumbnails/${file}` };
   }
 
   /** Files of the public library go into the folder they were uploaded to. */
@@ -420,18 +425,23 @@ export default class FileManager extends BaseDocument {
   }
 
   async delete() {
-    // No DB row: if the entity wasn't hydrated, resolve the owning
-    // driver from the mirror.
-    if (!this.storage_driver) {
+    // No DB row: if the entity wasn't hydrated, the mirror says which driver
+    // owns the bytes. Checked on external_id, not storage_driver: that field
+    // defaults to "local", so a remote file (S3, Cloudinary) was "deleted"
+    // through the local driver and stayed in its bucket.
+    if (!this.external_id) {
       const mirror = this.#readMirror();
       if (mirror) {
-        this.storage_driver = mirror.storage_driver;
+        this.storage_driver = mirror.storage_driver || this.storage_driver;
         this.external_id = mirror.external_id;
       }
     }
 
-    // Physical deletion goes through the owning driver (`local` as safe
-    // default). A `reference` asset has no bytes of ours — skip it.
+    // Physical deletion goes through the storage that holds the file
+    // (`local` as default). If that storage is no longer configured,
+    // `for()` throws and the mirror stays: dropping it would orphan the
+    // bytes in a bucket nothing points to. A `reference` asset has no
+    // bytes of ours — skip it.
     const driverName = this.storage_driver || 'local';
     if (driverName !== 'reference') {
       const driver = loopar.storage.for(driverName);
@@ -489,9 +499,10 @@ export default class FileManager extends BaseDocument {
           storage_driver: meta.storage_driver,
           external_id: meta.external_id,
           external_url: meta.external_url,
-          // src/previewSrc let the client render the preview directly.
-          src: meta.src,
-          previewSrc: meta.previewSrc,
+          // src/previewSrc let the client render the preview directly, and
+          // are what a picker puts in a record: the stable /assets path for
+          // a storage whose links expire.
+          ...this.#referenceUrls(meta.storage_driver, meta, name, visibility),
           uploaded_by: meta.uploaded_by ?? null,
         });
         continue;

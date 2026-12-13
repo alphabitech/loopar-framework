@@ -52,8 +52,8 @@ export const PrintLayout = defineLayout("PrintLayout", ({ ctrl, children }: Reco
   const format = print.format || null;
   const formats = print.formats || [];
 
-  const [userPaper, setPaper] = usePersist("print:paper", "letter");
-  const [userOrientation, setOrientation] = usePersist("print:orientation", "portrait");
+  const [userPaper, setPaper] = usePersist("print:paper", "letter", { scope: "workspace" });
+  const [userOrientation, setOrientation] = usePersist("print:orientation", "portrait", { scope: "workspace" });
 
   // A format that fixes paper/orientation wins over the user's pick.
   const paper = lower(format?.paper_size) || userPaper;

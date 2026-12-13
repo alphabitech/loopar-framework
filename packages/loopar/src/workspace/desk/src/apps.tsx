@@ -26,7 +26,7 @@ export const homePath = (app?) => app.home
 export function useActiveApp(apps?) {
   const { activeModule } = useWorkspace();
   const { pathname, search } = useLocation();
-  const [stored, setStored] = usePersist("desk-active-app", null);
+  const [stored, setStored] = usePersist("desk-active-app", null, { scope: "workspace" });
 
   const segment = decodeURIComponent(pathname.split("/")[2] || "");
   const query = new URLSearchParams(search);
