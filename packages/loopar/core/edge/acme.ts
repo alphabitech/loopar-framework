@@ -239,7 +239,7 @@ export class AcmeClient {
    * Get a certificate for `domains` with `certKeyPem`. Returns the PEM chain
    * (leaf first) the CA issued.
    */
-  async issue(domains: string[], certKeyPem: string, hooks: IssueHooks): Promise<string> {
+  async issue(domains: string[], certKeyPem: string, hooks: IssueHooks, attempt = 0): Promise<string> {
     const log = hooks.log || (() => {});
     await this.ensureAccount();
     const dir = await this.directory();
@@ -272,10 +272,26 @@ export class AcmeClient {
     }
 
     order = await this.#poll<any>(orderUrl, 'order');
+    // 'valid' already: another client (the other core during an overlap
+    // reload) finalized this same order with ITS key — ours wouldn't match
+    // the certificate, so start a fresh order instead of downloading it.
+    const retry = (why: string) => {
+      if (attempt >= 2) throw new Error(`The order was finalized by another client (${why}); try again later.`);
+      return this.issue(domains, certKeyPem, hooks, attempt + 1);
+    };
+    if (order.status === 'valid') return retry('already valid');
     if (order.status !== 'ready') throw new AcmeError(order.error || { detail: `Order is ${order.status}.` }, 403);
 
     log('finalizing');
-    await this.#post(order.finalize, { csr: b64u(createCsr(certKeyPem, domains)) });
+    try {
+      await this.#post(order.finalize, { csr: b64u(createCsr(certKeyPem, domains)) });
+    } catch (err) {
+      // Finalized meanwhile by the other client: same as above.
+      if (err instanceof AcmeError && err.type === 'urn:ietf:params:acme:error:orderNotReady') {
+        return retry('not ready');
+      }
+      throw err;
+    }
     order = await this.#poll<any>(orderUrl, 'certificate');
     if (order.status !== 'valid' || !order.certificate) {
       throw new AcmeError(order.error || { detail: `Order is ${order.status}.` }, 403);

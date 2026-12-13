@@ -386,7 +386,9 @@ export class Edge {
   async #preflight(domain: string) {
     const token = `loopar-preflight-${crypto.randomBytes(12).toString('base64url')}`;
     const value = crypto.randomBytes(24).toString('base64url');
+    // On disk too: during an overlap reload the other core may answer.
     this.#challenges.set(token, value);
+    this.store.putChallenge(token, value);
     try {
       const port = this.config.httpPort === 80 ? '' : `:${this.config.httpPort}`;
       const res = await (this.#opts.fetch || fetch)(`http://${domain}${port}${CHALLENGE_PATH}${token}`, {
@@ -400,6 +402,7 @@ export class Edge {
       }
     } finally {
       this.#challenges.delete(token);
+      this.store.dropChallenge(token);
     }
   }
 

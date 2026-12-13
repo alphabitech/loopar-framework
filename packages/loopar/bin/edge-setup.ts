@@ -33,7 +33,15 @@ async function sh(cmd: string) {
   return { ok: r.exitCode === 0, out: `${r.stdout}${r.stderr}`.trim() };
 }
 
-const has = async (bin: string) => (await sh(`command -v ${bin}`)).ok;
+/**
+ * Is `bin` installed? Bun.which over PATH plus the sbin directories, which a
+ * non-root PATH may leave out (setcap and getcap live in /usr/sbin). Not
+ * `command -v`: Bun's shell has no such builtin.
+ */
+const has = async (bin: string) =>
+  !!Bun.which(bin, { PATH: `${process.env.PATH || ''}:/usr/local/sbin:/usr/sbin:/sbin` });
+const binPath = (bin: string) =>
+  Bun.which(bin, { PATH: `${process.env.PATH || ''}:/usr/local/sbin:/usr/sbin:/sbin` }) || bin;
 
 /**
  * 1. A `caddy` section left in config/core.json moves into `edge`:
@@ -65,14 +73,14 @@ export async function ensureLowPorts(log: Log = console.log, warn: Log = console
   const bin = fs.realpathSync(process.execPath);
   const manual = `sudo setcap cap_net_bind_service=+ep "${bin}"`;
   if (await has('getcap')) {
-    const caps = await sh(`getcap "${bin}"`);
+    const caps = await sh(`${binPath('getcap')} "${bin}"`);
     if (caps.out.includes('cap_net_bind_service')) return true;
   }
   if (!(await has('setcap'))) {
     warn(`edge: Bun can't bind :${httpPort} and setcap is missing (Debian/Ubuntu: sudo apt install libcap2-bin), then: ${manual}`);
     return false;
   }
-  const r = await sh(`${sudo()} setcap cap_net_bind_service=+ep "${bin}"`);
+  const r = await sh(`${sudo()} ${binPath('setcap')} cap_net_bind_service=+ep "${bin}"`);
   if (r.ok) {
     log(`edge: Bun may now bind ports below 1024 (${bin})`);
     return true;
@@ -104,7 +112,7 @@ export async function stopCaddy(log: Log = console.log, warn: Log = console.warn
   }
   // A Caddy started by hand (or by Loopar before): its admin API stops it.
   if ((await sh('pgrep -x caddy')).ok && await has('caddy')) {
-    const r = await sh('caddy stop');
+    const r = await sh(`${binPath('caddy')} stop`);
     if (r.ok) done.push('stopped');
   }
 
