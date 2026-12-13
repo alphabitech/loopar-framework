@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "pathe";
 import { loopar, fileManage, tenant } from "loopar";
-import { refreshCaddy } from "../../../../../../bin/tenant/tenant-ops.ts";
+import { refreshRouting } from "../../../../../../bin/tenant/tenant-ops.ts";
 import { librariesState } from "../../../../../../core/document/app-libraries.ts";
 
 /**
@@ -254,7 +254,7 @@ export async function activateWebApp(appName) {
 
 /**
  * Serves `app` on `domain` from this tenant (Tenant Manager → Domains): the
- * tenant's `sites` map, Caddy routes, and the website cache are refreshed.
+ * tenant's `sites` map, the edge's routing, and the website cache are refreshed.
  */
 export async function addSiteDomain(domain, app) {
   // One host, one tenant: the registry keeps only one owner per host.
@@ -269,7 +269,7 @@ export async function addSiteDomain(domain, app) {
     loopar.throw({ status: 409, code: "DOMAIN_TAKEN", title: "Website template", message: `${domain} already serves "${owner}".` });
   }
   await tenant.saveTenant({ NAME: loopar.tenantId, sites: { ...current, [domain]: app } });
-  await refreshCaddy();
+  await refreshRouting();
   await loopar.build();
 }
 

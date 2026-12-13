@@ -32,6 +32,7 @@
     "mfa-reset": "bun bin/cli/index.js mfa-reset",
     "admin-reset": "bun bin/cli/index.js admin-reset",
     "backup": "bun bin/cli/index.js backup",
+    "certs": "bun bin/cli/index.js certs",
     "integrity": "bun bin/cli/index.js integrity",
     "build": "bun bin/build/prepare.ts && bun run build:client && bun run build:server && bun bin/build/activate.ts",
     "build:client": "bun bin/build/run-vite.ts client",

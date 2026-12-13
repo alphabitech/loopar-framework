@@ -47,7 +47,7 @@ const MAINTENANCE_NOTICES: Record<string, { code: string; title: string; heading
   },
 };
 
-// The request pipeline. Only loopback hops (Caddy → core) may set
+// The request pipeline. Only loopback hops (a local proxy → core) may set
 // X-Forwarded-For/Proto/Host: see HttpRequest.
 const server = new HttpApp();
 
@@ -228,8 +228,8 @@ export class Server extends Router {
   /**
    * Baseline security headers on every response. Set as the very first
    * middleware so they also ride error pages, asset 404s and the suspended
-   * page. HSTS is only emitted over real HTTPS (req.secure, from Caddy's
-   * X-Forwarded-Proto) so plain-HTTP-by-IP access isn't locked out.
+   * page. HSTS is only emitted over real HTTPS (req.secure: the edge's TLS
+   * or a loopback proxy's X-Forwarded-Proto) so plain-HTTP-by-IP access isn't locked out.
    *
    * CSP here is intentionally minimal (frame-ancestors / object-src /
    * base-uri): it hardens clickjacking and base-tag injection without a
@@ -424,8 +424,8 @@ export class Server extends Router {
       },
     });
 
-    // HOST comes from config/core.json `host` (core-config coreEnvVars). Behind
-    // Caddy, "127.0.0.1" keeps the core off the public interfaces.
+    // HOST comes from config/core.json `host` (core-config coreEnvVars). The
+    // public ports are the edge's: "127.0.0.1" keeps this one off the network.
     const host = process.env.HOST || undefined;
     // The terminal Tenant Manager asks this core to run restores (supervisor messages).
     installBackupIpc();
@@ -454,12 +454,39 @@ export class Server extends Router {
         console.error(`\n❌ Core port ${port} is already in use.`);
         console.error(`   Inspect:  lsof -nP -iTCP:${port} -sTCP:LISTEN`);
         console.error(`   Change:   edit config/core.json (port) and restart.`);
-        console.error(`   The core port is fixed — Caddy routes every tenant domain here — so it is not auto-shifted.\n`);
+        console.error(`   The core port is fixed — the CLI, the TUI and the supervisor reach the core on it — so it is not auto-shifted.\n`);
         process.exit(1);
       }
       throw err;
     }
     console.log(`Core server listening on ${host ? `${host}:` : ''}${port} — turn tenants On to serve them.` + installMessage);
+    void this.#startEdge();
+  }
+
+  /**
+   * The edge: :80 and (with HTTPS on) :443 with Let's Encrypt certificates
+   * (config/core.json `edge`, see core/edge/edge.ts). Same handler as the
+   * core port. Best-effort: if it can't bind, tenants stay on the core port.
+   */
+  async #startEdge() {
+    const { edgeEnabled, edgeConfig } = await import('../config/core-config.ts');
+    if (!edgeEnabled()) return;
+    try {
+      const [{ startEdge }, { routingTable }] = await Promise.all([
+        import('../edge/edge.ts'),
+        import('../../bin/tenant/tenant-builder.ts'),
+      ]);
+      const { fetch: _socketFetch, ...socketOptions } = this.socketEngine.handler();
+      await startEdge({
+        config: edgeConfig(),
+        handler: (request, bunServer) => this.#handle(request, bunServer),
+        routes: () => routingTable(),
+        isKnownHost: (host) => !!tenantRegistry.resolveHost(host),
+        serveOptions: { ...socketOptions, idleTimeout: 60, maxRequestBodySize: 100 * 1024 * 1024 },
+      });
+    } catch (err) {
+      console.warn(`⚠️  Edge not started: ${(err as Error).message} — tenants stay on the core port.`);
+    }
   }
 
   /**

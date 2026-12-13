@@ -877,6 +877,9 @@
       "@loopar": [
         "./packages/loopar/src"
       ],
+      "@progressive-load": [
+        "./packages/loopar/src/progressive-load.ts"
+      ],
       "@rendered-components": [
         "./packages/loopar/src/rendered-components.ts"
       ],

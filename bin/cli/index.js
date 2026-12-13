@@ -45,6 +45,7 @@ const registry = {
   'admin-reset': () => c.adminReset(siteName, extraArg), // <tenant> [email]
   integrity: () => c.integrity(siteName, process.argv.slice(4)), // <tenant> [--fix-empty] [--sync] [--json]
   backup:  async () => (await import('./backup.ts')).backupCmd(process.argv.slice(3)),
+  certs:   async () => (await import('./certs.ts')).certsCmd(process.argv.slice(3)), // [renew <domain> | email <address>]
   help:    () => c.help(),
 };
 

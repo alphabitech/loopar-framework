@@ -6,7 +6,7 @@
 import { spawn } from "child_process";
 import { tenantList, isLocalDomain } from "loopar/bin/tenant/tenant-builder";
 import * as tenantOps from "loopar/bin/tenant/tenant-ops";
-import { coreEnv, setCoreMode, corePort, caddyEnabled } from "loopar/core/config/core-config";
+import { coreEnv, setCoreMode, corePort, edgeEnabled, edgeConfig } from "loopar/core/config/core-config";
 import { distIsReady } from "loopar/core/server/runtime-mode";
 import { restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { silenced, quit } from "./term.ts";
@@ -18,33 +18,21 @@ import { clearInCore } from "./core-ipc.ts";
 import { working, allowedWhileWorking } from "./working.ts";
 import { notice, errText } from "./notice.ts";
 
-let caddyState = null;
+/** The core's edge (core/edge) answering on its http port: { port } or null. */
+let edgeState = null;
 
-async function probeCaddy() {
+async function probeEdge() {
+  if (!edgeEnabled()) return (edgeState = null);
+  const { httpPort } = edgeConfig();
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 400);
-    const res = await fetch("http://localhost:2019/config/apps/http/servers/srv0", { signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!res.ok) return caddyState;
-    const srv = await res.json();
-    const listen = Array.isArray(srv?.listen) ? srv.listen[0] : ":80";
-    const m = String(listen || "").match(/:(\d+)$/);
-    const hosts = new Set();
-    for (const route of srv?.routes || []) {
-      for (const match of route.match || []) {
-        for (const h of match.host || []) hosts.add(h);
-      }
-    }
-    caddyState = { port: m ? Number(m[1]) : 80, hosts };
-  } catch (_) { /* Caddy down/unreachable — keep last known state */ }
-  return caddyState;
+    const res = await fetch(`http://127.0.0.1:${httpPort}/.well-known/loopar-edge`, { signal: AbortSignal.timeout(400) });
+    edgeState = res.ok && (await res.text()) === "loopar" ? { port: httpPort } : null;
+  } catch (_) { edgeState = null; }
+  return edgeState;
 }
 
 export async function loadRows(withStatus = true) {
-  // With Caddy off for this project (config/core.json), the Caddy on the
-  // machine — if any — routes another install: its hosts say nothing here.
-  const caddy = !caddyEnabled() ? null : withStatus ? await probeCaddy() : caddyState;
+  const edge = withStatus ? await probeEdge() : edgeState;
 
   if (withStatus && !NO_SUPERVISOR) {
     try { state.coreStatus = await coreProcessStatus(); }
@@ -53,12 +41,11 @@ export async function loadRows(withStatus = true) {
 
   const all = tenantList()
     .map((t) => {
-      // All tenant domains route to the CORE via Caddy's catch-all. When
-      // Caddy doesn't route a local domain (off, not installed, down), the
-      // core answers it on its own port: <name>.localhost:<port>.
-      const routed = !!caddy?.hosts.has(t.domain);
-      const url = routed
-        ? (caddy.port !== 80 ? `http://${t.domain}:${caddy.port}/desk` : `http://${t.domain}/desk`)
+      // The edge serves every tenant domain on its http port (and redirects
+      // to https where there is a certificate). Without it, a local domain is
+      // answered by the core on its own port: <name>.localhost:<port>.
+      const url = edge
+        ? (edge.port !== 80 ? `http://${t.domain}:${edge.port}/desk` : `http://${t.domain}/desk`)
         : (isLocalDomain(t.domain) ? `http://${t.domain}:${corePort()}/desk` : `http://${t.domain}/desk`);
       return {
         name: t.name,

@@ -179,7 +179,7 @@ export default class App extends BaseDocument {
     if (Object.keys(kept).length === Object.keys(sites).length) return;
 
     await tenant.saveTenant({ NAME: loopar.tenantId, sites: kept });
-    const { refreshCaddy } = await import('loopar/bin/tenant/tenant-ops');
-    await refreshCaddy();
+    const { refreshRouting } = await import('loopar/bin/tenant/tenant-ops');
+    await refreshRouting();
   }
 }

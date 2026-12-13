@@ -39,7 +39,7 @@ bun install
 bun run start
 ```
 
-`bun run start` opens the **TUI** (interactive tenant manager). A fresh install comes with one tenant, `dev`, already turned on; press `o` (or click the URL) to open it at `http://dev.localhost` (through Caddy) or `http://dev.localhost:3000` (straight to the core). The core finds the tenant by its host name, so plain `http://localhost:3000` answers "Tenant not identified".
+`bun run start` opens the **TUI** (interactive tenant manager). A fresh install comes with one tenant, `dev`, already turned on; press `o` (or click the URL) to open it at `http://dev.localhost` (through the core's edge on :80) or `http://dev.localhost:3000` (straight to the core). The core finds the tenant by its host name, so plain `http://localhost:3000` answers "Tenant not identified".
 
 ## First run
 
@@ -96,15 +96,15 @@ bun run start      # or: bun run tui
 
 A full tenant manager in your terminal, with mouse support (click rows and buttons, scroll with the wheel) and keyboard shortcuts. It shows every tenant in `sites/` with the live status of the core and offers per-tenant actions:
 
-- **Start / Stop / Restart** — stop and restart ask for confirmation; starting a tenant with a `DOMAIN` also registers its Caddy route, exactly like the Desk UI.
-- **Open** — launch the selected tenant's URL in your browser (key `o`, click the URL cell, or double-click the row). Tenant names are OSC 8 hyperlinks (Cmd/Ctrl+click) in terminals that support them. When Caddy routes the domain, the URL drops the port (`http://dev.localhost`); otherwise a local domain targets the core port directly (`http://dev.localhost:3000`).
+- **Start / Stop / Restart** — stop and restart ask for confirmation; starting a tenant with a `DOMAIN` makes the core's edge serve it (with an automatic HTTPS certificate in production), exactly like the Desk UI.
+- **Open** — launch the selected tenant's URL in your browser (key `o`, click the URL cell, or double-click the row). Tenant names are OSC 8 hyperlinks (Cmd/Ctrl+click) in terminals that support them. When the core's edge answers on :80, the URL drops the port (`http://dev.localhost`); otherwise a local domain targets the core port directly (`http://dev.localhost:3000`).
 - **Backups** — key `B` (or the BACKUPS tab): the selected tenant's backups (local and remote), back up now, restore in place or as a new tenant, delete.
 - **Tests** — key `T` (or the TESTS tab) runs the test suite in a child process with live results: per-file status, pass/fail counts, each failure with its assertion diff and the output. `a` all · `u` unit · `i` integration · space picks files, Enter runs them · `f` re-runs the failed files · `x` stops.
 - **Logs** — key `l` / Tab switches to a full-screen realtime log stream of the selected tenant: recent history from the supervisor's log files, then live lines streamed by the supervisor with timestamps, stderr in red. Arrows/wheel scroll (pauses following), `f` resumes.
 - **Prod/dev** — key `p` switches the **core's** mode (`config/core.json` → `nodeEnv`, with confirmation) and restarts the core process, so cluster/fork mode and prebuilt-dist vs Vite serving actually apply. It's a global switch, not per-tenant.
 - **New** — guided wizard: name, auto-allocated free port, domain — with optional immediate start.
 - **Unregister** — remove from the registry (files stay on disk).
-- **Destroy** — full teardown (registry + Caddy route + `sites/<name>/`); requires typing the tenant name to confirm.
+- **Destroy** — full teardown (registry + `sites/<name>/`; the edge stops serving its domain); requires typing the tenant name to confirm.
 
 First-boot fast path: when there is exactly one tenant and it's stopped (the state right after a fresh install), the TUI starts it automatically on open — `bun install && bun run start` lands on a running site with zero decisions. With several tenants it never starts anything on its own.
 

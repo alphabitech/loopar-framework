@@ -14,7 +14,6 @@ import {
   deleteProcess,
   killDaemon,
   saveProcesses,
-  corePort,
   projectName,
   projectPath,
   CORE_PROCESS_NAME,
@@ -27,44 +26,25 @@ const log = console.log;
  * `bun run serve` → boot THE core (the generator).
  *
  * One tenant-less process serves every tenant in-process. Loopar's supervisor
- * (packages/loopar/bin/supervisor/) keeps it running.
- * Caddy routes ALL tenant domains to the core port via one catch-all route.
- *
+ * (packages/loopar/bin/supervisor/) keeps it running. The core's edge serves
+ * every tenant domain on :80/:443 (core/edge); the machine is prepared for it
+ * before each start (bin/edge-setup.ts, called by the process manager).
  */
 export async function host() {
-  const [{ routingTable }, { default: CaddyManager }] = await Promise.all([
-    import('loopar/bin/tenant/tenant-builder'),
-    import('loopar/bin/tenant/caddy-manager'),
-  ]);
-
   await $`${process.execPath} bin/setup/ensure-site.ts`.quiet().nothrow();
 
   // Stopped → start. Online → graceful reload (picks up a git pull or a
   // config/core.json change without dropping requests). Never a hard
   // restart of a live core — see startCoreProcess.
   const ok = await ensureCoreProcess();
-  if (!ok) {
-    // We still (re)apply the Caddy config below: a genuine start failure just
-    // points Caddy at a not-yet-up upstream (502 until it boots).
-    console.warn(yellow(`⚠️  Core start/reload reported a failure — re-applying Caddy config anyway.`));
-  }
+  if (!ok) console.warn(yellow(`⚠️  Core start/reload reported a failure — see: bun run logs`));
 
-  const { caddyEnabled } = await import('loopar/core/config/core-config');
-  if (!caddyEnabled()) {
-    log(gray('Caddy disabled (config/core.json caddy.enabled = false) — routes left untouched.'));
+  const { edgeEnabled, edgeConfig } = await import('loopar/core/config/core-config');
+  if (!edgeEnabled()) {
+    log(gray('Edge off (config/core.json edge.enabled = false) — tenants are served on the core port only.'));
   } else {
-    try {
-      const port = corePort();
-      const { domains, redirects } = routingTable();
-
-      if (port && domains.length) {
-        const caddy = new CaddyManager();
-        await caddy.ensureReady();
-        await caddy.registerHostCatchAll(port, domains, redirects);
-      }
-    } catch (err) {
-      console.warn(yellow(`⚠️  Caddy host route not configured: ${err.message}`));
-    }
+    const { httpPort, https } = edgeConfig();
+    log(gray(`Edge: tenant domains on :${httpPort}${https ? ' and HTTPS (`bun run certs` shows the certificates)' : ' (HTTPS off)'}.`));
   }
 
   log(green(`\n✅ Core is up. Turn tenants On to serve them:  bun run tenant on <name>\n`));
@@ -517,6 +497,7 @@ export function help() {
   log(cyan('  admin-reset <tenant> [email]') + gray('  Create the Administrator or give it a new temporary password'));
   log(cyan('  backup [create|list|restore|delete]') + gray('  Tenant backups (bun run backup for details)'));
   log(cyan('  integrity <tenant> [--fix-empty] [--sync]') + gray('  Data integrity report; fix empty links; sync foreign keys'));
+  log(cyan('  certs [renew <domain> | email <address> [--staging|--production]]') + gray('  HTTPS certificates of the edge'));
   log(cyan('  help              ') + gray('Show this message'));
   log();
   log(gray('dev/prod is a GLOBAL core switch (config/core.json → nodeEnv), toggled from'));

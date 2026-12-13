@@ -660,27 +660,6 @@ export async function startCore() {
 
   await coreInstance.server.initialize();
 
-  // Domains-from-boot: ensure Caddy is up and routing every tenant domain to
-  // this core no matter WHO booted us (the supervisor resurrecting it after a reboot, `bun
-  // bin/core.js`, `bun run serve`) — not only the CLI. Fire-and-forget and
-  // best-effort: a Caddy failure never blocks the core; domains just stay
-  // port-only until the next refreshCaddy() (tenant On/Off, `bun run serve`).
-  // Off when config/core.json says `"caddy": { "enabled": false }`.
-  import("./config/core-config.ts")
-    .then(({ caddyEnabled }) => {
-      if (!caddyEnabled()) {
-        console.log("ℹ️  Caddy disabled (config/core.json caddy.enabled = false): tenants are served on the core port only");
-        return null;
-      }
-      return import("../bin/tenant/tenant-ops.ts").then(({ refreshCaddy }) => refreshCaddy());
-    })
-    .then((suffix) => {
-      if (suffix === null) return;
-      if (suffix) console.warn(`⚠️  Caddy bootstrap:${suffix}`);
-      else console.log("✅ Caddy bootstrap: tenant domains routed to the core");
-    })
-    .catch((err) => console.warn(`⚠️  Caddy bootstrap skipped: ${err.message}`));
-
   // Scheduled jobs of the apps (apps/<app>/jobs.ts), per connected tenant.
   import("./global/scheduler.ts")
     .then(({ scheduler }) => scheduler.start())

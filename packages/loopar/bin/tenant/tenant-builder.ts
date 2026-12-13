@@ -428,7 +428,7 @@ export async function encryptForTenant(name, plain) {
 
 export function tenantUrl(name, override: Record<string, any> = {}) {
   const domain = override.domain || readTenant(name)?.domain || `${name}.localhost`;
-  // Local domains are served portless through Caddy's catch-all → the core.
+  // Local domains are served portless by the core's edge (:80).
   // Real domains get https. (The per-tenant port is gone.)
   const isLocal = domain === 'localhost' || domain.endsWith('.localhost');
   return isLocal ? `http://${domain}` : `https://${domain}`;

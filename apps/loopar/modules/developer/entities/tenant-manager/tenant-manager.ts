@@ -146,7 +146,7 @@ export default class TenantManager extends BaseDocument {
       limits: { ...(tenant.readTenant(this.name)?.limits || {}), users: this.user_limit },
       ID: this.id || this.name,
     });
-    await tenantOps.refreshCaddy();
+    await tenantOps.refreshRouting();
     this.#evict();
     // The running instance isn't evicted; rebuild so its website cache
     // (loopar.webApps) picks up the new sites now.
@@ -326,7 +326,7 @@ export default class TenantManager extends BaseDocument {
       dbName = await tenant.saveDbConfig({ from: dbConfigFrom, to: this.name });
     }
 
-    await tenantOps.refreshCaddy();
+    await tenantOps.refreshRouting();
     this.#evict();
 
     return { url: tenant.tenantUrl(this.name, { domain: this.domain, port: this.port }), dbName };
@@ -355,7 +355,7 @@ export default class TenantManager extends BaseDocument {
     return true;
   }
 
-  /** Teardown — drop the database, remove the site, refresh Caddy. */
+  /** Teardown — drop the database, remove the site, refresh the edge's routing. */
   async destroy({ removePath = true }: Record<string, any> = {}) {
     this.#assertDisposable('destroy');
     await unplugTenant(this.name);

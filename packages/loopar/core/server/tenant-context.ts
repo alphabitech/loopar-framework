@@ -78,7 +78,7 @@ export default async function tenantContextMiddleware(req: HttpRequest, res: Htt
     await store.set(sid, { ...data, cookie: { expires: new Date(Date.now() + SESSION_TTL_MS) } });
     res.cookie(name, `s:${signValue(sid, secret)}`, {
       httpOnly: true,
-      // Secure only when the request really is HTTPS (behind Caddy).
+      // Secure only when the request really is HTTPS (the edge's :443, or a loopback proxy).
       secure: req.secure,
       sameSite: 'lax',
       maxAge: SESSION_TTL_MS,

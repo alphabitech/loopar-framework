@@ -87,8 +87,8 @@ export const cookieManager = {
     const res = getResponse();
     if (!res || res.headersSent) return;
 
-    // Secure follows the real connection (req.secure, populated from Caddy's
-    // X-Forwarded-Proto via `trust proxy`), not NODE_ENV. So a tenant reached
+    // Secure follows the real connection (req.secure: the edge's TLS, or a
+    // loopback proxy's X-Forwarded-Proto), not NODE_ENV. So a tenant reached
     // over its HTTPS domain still gets Secure cookies, while the same tenant
     // reached directly over HTTP by IP gets a usable, non-Secure cookie.
     const req = getRequest();

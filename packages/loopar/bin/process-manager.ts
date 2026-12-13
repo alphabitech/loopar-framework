@@ -61,6 +61,15 @@ export async function coreProcessStatus(): Promise<string> {
   return (await describeProcess(CORE_PROCESS_NAME))?.status || 'stopped';
 }
 
+/** Prepare the machine for the core's edge (low ports, no Caddy left holding them). */
+async function prepareMachine() {
+  const { prepareEdge } = await import('./edge-setup.ts');
+  await prepareEdge({
+    log: (m) => console.log(chalk.gray(m)),
+    warn: (m) => console.warn(chalk.yellow(`⚠️  ${m}`)),
+  });
+}
+
 /** Start the core. A core that is already online is left untouched. */
 export async function startCoreProcess() {
   const config = coreConfig();
@@ -68,6 +77,7 @@ export async function startCoreProcess() {
     console.log(chalk.gray(`Core "${config.name}" already online — left untouched.`));
     return true;
   }
+  await prepareMachine();
   console.log(chalk.cyan(`Starting core "${config.name}" (${config.env!.NODE_ENV}) on :${config.env!.PORT} — serves all tenants`));
   return startProcess(config);
 }
@@ -78,6 +88,7 @@ export async function startCoreProcess() {
  * keeps serving if the new one fails to start); elsewhere a brief restart.
  */
 export async function restartCoreProcess() {
+  await prepareMachine();
   const config = coreConfig();
   console.log(chalk.cyan(`${config.overlapReload ? 'Reloading' : 'Restarting'} core "${config.name}"…`));
   try { await reloadProcess(CORE_PROCESS_NAME, config); return true; }

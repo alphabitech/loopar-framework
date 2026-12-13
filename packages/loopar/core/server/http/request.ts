@@ -28,7 +28,7 @@ export function parsePath(url: string): ParsedUrl {
   return { pathname: pathname || '/', search: query === null ? null : `?${query}`, query, path: url, href: url };
 }
 
-/** Loopback hops are trusted proxies (Caddy → core): only they may set X-Forwarded-*. */
+/** Loopback hops are trusted proxies (a local proxy → core): only they may set X-Forwarded-*. */
 const isLoopback = (address: string) =>
   address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.');
 
@@ -120,7 +120,12 @@ export class HttpRequest {
       }
     }
     this.ip = ip;
-    this.protocol = trusted && firstValue(headers['x-forwarded-proto']) === 'https' ? 'https' : 'http';
+    // Behind a loopback proxy, what it says; served directly (the edge's
+    // :443, core/edge), the connection's own scheme.
+    const forwardedProto = trusted ? firstValue(headers['x-forwarded-proto']) : '';
+    this.protocol = forwardedProto
+      ? (forwardedProto === 'https' ? 'https' : 'http')
+      : (target.protocol === 'https:' ? 'https' : 'http');
     this.secure = this.protocol === 'https';
     const host = (trusted && firstValue(headers['x-forwarded-host'])) || headers.host || '';
     this.hostname = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0];

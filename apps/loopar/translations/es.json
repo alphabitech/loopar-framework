@@ -911,7 +911,7 @@
   "Provider Selection": "Selección de proveedor",
   "Provider's internal ID for this domain.": "ID interno del proveedor para este dominio.",
   "public": "público",
-  "Public hostname — routed to the core via Caddy.": "Nombre de host público: se enruta al núcleo mediante Caddy.",
+  "Public hostname — served by the core, with an automatic HTTPS certificate.": "Nombre de host público: lo sirve el núcleo, con certificado HTTPS automático.",
   "Public Key": "Clave pública",
   "Public label": "Etiqueta pública",
   "Publish": "Publicar",

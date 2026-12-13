@@ -8,9 +8,8 @@
 import fs from 'fs';
 import path from 'pathe';
 import { tenant, getTenantData, RESERVED_TENANT_NAMES } from './tenant-builder.ts';
-import CaddyManager from './caddy-manager.ts';
 import http from 'node:http';
-import { corePort, coreHost, caddyEnabled } from '../../core/config/core-config.ts';
+import { corePort, coreHost } from '../../core/config/core-config.ts';
 import knexFactory from 'knex';
 import { readDbConfig, dialectOf } from '../../core/backup/database.ts';
 
@@ -19,29 +18,25 @@ const SITES_DIR = path.join(process.cwd(), 'sites');
 export { corePort };
 
 /**
- * Point every tenant domain at the core through Caddy's single catch-all
- * route. Best-effort — a Caddy failure never blocks the catalog change.
+ * Tell the edge (core/edge) the tenant catalog changed: new domains get a
+ * certificate, removed ones stop being served. Immediate in the core process;
+ * from other processes (the TUI) the edge's own periodic sync picks it up.
  * @returns {Promise<string>} status suffix for UI messages ("" on success)
  */
-export async function refreshCaddy() {
-  if (!caddyEnabled()) return '';
+export async function refreshRouting() {
   try {
-    // Even with no domains left the route is rewritten: the last deleted
-    // tenant must stop being proxied.
-    const { domains, redirects } = tenant.routingTable();
-    const caddy = new CaddyManager();
-    await caddy.ensureReady();
-    const ok = await caddy.registerHostCatchAll(corePort(), domains, redirects);
-    return ok ? '' : ' · caddy route not updated';
+    const { edge } = await import('../../core/edge/edge.ts');
+    edge?.sync();
+    return '';
   } catch (err) {
-    return ` · caddy: ${err.message}`;
+    return ` · routing: ${err.message}`;
   }
 }
 
 /** Turn a tenant On (served on next request; the core picks it up). */
 export async function activate(name) {
   await tenant.saveTenant({ NAME: name, STATUS: 'active' });
-  return refreshCaddy();
+  return refreshRouting();
 }
 
 /** Turn a tenant Off (its domain shows the suspended page). */
@@ -79,7 +74,7 @@ export async function createTenant(data, { activate: doActivate = false }: Recor
     ...(firstOperator ? { controlPlane: true } : {}),
   });
 
-  await refreshCaddy();
+  await refreshRouting();
 
   // Remote tenants (public domain) get a tokened install link so the setup
   // wizard can be opened safely over the internet; local tenants don't need
@@ -267,7 +262,7 @@ export async function destroyTenant(name, { removePath = true, dropDatabase = tr
       catch (err) { console.error(`[tenant-ops] rm ${sitePath}: ${err.message}`); }
     }
   }
-  await refreshCaddy();
+  await refreshRouting();
   return true;
 }
 

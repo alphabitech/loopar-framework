@@ -5,7 +5,7 @@
  * files mix them all; a line written inside a tenant's context (a request,
  * a scheduled job — requestContext carries `tenant`) gets `[<tenant>] `
  * in front, which is what the terminal Tenant Manager filters on to show a
- * tenant's own logs. Core-level output (boot, Caddy, tenant-less requests)
+ * tenant's own logs. Core-level output (boot, edge, tenant-less requests)
  * is left as is.
  *
  * EVERY line of a multi-line message gets the stamp, so each line in the

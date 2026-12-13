@@ -46,7 +46,7 @@ export default defineEntity({
             {
               node: "input6_el174092094776",
               element: INPUT,
-              data: { label: "Domain", name: "domain", description: "Public hostname — routed to the core via Caddy." },
+              data: { label: "Domain", name: "domain", description: "Public hostname — served by the core, with an automatic HTTPS certificate." },
             },
           ],
         },
