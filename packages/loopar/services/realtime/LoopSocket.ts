@@ -1,4 +1,10 @@
-import { io } from "socket.io-client";
+/*
+ * socket.io-client (~35 KB gzipped) is loaded on the first connect(), not
+ * with the page: the connection opens after hydration anyway, so keeping it
+ * out of the entry graph takes it off the first paint's network path.
+ */
+let ioModule: Promise<any> | null = null;
+const loadIo = () => (ioModule ??= import("socket.io-client").then((m) => m.io));
 
 /**
  * Stub socket — returned when io() construction fails. Implements just
@@ -21,6 +27,9 @@ class _LoopSocket {
   declare _siteName: string | null;
   declare _rooms: Map<string, number>;
   declare _queue?: ((socket: any) => void)[];
+  // Bumped by every connect()/disconnect(): a socket.io load that finishes
+  // after another call is dropped.
+  declare _ticket: number;
 
   constructor() {
     this._socket = null;
@@ -29,6 +38,7 @@ class _LoopSocket {
     // socket, so the room is joined on the first subscriber and left only
     // when the last one goes (a single `leave` used to drop every listener).
     this._rooms = new Map();
+    this._ticket = 0;
   }
 
   onReady(callback?) {
@@ -43,13 +53,14 @@ class _LoopSocket {
   }
 
   /**
-   * Connects to the given site (or returns an existing connection).
-   * Identity is derived server-side from the JWT cookie — the client does
+   * Connects to the given site. Identity is derived server-side from the JWT
+   * cookie. The client library loads on the first call, so this returns the
+   * socket only when it already exists (null while loading): use onReady()
+   * to act on it.
    * @param {string} siteName  Site name (namespace)
-   * @returns {import("socket.io-client").Socket}
    */
   connect(siteName?) {
-    if (this._socket && this._siteName === siteName) {
+    if (this._siteName === siteName && siteName != null) {
       return this._socket;
     }
 
@@ -59,7 +70,22 @@ class _LoopSocket {
     }
 
     this._siteName = siteName;
+    const ticket = ++this._ticket;
 
+    loadIo()
+      .then((io) => {
+        if (ticket === this._ticket) this.#open(io, siteName);
+      })
+      .catch((err) => {
+        if (ticket !== this._ticket) return;
+        console.error("[LoopSocket] failed to load socket.io-client:", err);
+        this._socket = makeStubSocket();
+      });
+
+    return this._socket;
+  }
+
+  #open(io, siteName) {
     try {
       const url = window.location.origin;
 
@@ -93,8 +119,6 @@ class _LoopSocket {
       console.error("[LoopSocket] failed to initialize socket:", err);
       this._socket = makeStubSocket();
     }
-
-    return this._socket;
   }
 
   get() {
@@ -137,6 +161,7 @@ class _LoopSocket {
   }
 
   disconnect() {
+    this._ticket++;
     this._socket?.disconnect();
     this._socket = null;
     this._siteName = null;

@@ -57,6 +57,31 @@ const appLibraries = (): string[] => {
   return [...names];
 };
 
+/*
+ * Vite writes the entry <script> and its ~30 <link rel="modulepreload"> into
+ * <head> before the bundle's stylesheet. The CSS is what the first paint
+ * waits for (the HTML is server-rendered); placed after the scripts, it
+ * shares the connection with them on a slow network. Move it first.
+ */
+function cssFirst() {
+  return {
+    name: 'loopar:css-first',
+    apply: 'build' as const,
+    transformIndexHtml: {
+      order: 'post' as const,
+      handler(html: string) {
+        const css = html.match(/<link\b[^>]*rel="stylesheet"[^>]*href="\/assets\/[^"]+\.css"[^>]*>/g) || [];
+        if (!css.length) return html;
+        let out = html;
+        for (const tag of css) out = out.replace(tag, '');
+        const at = out.search(/<script\b[^>]*type="module"[^>]*src=|<link\b[^>]*rel="modulepreload"/);
+        if (at < 0) return html;
+        return out.slice(0, at) + css.join('\n    ') + '\n    ' + out.slice(at);
+      },
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
   const isDev = command === 'serve';
   const isServerBuild = process.env.BUILD_TARGET === 'server';
@@ -71,6 +96,7 @@ export default defineConfig(({ command }) => {
     },
 
     plugins: [
+      cssFirst(),
       tailwindcss(),
       react({
         ...(hasReactCompiler && { compiler: true }),
@@ -120,21 +146,29 @@ export default defineConfig(({ command }) => {
         output: !isServerBuild ? {
           chunkFileNames: 'assets/[hash].js',
           assetFileNames: 'assets/[hash].[ext]',
-          manualChunks(id) {
-            if (
-              id.includes('/node_modules/react/') ||
-              id.includes('/node_modules/react-dom/') ||
-              id.includes('/node_modules/react/jsx-runtime') ||
-              id.includes('/node_modules/react/jsx-dev-runtime') ||
-              id.includes('/node_modules/scheduler/')
-            ) {
-              return 'react-vendor';
-            }
-            // Icons used from several chunks were emitted one file each (~50
-            // requests of <1KB). One chunk for every lucide icon the code imports.
-            if (id.includes('/node_modules/lucide-react/')) {
-              return 'icons';
-            }
+          // Two groups (rolldown `codeSplitting`, which replaced manualChunks):
+          //  - react: one stable vendor chunk, as before.
+          //  - lucide icons: before, every icon any part of Loopar imports went
+          //    into one chunk that every page loaded (~31 KB gzipped of mostly
+          //    desk icons on a public page). `entriesAware` groups the icons by
+          //    the chunks that actually use them (a website gets its few, the
+          //    desk its own), and the merge threshold folds tiny groups into a
+          //    neighbor so it doesn't go back to one file per icon.
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 2,
+              },
+              {
+                name: 'icons',
+                test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+                priority: 1,
+                entriesAware: true,
+                entriesAwareMergeThreshold: 8 * 1024,
+              },
+            ],
           },
         } : undefined,
       },

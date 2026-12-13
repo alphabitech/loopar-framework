@@ -10,17 +10,26 @@ export function RealtimeProvider({ siteName, children }: Record<string, any>) {
   useEffect(() => {
     if (!siteName) return;
 
-    const socket = LoopSocket.connect(siteName);
-    socketRef.current = socket;
+    // The socket exists once socket.io-client has loaded (LoopSocket).
+    LoopSocket.connect(siteName);
+    let socket = null;
+    let gone = false;
+    const onConnect = () => setConnected(true);
+    const onDisconnect = () => setConnected(false);
 
-    socket.on("connect",    () => setConnected(true));
-    socket.on("disconnect", () => setConnected(false));
-
-    if (socket.connected) setConnected(true);
+    LoopSocket.onReady((s) => {
+      if (gone) return;
+      socket = s;
+      socketRef.current = s;
+      s.on("connect", onConnect);
+      s.on("disconnect", onDisconnect);
+      setConnected(!!s.connected);
+    });
 
     return () => {
-      socket.off("connect");
-      socket.off("disconnect");
+      gone = true;
+      socket?.off("connect", onConnect);
+      socket?.off("disconnect", onDisconnect);
     };
   }, [siteName]);
 
