@@ -17,7 +17,7 @@ const execAsync = async (cmd: string) => {
 
 /**
  * `sudo` may only ask for a password in a plain interactive terminal. Under
- * PM2 (no terminal) and inside the TUI (raw mode, alternate screen) nobody
+ * the supervisor (no terminal) and inside the TUI (raw mode, alternate screen) nobody
  * sees the prompt: -n makes it fail at once instead of hanging.
  */
 const sudo = () => (process.stdin.isTTY && !process.stdin.isRaw ? 'sudo' : 'sudo -n');
@@ -118,7 +118,7 @@ export default class CaddyManager {
     this.isProductionEnv = coreEnv() === 'production';
     this.adminUrl = 'http://localhost:2019';
     this.httpPort = 80;
-    // PM2/launchd resurrect the core with a minimal PATH (no /opt/homebrew/bin,
+    // The supervisor/launchd resurrect the core with a minimal PATH (no /opt/homebrew/bin,
     // no /usr/local/bin), so `caddy`/`brew` as bare names fail exactly in the
     // reboot scenario this class exists for. Resolve absolute paths up front.
     this.caddyBin = this.#resolveBin('caddy');

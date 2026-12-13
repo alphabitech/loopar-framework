@@ -427,7 +427,7 @@ export class Server extends Router {
     // HOST comes from config/core.json `host` (core-config coreEnvVars). Behind
     // Caddy, "127.0.0.1" keeps the core off the public interfaces.
     const host = process.env.HOST || undefined;
-    // The terminal Tenant Manager asks this core to run restores (pm2 messages).
+    // The terminal Tenant Manager asks this core to run restores (supervisor messages).
     installBackupIpc();
 
     // PORT was checked in initialize(): a number.
@@ -437,6 +437,9 @@ export class Server extends Router {
         hostname: host,
         // Above socket.io's ping interval (25 s), or Bun drops idle realtime sockets.
         idleTimeout: 60,
+        // The supervisor's overlap reload (production, Linux): the next core
+        // binds beside this one; the kernel balances until this one drains.
+        reusePort: process.env.LOOPAR_REUSE_PORT === '1',
         maxRequestBodySize: 100 * 1024 * 1024,
         ...this.socketEngine.handler(),
         fetch: (request, bunServer) => this.#handle(request, bunServer),

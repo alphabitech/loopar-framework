@@ -3,7 +3,7 @@
  * input handlers mutate it, actions read and update it.
  */
 
-export const NO_PM2 = process.env.LOOPAR_TUI_NO_PM2 === "1";
+export const NO_SUPERVISOR = process.env.LOOPAR_TUI_NO_SUPERVISOR === "1";
 
 export const state = {
   rows: [], // [{ name, port, domain, env, url, status }]
@@ -21,7 +21,7 @@ export const state = {
   busy: false,
   notice: null, // modal notice: { title, text, kind } (notice.js)
   working: null, // blocking operation: { title, steps, startedAt, changedAt, hidden, frame } (working.js)
-  coreStatus: null, // pm2 status of loopar-core: 'online' | 'stopped' | null (unknown)
+  coreStatus: null, // supervisor status of loopar-core: 'online' | 'stopped' | null (unknown)
 
   // Logs tab (managed by logs.js while view === "logs")
   logs: null, // { name|null(=all), lines: [{s,text,at?,p?}], follow, scroll, viewH, paths, procs, live }

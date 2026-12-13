@@ -17,18 +17,17 @@ import {
   corePort,
   projectName,
   projectPath,
-  describeProcess,
   CORE_PROCESS_NAME,
-  PM2_BIN,
 } from 'loopar/bin/process-manager';
+import { logPaths, DAEMON_SCRIPT, STATE_DIR } from 'loopar/bin/supervisor/protocol';
 const {yellow, green, cyan, red, gray, white} = chalk;
 const log = console.log;
 
 /**
  * `bun run serve` → boot THE core (the generator).
  *
- * One tenant-less process serves every tenant in-process. pm2 (the project's
- * own, running on Bun — loopar/bin/process-manager) keeps it running.
+ * One tenant-less process serves every tenant in-process. Loopar's supervisor
+ * (packages/loopar/bin/supervisor/) keeps it running.
  * Caddy routes ALL tenant domains to the core port via one catch-all route.
  *
  */
@@ -189,22 +188,22 @@ export async function restart() {
 }
 
 /**
- * Remove a process from pm2 — the core by default, or a named helper.
- * sites/ folders stay on disk (a tenant is config, not a process).
+ * Remove a process from the supervisor — the core by default, or a named
+ * helper. sites/ folders stay on disk (a tenant is config, not a process).
  */
 export async function del(name?) {
   const target = name || CORE_PROCESS_NAME;
-  log(red(`Removing ${target} from pm2...`));
+  log(red(`Removing ${target} from the supervisor...`));
   if (!(await deleteProcess(target))) log(gray(`${target} was not registered.`));
 }
 
 /**
- * Stops every Loopar process AND the project's pm2 daemon (<project>/.pm2/).
- * The next start brings up a fresh daemon.
+ * Stops every Loopar process AND the supervisor itself (<project>/.loopar/).
+ * The next start brings up a fresh supervisor.
  */
 export async function kill() {
-  log(red(`Stopping the pm2 daemon of ${projectName} (${process.env.PM2_HOME})`));
-  if (!(await killDaemon())) log(gray('The daemon was not running.'));
+  log(red(`Stopping the Loopar supervisor of ${projectName}`));
+  if (!(await killDaemon())) log(gray('The supervisor was not running.'));
 }
 
 /** Last lines of a process' logs (stdout and stderr), then follow them. */
@@ -221,8 +220,8 @@ export async function logs(target?, extra?) {
   }
 
   name = name || CORE_PROCESS_NAME;
-  const proc = await describeProcess(name);
-  const files = [proc?.out, proc?.err].filter((f) => f && fs.existsSync(f));
+  const { out, err } = logPaths(name);
+  const files = [out, err].filter((f) => fs.existsSync(f));
   if (!files.length) {
     log(gray(`No logs for ${name} yet.`));
     return;
@@ -233,13 +232,12 @@ export async function logs(target?, extra?) {
 }
 
 export async function watch() {
-  log(cyan('Starting build-watch under pm2...'));
+  log(cyan('Starting build-watch under the supervisor...'));
   const ok = await startProcess({
     name: 'build-watch',
     script: 'bin/build/watch.ts',
     cwd: projectPath,
     autorestart: true,
-    max_memory_restart: '1G',
     env: { NODE_ENV: 'production' },
   });
   if (ok) {
@@ -249,35 +247,32 @@ export async function watch() {
 }
 
 /**
- * Start Loopar on boot: save the running processes (`pm2 save`), then
- * register a boot service (systemd on Linux, launchd on macOS) that runs
- * `pm2 resurrect` WITH BUN. `pm2 startup` is not used: its unit calls pm2's
- * CLI, whose file starts with `#!/usr/bin/env node`, and Loopar has no Node.
+ * Start Loopar on boot: save the running processes, then register the
+ * supervisor as a boot service (systemd on Linux, launchd on macOS) that
+ * brings them back (`daemon.ts --resurrect`).
  */
 export async function startup() {
   const user = os.userInfo().username;
   const home = os.homedir();
   const bun = process.execPath;
-  const pm2Home = process.env.PM2_HOME;
   const service = `loopar-${projectName}`.replace(/[^A-Za-z0-9_.-]/g, '-');
 
   log(cyan('\n📋 Loopar startup setup\n'));
   log(gray(`Project  = ${projectPath}`));
-  log(gray(`PM2_HOME = ${pm2Home}`));
   log(gray(`User     = ${user}`));
   log(gray(`Runtime  = ${bun}\n`));
 
   if (user === 'root') {
     console.error(red('❌ Run this as your normal user, NOT with sudo.'));
-    console.error(red('   A root-owned pm2 makes every project file root-owned.\n'));
+    console.error(red('   A root-owned supervisor makes every project file root-owned.\n'));
     process.exit(1);
   }
 
-  log(cyan('Step 1: saving the running processes (pm2 save)...\n'));
+  log(cyan('Step 1: saving the running processes...\n'));
   let saved;
   try { saved = await saveProcesses(); }
   catch (e) {
-    console.error(red(`\n❌ Could not save the process list: ${e.message}. Start the core first: bun run serve\n`));
+    console.error(red(`\n❌ Could not save the process list: ${e.message}\n`));
     process.exit(1);
   }
   log(gray(`   saved: ${saved.length ? saved.join(', ') : '(none — start the core first: bun run serve)'}`));
@@ -293,13 +288,12 @@ export async function startup() {
 <dict>
   <key>Label</key><string>${label}</string>
   <key>ProgramArguments</key>
-  <array><string>${bun}</string><string>${PM2_BIN}</string><string>resurrect</string></array>
+  <array><string>${bun}</string><string>${DAEMON_SCRIPT}</string><string>--resurrect</string></array>
   <key>WorkingDirectory</key><string>${projectPath}</string>
-  <key>EnvironmentVariables</key>
-  <dict><key>PM2_HOME</key><string>${pm2Home}</string></dict>
   <key>RunAtLoad</key><true/>
-  <!-- resurrect starts pm2's daemon and exits: the daemon must outlive it. -->
-  <key>AbandonProcessGroup</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
+  <key>StandardErrorPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
 </dict>
 </plist>
 `);
@@ -309,21 +303,18 @@ export async function startup() {
     log(gray('Remove auto-start later:'));
     log(cyan(`  launchctl bootout gui/$(id -u)/${label} && rm ${plist}\n`));
   } else {
-    const unitFile = path.join(pm2Home, `${service}.service`);
+    const unitFile = path.join(STATE_DIR, `${service}.service`);
     fs.writeFileSync(unitFile, `[Unit]
-Description=Loopar (${projectName}) — pm2 on Bun
+Description=Loopar (${projectName})
 After=network.target
 
 [Service]
-Type=forking
+Type=simple
 User=${user}
 WorkingDirectory=${projectPath}
-Environment=PM2_HOME=${pm2Home}
-PIDFile=${pm2Home}/pm2.pid
-ExecStart=${bun} ${PM2_BIN} resurrect
-ExecReload=${bun} ${PM2_BIN} reload all
-ExecStop=${bun} ${PM2_BIN} kill
-Restart=on-failure
+ExecStart=${bun} ${DAEMON_SCRIPT} --resurrect
+Restart=always
+RestartSec=2
 
 [Install]
 WantedBy=multi-user.target
@@ -337,7 +328,7 @@ WantedBy=multi-user.target
   }
 
   log(green(`✅ The processes running now come back on every reboot — owned by ${user}, not root.`));
-  log(red('🚫 Never run bun, pm2 or loopar commands with sudo: project files would become root-owned.\n'));
+  log(red('🚫 Never run bun / loopar commands with sudo: project files would become root-owned.\n'));
 }
 
 /**
@@ -510,10 +501,10 @@ export function help() {
   log(cyan('  prod              ') + gray('Set the core to production (guards a build exists) and boot'));
   log(cyan('  tenant <on|off|list> [name]') + gray('  Turn a tenant on/off or list them'));
   log(cyan('  tenant <grant|revoke> <name>') + gray('  Grant/revoke the control plane (Tenant Manager)'));
-  log(cyan('  stop [proc]       ') + gray('Stop the core (or a named pm2 process, e.g. build-watch)'));
+  log(cyan('  stop [proc]       ') + gray('Stop the core (or a named process, e.g. build-watch)'));
   log(cyan('  restart           ') + gray('Restart the core (re-reads config/core.json)'));
-  log(cyan('  delete [proc]     ') + gray('Remove the core (or a named process) from pm2'));
-  log(cyan('  kill              ') + gray('Stop every process AND the project pm2 daemon (clean slate)'));
+  log(cyan('  delete [proc]     ') + gray('Remove the core (or a named process) from the supervisor'));
+  log(cyan('  kill              ') + gray('Stop every process AND the supervisor (clean slate)'));
   log();
   log(white('Inspection:'));
   log(cyan('  tui               ') + gray('Interactive tenant manager (same as bare start)'));
@@ -530,6 +521,6 @@ export function help() {
   log();
   log(gray('dev/prod is a GLOBAL core switch (config/core.json → nodeEnv), toggled from'));
   log(gray('the TUI ([p]) or `bun run prod` — not a per-tenant or per-command mode.'));
-  log(gray('\nAll commands operate on the project-local pm2 daemon (running on Bun) at:'));
-  log(gray(`  ${process.env.PM2_HOME}\n`));
+  log(gray('\nAll commands operate on the project-local supervisor at:'));
+  log(gray(`  ${STATE_DIR}\n`));
 }

@@ -8,7 +8,6 @@
   "bin": "./src/index.js",
   "main": "./src/index.js",
   "dependencies": {
-    "loopar": "workspace:*",
-    "pm2": "^7.0.4"
+    "loopar": "workspace:*"
   }
 }

@@ -10,7 +10,7 @@ import { coreEnv, setCoreMode, corePort, caddyEnabled } from "loopar/core/config
 import { distIsReady } from "loopar/core/server/runtime-mode";
 import { restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { silenced, quit } from "./term.ts";
-import { state, NO_PM2 } from "./state.ts";
+import { state, NO_SUPERVISOR } from "./state.ts";
 import { render } from "./render.ts";
 import { openLogs } from "./logs.ts";
 import { forgetBackups, reloadBackups } from "./backups.ts";
@@ -46,7 +46,7 @@ export async function loadRows(withStatus = true) {
   // machine — if any — routes another install: its hosts say nothing here.
   const caddy = !caddyEnabled() ? null : withStatus ? await probeCaddy() : caddyState;
 
-  if (withStatus && !NO_PM2) {
+  if (withStatus && !NO_SUPERVISOR) {
     try { state.coreStatus = await coreProcessStatus(); }
     catch { /* keep last known */ }
   }

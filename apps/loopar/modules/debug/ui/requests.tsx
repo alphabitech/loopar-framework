@@ -175,12 +175,14 @@ const DETAIL_TABS = ["Overview", "Queries", "Logs", "Errors"];
 /** Everything recorded for one request (Yii-debug style sub-panels). */
 export function RequestDetail({ id, onClose }: Record<string, any>) {
   const [tab, setTab] = useState("Overview");
-  const { data, loading, error } = useDebugData("request", { id }, { deps: [id], live: false });
+  // A request id from before a restart is gone (the buffer is in memory): the
+  // panel says so, no global error notice.
+  const { data, loading, error } = useDebugData("request", { id }, { deps: [id], live: false, notifyError: false });
   const r = data?.request;
   useEffect(() => setTab("Overview"), [id]);
 
   if (loading && !r) return <Panel title={__("Request")}><Empty>{__("Loading…")}</Empty></Panel>;
-  if (error || !r) return <Panel title={__("Request")} actions={<button onClick={onClose}><XIcon className="h-4 w-4" /></button>}><Empty>{error?.message || "Request not found (the buffer keeps the latest ones only)."}</Empty></Panel>;
+  if (error || !r) return <Panel title={__("Request")} actions={<button onClick={onClose}><XIcon className="h-4 w-4" /></button>}><Empty>{error?.message || __("Request not found (the buffer keeps the latest ones only).")}</Empty></Panel>;
 
   const repeated = new Set((r.analysis?.repeated || []).map((x) => x.sql));
   const counts = { Queries: r.queryCount, Logs: r.logCount, Errors: r.errorCount };

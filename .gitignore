@@ -7,9 +7,9 @@ packages/*/node_modules/
 .pnp.js
 
 # -----------------------------------
-# 🛡️  PM2 (Loopar's isolated daemon home, set by packages/loopar/bin/pm2-home.ts)
+# 🛡️  Supervisor (Loopar's process manager: socket, pid, logs)
 # -----------------------------------
-.pm2/
+.loopar/
 
 # -----------------------------------
 # ⚡ PACKAGE MANAGERS

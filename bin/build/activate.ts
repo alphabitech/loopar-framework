@@ -2,14 +2,15 @@
  * Build step 3/3 — Activate the staged release.
  *
  *   1. Atomically swap `dist` → `build/releases/<tag>` via rename(2).
- *      Existing pm2 workers keep serving the OLD bundle until reload — their
+ *      The running core keeps serving the OLD bundle until it restarts — its
  *      ESM module cache still holds the previous dist/server/entry-server.js.
  *      Static file lookups (main.html, client assets) flip instantly because
  *      they're resolved per request.
  *
- *   2. Reload the core process (restartCoreProcess). In cluster mode pm2 forks
- *      a fresh worker — which loads the new SSR bundle from scratch — waits
- *      for it to be ready, then retires the old one: no blank-screen window.
+ *   2. Reload the core process (restartCoreProcess). On a Linux server the
+ *      supervisor boots the new core beside the old one (shared port), waits
+ *      until it is ready — it loads the new SSR bundle from scratch — then
+ *      drains the old one: no gap. Elsewhere it is a brief restart.
  *
  *   3. Prune old releases.
  *      Keep the last N timestamped releases so rollback is just

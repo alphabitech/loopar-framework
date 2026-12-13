@@ -18,9 +18,10 @@ export function debugCall(action?, query: Record<string, any> = {}, { notifyErro
 /**
  * Load `action` now and whenever `deps` change (filters, Refresh). Live
  * updates don't poll: they arrive on the realtime socket (useDebugStream).
- * Returns { data, loading, error, reload, setData }.
+ * Returns { data, loading, error, reload, setData }. `notifyError: false` when
+ * the caller shows the error itself (no global error notice).
  */
-export function useDebugData(action?, query?, { enabled = true, deps = [] }: Record<string, any> = {}) {
+export function useDebugData(action?, query?, { enabled = true, deps = [], notifyError = true }: Record<string, any> = {}) {
   const [state, setState] = useState({ data: null, loading: !!enabled, error: null });
   const queryRef = useRef(query);
   queryRef.current = query;
@@ -31,12 +32,12 @@ export function useDebugData(action?, query?, { enabled = true, deps = [] }: Rec
     const my = ++seq.current;
     if (!quiet) setState((s) => ({ ...s, loading: true }));
     try {
-      const data = await debugCall(action, queryRef.current, { notifyError: !quiet });
+      const data = await debugCall(action, queryRef.current, { notifyError: notifyError && !quiet });
       if (my === seq.current) setState({ data, loading: false, error: null });
     } catch (error) {
       if (my === seq.current) setState((s) => ({ ...s, loading: false, error }));
     }
-  }, [action, enabled]);
+  }, [action, enabled, notifyError]);
 
   useEffect(() => { reload(); }, [reload, ...deps]);
 

@@ -37,10 +37,9 @@ export function useActiveApp(apps?) {
     // The route first: while the next document loads, `activeModule` still names the
     // previous one's module (App Home lives in core → Loopar flashed in between).
     || apps.find(a => appOwns(a, segment))
-    // Desk home (/desk, no segment) belongs to no app: keep the stored one. Its
-    // document lives in `core`, and `activeModule` is only set in an effect (null
-    // during SSR), so asking it here made SSR show the stored app and the client
-    // then jump to Loopar.
+    // Desk home (/desk, no segment) belongs to no app: keep the stored one (its
+    // document lives in `core`, which would always say Loopar). Other pages
+    // fall back to the active document's module, known from the first render.
     || (segment && apps.find(a => appOwns(a, activeModule)));
 
   useEffect(() => {

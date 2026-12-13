@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * Loopar CLI — lifecycle of the project's core, run by the project's pm2 (on Bun).
+ * Loopar CLI — lifecycle of the project's core, run by Loopar's supervisor.
  *
  */
 import '../../packages/loopar/bin/check-runtime.js';

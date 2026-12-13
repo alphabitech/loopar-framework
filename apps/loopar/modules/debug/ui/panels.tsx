@@ -134,7 +134,7 @@ export function LogsPanel({ live, refreshKey, onOpenRequest }: Record<string, an
       )}
     >
       {!data?.rows?.length
-        ? <Empty>{data && data.source === null ? __("The server's log files are not available (the core is not running under pm2).") : __("No log lines.")}</Empty>
+        ? <Empty>{data && data.source === null ? __("The server's log files are not available (the core is not running under the supervisor).") : __("No log lines.")}</Empty>
         : <div className="max-h-[70vh] overflow-auto"><LogLines rows={data.rows} onOpenRequest={onOpenRequest} /></div>}
     </Panel>
   );

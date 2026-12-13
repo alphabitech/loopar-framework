@@ -14,7 +14,7 @@ export default function DeskWorkspace(props?){
       >
         <meta name="robots" content="noindex, nofollow"/>
         <div className="contents" data-print-hide>
-          <TopNav></TopNav>
+          <TopNav/>
         </div>
         <section className="flex flex-col flex-1">
           <div className="contents" data-print-hide>

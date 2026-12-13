@@ -73,6 +73,15 @@ async function fetchSession() {
 }
 
 
+
+/** The module a document belongs to (the sidebar and the app rail highlight it). */
+function moduleOfDocument(Document?: Record<string, any> | null): string | null {
+  if (!Document) return null;
+  const entity: Record<string, any> = Document.Entity || {};
+  const activeParentMenu = Document.activeParentMenu || entity?.name;
+  return (activeParentMenu !== "Module" ? Document?.meta?.module || entity?.module : null) || null;
+}
+
 export function WorkspaceProvider({
   children,
   defaultTheme = "system",
@@ -94,7 +103,11 @@ export function WorkspaceProvider({
   const [Documents, setDocuments] = useState(props.Documents || {});
   const [loaded, setLoaded] = useState(false);
   const [activePage, setActivePage] = useState(props.activePage || "");
-  const [activeModule, setActiveModule] = useState(null);
+  // From the active document right away (SSR and the first client render
+  // agree): set only in the effect below, it was null on load, and the app
+  // rail showed the stored app until it jumped to the document's own.
+  const [activeModule, setActiveModule] = useState(() =>
+    moduleOfDocument((Object.values(props.Documents || {}).find((d: any) => d?.active) as any)?.Document));
   const [refreshFlag, setRefreshFlag] = useState(false);
   const [isPending, startTransition] = useTransition();
   const {award} = useAuth();
@@ -575,7 +588,7 @@ export function WorkspaceProvider({
 
     const entity: Record<string, any> = Document.Entity || {};
     const activeParentMenu = Document.activeParentMenu || entity?.name;
-    const moduleName = (activeParentMenu !== "Module" ? Document?.meta?.module || entity?.module : null) || null;
+    const moduleName = moduleOfDocument(Document);
 
     if (activeParentMenu) {
       const activeDocumentName = entity?.name;
