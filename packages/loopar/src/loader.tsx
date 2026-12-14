@@ -7,6 +7,7 @@ import { loopar } from "loopar";
 import { LoaderCircleIcon } from "lucide-react";
 import { __ } from "@global/i18n";
 import { provideDocumentLoaders } from "./document-loaders";
+import { appViewImporter } from "./app-sources";
 
 
 const Fallback = () => (
@@ -88,6 +89,13 @@ const ErrorMessage = (props?) => {
 };
 
 
+// Views of the framework's own core app; the installed apps' views load per app.
+const coreViews = Object.entries(import.meta.glob('../apps/core/modules/**/**/**/client/*.{jsx,tsx}'))
+  .reduce<Record<string, any>>((acc, [path, module]) => {
+    acc[path.split('/').pop().replace(/\.(jsx|tsx)$/, '')] = module;
+    return acc;
+  }, {});
+
 /**
  * Resolves the component that renders a Document, composed top-down:
  *
@@ -100,16 +108,10 @@ const ErrorMessage = (props?) => {
  * Document without `entry` (e.g. the error view) mounts the view alone.
  */
 export async function AppSourceLoader(Document?) {
-  const appSources = Object.entries(import.meta.glob([
-    '/apps/**/modules/**/**/**/client/*.{jsx,tsx}',
-    '../apps/core/modules/**/**/**/client/*.{jsx,tsx}',
-  ])).reduce<Record<string, any>>((acc, [path, module]) => {
-    acc[path.split('/').pop().replace(/\.(jsx|tsx)$/, '')] = module;
-    return acc;
-  }, {});
-
   const kind = Document?.entry && entries[Document.entry] ? Document.entry : null;
-  const viewImport = Document?.entryPoint && appSources[Document.entryPoint];
+  const viewImport = Document?.entryPoint
+    ? coreViews[Document.entryPoint] || appViewImporter(Document.entryPoint)
+    : null;
   // The kind's chunk resolves next to the view, before the first render (SSR + hydration).
   const [{ default: View = null, config = null }] = await Promise.all([
     viewImport ? viewImport() : {},

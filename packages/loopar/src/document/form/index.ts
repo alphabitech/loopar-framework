@@ -9,6 +9,7 @@
  *   bare-layout.jsx     <BareLayout/>   structure only (installer, auth)
  */
 export { FormProvider } from "./provider";
+export { FormController } from "../controller/form-controller";
 export { useForm, useFormEvents } from "./form-context";
 export { FormLayout } from "./layout";
 export { ReportLayout } from "./report-layout";

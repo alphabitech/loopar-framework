@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
 import { DocumentController } from "./document-controller";
-import { FormController } from "./form-controller";
 
 /**
  * One controller instance per mount (stable identity), wired to React:
@@ -27,4 +26,3 @@ export function useController(Controller?, props?, overrides?) {
 }
 
 export const useDocumentController = (props?, overrides?) => useController(DocumentController, props, overrides);
-export const useFormController = (props?, overrides?) => useController(FormController, props, overrides);

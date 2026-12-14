@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import BaseDialog, {Prompt} from "@dialog";
-import { toast } from "sonner";
-import { Toaster } from "@sonner";
+import { Notify as Toasts, notify } from "./notify";
 import { useWorkspace, WorkspaceProviderContext } from "@workspace/workspace-context";
 import loopar from "loopar";
 import Emitter from '@services/emitter/emitter';
@@ -10,7 +9,7 @@ import { __ } from "@global/i18n";
 
 const Notify = () => {
   const { theme } = useWorkspace();
-  return <Toaster richColors theme={theme} />;
+  return <Toasts theme={theme} />;
 }
 
 const formatBytes = (n = 0) => {
@@ -88,11 +87,11 @@ export function DialogContextProvider() {
       ? <span dangerouslySetInnerHTML={{ __html: message }} />
       : message;
 
-    (toast[type] || toast)(title || loopar.utils.Capitalize(type), {
+    notify((toast) => (toast[type] || toast)(title || loopar.utils.Capitalize(type), {
       description,
       duration: timeout,
       theme: theme
-    });
+    }));
   }
 
   const Dialog = (_dialog?) => {

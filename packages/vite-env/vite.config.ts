@@ -8,6 +8,7 @@ import { compression, defineAlgorithm } from 'vite-plugin-compression2';
 import { constants } from 'zlib';
 import tailwindcss from '@tailwindcss/vite';
 import svgr from 'vite-plugin-svgr';
+import { looparApps } from './loopar-apps.ts';
 
 const framework = process.cwd();
 
@@ -97,6 +98,7 @@ export default defineConfig(({ command }) => {
 
     plugins: [
       cssFirst(),
+      looparApps(),
       tailwindcss(),
       react({
         ...(hasReactCompiler && { compiler: true }),
@@ -139,7 +141,10 @@ export default defineConfig(({ command }) => {
       minify: !isDev,
       
       cssCodeSplit: true,
-      sourcemap: false,
+      // LOOPAR_SOURCEMAP=1 bun run build → .map files next to the chunks, not
+      // referenced from them ('hidden'): for `bun run bundle-report`, never
+      // served to visitors as a hint.
+      sourcemap: process.env.LOOPAR_SOURCEMAP ? 'hidden' : false,
       
       rolldownOptions: {
         input: resRoot(isServerBuild ? 'app/entry-server.tsx' : 'main.html'),

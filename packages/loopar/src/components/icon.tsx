@@ -2,8 +2,7 @@ import { memo } from "react";
 import { useComponentDefaults } from "./base/ComponentDefaults";
 import { loopar } from "loopar";
 import { cn } from "@cn/lib/utils";
-import * as preloadedIcons from "@app/auto/preloaded-icons";
-import iconManager, { useDynamicIcon } from "@services/icon-manager";
+import { useDynamicIcon } from "@services/icon-manager";
 
 const isSimpleIcon = (name?) => /^Si[A-Z]/.test(name ?? '');
 
@@ -20,11 +19,6 @@ export const DynamicIcon = ({ icon, className, useBrandColor = false, brandColor
   const value = icon?.value;
 
   if (!value) return <div className={className} />;
-
-  if (iconManager.isPreloaded(value)) {
-    const PIcon = preloadedIcons[value];
-    return <PIcon className={className} />;
-  }
 
   if (svgData?.svg) {
     const isSimple = svgData.source === 'simple-icons' || isSimpleIcon(value);

@@ -9,16 +9,22 @@ import { Loader } from "@loopar/loader";
 import "./entry-modal.tsx";
 import { ServerCookiesManager } from '@services/cookie';
 import { RenderedComponents } from "@loopar/rendered-components";
+import iconManager, { RenderedIcons } from "@services/icon-manager";
+import { serverIconSvg } from "@services/icon-manager/server-icons";
+
+// Icons drawn by name are resolved here, from lucide-static / simple-icons.
+iconManager.setResolver(serverIconSvg);
 
 /** A render that never settles (a module that never resolves) is cut here. */
 const SSR_TIMEOUT_MS = Number(process.env.SSR_TIMEOUT_MS ?? 10000);
 
-const Main = ({ __META__, pathname, context, req, res, permissions, rendered }: Record<string, any>) => {
+const Main = ({ __META__, pathname, context, req, res, permissions, rendered, icons }: Record<string, any>) => {
   const cookieManager = new ServerCookiesManager(req, res);
 
   return (
     <React.StrictMode>
       <RenderedComponents.Provider value={rendered}>
+      <RenderedIcons.Provider value={icons}>
         <StaticRouter
           location={pathname}
         >
@@ -32,6 +38,7 @@ const Main = ({ __META__, pathname, context, req, res, permissions, rendered }: 
             pathname={pathname}
           />
         </StaticRouter>
+      </RenderedIcons.Provider>
       </RenderedComponents.Provider>
     </React.StrictMode>
   );
@@ -95,6 +102,7 @@ export async function render(pathname?, __META__?, req?, res?, permissions?) {
 
   const context: Record<string, any> = {};
   const rendered = new Set<any>();
+  const icons = new Set<string>();
 
   const HTML = await renderToHTML(
     <Main
@@ -107,6 +115,7 @@ export async function render(pathname?, __META__?, req?, res?, permissions?) {
       res={res}
       permissions={permissions}
       rendered={rendered}
+      icons={icons}
     />
   );
 
@@ -118,6 +127,10 @@ export async function render(pathname?, __META__?, req?, res?, permissions?) {
 
   // The client loads these before hydrating (MetaComponentsLoader).
   __META__.__REQUIRE_COMPONENTS__ = [...rendered];
+  // The SVG of the icons it drew: primed before hydration (no icon bundle).
+  __META__.__ICONS__ = Object.fromEntries(
+    [...icons].map((name) => [name, iconManager.getCached(name)]).filter(([, entry]) => entry)
+  );
   return {
     HTML
   };

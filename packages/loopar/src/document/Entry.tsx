@@ -3,7 +3,6 @@ import { useWorkspace } from "@workspace/workspace-context";
 import { useShallowStable } from "./base/use-shallow-stable";
 import { DocumentProvider, DefaultView } from "./base/provider";
 import { DocumentController } from "./controller/document-controller";
-import { FormController } from "./controller/form-controller";
 import { useController } from "./controller/use-controller";
 import { pickViewOptions, pickControllerOverrides, mergeViewOptions } from "./controller/view-options";
 
@@ -79,6 +78,9 @@ async function resolveEntry(kind?) {
     ...entry,
     layout: entry.layout(m),
     Provider: entry.middleware ? middlewares[entry.middleware](m) : null,
+    // Form kinds take their controller from the form chunk: FormController
+    // (and what it imports) stays out of pages that never show a form.
+    Controller: entry.middleware === "form" ? m.form.FormController : DocumentController,
   };
 }
 
@@ -155,5 +157,5 @@ function useEntryController(entry?, mapDocument?, props?) {
     []
   );
 
-  return useController(entry.middleware === "form" ? FormController : DocumentController, ctrlProps, overrides);
+  return useController(entry.Controller, ctrlProps, overrides);
 }

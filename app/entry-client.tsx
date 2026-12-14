@@ -6,7 +6,7 @@ import { Loader } from "@loopar/loader";
 import "./entry-modal.tsx";
 import { ErrorBoundary } from "@error-boundary";
 import { versionWatch } from "@@tools/version/version-watch";
-import { draftStore } from "@@tools/version/draft-store";
+import iconManager from "@services/icon-manager";
 
 (async () => {
   const __META_SCRIPT__ = document.getElementById('__loopar-meta-data__');
@@ -22,7 +22,15 @@ import { draftStore } from "@@tools/version/draft-store";
   // with, and recover from chunks of an old bundle (see version-watch).
   versionWatch.init(__META__.build);
   // Drafts housekeeping: expired ones, and other users' drafts on this site.
-  draftStore.prune({ site: __META__.site, user: __META__.user?.name });
+  // Not needed for the first render: loaded once the page is idle.
+  const pruneDrafts = () => import("@@tools/version/draft-store")
+    .then(({ draftStore }) => draftStore.prune({ site: __META__.site, user: __META__.user?.name }))
+    .catch(() => {});
+  if ("requestIdleCallback" in window) window.requestIdleCallback(pruneDrafts, { timeout: 5000 });
+  else setTimeout(pruneDrafts, 2000);
+
+  // The icons the server drew, so the hydration draws the same SVG.
+  iconManager.primeAll(__META__.__ICONS__);
 
   const { Workspace, View } = await Loader(__META__, "client");
 

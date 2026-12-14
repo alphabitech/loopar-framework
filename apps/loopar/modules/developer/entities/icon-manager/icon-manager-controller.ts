@@ -43,7 +43,16 @@ const getIcons = async () => {
   return iconsCache;
 };
 
+let iconsByName = null;
+const getIconsByName = async () => {
+  if (!iconsByName) iconsByName = new Map((await getIcons()).map((icon) => [icon.name, icon]));
+  return iconsByName;
+};
+
 export default class IconManagerController extends BaseController {
+  /** getSvgs: comma-separated icon names (query). */
+  declare names?: string;
+
   constructor(props) {
     super(props);
   }
@@ -80,14 +89,25 @@ export default class IconManagerController extends BaseController {
     };
   }
 
-  async publicActionGetSvg() {
-    const name = this.name;
-    if (!name) return { error: 'Icon name required' };
+  /**
+   * SVG of several icons by name ({ icons: { name: { svg, source, hex } } }):
+   * the icon manager asks for the icons a client-side navigation needs and
+   * the server render didn't send. Unknown names are left out.
+   */
+  async publicActionGetSvgs() {
+    const names = String(this.names || '')
+      .split(',')
+      .map((n) => n.trim())
+      .filter(Boolean)
+      .slice(0, 200);
+    if (!names.length) return { icons: {} };
 
-    const allIcons = await getIcons();
-    const icon = allIcons.find(i => i.name === name);
-    if (!icon) return { error: 'Icon not found' };
-
-    return { name, svg: icon.formattedValue, source: icon.source, hex: icon.hex ?? null };
+    const byName = await getIconsByName();
+    const icons = {};
+    for (const name of names) {
+      const icon = byName.get(name);
+      if (icon) icons[name] = { svg: icon.formattedValue, source: icon.source, hex: icon.hex ?? null };
+    }
+    return { icons };
   }
 }

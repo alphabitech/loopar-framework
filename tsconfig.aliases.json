@@ -853,6 +853,9 @@
       "@@workspace": [
         "./packages/loopar/src/workspace"
       ],
+      "@app-sources": [
+        "./packages/loopar/src/app-sources.ts"
+      ],
       "@client": [
         "./packages/loopar/src/client.d.ts"
       ],

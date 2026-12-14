@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import iconManager from "./icon-manager";
+import { RenderedIcons } from "./rendered-icons";
 
 export function useDynamicIcon(icon?) {
   const value = icon?.value;
   const formattedValue = icon?.formattedValue;
+  // Server render: note it, so its SVG goes to the client with the page.
+  useContext(RenderedIcons)?.add(value);
 
   const [svgData, setSvgData] = useState(() =>
     value ? iconManager.getCached(value) : null
@@ -14,11 +17,10 @@ export function useDynamicIcon(icon?) {
       setSvgData(null);
       return undefined;
     }
-    if (iconManager.isPreloaded(value)) return undefined;
 
     const result = iconManager.resolve(icon);
 
-    if (result && typeof result.then !== "function") {
+    if (result && !(result instanceof Promise)) {
       setSvgData(result);
       return undefined;
     }

@@ -1,9 +1,7 @@
-import * as iconModules from "@app/auto/preloaded-icons";
+import { DynamicIcon } from "../icon";
 
-export function BaseIcon({ icon, className, children }: Record<string, any>) {
-  const Icon = iconModules[icon] || null;
-
-  if(!Icon) return null;
-
-  return <Icon className={className} >{children}</Icon>;
+/** An icon by name (lucide or simple-icons): drawn from its SVG, see DynamicIcon. */
+export function BaseIcon({ icon, className }: Record<string, any>) {
+  if (!icon) return null;
+  return <DynamicIcon icon={{ value: icon }} className={className} />;
 }

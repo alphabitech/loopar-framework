@@ -6,16 +6,15 @@ import loopar from "loopar";
 import {MetaComponents} from "@global/require-components";
 import { registerElements } from "@global/element-definition";
 import { MetaLoadError } from "./components/meta/meta-load-error";
+import { appElementImporter } from "./app-sources";
 
-// App-provided elements (apps/<app>/elements/*.jsx|tsx) first, so a core
-// element with the same file name always wins.
-const components = Object.entries({
-  ...import.meta.glob(['/apps/*/elements/*.{jsx,tsx}']),
-  ...import.meta.glob(['./components/*.{jsx,tsx}']),
-}).reduce<Record<string, any>>((acc, [path, module]) => {
-  acc['src/' + path.split('/').pop().replace(/\.(jsx|tsx)$/, '')] = module;
-  return acc;
-}, {});
+// Core elements; app-provided ones (apps/<app>/elements/*.jsx|tsx) load per
+// app (app-sources.ts). A core element with the same file name always wins.
+const components = Object.entries(import.meta.glob(['./components/*.{jsx,tsx}']))
+  .reduce<Record<string, any>>((acc, [path, module]) => {
+    acc['src/' + path.split('/').pop().replace(/\.(jsx|tsx)$/, '')] = module;
+    return acc;
+  }, {});
 
 // Their definitions (tiny JSON) are needed eagerly: palette, droppable rules.
 Object.entries(import.meta.glob(['/apps/*/elements/elements.json'], { eager: true, import: 'default' }))
@@ -37,7 +36,7 @@ function getComponent(component?) {
       return;
     }
 
-    const moduleImport = components[`src/${cParse}`] || components[`src/div`] || null;
+    const moduleImport = components[`src/${cParse}`] || appElementImporter(cParse) || components[`src/div`] || null;
     if(!moduleImport) {
       console.warn("Component not found: " + component);
       resolve(null);

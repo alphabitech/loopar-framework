@@ -13,4 +13,4 @@ export { useActions, useHandlers, useDocumentConfig, useFieldEvent } from "./bas
 export { useFieldMeta } from "./base/use-field-meta";
 export { HeaderTabs } from "./chrome/header-tabs";
 export { useReserveSidePanel } from "./chrome/side-panel";
-export { normalizeActions, planActions } from "./chrome/toolbar";
+export { normalizeActions, planActions } from "./chrome/plan-actions";

@@ -1,8 +1,6 @@
 import { GlobalEnvironment } from '../global/element-definition.ts';
 import path from "pathe";
 import crypto from "crypto-js";
-import * as lucideIcons from 'lucide-react';
-import * as simpleIcons from 'simple-icons';
 
 import { fileManage } from "../file-manage.ts";
 
@@ -13,7 +11,8 @@ import { fileManage } from "../file-manage.ts";
  * tenant can't even be installed: the Installer reads Entity's ref first.
  */
 const FRAMEWORK_APPS = new Set(["core", "loopar"]);
-import { elementsDict, elementsDefinition } from "../global/element-definition.ts";
+import fs from "fs";
+import { elementsDict } from "../global/element-definition.ts";
 import type { ElementDef } from "../global/element-definition.ts";
 import { formulaFields, virtualFields, isVirtualField, fetchIfEmptyFields } from "../global/formula.ts";
 import { calendarFields } from "../global/calendar.ts";
@@ -25,7 +24,6 @@ import { migrateChildPositions } from "../global/child-position-migration.ts";
 import { migrateElementsInDatabase } from "../global/element-migration.ts";
 import { loadAppElements } from "../global/app-elements.ts";
 import {PermissionManager} from "../auth/PermissionManager.ts"
-import fs, { existsSync, readdirSync, readFileSync } from "fs";
 
 import inflection from "inflection";
 import { shouldRunJobs } from "../config/core-config.ts";
@@ -347,145 +345,6 @@ export abstract class Builder {
 
     return this.utils.decamelize(joinedPath, { separator: '-' });
   }
-
-  async buildIcons() {
-    if (!this.__installed__) {
-      // The setup wizard renders before any tenant is installed and its
-      // components import this module: on a fresh clone (app/auto is not in
-      // the repository) it must exist, even empty, or the first page fails.
-      // A tenant still in setup has no segment of its own, but the shared
-      // file must keep every other tenant's icons: an empty stub here wiped
-      // them for the whole bundle.
-      await this.writePreloadedIcons();
-      return;
-    }
-    const refs = this.getRefs();
-  
-    const directIcons = [];
-  
-    const evalFields = (fields) => {
-      fields = Array.isArray(fields) ? fields : [];
-      return fields.reduce((acc, field) => {
-        if (field.element === ICON_INPUT) {
-          acc.push(field.data.name);
-        }
-        if ([ICON, FEATURE_CARD, LINK, BUTTON, LIST].includes(field.element)) {
-          directIcons.push(field.data.icon);
-        }
-        if (field.elements) {
-          acc.push(...evalFields(field.elements));
-        }
-        return acc;
-      }, []);
-    };
-  
-    const refIcons: Record<string, { isSingle?: unknown; isVirtual?: unknown; fields: string[] }> = {};
-    Object.values(refs).forEach(ref => {
-      const docJson = fileManage.getConfigFile(
-        ref.__NAME__.replaceAll(' ', '-').toLowerCase(),
-        ref.__ROOT__
-      );
-      if (docJson?.doc_structure) {
-        const fields = evalFields(
-          this.utils.JSONparse(docJson.doc_structure, docJson.doc_structure)
-        );
-        if (fields.length) refIcons[ref.__NAME__] = { fields, isSingle: ref.is_single, isVirtual: ref.is_virtual };
-      }
-    });
-  
-    const iconImports = new Set();
-    for (const [entity, ent] of Object.entries(refIcons)) {
-      // Rows live in a table only for plain entities: a single keeps its
-      // values elsewhere and a virtual one has none (a table with its name can
-      // still be there, left from before it became virtual — without columns).
-      if (!ent.isSingle && !ent.isVirtual) {
-        if (
-          (await this.db.hasEntity(null, entity)) &&
-          (await this.db.hasTable(entity))
-        ) {
-          for (const res of await this.db.getAll(entity, ent.fields)) {
-            for (const field of ent.fields) {
-              const icon = (res[field] || '').replaceAll(/[- ]/g, '');
-              if (icon) iconImports.add(icon);
-            }
-          }
-        }
-      }
-    }
-  
-    Object.values(elementsDefinition).forEach(ed => {
-      ed.forEach(d => directIcons.push(d.icon));
-    });
-  
-    const tenantIcons = Array.from(new Set([...iconImports, ...directIcons])).filter(Boolean);
-  
-    await fileManage.makeFile(
-      'app/auto/icon-segments',
-      this.tenantId,
-      JSON.stringify(tenantIcons),
-      'json',
-      true
-    );
-  
-    await this.writePreloadedIcons();
-  }
-
-  /**
-   * app/auto/preloaded-icons.jsx: the icons of every existing tenant's segment,
-   * so one client bundle serves them all. Written only when its content changes (a
-   * rewrite reloads the dev client).
-   */
-  async writePreloadedIcons() {
-    const segmentsDir = path.join(this.pathRoot, 'app/auto/icon-segments');
-    // A segment outlives its tenant (destroyed tenants, test tenants): drop the
-    // ones whose site folder is gone, or their icons stay in every bundle.
-    const sitesDir = path.join(this.pathRoot, 'sites');
-    const hasSite = (tenant) => !existsSync(sitesDir) || tenant === this.tenantId || existsSync(path.join(sitesDir, tenant));
-    const segmentFiles = [];
-    for (const file of existsSync(segmentsDir) ? readdirSync(segmentsDir).filter(f => f.endsWith('.json')) : []) {
-      if (hasSite(file.slice(0, -'.json'.length))) {
-        segmentFiles.push(file);
-      } else {
-        try { fs.rmSync(path.join(segmentsDir, file), { force: true }); } catch { /* left for the next build */ }
-      }
-    }
-  
-    const allIcons = Array.from(new Set(
-      segmentFiles.flatMap(file => {
-        try {
-          return JSON.parse(readFileSync(path.join(segmentsDir, file), 'utf-8'));
-        } catch {
-          return [];
-        }
-      })
-    )).filter(Boolean);
-  
-    const toSimpleKey  = (name) => name.charAt(0).toLowerCase() + name.slice(1);
-    const isSimpleIcon = (name) => /^Si[A-Z]/.test(name);
-  
-    const lucideIconNames = allIcons
-      .filter(name => !isSimpleIcon(name) && lucideIcons[name]);
-  
-    const simpleIconNames = allIcons
-      .filter(name => isSimpleIcon(name) && simpleIcons[toSimpleKey(name)]);
-  
-    const lines = ['// this file is autogenerated — do not edit by hand'];
-  
-    if (lucideIconNames.length) {
-      lines.push(`export { ${lucideIconNames.join(', ')} } from "lucide-react";`);
-    }
-  
-    // Per-icon imports (not the barrel) so dev only loads the icons actually
-    // used — importing from the barrel pulls all ~3000 simple-icons in dev.
-    for (const name of simpleIconNames) {
-      lines.push(`export { default as ${name} } from "@icons-pack/react-simple-icons/icons/${name}.mjs";`);
-    }
-  
-    const content = lines.join('\n');
-    const target = this.makePath(this.pathRoot, 'app/auto/preloaded-icons.jsx');
-    if (existsSync(target) && readFileSync(target, 'utf-8') === content) return;
-    await fileManage.makeFile('app/auto', 'preloaded-icons', content, 'jsx', true);
-    }
 
   async build() {
     console.log('......Building Loopar.......');

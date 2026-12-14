@@ -139,11 +139,6 @@ export class Loopar extends Document {
     } catch (error) {
       console.error('[secrets] plaintext migration failed:', error?.message || error);
     }
-    try {
-      await this.buildIcons();
-    } catch (error) {
-      console.log(["Err on build Icons", error])
-    }
     
     this.mail = new EmailService()
 

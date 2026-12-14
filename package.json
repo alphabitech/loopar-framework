@@ -36,6 +36,7 @@
     "integrity": "bun bin/cli/index.js integrity",
     "build": "bun bin/build/prepare.ts && bun run build:client && bun run build:server && bun bin/build/activate.ts",
     "build:client": "bun bin/build/run-vite.ts client",
+    "bundle-report": "bun bin/build/bundle-report.ts",
     "build:server": "bun bin/build/run-vite.ts server",
     "activate": "bun bin/build/activate-staging.ts",
     "watch": "bun bin/cli/index.js watch",
