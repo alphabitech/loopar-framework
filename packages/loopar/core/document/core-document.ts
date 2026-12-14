@@ -95,8 +95,6 @@ export default class CoreDocument {
   declare __TRANSITION__?: any;
   /** An extension saved from its form: the base record, already saved (entity-extensions.ts). */
   declare __BASE_DOC__?: any;
-  /** An extension's hook, run before its base record is saved from the form (entity-extensions.ts). */
-  declare beforeBaseSave?: (baseDoc: any, options: { isNew: boolean }) => Promise<void>;
 
   declare __ENTITY__: DocumentEntity;
   declare __DOCUMENT_NAME__: string | undefined;
