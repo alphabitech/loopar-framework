@@ -2,7 +2,7 @@
 
 **Design your app in the browser, ship the full stack.** Loopar is a multi-tenant, drag-and-drop web framework: you model entities, pages and forms visually and it scaffolds the database model, the controller and the rendered views for you.
 
-`v7.0.0` · MIT · Bun 1.4+ · React (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant.
+`v8.0.0` · MIT · Bun 1.4+ · React (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant, built-in HTTPS.
 
 > 📖 **Full documentation:** the `loopar-webpage` app and **[loopar.build/Doc](https://loopar.build/Doc)**.
 
@@ -10,7 +10,7 @@
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) **1.4+** — the only requirement: it installs, runs and tests Loopar, and brings its SQLite. Node, Yarn and npm are not used.
+- [Bun](https://bun.sh) **1.4+** — the only requirement: it installs, runs and tests Loopar, brings its SQLite, and serves HTTP/HTTPS. Node, Yarn, npm, PM2 and a reverse proxy (Caddy, nginx) are not used.
 
 > No Bun yet?
 >
@@ -18,19 +18,7 @@
 > curl -fsSL https://bun.sh/install | bash
 > ```
 
-
-
 ## Install
-
-**With NPX (fastest):**
-
-```shell
-npx loopar-install project-name --port 8080
-```
-
-The dev server starts automatically.
-
-**From Git:**
 
 ```shell
 git clone https://github.com/alphabitech/loopar-framework.git project-name
@@ -47,15 +35,55 @@ The browser shows a setup wizard: pick your **database** and connection, then yo
 
 ---
 
+# How it runs
 
+- **One process, the core.** A single tenant-less Bun process serves every tenant in-process; tenants are turned on/off (their `status` in `sites/<name>/config.json`), not started as separate processes.
+- **Loopar's own supervisor** keeps the core running — one per project, state in `.loopar/` (socket, pid, logs). `bun run startup` registers it as a boot service.
+- **The edge** is the core's front door: it listens on **:80** and, with HTTPS on, **:443**, and serves every tenant and website domain. In production it gets a **Let's Encrypt certificate for every public domain** by itself, renews it, and redirects http → https. No Caddy or nginx in front.
+- **dev/prod** is a **global** core switch (`config/core.json` → `nodeEnv`), toggled from the TUI (`[m]`) or with `bun run prod`.
+
+## Domains & HTTPS
+
+Point a domain's DNS to the server and set it as a tenant's **Domain** (or as one of its **Websites**) in the Tenant Manager. The edge picks it up within a minute: it checks the domain reaches this server, asks Let's Encrypt for a certificate (http-01 challenge on :80) and serves it on :443. Each domain succeeds or fails on its own, and a certificate is only replaced by a newer valid one — a failed renewal keeps serving the old one and retries with backoff.
+
+```shell
+bun run certs                                   # every public domain: days left, last error
+bun run certs email you@example.com             # contact for Let's Encrypt's notices
+bun run certs email you@example.com --staging   # Let's Encrypt's test CA (untrusted certs, no rate limits)
+bun run certs renew shop.example.com            # renew on the core's next pass (≤ 1 min)
+```
+
+Certificates live in `certs/` at the project root (out of git): `live/<domain>/` and the ACME account under `accounts/`.
+
+**The machine is prepared automatically** each time the core starts or restarts: on Linux, Bun is allowed to bind ports below 1024 (`setcap cap_net_bind_service`, re-applied after a Bun upgrade), and a Caddy left running from an older setup is stopped and disabled. Steps that need root use `sudo -n`; if sudo asks for a password, the exact command to run is printed instead.
+
+**Behind Cloudflare's proxy** (orange cloud): turn off "Always Use HTTPS" for the domain, or the http-01 check can't reach the edge. `bun run certs` shows it as that domain's error.
+
+## Configuration — `config/core.json`
+
+Server-wide settings (nothing per-tenant). Every key is optional; restart the core to apply.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `port` | `3000` | Core port (the CLI, the TUI and the supervisor reach the core on it) |
+| `host` | `127.0.0.1` | Bind address of the core port — the public ports are the edge's |
+| `nodeEnv` | `development` | `production` serves the prebuilt `dist/`; `development` runs Vite |
+| `edge.enabled` | `true` | `false`: no :80/:443, tenants on the core port only (a second install on the machine, or another proxy in front) |
+| `edge.https` | on in production | Get certificates and serve :443 (off in development: no public domains there) |
+| `edge.email` | — | Contact for Let's Encrypt (`bun run certs email …`) |
+| `edge.staging` | `false` | Let's Encrypt's staging CA |
+| `edge.httpPort` / `edge.httpsPort` | `80` / `443` | Edge ports |
+| `edge.redirectHttp` | `true` | http → https for domains that have a certificate |
+| `redis` | — | Shared cache (`host`, `port`, `password`) |
+| `sourceLock` | on in production | Entities and builders are read-only in the Desk |
+
+Only one program can listen on :80 at a time: with two Loopar installs on one machine, keep `edge.enabled: false` on one of them.
+
+---
 
 # Commands
 
-All commands run through Loopar's own supervisor, one per project (`.loopar/` in the project: socket, pid, logs). Use `bun run <command>` or `bun bin/cli/index.js <command>`.
-
-> One tenant-less **core** process serves every tenant in-process. `dev`/`prod` is a **global** core switch (`config/core.json` → `nodeEnv`), toggled from the TUI (`[p]`) or with `bun run prod` — not a per-tenant or per-command mode. Tenants are turned on/off individually (their `status` in `sites/<name>/config.json`), not started as separate processes.
-
-
+Use `bun run <command>` or `bun bin/cli/index.js <command>`.
 
 ## Scripts at a glance
 
@@ -64,29 +92,37 @@ Most days you only need `start` and `logs`. The rest are situational, grouped by
 - **Local:** `start` opens the TUI (manage tenants, switch dev/prod, tail logs) — `tui` is the same command. `logs` tails outside the TUI.
 - **Run headless:** `serve` boots the core in the configured mode (servers / CI); `prod` sets production (guards that a build exists) then boots.
 - **Tenants:** `tenant <on|off|list>` turns a tenant on or off.
+- **HTTPS:** `certs` shows and renews the edge's certificates.
 - **Build & deploy:** `build` is a full rebuild. For fast iteration use `watch` (keeps building `build/staging` in the background) + `activate` (promotes staging to live). `build:client` / `build:server` are the two halves `build` runs — rarely invoked alone.
 - **Process lifecycle:** `stop`, `restart`, `kill`; `startup` registers a boot service (systemd / launchd; run once, on servers).
-- **Maintenance:** `migrate` converts a legacy `sites/<t>/.env` to `config.json` (one-shot); `deps` does a reproducible install. `preinstall` / `postinstall` run automatically on `bun install`.
-
-
+- **Maintenance:** `backup`, `integrity`, `admin-reset`, `mfa-reset`; `deps` does a reproducible install. `preinstall` / `postinstall` run automatically on `bun install`.
 
 ## Lifecycle
 
+| Command | Description |
+| --- | --- |
+| `bun run start` | Open the TUI — the interactive tenant manager (same as `bun run tui`) |
+| `bun run serve` | Headless boot of the core in the mode `config/core.json` says (servers, scripts). Already running: graceful reload |
+| `bun run prod` | Set the core to **production** (guards that a build exists) and boot it |
+| `bun run tenant <on\|off\|list> [name]` | Turn a tenant on/off or list them (same as the TUI / Desk) |
+| `bun run stop [proc]` | Stop the core (or a named process, e.g. `build-watch`) |
+| `bun run restart` | Restart the core, re-reading `config/core.json`. In production on Linux the new core takes over before the old one drains — no downtime |
+| `bun bin/cli/index.js delete [proc]` | Remove the core (or a named process) from the supervisor |
+| `bun run kill` | Stop every process AND the supervisor (clean slate) |
+| `bun run startup` | Start Loopar on boot (run once after the first deploy; prints the one `sudo` step on Linux) |
 
-| Command                            | Description                                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `bun run start`                       | Open the TUI — the interactive tenant manager (same as `bun run tui`)                                              |
-| `bun run serve`                       | Headless boot of the core in the mode `config/core.json` says (for servers/scripts)                         |
-| `bun run prod`                        | Set the core to **production** (guards that a build exists) and boot it                                         |
-| `bun run tenant <on|off|list> [name]` | Turn a tenant on/off or list them (same as the TUI / Desk)                                                      |
-| `bun run stop [site]`                 | Stop one tenant, or everything running in the project namespace                                                 |
-| `bun run restart [site]`              | With a site: delete + fresh start (picks up `.env` changes). No argument: in-place restart of running processes |
-| `bun run delete [proc]`            | Remove a process from the supervisor                                                                            |
-| `bun run kill`                        | Kill processes AND the daemon (clean slate)                                                                     |
-| `bun run startup`                     | Register a reboot-safe boot hook (run once after first deploy)                                                  |
+The CLI, the TUI and the Tenant Manager in the Desk share the same tenant layer (`tenant-builder` + `tenant-ops`) and manage the same tenants interchangeably.
 
+## Operations
 
-Tenants are resolved the same way the Tenant Manager UI does (`tenant-builder`): process name = tenant id, config built from the tenant's `.env`. The CLI and the UI manage the same processes interchangeably.
+| Command | Description |
+| --- | --- |
+| `bun run certs [renew <domain> \| email <address> [--staging\|--production]]` | The edge's HTTPS certificates |
+| `bun run backup [create\|list\|restore\|delete]` | Tenant backups (`bun run backup` for details) |
+| `bun run integrity <tenant> [--fix-empty] [--sync] [--json]` | Data integrity report; fix empty links; sync foreign keys |
+| `bun run admin-reset <tenant> [email]` | Create the Administrator or give it a new temporary password |
+| `bun run mfa-reset <tenant> <user>` | Turn 2FA off for a user who lost the phone and the recovery codes |
+| `bun run watch` | Warm release builder → `build/staging` (stop: `bun run stop build-watch`) |
 
 ## Interactive TUI
 
@@ -96,27 +132,40 @@ bun run start      # or: bun run tui
 
 A full tenant manager in your terminal, with mouse support (click rows and buttons, scroll with the wheel) and keyboard shortcuts. It shows every tenant in `sites/` with the live status of the core and offers per-tenant actions:
 
-- **Start / Stop / Restart** — stop and restart ask for confirmation; starting a tenant with a `DOMAIN` makes the core's edge serve it (with an automatic HTTPS certificate in production), exactly like the Desk UI.
+- **Start / Stop / Restart** — stop and restart ask for confirmation; a tenant with a `DOMAIN` is served by the core's edge (with an automatic HTTPS certificate in production), exactly like from the Desk.
 - **Open** — launch the selected tenant's URL in your browser (key `o`, click the URL cell, or double-click the row). Tenant names are OSC 8 hyperlinks (Cmd/Ctrl+click) in terminals that support them. When the core's edge answers on :80, the URL drops the port (`http://dev.localhost`); otherwise a local domain targets the core port directly (`http://dev.localhost:3000`).
 - **Backups** — key `B` (or the BACKUPS tab): the selected tenant's backups (local and remote), back up now, restore in place or as a new tenant, delete.
 - **Tests** — key `T` (or the TESTS tab) runs the test suite in a child process with live results: per-file status, pass/fail counts, each failure with its assertion diff and the output. `a` all · `u` unit · `i` integration · space picks files, Enter runs them · `f` re-runs the failed files · `x` stops.
-- **Logs** — key `l` / Tab switches to a full-screen realtime log stream of the selected tenant: recent history from the supervisor's log files, then live lines streamed by the supervisor with timestamps, stderr in red. Arrows/wheel scroll (pauses following), `f` resumes.
-- **Prod/dev** — key `p` switches the **core's** mode (`config/core.json` → `nodeEnv`, with confirmation) and restarts the core process, so cluster/fork mode and prebuilt-dist vs Vite serving actually apply. It's a global switch, not per-tenant.
-- **New** — guided wizard: name, auto-allocated free port, domain — with optional immediate start.
+- **Logs** — key `l` / Tab switches to a full-screen realtime log stream of the selected tenant: recent history from the supervisor's log files, then live lines with timestamps, stderr in red. Arrows/wheel scroll (pauses following), `f` resumes.
+- **Prod/dev** — key `m` switches the **core's** mode (`config/core.json` → `nodeEnv`, with confirmation) and restarts the core, so prebuilt-dist vs Vite serving applies. It's a global switch, not per-tenant.
+- **New** — guided wizard: name and domain (default `<name>.localhost`), with optional immediate start.
 - **Unregister** — remove from the registry (files stay on disk).
 - **Destroy** — full teardown (registry + `sites/<name>/`; the edge stops serving its domain); requires typing the tenant name to confirm.
 
 First-boot fast path: when there is exactly one tenant and it's stopped (the state right after a fresh install), the TUI starts it automatically on open — `bun install && bun run start` lands on a running site with zero decisions. With several tenants it never starts anything on its own.
 
-The TUI, the CLI and the Tenant Manager UI all share the same underlying layer (`tenant-builder` + `tenant-service`), so they manage the same processes interchangeably. It runs in "bare mode" — no tenant, Entity or database needed — which makes it the rescue tool of choice when a tenant won't boot. Use `bun run tui --list` for a JSON dump in scripts.
+The TUI runs in "bare mode" — no tenant, Entity or database needed — which makes it the rescue tool of choice when a tenant won't boot. Use `bun run tui --list` for a JSON dump in scripts.
 
 ## Inspection
 
+| Command | Description |
+| --- | --- |
+| `bun run tui` | Interactive tenant manager: statuses, start/stop, create, destroy, backups, tests |
+| `bun run logs [proc]` | Tail logs — all processes, or one |
+| `bun run certs` | Certificates of every public domain: days left, last error |
+| `bun run test` | Unit + integration tests (`bun test`, `node:test` API); `bun run test:unit` for the fast ones — see `test/README.md` |
+| `bun run typecheck` | TypeScript check of the server and client projects |
 
-| Command            | Description                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
-| `bun run tui`         | Interactive tenant manager: statuses, start/stop, create, destroy, backups, tests                 |
-| `bun run logs [site]` | Tail logs for all sites or one                                                                    |
-| `bun run test`        | Unit + integration tests (`node:test`); `bun run test:unit` for the fast ones — see `test/README.md` |
+---
 
+# Production server
 
+1. Install Bun with the user that will run Loopar (never as root): `curl -fsSL https://bun.sh/install | bash`.
+2. Clone, `bun install`, set your certificate contact (`bun run certs email you@example.com`) and build: `bun run build`.
+3. `bun run prod` — the core starts in production; the edge takes :80/:443 and requests the certificates.
+4. `bun run startup` once, and run the `sudo` lines it prints: the core comes back after every reboot.
+5. Check: `bun run certs` and `bun run logs`.
+
+To deploy a new version: `git pull && bun install && bun run build && bun run restart`.
+
+Keep the core port (3000 by default) closed to the outside; only :80 and :443 need to be public.

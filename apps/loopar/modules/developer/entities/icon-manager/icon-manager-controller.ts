@@ -43,10 +43,18 @@ const getIcons = async () => {
   return iconsCache;
 };
 
-let iconsByName = null;
-const getIconsByName = async () => {
-  if (!iconsByName) iconsByName = new Map((await getIcons()).map((icon) => [icon.name, icon]));
-  return iconsByName;
+/**
+ * SVG by name straight from the package exports — the same rule as the
+ * server render (packages/loopar/services/icon-manager/server-icons.ts).
+ * Lucide aliases (Building2 → BuildingComplex) have no file of their own.
+ */
+const exportedIconSvg = (name: string) => {
+  if (/^Si[A-Z]/.test(name)) {
+    const icon = (simpleIcons as Record<string, any>)[name.charAt(0).toLowerCase() + name.slice(1)];
+    return typeof icon?.svg === 'string' ? { svg: icon.svg, source: 'simple-icons', hex: icon.hex ?? null } : null;
+  }
+  const svg = (LucideStatic as Record<string, any>)[name];
+  return typeof svg === 'string' ? { svg: svg.trim(), source: 'lucide', hex: null } : null;
 };
 
 export default class IconManagerController extends BaseController {
@@ -102,11 +110,12 @@ export default class IconManagerController extends BaseController {
       .slice(0, 200);
     if (!names.length) return { icons: {} };
 
-    const byName = await getIconsByName();
+    // Same resolution as the server render, so an icon SSR draws is also
+    // served to a client-side render (e.g. the app launcher).
     const icons = {};
     for (const name of names) {
-      const icon = byName.get(name);
-      if (icon) icons[name] = { svg: icon.formattedValue, source: icon.source, hex: icon.hex ?? null };
+      const icon = exportedIconSvg(name);
+      if (icon) icons[name] = icon;
     }
     return { icons };
   }

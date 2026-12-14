@@ -93,7 +93,7 @@ export interface EntityRef {
    * A 1:1 extension of another entity (core/document/entity-extensions.ts):
    * its records are shown and saved inside the base record's form.
    */
-  __EXTENDS__: { entity: string; field: string | null; label: string | null } | null;
+  __EXTENDS__: { entity: string; field: string | null; label: string | null; list?: 'all' | 'extended'; first?: 'base' | 'own' } | null;
   enable_history: Flag;
   enable_comments: Flag;
   require_login_to_comment: Flag;

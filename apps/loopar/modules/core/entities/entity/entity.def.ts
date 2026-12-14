@@ -307,6 +307,39 @@ transaction:Transaction`,
                     },
                   ],
                 },
+                {
+                  node: "extcol04",
+                  element: COL,
+                  data: { name: "extends_col4" },
+                  elements: [
+                    {
+                      node: "extlst01",
+                      element: SELECT,
+                      data: {
+                        label: "Extension list",
+                        name: "extension_list",
+                        options: `all:Every base record
+extended:Only records with the extension`,
+                        default: "all",
+                        description: "What this entity's list shows.",
+                        display_on: "extends_entity",
+                      },
+                    },
+                    {
+                      node: "exttab01",
+                      element: SELECT,
+                      data: {
+                        label: "Opens on",
+                        name: "extension_tab",
+                        options: `base:The base record's tab (General)
+own:This entity's tab`,
+                        default: "base",
+                        description: "The form's tab that opens first.",
+                        display_on: "extends_entity",
+                      },
+                    },
+                  ],
+                },
               ],
             },
           ],

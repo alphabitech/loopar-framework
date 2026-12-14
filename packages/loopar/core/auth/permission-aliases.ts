@@ -32,6 +32,10 @@
  *   renameFolder,     moving files between them) is writing to it: `upload`;
  *   moveFiles         removing a folder: `delete`.
  *   deleteFolder
+ *   leadTargets,      a contact message becoming an app's lead: knowing the
+ *   convertToLead     apps that take leads is reading it (`view`); converting
+ *                     it changes it (`update`). The app's leads.ts checks that
+ *                     the user may create what it makes.
  *
  * An aliased action is never granted on its own, so it is not offered in the
  * permission manager.
@@ -56,6 +60,8 @@ export const PERMISSION_ALIASES = Object.freeze({
   renamefolder: 'upload',
   movefiles: 'upload',
   deletefolder: 'delete',
+  leadtargets: 'view',
+  converttolead: 'update',
   resendinvitation: 'update',
   invitationlink: 'update',
   changename: 'update',

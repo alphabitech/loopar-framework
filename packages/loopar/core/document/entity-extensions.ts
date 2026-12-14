@@ -12,20 +12,27 @@
  *
  * The work happens in the extending app: the extension's own list and form.
  * - List: every base record, with whether it has the extension
- *   (`extension_enabled`).
+ *   (`extension_enabled`); or, with `extension_list: "extended"`, only the
+ *   base records that have it (an estimate over a Quote lists estimates).
  * - Form (`update?name=<base record>`): a "General" tab with the base form,
  *   its fields as `<base prefix>__<field>` (e.g. `employee__full_name`), and
  *   a tab with the extension's own fields and the `extension_enabled` switch.
  *   No base record, no form (404).
  * - Create: always a new base record with its extension.
  * - Save: base record and extension in one transaction; switching the
- *   extension off deletes its row (its references still checked).
+ *   extension off deletes its row (its references still checked). Before
+ *   the base record is saved the extension may write into it
+ *   (`beforeBaseSave(baseDoc, { isNew })` on the extension's model), and the
+ *   extension's own save gets the saved base document (`__BASE_DOC__`).
+ * - Workflow: the form shows the base record's workflow (state and
+ *   transitions run on the base entity).
  * The base entity's own form stays as it is.
  *
  * Base and extension are each read and written with the user's own
  * permissions on that entity.
  */
 
+import { Op } from 'db-env';
 import { loopar } from '../loopar.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { rewriteIdentifiers } from './field-rename.ts';
@@ -43,6 +50,10 @@ export type Extension = {
   /** The extension's connection to the base record. */
   field: string;
   label: string;
+  /** What the extension's list shows: every base record, or only those extended. */
+  list: 'all' | 'extended';
+  /** The form's tab that opens first: the base record's (General) or the extension's own. */
+  first: 'base' | 'own';
   /** Prefix of the base fields in the extension's form: `<prefix>__<field>`. */
   basePrefix: string;
 };
@@ -69,7 +80,7 @@ export async function extensionInfo(entity): Promise<Extension | null> {
     console.warn(`[entity-extensions] ${ref.__NAME__} extends ${base} but has no connection to it`);
     return null;
   }
-  return { entity: ref.__NAME__, base, field, label: declared.label || ref.__NAME__, basePrefix: slug(base) };
+  return { entity: ref.__NAME__, base, field, label: declared.label || ref.__NAME__, list: declared.list === 'extended' ? 'extended' : 'all', first: declared.first === 'own' ? 'own' : 'base', basePrefix: slug(base) };
 }
 
 /** Extensions of the base entity `base` (installed apps only). */
@@ -196,27 +207,28 @@ function mergedStructure(ext: Extension, baseStructure, extStructure, { isNew })
   if (byHand && !isNew) general = nameReadOnly(general, baseKey(ext, 'name'));
   const own = renameStructure(extStructure, (f) => f, { skip: new Set(['name', ext.field]) });
   const id = `${slug(ext.entity)}_ext_tabs`;
+  const generalTab = { element: 'tab', node: `${id}_general`, data: { label: 'General', key: `${id}_general` }, elements: general };
+  // A new record always gets its extension, and so does every record of a
+  // list of extended records only: no switch to turn it off.
+  const fixed = isNew || ext.list === 'extended';
+  const ownTab = {
+    element: 'tab',
+    node: `${id}_own`,
+    data: { label: ext.label, key: `${id}_own` },
+    elements: fixed ? own : [
+      {
+        element: 'switch',
+        node: `${id}_enabled`,
+        data: { name: ENABLED, label: ext.label, description: `Turn on to keep this record's ${ext.label} data. Turning it off deletes it.` },
+      },
+      ...whileEnabled(own),
+    ],
+  };
   return [{
     element: 'tabs',
     node: id,
     data: { key: id, id },
-    elements: [
-      { element: 'tab', node: `${id}_general`, data: { label: 'General', key: `${id}_general` }, elements: general },
-      {
-        element: 'tab',
-        node: `${id}_own`,
-        data: { label: ext.label, key: `${id}_own` },
-        // A new record always gets its extension: no switch to turn it off.
-        elements: isNew ? own : [
-          {
-            element: 'switch',
-            node: `${id}_enabled`,
-            data: { name: ENABLED, label: ext.label, description: `Turn on to keep this record's ${ext.label} data. Turning it off deletes it.` },
-          },
-          ...whileEnabled(own),
-        ],
-      },
-    ],
+    elements: ext.first === 'own' ? [ownTab, generalTab] : [generalTab, ownTab],
   }];
 }
 
@@ -276,11 +288,22 @@ export async function extensionForm(ext: Extension, name, { user = loopar.auth.u
     loopar.utils.JSONparse(extMeta.Entity.doc_structure, []),
     pair,
   );
+  const { workflow, Entity: baseEntity } = baseMeta;
   return {
     ...extMeta,
-    Entity: { ...extMeta.Entity, doc_structure: JSON.stringify(structure) },
+    Entity: {
+      ...extMeta.Entity,
+      doc_structure: JSON.stringify(structure),
+      // A base record that can no longer be changed (submitted, locked) locks the form.
+      read_only: truthy(extMeta.Entity.read_only) || truthy(baseEntity.read_only) ? 1 : 0,
+      ...(baseEntity.is_submittable ? { is_submittable: 1 } : {}),
+    },
     data: await formData(ext, pair, true),
     linkTitles: mergeTitles(await pair.baseDoc.linkTitles(), await pair.extDoc.linkTitles()),
+    // The base record's workflow: its transitions run on the base entity, with its own fields.
+    ...(workflow && !pair.isNew
+      ? { workflow: { ...workflow, entity: ext.base, doc_structure: baseEntity.doc_structure, data: baseMeta.data } }
+      : {}),
   };
 }
 
@@ -300,7 +323,10 @@ export async function extensionFormData(ext: Extension, name, { user = loopar.au
  */
 export async function extensionList(ext: Extension, { data = null, q = null, rowsOnly = false, user = loopar.auth.user() } = {}) {
   if (!can(ext.base, 'list', user)) deny(`You can't list ${ext.base} records.`);
-  const list = await loopar.getList(ext.base, { data, q, rowsOnly });
+  const filters = ext.list === 'extended'
+    ? { name: { [Op.in]: (await loopar.db.qx()(ext.entity).whereNotNull(ext.field).select(ext.field)).map((row) => row[ext.field]) } }
+    : {};
+  const list = await loopar.getList(ext.base, { data, q, rowsOnly, filters });
   const names = list.rows.map((row) => row.name).filter(Boolean);
   const linked = new Set(
     names.length
@@ -348,7 +374,8 @@ export async function saveExtensionForm(ext: Extension, name, input, { user = lo
   let baseName = name;
 
   await loopar.db.withTransaction(async () => {
-    // The base record.
+    // The base record, loaded (not yet saved).
+    let baseDoc;
     if (name) {
       if (!(await loopar.db.qx()(ext.base).where({ name }).first('name'))) {
         loopar.throw({ code: 404, message: `${ext.base} ${name} not found` });
@@ -356,19 +383,33 @@ export async function saveExtensionForm(ext: Extension, name, input, { user = lo
       if (!can(ext.base, 'update', user)) deny(`You can't change ${ext.base} records.`);
       // A record's name doesn't change.
       delete base['name'];
-      await (await loopar.getDocument(ext.base, name, base)).save();
+      baseDoc = await loopar.getDocument(ext.base, name, base);
     } else {
       if (!can(ext.base, 'create', user)) deny(`You can't create ${ext.base} records.`);
       // Named by its naming series unless the form names it (see namedByHand).
       if (!base['name']) delete base['name'];
-      const baseDoc = await loopar.newDocument(ext.base, base);
-      await baseDoc.save();
-      baseName = baseDoc.name;
+      baseDoc = await loopar.newDocument(ext.base, base);
     }
 
     // Its extension: a new record always gets it.
-    const existing = name ? await extensionRowName(ext, baseName) : null;
+    const existing = name ? await extensionRowName(ext, name) : null;
     const enabled = !name || (enabledInput === undefined ? !!existing : truthy(enabledInput));
+
+    let extDoc = null;
+    if (enabled) {
+      if (existing) {
+        if (!can(ext.entity, 'update', user)) deny(`You can't change ${ext.label} for this record.`);
+        extDoc = await loopar.getDocument(ext.entity, existing, own);
+      } else {
+        if (!can(ext.entity, 'create', user)) deny(`You can't turn on ${ext.label} for this record.`);
+        extDoc = await loopar.newDocument(ext.entity, { ...own });
+      }
+      // The extension may write into the base record before it is saved.
+      if (typeof extDoc.beforeBaseSave === 'function') await extDoc.beforeBaseSave(baseDoc, { isNew: !name });
+    }
+
+    await baseDoc.save();
+    baseName = baseDoc.name;
 
     if (!enabled) {
       if (!existing) return;
@@ -381,16 +422,12 @@ export async function saveExtensionForm(ext: Extension, name, input, { user = lo
       return;
     }
 
-    if (existing) {
-      if (!can(ext.entity, 'update', user)) deny(`You can't change ${ext.label} for this record.`);
-      await (await loopar.getDocument(ext.entity, existing, own)).save();
-      return;
+    extDoc.__BASE_DOC__ = baseDoc;
+    if (!existing) {
+      extDoc[ext.field] = baseName;
+      // 1:1 with the base record: named as it (unless the entity numbers its records).
+      if (!loopar.getRef(ext.entity)?.naming_series) extDoc.name = baseName;
     }
-
-    if (!can(ext.entity, 'create', user)) deny(`You can't turn on ${ext.label} for this record.`);
-    const extDoc = await loopar.newDocument(ext.entity, { ...own, [ext.field]: baseName });
-    // 1:1 with the base record: named as it (unless the entity numbers its records).
-    if (!loopar.getRef(ext.entity)?.naming_series) extDoc.name = baseName;
     await extDoc.save();
   });
 

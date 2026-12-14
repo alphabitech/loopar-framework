@@ -146,12 +146,13 @@ export function useWorkflowActions(Document: Record<string, any> = {}) {
     group: "workflow",
     onClick: (e?) => {
       e?.preventDefault?.();
+      // An extension's form runs its base record's workflow (document/entity-extensions.ts).
       runTransition({
-        entity: Document.Entity?.name,
+        entity: workflow.entity || Document.Entity?.name,
         name: Document.name,
         transition: t,
-        docStructure: Document.Entity?.doc_structure,
-        current: Document.data,
+        docStructure: workflow.doc_structure || Document.Entity?.doc_structure,
+        current: workflow.data || Document.data,
         onOpen: setOpened,
       });
     },

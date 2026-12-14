@@ -5,8 +5,25 @@ import {BaseController, loopar} from 'loopar';
 
 const MIN_FILL_TIME_MS = 3000;
 
+/**
+ * Public: submit (the website's contact form, with its anti-spam layers).
+ * Desk: leadTargets → the apps a message can be converted with (apps/<app>/leads.ts);
+ *       convertToLead?name=…  body { app } → the record it became (core/document/leads.ts).
+ */
 export default class ContactMessageController extends BaseController {
   static publicActions = ['submit'];
+  static postOnlyActions = ['convertToLead'];
+
+  async actionLeadTargets() {
+    const { leadTargets } = await import('loopar/core/document/leads');
+    return { targets: await leadTargets() };
+  }
+
+  async actionConvertToLead() {
+    const { convertMessage } = await import('loopar/core/document/leads');
+    const made = await convertMessage(this.name || this.query?.name, this.body?.app ?? this.data?.app ?? null);
+    return { ...made, navigate: `/desk/${made.document}/update?name=${encodeURIComponent(made.name)}` };
+  }
 
   async publicActionSubmit() {
     const data = this.data || {};

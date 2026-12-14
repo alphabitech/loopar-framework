@@ -261,7 +261,7 @@ export abstract class Builder {
         // A 1:1 extension of another entity: its records are shown and saved
         // inside the base record's form (core/document/entity-extensions.ts).
         __EXTENDS__: doc.extends_entity && !isChild && !isSingle
-          ? { entity: String(doc.extends_entity), field: doc.extends_field || null, label: doc.extension_label || null }
+          ? { entity: String(doc.extends_entity), field: doc.extends_field || null, label: doc.extension_label || null, list: doc.extension_list === 'extended' ? 'extended' : 'all', first: doc.extension_tab === 'own' ? 'own' : 'base' }
           : null,
         enable_history: this.utils.trueToBinary(doc.enable_history),
         enable_comments: this.utils.trueToBinary(doc.enable_comments),

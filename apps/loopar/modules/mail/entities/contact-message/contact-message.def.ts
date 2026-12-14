@@ -138,6 +138,7 @@ export default defineEntity({
 Read
 Replied
 Archived
+Converted
 Spam`,
                 default: "New",
                 in_list_view: 1,
@@ -222,6 +223,33 @@ Spam`,
               element: TEXTAREA,
               data: { name: "spam_reasons", label: "Spam Reasons", read_only: 1, rows: 3 },
             },
+          ],
+        },
+      ],
+    },
+    {
+      node: "cm_converted_row",
+      element: ROW,
+      data: { layout: "[50,50]" },
+      elements: [
+        {
+          node: "cm_converted_c1",
+          element: COL,
+          data: {},
+          elements: [
+            {
+              node: "cm_converted_document",
+              element: INPUT,
+              data: { name: "converted_document", label: "Converted to", read_only: 1, description: "What the message became (an app's lead or opportunity)." },
+            },
+          ],
+        },
+        {
+          node: "cm_converted_c2",
+          element: COL,
+          data: {},
+          elements: [
+            { node: "cm_converted_name", element: INPUT, data: { name: "converted_name", label: "Record", read_only: 1 } },
           ],
         },
       ],
