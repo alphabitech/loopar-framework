@@ -47,10 +47,10 @@ const since = (ms: number | null | undefined) => (ms ? (Date.now() - ms) / 1000 
 /** green under 70%, yellow under 90%, red above. */
 const levelColor = (pct: number) => (pct >= 90 ? A.red : pct >= 70 ? A.yellow : A.green);
 
-function bar(pct: number, w: number) {
+function bar(pct: number, w: number, color: string | null = null) {
   const p = Math.max(0, Math.min(100, pct || 0));
   const full = Math.round((p / 100) * w);
-  return `${levelColor(p)}${"█".repeat(full)}${A.gray}${"░".repeat(Math.max(0, w - full))}${A.reset}`;
+  return `${color ?? levelColor(p)}${"█".repeat(full)}${A.gray}${"░".repeat(Math.max(0, w - full))}${A.reset}`;
 }
 
 const SPARK = "▁▂▃▄▅▆▇█";
@@ -150,10 +150,13 @@ function coreLines(w: number) {
   const x = s?.health;
   const out = [];
   if (!x) { out.push(`${A.dim}${s?.healthNote || "reading…"}${A.reset}`); return out; }
-  out.push(`${key("process")}pid ${x.pid} · Bun ${x.bun} · ${x.env} · ${x.cores} core${x.cores > 1 ? "s" : ""} · up ${fmtDur(x.uptime)}`);
+  // Cores: how many processes serve the port (config/core.json `instances`), of the machine's CPUs.
+  const cpus = s?.system?.cpus;
+  out.push(`${key("process")}pid ${x.pid} · Bun ${x.bun} · ${x.env} · ${x.cores} core${x.cores > 1 ? "s" : ""}${cpus ? ` ${A.dim}of ${cpus} CPU${cpus > 1 ? "s" : ""}${A.reset}` : ""} · up ${fmtDur(x.uptime)}`);
   const heapPct = x.memory.heapTotal ? (x.memory.heapUsed / x.memory.heapTotal) * 100 : 0;
   const bw = Math.max(6, Math.min(16, w - 52));
-  out.push(`${key("heap")}${bar(heapPct, bw)} ${fmtBytes(x.memory.heapUsed)} / ${fmtBytes(x.memory.heapTotal)}  ${A.dim}rss${A.reset} ${fmtBytes(x.memory.rss)}  ${A.dim}external${A.reset} ${fmtBytes(x.memory.external)}`);
+  // Not an alarm: the heap grows on demand, so used ≈ total is normal. Watch rss and its trend.
+  out.push(`${key("heap")}${bar(heapPct, bw, A.cyan)} ${fmtBytes(x.memory.heapUsed)} / ${fmtBytes(x.memory.heapTotal)}  ${A.dim}rss${A.reset} ${fmtBytes(x.memory.rss)}  ${A.dim}external${A.reset} ${fmtBytes(x.memory.external)}`);
   const lagC = x.lag.max >= 100 ? A.red : x.lag.max >= 30 ? A.yellow : A.green;
   out.push(`${key("loop lag")}${lagC}${x.lag.now} ms${A.reset} now · ${x.lag.avg} ms avg · ${lagC}${x.lag.max} ms${A.reset} max ${A.dim}(1 min)${A.reset}`);
   if (x.http) out.push(`${key("http")}${x.http.requests} request${x.http.requests === 1 ? "" : "s"} in flight · ${x.http.websockets} websocket${x.http.websockets === 1 ? "" : "s"}`);
