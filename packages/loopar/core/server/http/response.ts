@@ -6,7 +6,7 @@ import type { CookieOptions } from '../../types.ts';
 import type { HttpRequest } from './request.ts';
 import { serializeCookie } from './cookies.ts';
 import { mimeOf, mimeOfPath, withCharset } from './mime.ts';
-import { COMPRESS_MIN, compressible, encodeBody, pickEncoding } from './compress.ts';
+import { COMPRESS_MIN, compressible, encodeBody, encodedFile, pickEncoding } from './compress.ts';
 
 /** How a file is cached by the browser (sendFile, serveStatic). */
 export interface FileOptions {
@@ -275,11 +275,11 @@ export class HttpResponse extends EventEmitter {
       ? pickEncoding(req.headers['accept-encoding']) : null;
     if (encoding && req.method !== 'HEAD') {
       this.headersSent = true;
-      file.bytes().then((bytes) => {
+      encodedFile(path, `${size}-${info.mtimeMs}`, encoding).then((bytes) => {
         this.setHeader('Content-Encoding', encoding);
         this.vary('Accept-Encoding');
         this.headersSent = false;
-        this.#finish(encodeBody(bytes, encoding), false);
+        this.#finish(bytes, false);
       }, () => {
         this.headersSent = false;
         this.status(404).set('Content-Type', 'text/plain').send('Not found');

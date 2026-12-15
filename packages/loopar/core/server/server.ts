@@ -22,6 +22,7 @@ import { debugCollector } from "../debug/collector.ts";
 import { isRestoring, maintenanceReason, unplugTenant } from "../backup/core-ops.ts";
 import { installBackupIpc } from "../backup/ipc.ts";
 import { PermissionManager } from "../auth/PermissionManager.ts";
+import { broadcast, clustered, isPrimaryCore, onCluster } from "../cluster/cluster.ts";
 import type { ViteDevServer } from "vite";
 import type { Loopar } from "../loopar.ts";
 
@@ -394,6 +395,14 @@ export class Server extends Router {
     this.socketEngine = new SocketEngine({
       path: "/ws/socket.io/",
       cors: { origin: process.env.SOCKET_CORS_ORIGIN || "*", credentials: true },
+      // Several cores: long-polling needs every request of a session on the
+      // same core, which a shared port can't promise. WebSocket only (the
+      // client tries it first); a polling attempt is refused.
+      ...(clustered() ? {
+        allowRequest: async (req: Request) => {
+          if (new URL(req.url).searchParams.get("transport") === "polling") throw "websocket only (several cores)";
+        },
+      } : {}),
     });
 
     RealtimeManager.attach(this.socketEngine, {
@@ -477,13 +486,19 @@ export class Server extends Router {
         import('../../bin/tenant/tenant-builder.ts'),
       ]);
       const { fetch: _socketFetch, ...socketOptions } = this.socketEngine.handler();
-      await startEdge({
+      // Several cores: each serves the edge ports; the primary manages the
+      // certificates and tells the others when they change.
+      const primary = isPrimaryCore();
+      const edge = await startEdge({
         config: edgeConfig(),
+        manageCertificates: primary,
+        onCertificates: () => broadcast('edge:certificates'),
         handler: (request, bunServer) => this.#handle(request, bunServer),
         routes: () => routingTable(),
         isKnownHost: (host) => !!tenantRegistry.resolveHost(host),
         serveOptions: { ...socketOptions, idleTimeout: 60, maxRequestBodySize: 100 * 1024 * 1024 },
       });
+      if (!primary) onCluster('edge:certificates', () => edge.sync());
     } catch (err) {
       console.warn(`⚠️  Edge not started: ${(err as Error).message} — tenants stay on the core port.`);
     }

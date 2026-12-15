@@ -7,6 +7,7 @@ import { tenantRegistry } from '../server/tenant-registry.ts';
 import { requestContext } from '../server/router/request-context.ts';
 import { loopar, getTenantInstance } from '../loopar.ts';
 import { loadRegional } from '../server/i18n.ts';
+import { isPrimaryCore } from '../cluster/cluster.ts';
 
 /**
  * Scheduled jobs for every active tenant, run by the core process.
@@ -86,6 +87,8 @@ class Scheduler {
 
   start() {
     if (this.#timer || process.env.LOOPAR_SCHEDULER === 'off') return;
+    // Several cores: the scheduled jobs run once, in the primary.
+    if (!isPrimaryCore()) return;
     this.#timer = setInterval(() => this.tick(), TICK_MS);
     this.#timer.unref?.();
     setTimeout(() => this.tick(), 15_000).unref?.();

@@ -23,6 +23,7 @@ import { loopar } from "../loopar.ts";
 import { getRequest, getTenant } from "./router/request-context.ts";
 import { applyRecordLayer } from "../global/i18n-content.ts";
 import { parseDocument } from "../document/tools.ts";
+import { clusterwide } from "../cluster/cluster.ts";
 import {
   DEFAULT_LANGUAGE,
   baseLanguage,
@@ -145,10 +146,8 @@ export function getMessages(lang) {
   return entry.messages;
 }
 
-/** Drops the merged dictionaries (after an app install/update). */
-export function invalidateTranslations() {
-  mergedCache.clear();
-}
+/** Drops the merged dictionaries (after an app install/update), in every core. */
+export const invalidateTranslations = clusterwide('i18n:translations', () => { mergedCache.clear(); });
 
 /**
  * Languages that have a dictionary in the framework or any installed app,
@@ -347,10 +346,8 @@ export function currentTimeZone() {
   return regionalFor().timeZone || serverTimeZone();
 }
 
-/** Forget the cached Company settings (after the Company is saved). */
-export function invalidateRegional() {
-  regionalCache.clear();
-}
+/** Forget the cached Company settings (after the Company is saved), in every core. */
+export const invalidateRegional = clusterwide('i18n:regional', () => { regionalCache.clear(); });
 
 /** { locale, currency, timeZone, dateFormat } for `language` (sync; uses the cache). */
 export function regionalFor(language = requestLanguage()) {

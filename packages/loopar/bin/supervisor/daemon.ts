@@ -63,6 +63,11 @@ if (another) process.exit(0);
  * slept) may still run: a core that keeps the port would make every new one
  * fail. Their PIDs were recorded; whatever still runs our script is stopped.
  */
+/** Is process `pid` still running? (signal 0 only checks; no subprocess.) */
+function isAlive(pid: number) {
+  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+}
+
 function sweepLeftovers() {
   let recorded: Array<{ pid: number; script: string }> = [];
   try { recorded = JSON.parse(fs.readFileSync(CHILDREN_PATH, 'utf8')); } catch { return; }
@@ -72,8 +77,8 @@ function sweepLeftovers() {
     try {
       process.kill(pid, 'SIGTERM');
       const until = Date.now() + 5000;
-      while (Date.now() < until && spawnSync('kill', ['-0', String(pid)]).status === 0) Bun.sleepSync(100);
-      if (spawnSync('kill', ['-0', String(pid)]).status === 0) process.kill(pid, 'SIGKILL');
+      while (Date.now() < until && isAlive(pid)) Bun.sleepSync(100);
+      if (isAlive(pid)) process.kill(pid, 'SIGKILL');
       console.warn(`${stamp()}[supervisor] stopped a leftover process ${pid} (${script})`);
     } catch { /* already gone */ }
   }

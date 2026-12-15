@@ -206,10 +206,15 @@ export function readExport(dir: string): ExportSchema {
 
 /** A live database (KnexORM). */
 export function liveSource(orm: KnexORM): CopySource {
-  const order = async (table: string, q: Knex.QueryBuilder) => {
+  // A page of rows in a stable order (by id, else SQLite's rowid). The query
+  // is awaited here: a Knex builder is a thenable, so returning it from an
+  // async function ran it before `.limit()` could be added.
+  const page = async (table: string, size: number, offset: number) => {
     const cols = await orm.getTableDescription(table);
-    if (cols.some((c) => String(c.name).toLowerCase() === 'id')) return q.orderBy('id');
-    return family(orm.dialect) === 'sqlite' ? q.orderByRaw('rowid') : q;
+    const q = orm.knex(table).select('*').limit(size).offset(offset);
+    if (cols.some((c) => String(c.name).toLowerCase() === 'id')) q.orderBy('id');
+    else if (family(orm.dialect) === 'sqlite') q.orderByRaw('rowid');
+    return await q;
   };
   return {
     kind: 'database',
@@ -229,7 +234,7 @@ export function liveSource(orm: KnexORM): CopySource {
     async *batches(table, size = READ_BATCH) {
       const total = await this.count(table);
       for (let offset = 0; offset < total; offset += size) {
-        yield await (await order(table, orm.knex(table).select('*'))).limit(size).offset(offset);
+        yield await page(table, size, offset);
       }
     },
   };

@@ -255,8 +255,9 @@ export function coreEnvVars(): Record<string, string | boolean> {
 }
 
 /**
- * Core worker count, from core.json `instances` (positive int or "max",
- * default 1). Only effective in production; dev stays fork/1.
+ * How many cores serve the port, from core.json `instances` (positive int or
+ * "max" = one per CPU, default 1). Only in production on Linux (Bun.serve
+ * reusePort); development stays at one. See core/cluster/cluster.ts.
  */
 export function coreInstances() {
   const v = load().instances;
@@ -267,14 +268,14 @@ export function coreInstances() {
 
 /**
  * Should THIS process run singleton background jobs (email queue,
- * provisioning sweep)? Only one worker must, to avoid duplicate sends:
- * LOOPAR_ROLE=jobs → yes; =web → no; otherwise only cluster instance 0
- * (NODE_APP_INSTANCE); a single non-cluster process always runs them.
+ * provisioning sweep)? Only one core must, to avoid duplicate sends:
+ * LOOPAR_ROLE=jobs → yes; =web → no; otherwise only the primary core
+ * (LOOPAR_CORE_INDEX 0, see core/cluster/cluster.ts); a single core always runs them.
  */
 export function shouldRunJobs() {
   const role = process.env.LOOPAR_ROLE;
   if (role === 'jobs') return true;
   if (role === 'web') return false;
-  const inst = process.env.NODE_APP_INSTANCE;
-  return inst === undefined || inst === '0';
+  const index = process.env.LOOPAR_CORE_INDEX;
+  return index === undefined || index === '0';
 }

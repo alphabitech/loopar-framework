@@ -25,6 +25,7 @@ import { requestContext } from './router/request-context.ts';
 import type { Loopar } from '../loopar.ts';
 import type { EntityRef } from '../types.ts';
 import { tenantRegistry } from './tenant-registry.ts';
+import { stopSiblings } from '../cluster/cluster.ts';
 
 const TENANT_WARM_TIMEOUT_MS = Number(process.env.TENANT_WARM_TIMEOUT_MS ?? 20000);
 const SHUTDOWN_GRACE_MS = 8000;
@@ -118,6 +119,8 @@ function installGracefulShutdown(httpServer: ReturnType<typeof Bun.serve>) {
     closing = true;
     console.log(`[core] ${signal} — draining connections…`);
 
+    // The other cores (if any) drain with this one.
+    stopSiblings();
     // stop() refuses new connections and resolves once in-flight requests end.
     httpServer.stop().then(() => process.exit(0));
     setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS).unref();
@@ -132,10 +135,12 @@ function installGracefulShutdown(httpServer: ReturnType<typeof Bun.serve>) {
  * warm tenants, signal the supervisor. `ready` is sent even if the warm-up
  * fails, so a bad tenant never blocks a reload (its listenTimeout is the backstop).
  */
-export async function warmAndSignalReady({ server, getOrCreateTenantInstance, appsBasePath }: {
+export async function warmAndSignalReady({ server, getOrCreateTenantInstance, appsBasePath, siblings }: {
   server: { httpServer?: ReturnType<typeof Bun.serve> | null; serveProduction?: boolean };
   getOrCreateTenantInstance: GetInstance;
   appsBasePath?: string;
+  /** The other cores starting (primary, several cores): ready waits for them. */
+  siblings?: Promise<unknown>;
 }) {
   const started = Date.now();
   const httpServer = server.httpServer;
@@ -151,6 +156,7 @@ export async function warmAndSignalReady({ server, getOrCreateTenantInstance, ap
     console.warn(`[boot] warm-up aborted: ${err?.message || err}`);
   } finally {
     if (server.serveProduction && httpServer) installGracefulShutdown(httpServer);
+    await siblings?.catch((e) => console.warn(`[cluster] ${e?.message || e}`));
     if (typeof process.send === 'function') process.send('ready');
   }
 }

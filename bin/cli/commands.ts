@@ -4,7 +4,7 @@ import path from 'path';
 import { spawn } from 'child_process';
 import { $ } from 'bun';
 import { fileURLToPath } from 'url';
-import chalk from 'chalk';
+import { styleText } from 'node:util';
 import {
   startProcess,
   startCoreProcess,
@@ -19,7 +19,8 @@ import {
   CORE_PROCESS_NAME,
 } from 'loopar/bin/process-manager';
 import { logPaths, DAEMON_SCRIPT, STATE_DIR } from 'loopar/bin/supervisor/protocol';
-const {yellow, green, cyan, red, gray, white} = chalk;
+const paint = (style: Parameters<typeof styleText>[0]) => (text: unknown) => styleText(style, String(text));
+const [yellow, green, cyan, red, gray, white, bold] = (['yellow', 'green', 'cyan', 'red', 'gray', 'white', 'bold'] as const).map(paint);
 const log = console.log;
 
 /**
@@ -111,7 +112,7 @@ export async function tenantCmd(sub?, name?) {
       controlPlane: t.controlPlane,
     }));
     if (!rows.length) { log(yellow('No tenants in sites/.')); return; }
-    log(chalk.bold('\nTenants:\n'));
+    log(bold('\nTenants:\n'));
     for (const r of rows) {
       const dot = r.status === 'suspended' ? red('●') : green('●');
       const cp = r.controlPlane ? cyan(' ◆ control plane') : '';

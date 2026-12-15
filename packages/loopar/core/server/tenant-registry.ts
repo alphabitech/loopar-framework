@@ -7,6 +7,7 @@
 
 import { tenant as tenantStore } from '../../bin/tenant/tenant-builder.ts';
 import type { TenantEntry } from '../types.ts';
+import { broadcast, onCluster } from '../cluster/cluster.ts';
 
 const TTL_MS = 5_000;
 
@@ -78,10 +79,17 @@ class TenantRegistry {
     return this.#byHost.get(bare) || null;
   }
 
-  /** Force a rebuild on next access (call after mutating sites/). */
+  /** Force a rebuild on next access (call after mutating sites/), in every core. */
   invalidate() {
+    this.#builtAt = 0;
+    broadcast('tenants:invalidate');
+  }
+
+  /** A rebuild on next access here only (another core changed sites/). */
+  invalidateHere() {
     this.#builtAt = 0;
   }
 }
 
 export const tenantRegistry = new TenantRegistry();
+onCluster('tenants:invalidate', () => tenantRegistry.invalidateHere());

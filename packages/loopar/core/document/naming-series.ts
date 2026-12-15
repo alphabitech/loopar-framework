@@ -66,9 +66,9 @@ export function seriesKeyPattern(pattern) {
   return new RegExp(`^${prefix}#${suffix}$`);
 }
 
-// Serializes counter updates per tenant + series key. This is enough while
-// the core runs as a single process (see the deploy notes: instances:1);
-// a clustered deploy needs a DB-level lock here instead.
+// Serializes counter updates per tenant + series key inside this process (no
+// wasted retries between requests of one core). Across cores (config/core.json
+// `instances`) the update itself is a compare-and-swap (nextSeriesName).
 const queues = new Map();
 function serialized(key, fn) {
   const prev = queues.get(key) || Promise.resolve();
@@ -109,17 +109,40 @@ export async function nextSeriesName(entity, pattern) {
   const parts = resolve(pattern);
   const key = parts.prefix + "#" + parts.suffix;
 
-  return serialized(`${loopar.tenantId}|${key}`, async () => {
-    const stored = await loopar.db.getValue(COUNTER_ENTITY, "current", key, { ifNotFound: null });
-    const used = await highestUsed(entity, parts);
-    const next = Math.max(parseInt(stored) || 0, used) + 1;
+  // Like a database sequence, the number is taken outside the document's
+  // transaction: committed at once, so another save (in this core or another)
+  // sees it, and a save that rolls back leaves a gap. SQLite has one
+  // connection, which the open transaction holds: there the reservation joins
+  // it (SQLite lets one writer in at a time anyway).
+  const reserve = (fn: () => Promise<string>) => loopar.db.isSQLiteLike ? fn() : loopar.db.detached(fn);
 
-    if (stored == null) {
-      await loopar.db.insertRow(COUNTER_ENTITY, { name: key, current: next });
-    } else {
-      await loopar.db.setValue(COUNTER_ENTITY, "current", next, key);
+  return serialized(`${loopar.tenantId}|${key}`, () => reserve(async () => {
+    // Another core may take the same number between the read and the write:
+    // the write only lands if the counter is still what was read (or, for a
+    // new key, if no one created it first); otherwise read again.
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      const stored = await loopar.db.getValue(COUNTER_ENTITY, "current", key, { ifNotFound: null });
+      const used = await highestUsed(entity, parts);
+      const next = Math.max(parseInt(stored) || 0, used) + 1;
+
+      if (stored == null) {
+        try {
+          await loopar.db.insertRow(COUNTER_ENTITY, { name: key, current: next });
+        } catch (error) {
+          if (await loopar.db.getValue(COUNTER_ENTITY, "current", key, { ifNotFound: null }) != null) continue;
+          throw error;
+        }
+      } else {
+        const changed = await loopar.db.qx()(COUNTER_ENTITY)
+          .where({ name: key, current: parseInt(stored) || 0 })
+          .update({ current: next });
+        if (!changed) continue;
+      }
+
+      return parts.prefix + String(next).padStart(parts.width, "0") + parts.suffix;
     }
-
-    return parts.prefix + String(next).padStart(parts.width, "0") + parts.suffix;
-  });
+    loopar.throw({ code: 409, title: "Naming series", message: `Could not reserve the next name of ${entity} (${key}): try again.` });
+  }));
 }
+
+const MAX_ATTEMPTS = 25;

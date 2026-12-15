@@ -4,8 +4,9 @@
  * supervisor (packages/loopar/bin/supervisor/). No per-tenant processes: the
  * core serves every tenant in-process. Its config comes from config/core.json.
  */
-import chalk from 'chalk';
-import { corePort, coreEnv, coreEnvVars } from 'loopar/core/config/core-config';
+import { styleText } from 'node:util';
+import os from 'node:os';
+import { corePort, coreEnv, coreEnvVars, coreInstances } from 'loopar/core/config/core-config';
 import {
   connect,
   describeProcess,
@@ -25,12 +26,24 @@ export const CORE_PROCESS_NAME = 'loopar-core';
 /** Start an arbitrary process (helpers like build-watch). */
 export async function startProcess(config: ProcessConfig) {
   try { await supervisorStart(config); return true; }
-  catch (e) { console.error(chalk.red(`❌ ${(e as Error).message}`)); return false; }
+  catch (e) { console.error(styleText('red', `❌ ${(e as Error).message}`)); return false; }
+}
+
+/**
+ * How many cores serve the port: config/core.json `instances` ("max" = one per
+ * CPU), in production on Linux only (they share it with Bun.serve reusePort,
+ * which only Linux balances). Elsewhere, one.
+ */
+export function coreCount() {
+  if (coreEnv() !== 'production' || process.platform !== 'linux') return 1;
+  const n = coreInstances();
+  return n === 'max' ? Math.max(1, os.availableParallelism?.() ?? os.cpus().length) : n;
 }
 
 /**
  * Supervisor config for THE core process — the generator. One process,
- * tenant-less, serves every tenant in-process. Its env comes from config/core.json.
+ * tenant-less, serves every tenant in-process; with several cores it is the
+ * primary and starts the others (core/cluster/cluster.ts). Its env comes from config/core.json.
  */
 export function coreConfig(): ProcessConfig {
   // Reload without a gap where the kernel balances a shared port (Linux):
@@ -38,6 +51,7 @@ export function coreConfig(): ProcessConfig {
   // one drains once the new one is ready. Development restarts instead
   // (Vite's HMR port can't be shared, and nobody needs zero downtime there).
   const overlapReload = coreEnv() === 'production' && process.platform === 'linux';
+  const cores = coreCount();
   return {
     name: CORE_PROCESS_NAME,
     script: 'packages/loopar/bin/core.js',
@@ -46,12 +60,14 @@ export function coreConfig(): ProcessConfig {
     // (process.send('ready') in core/server/warm-boot.ts); listenTimeout caps
     // the wait if a tenant hangs, killTimeout lets the old process drain.
     waitReady: true,
-    listenTimeout: 60000,
+    // The primary is ready once its siblings are (each warms every tenant).
+    listenTimeout: cores > 1 ? 120000 : 60000,
     killTimeout: 10000,
     overlapReload,
     env: {
       ...(coreEnvVars() as Record<string, string | boolean>),
       ...(overlapReload ? { LOOPAR_REUSE_PORT: '1' } : {}),
+      LOOPAR_CORE_COUNT: String(cores),
     },
   };
 }
@@ -65,8 +81,8 @@ export async function coreProcessStatus(): Promise<string> {
 async function prepareMachine() {
   const { prepareEdge } = await import('./edge-setup.ts');
   await prepareEdge({
-    log: (m) => console.log(chalk.gray(m)),
-    warn: (m) => console.warn(chalk.yellow(`⚠️  ${m}`)),
+    log: (m) => console.log(styleText('gray', m)),
+    warn: (m) => console.warn(styleText('yellow', `⚠️  ${m}`)),
   });
 }
 
@@ -74,11 +90,12 @@ async function prepareMachine() {
 export async function startCoreProcess() {
   const config = coreConfig();
   if ((await coreProcessStatus()) === 'online') {
-    console.log(chalk.gray(`Core "${config.name}" already online — left untouched.`));
+    console.log(styleText('gray', `Core "${config.name}" already online — left untouched.`));
     return true;
   }
   await prepareMachine();
-  console.log(chalk.cyan(`Starting core "${config.name}" (${config.env!.NODE_ENV}) on :${config.env!.PORT} — serves all tenants`));
+  const cores = Number(config.env!.LOOPAR_CORE_COUNT || 1);
+  console.log(styleText('cyan', `Starting core "${config.name}" (${config.env!.NODE_ENV}) on :${config.env!.PORT}${cores > 1 ? ` with ${cores} cores` : ''} — serves all tenants`));
   return startProcess(config);
 }
 
@@ -90,9 +107,9 @@ export async function startCoreProcess() {
 export async function restartCoreProcess() {
   await prepareMachine();
   const config = coreConfig();
-  console.log(chalk.cyan(`${config.overlapReload ? 'Reloading' : 'Restarting'} core "${config.name}"…`));
+  console.log(styleText('cyan', `${config.overlapReload ? 'Reloading' : 'Restarting'} core "${config.name}"…`));
   try { await reloadProcess(CORE_PROCESS_NAME, config); return true; }
-  catch (e) { console.error(chalk.red(`❌ ${(e as Error).message}`)); return false; }
+  catch (e) { console.error(styleText('red', `❌ ${(e as Error).message}`)); return false; }
 }
 
 /** Stopped → start; online → restart with the current code and config/core.json. */

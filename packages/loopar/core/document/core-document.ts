@@ -697,9 +697,16 @@ export default class CoreDocument {
     if (validate) await this.validate({ skipName: seriesPending });
     // Uploaded files are checked before anything is written.
     this.#checkUploads();
+    // The number is committed on its own (naming-series.ts), so it is taken
+    // before the transaction opens: inside it, the save would hold one
+    // connection while waiting for another. SQLite has a single connection:
+    // there it is taken inside the transaction.
+    const seriesName = seriesPending && !loopar.db.isSQLiteLike
+      ? await nextSeriesName(this.__ENTITY__.name, this.__ENTITY__.naming_series)
+      : null;
     // The record and its child rows are written together or not at all.
     await loopar.db.withTransaction(async () => {
-      if (seriesPending) this.name = await nextSeriesName(this.__ENTITY__.name, this.__ENTITY__.naming_series);
+      if (seriesPending) this.name = seriesName ?? await nextSeriesName(this.__ENTITY__.name, this.__ENTITY__.naming_series);
       await this.#hashSecrets();
 
       if (this.__IS_NEW__ || this.__ENTITY__.is_single) {

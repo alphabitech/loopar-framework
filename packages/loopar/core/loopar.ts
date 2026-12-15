@@ -8,7 +8,6 @@ import { testRuns } from './debug/test-runner.ts';
 import sha1 from "sha1";
 import * as Helpers from "./global/helper.ts";
 import * as dateUtils from "./global/date-utils.ts";
-import { simpleGit } from 'simple-git';
 import Auth from './auth/Auth.ts';
 import { Document } from './loopar/document.ts';
 import type { ThrowOptions } from './loopar/builder.ts';
@@ -16,6 +15,7 @@ import { listFilters, listPage, listSort } from './document/list-state.ts';
 import { tailwinInit } from './loopar/tailwindbase.ts';
 import { Server } from './server/server.ts';
 import { warmAndSignalReady } from './server/warm-boot.ts';
+import { broadcast, clustered, onCluster, startSiblings } from './cluster/cluster.ts';
 import { fileManage } from './file-manage.ts';
 import { cookieManager, sessionManager, getTenant, getRequest, requestContext } from './server/router/request-context.ts';
 import { markdownRenderer } from "markdown";
@@ -51,6 +51,11 @@ export class Loopar extends Document {
   //renderMarkdownSSR
   utils = Helpers;
   __INSTALLED_APPS__ = undefined
+  /** Initialized (a refs rebuild from now on is a change the other cores must follow). */
+  declare __READY__?: boolean;
+  /** Following another core's change (not announced back). */
+  declare __SYNCING__?: boolean;
+  declare _announceTimer?: ReturnType<typeof setTimeout> | null;
   hookManager = new HookManager();
 
   constructor() {
@@ -124,10 +129,28 @@ export class Loopar extends Document {
     );
 
     await this.initialize();
+    this.__READY__ = true;
+  }
+
+  /**
+   * Several cores: this tenant's refs or config changed here (an app install
+   * or update, an entity definition applied…). The other cores read them again
+   * (see onCluster('tenant:changed') below). Coalesced: an install rebuilds many
+   * times; one notice once it settles.
+   */
+  announceChange() {
+    if (!clustered() || !this.__READY__ || this.__SYNCING__) return;
+    if (this._announceTimer) clearTimeout(this._announceTimer);
+    this._announceTimer = setTimeout(() => {
+      this._announceTimer = null;
+      broadcast('tenant:changed', this.tenantId);
+    }, 300);
   }
 
   async initialize() {
     console.log(`......Initializing Loopar....... [${this.id}]` );
+    // Schema notices go to the running job's log or the console bar (jobs.ts).
+    KnexORM.notice = (await import('./jobs/jobs.ts')).schemaNotice;
     
     await this.buildGlobalEnvironment();
     await this.loadConfig();
@@ -409,19 +432,6 @@ export class Loopar extends Document {
     await fileManage.setConfigFile('installed-apps', installedApps);
   }
 
-  gitAppOptions(app) {
-    return {
-      baseDir: app ? this.makePath(this.pathRoot, "apps", app) : this.makePath(this.pathRoot, "apps"),
-      binary: 'git',
-      maxConcurrentProcesses: 6,
-      trimmed: false,
-    }
-  }
-
-  git(app?: string) {
-    return simpleGit(this.gitAppOptions(app));
-  }
-
   async hash (plain){
     if (!plain) return null;
     return hashPassword(plain);
@@ -655,6 +665,10 @@ export async function startCore() {
 
   await coreInstance.server.initialize();
 
+  // Several cores (config/core.json `instances`): the primary starts the
+  // others now, so they warm up while it does (see cluster/cluster.ts).
+  const siblings = startSiblings();
+
   // Scheduled jobs of the apps (apps/<app>/jobs.ts), per connected tenant.
   import("./global/scheduler.ts")
     .then(({ scheduler }) => scheduler.start())
@@ -666,6 +680,7 @@ export async function startCore() {
     server: coreInstance.server,
     getOrCreateTenantInstance,
     appsBasePath: coreInstance.appsBasePath,
+    siblings,
   });
 
   return coreInstance;
@@ -717,10 +732,41 @@ export async function getOrCreateTenantInstance(tenantId: string, { appsBasePath
   }
 }
 
-/** Unplug a tenant from the core (force a fresh re-init on next request). */
+/** Unplug a tenant from the core (force a fresh re-init on next request), in every core. */
 export function evictTenantInstance(tenantId: string) {
+  broadcast('tenant:evict', tenantId);
   return instances.delete(tenantId);
 }
+
+/** The same, in this core only (another core asked for it). */
+export function evictTenantInstanceHere(tenantId: string) {
+  return instances.delete(tenantId);
+}
+onCluster('tenant:evict', (tenantId: string) => { instances.delete(tenantId); });
+
+/**
+ * Another core changed this tenant's refs or config: read them again here —
+ * the installed apps, the refs (from the definition files), loopar.config
+ * (desk menu, flags), the columns of every table, the permissions. A tenant
+ * this core hasn't loaded yet needs nothing: it boots fresh when asked for.
+ */
+onCluster('tenant:changed', async (tenantId: string) => {
+  const inst = instances.get(tenantId);
+  if (!inst?.__READY__) return;
+  inst.__SYNCING__ = true;
+  try {
+    await requestContext.run({ tenant: { name: tenantId } }, async () => {
+      inst.__INSTALLED_APPS__ = undefined;
+      inst.db?.invalidateColumnsCache?.();
+      await inst.buildRefs();
+      await inst.loadConfig();
+      const { PermissionManager } = await import('./auth/PermissionManager.ts');
+      await PermissionManager.refreshHere({ actions: true });
+    });
+  } finally {
+    inst.__SYNCING__ = false;
+  }
+});
 
 function resolveActiveInstance() {
   const name = getTenant()?.name;

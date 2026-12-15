@@ -5,12 +5,13 @@ import BaseDocument from "../../../../../../core/document/base-document.ts";
 import { readRenameRecords, applyRenameToDatabase } from "../../../../../../core/document/entity-rename.ts";
 import { dropForeignKeys, syncForeignKeys } from "../../../../../../core/document/foreign-keys.ts";
 // Progress for a background job (App Manager); no-ops outside one.
-import { jobStep, jobProgress, jobRange, jobLog, jobOnce } from "../../../../../../core/jobs/jobs.ts";
+import { jobStep, jobProgress, jobRange, jobLog, jobOnce, jobStepsDone } from "../../../../../../core/jobs/jobs.ts";
 import { pendingMigrations, runMigrations, baselineMigrations } from "../../../../../../core/document/app-migrations.ts";
 import { normalizeScope, PermissionManager } from "../../../../../../core/auth/PermissionManager.ts";
 import { recordInstall, forgetInstall } from "./app-source.ts";
 import { readAppHeader, isTemplateHeader, isTemplateHostTenant, belongsToOtherTenant, parseRequires, loadInstaller, installedDependents, assertAppLibraries } from "./template.ts";
 import type definition from './installer.def.ts';
+import { $ } from 'bun';
 
 /**
  * Requirement chain being installed (guards against cycles), one per tenant:
@@ -422,6 +423,7 @@ export default class Installer extends BaseDocument {
       return await this.#unInstall();
     } finally {
       loopar.installingApp = null;
+      jobStepsDone();
     }
   }
 
@@ -531,9 +533,9 @@ export default class Installer extends BaseDocument {
    * regardless of what the remote repository is called.
    *
    * `cloneInto(repo, dest, cwd)` runs the actual clone; the default uses the
-   * machine's git credentials (fine for public repos).
+   * machine's git credentials (fine for public repos), through Bun's shell.
    */
-  async clone(repo: string, cloneInto: (repo: string, dest: string, cwd?: string) => Promise<unknown> = (r, dest) => loopar.git().clone(r, dest)) {
+  async clone(repo: string, cloneInto: (repo: string, dest: string, cwd?: string) => Promise<unknown> = (r, dest, cwd) => $`git clone ${r} ${dest}`.cwd(cwd!).quiet()) {
     const appsDir = loopar.makePath(loopar.pathRoot, 'apps');
     const tmpName = `.clone-${Date.now()}`;
     const tmpPath = path.join(appsDir, tmpName);
@@ -594,6 +596,7 @@ export default class Installer extends BaseDocument {
       throw error;
     } finally {
       loopar.installingApp = null;
+      jobStepsDone();
     }
   }
 

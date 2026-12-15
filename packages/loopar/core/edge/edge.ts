@@ -63,6 +63,14 @@ export interface EdgeOptions {
   /** Extra Bun.serve options for both ports (websocket, idleTimeout…). */
   serveOptions?: Record<string, unknown>;
   store?: CertStore;
+  /**
+   * Issue and renew certificates here (default true). Several cores serve the
+   * edge ports (reusePort): only the primary talks to the CA; the others serve
+   * what it stored, read again on sync() (challenges are on disk too).
+   */
+  manageCertificates?: boolean;
+  /** After a renewal pass changed the certificates served (the primary tells the other cores). */
+  onCertificates?: () => void;
   fetch?: typeof fetch;
   log?: (message: string) => void;
   warn?: (message: string) => void;
@@ -138,6 +146,8 @@ export class Edge {
   #domains: string[] = [];
   #redirects: EdgeRedirect[] = [];
   #timers: ReturnType<typeof setInterval>[] = [];
+  #manage = true;
+  #onCertificates?: () => void;
   #renewing: Promise<void> | null = null;
   #renewAgain = false;
   #acme: AcmeClient | null = null;
@@ -148,6 +158,8 @@ export class Edge {
     this.#opts = opts;
     this.config = opts.config;
     this.store = opts.store || new CertStore();
+    this.#manage = opts.manageCertificates !== false;
+    this.#onCertificates = opts.onCertificates;
     this.#log = opts.log || ((m) => console.log(`🔒 edge: ${m}`));
     this.#warn = opts.warn || ((m) => console.warn(`⚠️  edge: ${m}`));
   }
@@ -163,7 +175,7 @@ export class Edge {
     this.#loadCerts();
     this.#applyTls();
     this.#timers.push(setInterval(() => this.sync(), SYNC_EVERY));
-    if (this.config.https) this.#timers.push(setInterval(() => this.renew(), RENEW_CHECK_EVERY));
+    if (this.config.https && this.#manage) this.#timers.push(setInterval(() => this.renew(), RENEW_CHECK_EVERY));
     for (const t of this.#timers) (t as any).unref?.();
     this.renew();
   }
@@ -184,6 +196,7 @@ export class Edge {
     this.#readRoutes();
     this.#loadCerts();
     this.#applyTls();
+    if (!this.#manage) return;
     const changed = before !== this.#domains.join(',');
     const forced = this.#domains.some((d) => this.store.state(d).forceRenew);
     if (changed || forced) this.renew();
@@ -326,11 +339,12 @@ export class Edge {
 
   /** Issue or renew what is due, one domain at a time. Re-entrant: queues one more pass. */
   renew(): Promise<void> {
-    if (!this.config.https) return Promise.resolve();
+    if (!this.config.https || !this.#manage) return Promise.resolve();
     if (this.#renewing) {
       this.#renewAgain = true;
       return this.#renewing;
     }
+    const served = this.#tlsFingerprint;
     this.#renewing = (async () => {
       do {
         this.#renewAgain = false;
@@ -339,6 +353,7 @@ export class Edge {
           if (this.#isDue(domain)) await this.#issue(domain);
         }
       } while (this.#renewAgain);
+      if (this.#tlsFingerprint !== served) this.#onCertificates?.();
     })().finally(() => { this.#renewing = null; });
     return this.#renewing;
   }

@@ -7,7 +7,8 @@
  * polling.
  */
 
-import { loopar, getTenantInstance, getOrCreateTenantInstance, evictTenantInstance } from '../loopar.ts';
+import { loopar, getTenantInstance, getOrCreateTenantInstance, evictTenantInstanceHere } from '../loopar.ts';
+import { askCores, broadcast, onCluster } from '../cluster/cluster.ts';
 import { hookManager } from '../HookManager.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { requestContext } from '../server/router/request-context.ts';
@@ -51,18 +52,41 @@ export const maintenanceReason = (tenant: string) => maintenance.get(tenant) ?? 
 /**
  * Close a tenant's connections and drop its in-memory state (hooks, cached
  * permissions, the instance), so the next request initializes it from what
- * is now on disk.
+ * is now on disk. In every core: resolves once the others did too (a restore
+ * replaces the files they would still have open).
  */
 export async function unplugTenant(name: string) {
+  await Promise.all([unplugHere(name), askCores('tenant:unplug', name, { timeoutMs: 10_000 })]);
+}
+
+async function unplugHere(name: string) {
   const inst = getTenantInstance(name);
-  if (!inst) return;
+  if (!inst) return true;
   await requestContext.run({ tenant: { name } }, async () => {
     try { await inst.db?.close?.(); } catch { /* already closed */ }
     try { PermissionManager.invalidate(); } catch { /* nothing cached */ }
   });
   hookManager.unregisterTenant(name);
-  evictTenantInstance(name);
+  evictTenantInstanceHere(name);
+  return true;
 }
+onCluster('tenant:unplug', (name: string) => unplugHere(name));
+
+/** Close the tenant to requests (restore, migration, clear), in every core. */
+function closeTenant(tenant: string, why: string) {
+  maintenance.set(tenant, why);
+  broadcast('tenant:maintenance', [tenant, why]);
+}
+
+/** Open it again, in every core. */
+function reopenTenant(tenant: string) {
+  maintenance.delete(tenant);
+  broadcast('tenant:maintenance', [tenant, null]);
+}
+onCluster('tenant:maintenance', ([tenant, why]: [string, string | null]) => {
+  if (why) maintenance.set(tenant, why);
+  else maintenance.delete(tenant);
+});
 
 /** Requests already inside the tenant get a moment to finish before its DB closes. */
 const DRAIN_MS = 1500;
@@ -130,13 +154,13 @@ export function startRestoreJob({ root = process.cwd(), tenant, file, passphrase
       });
     },
     beforeSwap: async (t) => {
-      maintenance.set(t, 'restore');
+      closeTenant(t, 'restore');
       await new Promise((r) => setTimeout(r, DRAIN_MS));
       await unplugTenant(t);
     },
     afterSwap: async (t) => {
       tenantRegistry.invalidate();
-      maintenance.delete(t);
+      reopenTenant(t);
     },
   }));
 }
@@ -155,7 +179,7 @@ export function startMigrationJob({ root = process.cwd(), tenant, target, test =
       onStep('safety');
       const settings = await readSettingsBare(root, tenant);
       snapshot = (await createBackup({ root, tenant, kind: 'pre-migrate', settings, upload: false })).file;
-      maintenance.set(tenant, 'migrate');
+      closeTenant(tenant, 'migrate');
       await new Promise((r) => setTimeout(r, DRAIN_MS));
     }
     try {
@@ -175,7 +199,7 @@ export function startMigrationJob({ root = process.cwd(), tenant, target, test =
       }
       return { ...result, snapshot };
     } finally {
-      maintenance.delete(tenant);
+      reopenTenant(tenant);
     }
   });
 }
@@ -203,7 +227,7 @@ export function startClearJob({ root = process.cwd(), tenant, masters = false }:
     const note = masters ? 'before clearing transactions and master data' : 'before clearing transactions';
     const snapshot = (await createBackup({ root, tenant, kind: 'pre-clear', settings, upload: false, note, format })).file;
 
-    maintenance.set(tenant, 'clear');
+    closeTenant(tenant, 'clear');
     await new Promise((r) => setTimeout(r, DRAIN_MS));
     try {
       const report: Record<string, unknown> = await inTenant(() => clearData({ masters, onStep }));
@@ -211,7 +235,7 @@ export function startClearJob({ root = process.cwd(), tenant, masters = false }:
       await unplugTenant(tenant);
       return { ...report, snapshot };
     } finally {
-      maintenance.delete(tenant);
+      reopenTenant(tenant);
     }
   });
 }

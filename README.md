@@ -76,8 +76,15 @@ Server-wide settings (nothing per-tenant). Every key is optional; restart the co
 | `edge.redirectHttp` | `true` | http → https for domains that have a certificate |
 | `redis` | — | Shared cache (`host`, `port`, `password`) |
 | `sourceLock` | on in production | Entities and builders are read-only in the Desk |
+| `instances` | `1` | Cores serving the port (`"max"`: one per CPU). Production on Linux only — experimental, see below |
 
 Only one program can listen on :80 at a time: with two Loopar installs on one machine, keep `edge.enabled: false` on one of them.
+
+### Several cores (`instances`) — experimental
+
+With `instances` above 1 (production, Linux), the supervisor still runs one `loopar-core`: it is the primary and starts the other cores itself. They all bind the core port and the edge ports (the kernel spreads connections), and they stop and reload together. Only the primary issues certificates and runs the scheduler and the queues. Changes kept in memory reach every core: page cache, permissions, a tenant's refs after an app install or update, tenant on/off, restores, translations, workflows, background jobs (their progress can be read from any core) and realtime events (WebSocket only: long-polling is refused). Naming series take their numbers with a compare-and-swap, safe across processes.
+
+Still per core: the Debugger (each shows its own requests), rate limits and sign-in attempt counters (each core counts its own), and the email settings cache. Leave `instances` at 1 unless the CPU is the bottleneck.
 
 ---
 

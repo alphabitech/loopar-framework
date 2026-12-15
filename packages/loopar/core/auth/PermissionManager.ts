@@ -4,6 +4,8 @@ import { Op } from "db-env";
 import type { EntityRef } from '../types.ts';
 import { loopar } from "loopar";
 import { ActionScanner } from "./ActionScanner.ts";
+import { broadcast, onCluster } from "../cluster/cluster.ts";
+import { requestContext } from "../server/router/request-context.ts";
 import { isSourceLockedAction, sourceLockedKeys } from "./source-lock.ts";
 
 /**
@@ -736,6 +738,8 @@ class PermissionManagerClass {
     this.#emitTimers.set(tenant, setTimeout(() => {
       this.#emitTimers.delete(tenant);
       loopar.emit(`permissionsChanged`);
+      // Several cores: each holds its own copy of the grants.
+      broadcast('permissions:changed', tenant);
     }, PERMISSIONS_EMIT_DELAY_MS));
   }
 
@@ -748,6 +752,22 @@ class PermissionManagerClass {
 
     const users = await loopar.db.getAll('User', ['name'], { disabled: 0 });
     await Promise.all(users.map(({ name }) => this.#reload(name)));
+  }
+
+  /**
+   * Another core changed grants or roles of the current tenant: read again
+   * the users this core holds and the role graph (no broadcast back). After
+   * an app change (`actions`), the scanned actions too.
+   */
+  async refreshHere({ actions = false } = {}) {
+    if (loopar.installing) return;
+    this.#roleGraphByTenant.delete(this.#tenant());
+    if (actions) {
+      await this.loadPublicActions();
+      await this.loadRestrictedActions();
+      await this.refreshAllActions();
+    }
+    await Promise.all([...this.#store().keys()].map((name) => this.#reload(name)));
   }
 
   async loadPublicActions() {
@@ -854,3 +874,11 @@ export function compactKeys(keys) {
 }
 
 export const PermissionManager = new PermissionManagerClass();
+
+onCluster('permissions:changed', async (tenant: string | null) => {
+  if (!tenant) return;
+  await requestContext.run({ tenant: { name: tenant } }, async () => {
+    const { getTenantInstance } = await import('../loopar.ts');
+    if (getTenantInstance(tenant)) await PermissionManager.refreshHere();
+  });
+});

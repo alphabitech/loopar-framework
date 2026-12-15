@@ -3,6 +3,7 @@ import type { Namespace, ServerOptions, Socket } from "socket.io";
 import type { Server as SocketEngine } from "@socket.io/bun-engine";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
+import { broadcast, onCluster } from "../cluster/cluster.ts";
 
 export interface RealtimeAttachOptions extends Partial<ServerOptions> {
   /** Legacy pinned tenant id (unused by the tenant-less core). */
@@ -54,6 +55,8 @@ class _RealtimeManager {
   declare _canJoin: RealtimeAttachOptions["canJoin"] | null;
 
   constructor() {
+    onCluster('realtime:emit', ([site, channel, event, payload]) => this.#emitHere(site, channel, event, payload));
+    onCluster('realtime:broadcast', ([site, event, payload]) => this.#broadcastHere(site, event, payload));
     this.io = null;
     this._namespaces = new Map();
     this._tenantId = null;
@@ -97,6 +100,12 @@ class _RealtimeManager {
   }
 
   emit(siteName: string, channel: string, event: string, payload?: unknown) {
+    this.#emitHere(siteName, channel, event, payload);
+    // Several cores: the browser may be connected to another one.
+    broadcast('realtime:emit', [siteName, channel, event, payload]);
+  }
+
+  #emitHere(siteName: string, channel: string, event: string, payload?: unknown) {
     // A tenant's namespace is created by its first socket connection: until
     // someone opens it in a browser there is nobody to tell, which is normal.
     this.namespace(siteName)?.to(channel).emit(event, payload);
@@ -109,9 +118,13 @@ class _RealtimeManager {
   }
 
   broadcast(siteName: string, event: string, payload?: unknown) {
+    this.#broadcastHere(siteName, event, payload);
+    broadcast('realtime:broadcast', [siteName, event, payload]);
+  }
+
+  #broadcastHere(siteName: string, event: string, payload?: unknown) {
     if (!this.io) return;
-    const ns = this.namespace(siteName);
-    ns?.emit(event, payload);
+    this.namespace(siteName)?.emit(event, payload);
   }
 
   _authMiddleware(socket: RealtimeSocket, next: (err?: Error) => void) {

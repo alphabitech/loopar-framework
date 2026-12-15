@@ -13,9 +13,10 @@
  * check. The passphrase also comes from LOOPAR_BACKUP_PASSPHRASE.
  */
 import readline from 'node:readline/promises';
-import chalk from 'chalk';
+import { styleText } from 'node:util';
 
-const { cyan, green, red, yellow, gray, bold } = chalk;
+const paint = (style: Parameters<typeof styleText>[0]) => (text: unknown) => styleText(style, String(text));
+const [cyan, green, red, yellow, gray, bold] = (['cyan', 'green', 'red', 'yellow', 'gray', 'bold'] as const).map(paint);
 const log = console.log;
 
 function parse(argv?) {

@@ -28,6 +28,8 @@
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { RealtimeManager } from '../realtime/RealtimeManager.ts';
+import { broadcast, clustered, coreIndex, onCluster } from '../cluster/cluster.ts';
+import { progressCount, progressDone, progressNotice, progressStep } from './console-progress.ts';
 import { loopar } from '../loopar.ts';
 import { debugCollector } from '../debug/collector.ts';
 
@@ -57,6 +59,11 @@ export interface Job {
   errorLink?: { label: string; to: string };
   log: JobLogLine[];
   sentLines: number;
+  /** Lines ever added (the log keeps the last MAX_LOG), and how many the other cores have. */
+  linesAdded?: number;
+  mirroredLines?: number;
+  /** A job running in another core (config/core.json `instances`): a copy, no controls. */
+  remote?: boolean;
   startedAt: number | null;
   finishedAt: number | null;
   lastEmit?: number;
@@ -109,10 +116,48 @@ export function publicJob(job: Job | null, { withLog = true } = {}) {
   };
 }
 
+// ── several cores: each keeps a copy of the others' jobs ──────────
+// The page that follows a job asks any core (the kernel picks it), and a key
+// running in one core must not start again in another.
+
+const remoteJobs = new Map<string, Job>();
+
+function mirror(job: Job) {
+  if (!clustered() || job.remote) return;
+  const added = job.linesAdded || 0;
+  const fresh = Math.min(job.log.length, added - (job.mirroredLines || 0));
+  job.mirroredLines = added;
+  broadcast('jobs:mirror', { job: { ...publicJob(job, { withLog: false }), range: job.range, core: coreIndex() }, lines: fresh > 0 ? job.log.slice(-fresh) : [] });
+}
+
+onCluster('jobs:mirror', ({ job: snapshot, lines }: { job: any; lines: JobLogLine[] }) => {
+  const { logSize: _size, ...fields } = snapshot;
+  const copy = remoteJobs.get(fields.id) ?? ({ log: [], sentLines: 0 } as unknown as Job);
+  Object.assign(copy, fields, { remote: true });
+  copy.log.push(...lines);
+  if (copy.log.length > MAX_LOG) copy.log.splice(0, copy.log.length - MAX_LOG);
+  remoteJobs.set(copy.id, copy);
+  // Keep the copies of finished jobs as the owner keeps its own (KEEP_FINISHED).
+  const finished = [...remoteJobs.values()]
+    .filter((j) => !['queued', 'running'].includes(j.state))
+    .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
+  for (const j of finished.slice(KEEP_FINISHED)) remoteJobs.delete(j.id);
+});
+
+// A core that exits takes its running jobs with it.
+onCluster('cluster:core-exit', (index: number) => {
+  for (const job of remoteJobs.values()) {
+    if ((job as Job & { core?: number }).core === index && ['queued', 'running'].includes(job.state)) {
+      Object.assign(job, { state: 'failed', error: 'The server process running this job stopped.', finishedAt: now() });
+    }
+  }
+});
+
 function emitNow(job: Job, { trace = false } = {}) {
   job.lastEmit = now();
   job.emitTimer && clearTimeout(job.emitTimer);
   job.emitTimer = null;
+  mirror(job);
   if (!job.tenant || !job.user) return;
   const room = `user:${job.user}`;
   // State and step changes leave a trace in the log (Debugger → Logs, "[jobs]").
@@ -148,6 +193,7 @@ function addLine(job: Job, message: unknown, level = 'info') {
   const text = String(message ?? '').trim();
   if (!text) return;
   job.log.push({ t: now(), level, message: text });
+  job.linesAdded = (job.linesAdded || 0) + 1;
   if (job.log.length > MAX_LOG) {
     const cut = job.log.length - MAX_LOG;
     job.log.splice(0, cut);
@@ -191,7 +237,7 @@ function createJob({ kind, title, key = null, tenant, user, meta = null }: JobSp
 
 function runningWithKey(tenant: string | null, key: string | null): Job | null {
   if (!key) return null;
-  for (const job of jobs.values()) {
+  for (const job of [...jobs.values(), ...remoteJobs.values()]) {
     if (job.tenant === tenant && job.key === key && ['queued', 'running'].includes(job.state)) return job;
   }
   return null;
@@ -313,12 +359,12 @@ export function trackJob({ kind, title, key = null, meta = null }: JobSpec) {
 }
 
 export function getJob(id: string): Job | null {
-  return jobs.get(id) || null;
+  return jobs.get(id) || remoteJobs.get(id) || null;
 }
 
 /** Jobs of a tenant (optionally of one user), newest first. */
 export function listJobs({ tenant = loopar.tenantId, user = null, active = false }: { tenant?: string | null; user?: string | null; active?: boolean } = {}): Job[] {
-  return [...jobs.values()]
+  return [...jobs.values(), ...remoteJobs.values()]
     .filter((j) => j.tenant === tenant && (!user || j.user === user) && (!active || ['queued', 'running'].includes(j.state)))
     .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
 }
@@ -328,7 +374,9 @@ export function canSeeJob(job: Job | null, { tenant = loopar.tenantId, user = lo
   return !!job && job.tenant === tenant && (job.user === user || user === 'Administrator');
 }
 
-// ---- Reporting from inside a job (no-ops elsewhere) -------------------------
+// ---- Reporting from inside a job ---------------------------------------------
+// Outside a job, steps and counts draw a progress bar on a terminal
+// (console-progress.ts) and do nothing elsewhere; log lines go nowhere.
 
 /** The job running in this async context, as the Debugger attributes work to it. */
 export function currentJobInfo() {
@@ -340,10 +388,55 @@ debugCollector.setJobResolver(currentJobInfo);
 
 export const currentJob = (): JobControls | null =>
   jobContext.getStore() || activeByTenant.get(loopar.tenantId ?? null) || null;
-export const jobStep = (message: unknown, percent?: number | null) => currentJob()?.step(message, percent);
+export const jobStep = (message: unknown, percent?: number | null) => {
+  const job = currentJob();
+  return job ? job.step(message, percent) : progressStep(message);
+};
 export const jobRange = (from: number, to: number) => currentJob()?.range(from, to);
 export const jobLog = (message: unknown, level?: string) => currentJob()?.log(message, level);
-export const jobProgress = (done: number, total: number, label?: string | null) => currentJob()?.progress(done, total, label);
+export const jobProgress = (done: number, total: number, label?: string | null) => {
+  const job = currentJob();
+  return job ? job.progress(done, total, label) : progressCount(done, total, label);
+};
+/** The work that reported steps ended (closes the console bar; a job ends on its own). */
+export const jobStepsDone = () => { if (!currentJob()) progressDone(); };
+
+/**
+ * Schema notices from the ORM (a column changed type, a key added…): a
+ * running job keeps them in its log (the Desk and the Debugger show it);
+ * outside one they are counted in the console bar's summary, or printed.
+ * Installed as KnexORM.notice when a tenant initializes (loopar.ts): set here,
+ * at load, it would meet db-env still initializing in some import orders.
+ */
+export const schemaNotice = (parts: unknown[]) => {
+  const text = parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' ');
+  const job = currentJob();
+  if (job) {
+    job.log(text);
+    // The job's log lives in memory: the core's log keeps one line per table.
+    return void countSchemaChange(text);
+  }
+  if (progressNotice()) return;
+  console.log(parts);
+};
+
+// Schema changes made inside jobs, per table, written to the console (the
+// core's log files) as one line shortly after they stop coming.
+const schemaChanges = new Map<string, number>();
+let schemaTimer: ReturnType<typeof setTimeout> | null = null;
+
+function countSchemaChange(text: string) {
+  const table = /^\[[\w-]+\] ([^.:]+)/.exec(text)?.[1] ?? 'schema';
+  schemaChanges.set(table, (schemaChanges.get(table) || 0) + 1);
+  if (schemaTimer) clearTimeout(schemaTimer);
+  schemaTimer = setTimeout(() => {
+    schemaTimer = null;
+    const summary = [...schemaChanges].map(([t, n]) => `${t} (${n})`).join(', ');
+    schemaChanges.clear();
+    console.log(`[schema] changed: ${summary} — details in the job's log`);
+  }, 500);
+  (schemaTimer as any).unref?.();
+}
 export const jobSpan = (from: number, to: number) => currentJob()?.span(from, to);
 /** `fn` once per job; outside a job it always runs. */
 export const jobOnce = async <T>(key: string, fn: () => T | Promise<T>): Promise<T> => {

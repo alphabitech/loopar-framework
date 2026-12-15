@@ -10,6 +10,12 @@
  * Responses are shaped like pg's Result ({ rows, rowCount, command }) because
  * Knex's processResponse — and any `knex.raw(...).rows` caller — reads them.
  *
+ * Statements are not named (prepare: false, as pg sends them): the server
+ * types each parameter from where it goes, so JSON text lands in a json
+ * column as the value it describes, and a table changed by an ALTER never
+ * meets a plan prepared for its old columns. Scalars are sent as text, as pg
+ * did, so a 0 reaches a boolean column. Arrays and objects are Bun's to encode.
+ *
  *   knex({ client: BunPostgresClient, connection: { host, port, user, password, database } })
  */
 import { SQL } from 'bun';
@@ -21,25 +27,16 @@ type Settings = {
   ssl?: boolean | Record<string, unknown>; connectionString?: string;
 };
 
-/** pg's array literal for JS arrays: ['a', null] → {"a",NULL}. */
-function arrayLiteral(value: unknown[]): string {
-  const items = value.map((v) => {
-    if (v === null || v === undefined) return 'NULL';
-    if (Array.isArray(v)) return arrayLiteral(v);
-    if (v instanceof Date) v = v.toISOString();
-    else if (typeof v === 'object') v = JSON.stringify(v);
-    return `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-  });
-  return `{${items.join(',')}}`;
-}
-
-/** Bind values the way pg's prepareValue does for what Bun.SQL wouldn't map. */
+/**
+ * Scalars go as text, the way pg's prepareValue sent them: the server reads
+ * them as the type of their column (Bun would type a JS number as an integer,
+ * and `0` into a boolean column fails). Dates, binary data, arrays and
+ * objects are Bun's to encode.
+ */
 function toParam(value: unknown): unknown {
   if (value === undefined) return null;
-  if (value === null || typeof value !== 'object') return value;
-  if (value instanceof Date || ArrayBuffer.isView(value)) return value;
-  if (Array.isArray(value)) return arrayLiteral(value);
-  return JSON.stringify(value);
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  return value;
 }
 
 // Column types (OIDs) that carry no zone: Bun.SQL reads them as UTC, pg as
@@ -66,7 +63,27 @@ function localizeZonelessDates(result: any, rows: Record<string, unknown>[]) {
   }
 }
 
+/** The query each connection is running (one at a time: max 1 per connection). */
+const running = new WeakMap<SQL, ReturnType<SQL['unsafe']>>();
+
+/**
+ * Runs `obj` on the connection; the running query stays reachable for
+ * cancelQuery. (Not a #private method: Knex runs transactions on
+ * Object.create(client), where those fail.)
+ */
+async function run(connection: SQL, obj: { sql?: string; bindings?: unknown[] }) {
+  if (!obj.sql) throw new Error('The query is empty');
+  const query = connection.unsafe(obj.sql, (obj.bindings || []).map(toParam));
+  running.set(connection, query);
+  try {
+    return await query;
+  } finally {
+    if (running.get(connection) === query) running.delete(connection);
+  }
+}
+
 class BunPostgres extends Client_PG {
+
   declare connectionSettings: Settings;
   declare version: string | undefined;
   declare logger: { warn(msg: string): void };
@@ -79,10 +96,7 @@ class BunPostgres extends Client_PG {
 
   _acquireOnlyConnection() {
     const s = this.connectionSettings;
-    // prepare: false → unnamed statements with untyped parameters, as pg sends
-    // them. Prepared statements make Bun type each parameter from the server's
-    // guess and JSON-encode it for json/jsonb columns, so a JSON *string* was
-    // stored as a quoted JSON string instead of the object it describes.
+    // Unnamed statements (see the header).
     const sql = s.connectionString
       ? new SQL(s.connectionString, { max: 1, prepare: false })
       : new SQL({
@@ -117,8 +131,7 @@ class BunPostgres extends Client_PG {
   }
 
   async _query(connection: SQL, obj: { sql?: string; bindings?: unknown[]; response?: unknown }) {
-    if (!obj.sql) throw new Error('The query is empty');
-    const result: any = await connection.unsafe(obj.sql, (obj.bindings || []).map(toParam));
+    const result: any = await run(connection, obj);
     const rows = Array.from(result) as Record<string, unknown>[];
     localizeZonelessDates(result, rows);
     obj.response = { rows, rowCount: result.count ?? rows.length, command: result.command };
@@ -127,9 +140,8 @@ class BunPostgres extends Client_PG {
 
   // Knex streams through pg-query-stream; here the rows are read, then pushed.
   async _stream(connection: SQL, obj: { sql?: string; bindings?: unknown[] }, stream: any) {
-    if (!obj.sql) throw new Error('The query is empty');
     try {
-      const result: any = await connection.unsafe(obj.sql, (obj.bindings || []).map(toParam));
+      const result: any = await run(connection, obj);
       const rows = Array.from(result) as Record<string, unknown>[];
       localizeZonelessDates(result, rows);
       for (const row of rows) stream.write(row);
@@ -140,10 +152,9 @@ class BunPostgres extends Client_PG {
     }
   }
 
-  async cancelQuery() {
-    // pg cancels with pg_cancel_backend(processID); Bun.SQL doesn't expose the
-    // backend pid, so a timed-out query is left to finish on its own.
-    this.logger.warn('[knex] query cancellation is not supported on Bun.SQL');
+  /** A timed-out query (`.timeout(ms, { cancel: true })`): Bun asks the server to stop it. */
+  async cancelQuery(connectionToKill: SQL) {
+    running.get(connectionToKill)?.cancel();
   }
 }
 

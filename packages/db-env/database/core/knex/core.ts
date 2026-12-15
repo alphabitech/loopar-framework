@@ -175,7 +175,16 @@ function coerceValueForColumn(value, colMeta) {
   return value;
 }
 
+/** Number families SQLite stores alike (REAL): Knex creates them all as FLOAT. */
+const REAL_FAMILIES = new Set(["decimal", "float", "double"]);
+
 export default abstract class Core {
+  /**
+   * Where schema notices go (a column changed, a key added…): the console,
+   * unless the framework routes them — loopar sends them to the running job's
+   * log, or folds them into the console progress bar (core/jobs/console-progress.ts).
+   */
+  static notice: (parts: unknown[]) => void = (parts) => console.log(parts);
   declare customConfig: DbConfig | null;
   declare transactionStack: unknown[];
   /** Server-level connection (CREATE/DROP DATABASE), opened lazily by Connector. */
@@ -245,8 +254,10 @@ export default abstract class Core {
     return filtered;
   }
 
-  invalidateColumnsCache(document) {
-    this.#tableColumnsCache.delete(document);
+  /** Forget the columns of a table read before (all of them without `document`). */
+  invalidateColumnsCache(document?: string) {
+    if (document === undefined) this.#tableColumnsCache.clear();
+    else this.#tableColumnsCache.delete(document);
   }
 
   async getOrphanColumns(document) { return orphanManager.getOrphanColumns(this, document); }
@@ -647,7 +658,7 @@ export default abstract class Core {
     for (const { field, existing } of changedFields) {
       const declared = resolveColumnFormatKey(field);
       const note = this.isSQLiteLike ? " (SQLite: emulated via table-rebuild)" : "";
-      console.log([
+      (this.constructor as typeof Core).notice([
         `[alterTable] ${literalName}.${field.data.name}: column change`,
         `${existing.type} → ${declared}${note}`,
       ]);
@@ -676,7 +687,7 @@ export default abstract class Core {
         if (needsCreated) updates.__created_at__ = this.qx().fn.now();
         if (needsUpdated) updates.__updated_at__ = this.qx().fn.now();
         await this.qx()(literalName).update(updates);
-        console.log([
+        (this.constructor as typeof Core).notice([
           `[alterTable] ${literalName}: backfilled audit timestamps for existing rows`,
           Object.keys(updates),
         ]);
@@ -695,7 +706,7 @@ export default abstract class Core {
           () => this.qx().schema.alterTable(literalName, (t) => t.unique(colName)),
           uniqueExists,
         );
-        added && console.log([`[alterTable] ${literalName}.${colName}: UNIQUE constraint added`]);
+        added && (this.constructor as typeof Core).notice([`[alterTable] ${literalName}.${colName}: UNIQUE constraint added`]);
       } catch (e) {
         console.error(`[alterTable] ${literalName}.${colName}: failed to add UNIQUE — ${e.message}`);
         throw e;
@@ -761,7 +772,7 @@ export default abstract class Core {
       () => this.qx().schema.alterTable(literalName, (t) => t.dropUnique(["module", "name"])),
       missing,
     );
-    dropped && console.log([`[name-identity] ${literalName}: UNIQUE(module, name) dropped`]);
+    dropped && (this.constructor as typeof Core).notice([`[name-identity] ${literalName}: UNIQUE(module, name) dropped`]);
 
     await this.tolerating(
       () => this.qx().schema.alterTable(literalName, (t) => t.unique(["name"])),
@@ -788,7 +799,7 @@ export default abstract class Core {
         applyDef(false);                           // add new
       } else if (this.#sqlTypeFamily(existing.type) !== expectedFamily) {
         applyDef(true);                            // alter existing
-        console.log([`[alterTable] retyping audit col`, name, existing.type, '→', expectedFamily]);
+        (this.constructor as typeof Core).notice([`[alterTable] retyping audit col`, name, existing.type, '→', expectedFamily]);
       }
     };
 
@@ -944,6 +955,11 @@ export default abstract class Core {
   #sameColumnFamily(declared, existing) {
     if (declared === existing) return true;
     if (declared === "json" && existing === "string") return true;
+    // Knex creates decimal, double and float columns all as FLOAT on SQLite
+    // (one REAL storage class): a decimal field always found a "float"
+    // column, rebuilt the table to fix it, and got FLOAT again — every
+    // install, update and definition sync rebuilt those tables for nothing.
+    if (this.isSQLiteLike && REAL_FAMILIES.has(declared) && REAL_FAMILIES.has(existing)) return true;
     if (!this.isPostgresLike) {
       if (declared === "uuid" && existing === "string") return true;
       if (declared === "bool" && existing === "int") return true;

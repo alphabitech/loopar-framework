@@ -3,6 +3,7 @@
 import { loopar } from '../loopar.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { Op } from 'db-env';
+import { broadcast, onCluster } from '../cluster/cluster.ts';
 import { orderChildRows } from '../global/audit.ts';
 import { isSubmittable, submitDocument, cancelDocument, withLifecycle } from './document-lifecycle.ts';
 import type CoreDocument from './core-document.ts';
@@ -39,10 +40,12 @@ function tenantCache() {
   return cache.get(key);
 }
 
-/** Drops the cached definitions of the current tenant (Workflow saves/deletes call it). */
+/** Drops the cached definitions of the current tenant (Workflow saves/deletes call it), in every core. */
 export function invalidateWorkflows() {
   tenantCache().clear();
+  broadcast('workflows:invalidate', loopar.tenantId || '__default__');
 }
+onCluster('workflows:invalidate', (key: string) => { cache.get(key)?.clear(); });
 
 async function childRows(entity, parentId) {
   return await orderChildRows(loopar.db.query(entity)

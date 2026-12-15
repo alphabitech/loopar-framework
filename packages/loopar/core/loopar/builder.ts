@@ -1,6 +1,5 @@
 import { GlobalEnvironment } from '../global/element-definition.ts';
 import path from "pathe";
-import crypto from "crypto-js";
 
 import { fileManage } from "../file-manage.ts";
 
@@ -129,6 +128,9 @@ export abstract class Builder {
     this.__INSTALLED_APPS__ = next;
     return true;
   }
+
+  /** See Loopar.announceChange (several cores). */
+  abstract announceChange(): void;
 
   async buildRefs() {
     let types = {};
@@ -332,6 +334,7 @@ export abstract class Builder {
     this.__REFS__ = refs;
     this.__TYPES__ = types_;
     this.__REFS_BY_APP__ = refsByApp;
+    this.announceChange();
   }
 
   makePath(...args) {
@@ -519,6 +522,7 @@ export abstract class Builder {
     } else {
       await writeFile(data);
     }
+    this.announceChange();
   }
 
   _isControlPlane() {
@@ -605,7 +609,6 @@ export abstract class Builder {
   async buildGlobalEnvironment() {
     GlobalEnvironment();
 
-    global.Crypto = crypto;
     global.AJAX = 'POST';
     global.env = {};
 

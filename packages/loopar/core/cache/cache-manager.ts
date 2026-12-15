@@ -44,11 +44,9 @@ class CacheManager {
     } else {
       this.#store = new MemoryStore();
       console.info(`[Cache] No Redis config, using MemoryStore (in-process, per-tenant keys)`);
-      // CLUSTER SAFETY: MemoryStore lives in ONE worker's heap. With several
-      // cluster (NODE_APP_INSTANCE set) each worker gets its own copy, so an
-      // invalidation in one worker is invisible to the others. Redis is
-      // required for a coherent cache across workers.
-      if (process.env.NODE_APP_INSTANCE !== undefined) {
+      // MemoryStore lives in ONE core's heap: with several cores
+      // (config/core.json `instances`) each keeps its own copy.
+      if (Number(process.env.LOOPAR_CORE_COUNT || 1) > 1) {
         console.warn('[Cache] \u26a0\ufe0f  Cluster WITHOUT Redis \u2014 cache is per-worker and NOT coherent. Set redis in config/core.json.');
       }
     }

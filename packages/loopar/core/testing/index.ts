@@ -157,7 +157,47 @@ export function writeTestApp(root: string, name: string, entities: Record<string
 }
 
 /**
- * Boot a fresh SQLite tenant with the `loopar` app installed through its
+ * The test tenant's database: SQLite, or PostgreSQL to run a suite against it —
+ *   LOOPAR_TEST_DIALECT=postgres LOOPAR_TEST_PG='{"host":…,"port":…,"user":…,"password":…}'
+ * (one database per test file, `db_<tenant>`, created by the installer).
+ */
+function testDbConfig(name: string) {
+  if (process.env.LOOPAR_TEST_DIALECT === "postgres") {
+    if (!process.env.LOOPAR_TEST_PG) throw new Error("[test] LOOPAR_TEST_DIALECT=postgres needs LOOPAR_TEST_PG (connection JSON)");
+    return { dialect: "postgres", connection: JSON.parse(process.env.LOOPAR_TEST_PG), database: `db_${name}`.toLowerCase() };
+  }
+  return { dialect: "sqlite", connection: {}, database: `db_${name}` };
+}
+
+/**
+ * A Postgres test tenant's database goes with it (SQLite's file goes with
+ * sites/<name>). Its name is the one the install wrote in db.config.json (it
+ * generates one): read before sites/<name> is removed.
+ */
+function testDatabaseOf(site: string): string | null {
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(site, "config", "db.config.json"), "utf8"));
+    return /postgres/i.test(config.dialect || "") && /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(config.database || "") ? config.database : null;
+  } catch {
+    return null;
+  }
+}
+
+async function dropTestDatabase(database: string | null) {
+  if (!database || !process.env.LOOPAR_TEST_PG) return;
+  const { SQL } = await import("bun");
+  const sql = new SQL({ ...JSON.parse(process.env.LOOPAR_TEST_PG), database: "postgres", max: 1 });
+  try {
+    await sql.unsafe(`drop database if exists "${database}" with (force)`);
+  } catch (e) {
+    console.warn(`[test] database ${database} not dropped: ${(e as Error).message}`);
+  } finally {
+    await sql.close();
+  }
+}
+
+/**
+ * Boot a fresh tenant (SQLite unless LOOPAR_TEST_DIALECT says otherwise) with the `loopar` app installed through its
  * Installer (the same path a new site takes), then the extra `apps` the test
  * needs, then — when given — a throwaway app with the test's own `entities`
  * (and `appFiles` in its folder, e.g. an app hook such as clear-data.js).
@@ -179,7 +219,7 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
   fs.mkdirSync(path.join(site, "config"), { recursive: true });
   fs.writeFileSync(
     path.join(site, "config", "db.config.json"),
-    JSON.stringify({ dialect: "sqlite", connection: {}, database: `db_${name}` }),
+    JSON.stringify(testDbConfig(name)),
   );
 
   const run = <T,>(fn: () => T): T => requestContext.run({ tenant: { name } }, fn);
@@ -221,8 +261,10 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
     });
   } catch (e) {
     // A failed boot leaves nothing behind (the test's after() has no tenant to tear down).
+    const database = testDatabaseOf(site);
     await close();
     cleanup();
+    await dropTestDatabase(database);
     throw e;
   }
 
@@ -232,8 +274,10 @@ export async function bootTestTenant({ name = `__loopar_test_${process.pid}__`, 
     /** Name of the throwaway app holding `entities` (null without them). */
     app: testApp,
     async teardown() {
+      const database = testDatabaseOf(site);
       await close();
       cleanup();
+      await dropTestDatabase(database);
     },
   };
 }

@@ -6,6 +6,8 @@ import { loopar } from '../loopar.ts';
 import { shouldServeProduction } from './runtime-mode.ts';
 import { assetsVersion } from '../global/assets-version.ts';
 import { browserLanguage } from './i18n.ts';
+import { answerCached } from './http/cached-response.ts';
+import { clusterwide } from '../cluster/cluster.ts';
 
 /**
  * Website page cache for visitors without a session (production only).
@@ -25,6 +27,8 @@ import { browserLanguage } from './i18n.ts';
  *     PAGE_CACHE_TTL_MS (default 60 s): content that changes with time
  *     (dated announcements, "latest" lists) is never older than that.
  *   - PAGE_CACHE_TTL_MS=0 turns it off. Responses carry X-Loopar-Cache.
+ *   - A hit is answered ready-made: its ETag and each compressed variant
+ *     (zstd, gzip) are computed once per entry, not on every request.
  */
 const TTL_MS = Number(process.env.PAGE_CACHE_TTL_MS ?? 60_000);
 const MAX_BYTES = Number(process.env.PAGE_CACHE_MAX_MB ?? 64) * 1024 * 1024;
@@ -36,16 +40,19 @@ const SILENT_ENTITIES = /^(page view|document history|error log|error|debug.*|em
 /** Cookies that never change the rendered page. */
 const IGNORED_COOKIES = /^(csrf-token|_ga.*|_gid|_gat.*|_fbp|_gcl.*|__cf.*|cf_.*|umCatalog)$/;
 
-const entries = new Map();          // key → { at, gen, status, type, body, bytes }
+const entries = new Map();          // key → { at, gen, status, type, body, bytes, raw?, etag?, variants? }
 const generations = new Map();      // tenant → number
 let totalBytes = 0;
 
 const enabled = () => TTL_MS > 0 && shouldServeProduction();
 
-function bump(tenant) {
+// Every core keeps its own pages: a write in one makes them all stale.
+const bump = clusterwide('page-cache:bump', (tenant: string | null) => {
   if (!tenant) return;
   generations.set(tenant, (generations.get(tenant) || 0) + 1);
-}
+});
+
+const clearAll = clusterwide('page-cache:clear', () => { entries.clear(); totalBytes = 0; });
 
 for (const event of ['afterCreate', 'afterUpdate', 'afterDelete']) {
   KnexORM.on(event, ({ document }: { document?: string } = {}) => {
@@ -58,7 +65,7 @@ for (const event of ['afterCreate', 'afterUpdate', 'afterDelete']) {
 /** Drop every cached page of a tenant (or all of them). */
 export function clearPageCache(tenant = null) {
   if (tenant) bump(tenant);
-  else { entries.clear(); totalBytes = 0; }
+  else clearAll();
 }
 
 function hasSession(req, tenant) {
@@ -130,8 +137,7 @@ export function pageCacheMiddleware() {
       // Most recently used goes last, so eviction drops the coldest pages.
       entries.delete(key); entries.set(key, hit);
       res.set('X-Loopar-Cache', 'HIT');
-      if (hit.type) res.type(hit.type);
-      return res.status(hit.status).send(hit.body);
+      return answerCached(hit, req, res, (grown) => { totalBytes += grown; });
     }
     if (hit) evict(key);
 

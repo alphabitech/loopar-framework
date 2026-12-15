@@ -8,6 +8,7 @@ import { testServerConnection } from "db-env";
 import { connectionFromInstallData } from "../../../../../../core/global/install-connection.ts";
 import { installSiteFromTemplate, defaultSiteName } from "../../forms/installer/template.ts";
 import { startJob, getJob, publicJob, listJobs } from '../../../../../../core/jobs/jobs.ts';
+import { broadcast, onCluster } from '../../../../../../core/cluster/cluster.ts';
 
 /**
  * Sign-in after the install wizard. The browser that submitted the install
@@ -16,9 +17,12 @@ import { startJob, getJob, publicJob, listJobs } from '../../../../../../core/jo
  * session (System/claimLogin): once, within a few minutes. The job id alone
  * (public, it reads the progress) is worth nothing; the nonce never leaves
  * that browser nor appears in the job. Memory only: a restart drops it and
- * the wizard falls back to the login page.
+ * the wizard falls back to the login page. With several cores every one
+ * keeps the claims (the claim may reach another core than the install).
  */
 const LOGIN_CLAIMS = new Map();
+onCluster('login-claims:set', ([jobId, claim]) => { LOGIN_CLAIMS.set(jobId, claim); });
+onCluster('login-claims:spend', (jobId: string) => { LOGIN_CLAIMS.delete(jobId); });
 const CLAIM_TTL_MS = 5 * 60 * 1000;
 const NONCE_RE = /^[a-f0-9]{64}$/;
 // Wait before retrying a failed automatic update (see #autoUpdateJob).
@@ -454,7 +458,9 @@ export default class SystemController extends BaseController {
     for (const [id, claim] of LOGIN_CLAIMS) {
       if (now - claim.at > CLAIM_TTL_MS * 6) LOGIN_CLAIMS.delete(id);
     }
-    LOGIN_CLAIMS.set(jobId, { hash: hashNonce(nonce), tenant: loopar.tenantId ?? null, at: now });
+    const claim = { hash: hashNonce(nonce), tenant: loopar.tenantId ?? null, at: now };
+    LOGIN_CLAIMS.set(jobId, claim);
+    broadcast('login-claims:set', [jobId, claim]);
   }
 
   /**
@@ -468,6 +474,7 @@ export default class SystemController extends BaseController {
     const nonce = String(this.body?.nonce || this.data?.nonce || '');
     const claim = LOGIN_CLAIMS.get(jobId);
     LOGIN_CLAIMS.delete(jobId);
+    broadcast('login-claims:spend', jobId);
 
     const job = getJob(jobId);
     const valid = !!claim && !!job

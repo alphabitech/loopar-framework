@@ -14,6 +14,7 @@
 
 import { loopar } from '../loopar.ts';
 import { tenant } from '../../bin/tenant/tenant-builder.ts';
+import { clusterwide } from '../cluster/cluster.ts';
 
 export const INTEGRITY = Object.freeze({ STRICT: 'strict', WARN: 'warn' });
 
@@ -33,10 +34,8 @@ export function integrityMode(tenantName = loopar.tenantId) {
   return mode;
 }
 
-/** Forgets the cached modes (a config.json just changed). */
-export function resetIntegrityModeCache() {
-  cache.clear();
-}
+/** Forgets the cached modes (a config.json just changed), in every core. */
+export const resetIntegrityModeCache = clusterwide('integrity:reset', () => { cache.clear(); });
 
 export const isStrict = (tenantName?: string) => integrityMode(tenantName) === INTEGRITY.STRICT;
 
