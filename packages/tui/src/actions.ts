@@ -13,7 +13,8 @@ import { silenced, quit } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { render } from "./render.ts";
 import { resetLogBus } from "./logs.ts";
-import { showServerLogs, buildRunning, afterSupervisorRestart } from "./health.ts";
+import { showServerLogs, buildRunning, afterSupervisorRestart, refreshServer } from "./health.ts";
+import { listReleases, activateRelease } from "loopar/bin/releases";
 import { forgetBackups, reloadBackups } from "./backups.ts";
 import { clearInCore } from "./core-ipc.ts";
 import { working, allowedWhileWorking } from "./working.ts";
@@ -171,6 +172,72 @@ async function restartServer(title = "Restarting the server") {
   return render();
 }
 
+const releaseWhen = (at) => (at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "?");
+
+/**
+ * Rollback: make another release the live one (dist → it) and restart the
+ * core so it serves it. The previous release by default; back to the newest
+ * when a rollback is live. In development the core serves the source, so
+ * only the link changes (it applies once in production).
+ */
+function requestRollback() {
+  if (buildRunning()) {
+    notice("A build is running: wait for it before switching releases.", "warn", "Rollback");
+    return render();
+  }
+  const root = process.cwd();
+  const releases = listReleases(root);
+  const liveIdx = releases.findIndex((r) => r.live);
+  const live = releases[liveIdx];
+  const previous = liveIdx >= 0 ? releases[liveIdx + 1] : releases[0];
+  const newest = liveIdx > 0 ? releases[0] : null;
+  if (!previous && !newest) {
+    notice("There is no other release to switch to. Each build keeps the last 3.", "info", "Rollback");
+    return render();
+  }
+  let prod = false;
+  try { prod = coreEnv() === "production"; } catch { /* no core config */ }
+  const effect = prod
+    ? "The server restarts with it (in production on Linux, without a gap)."
+    : "The server runs in development (it serves the source), so this only changes which release production will use.";
+  const liveTxt = live ? `Live: the release built ${releaseWhen(live.at)}.` : "No release is live.";
+  const target = previous || newest;
+  state.mode = "confirm";
+  state.confirm = {
+    title: "Rollback",
+    question: `${liveTxt} Switch to the one built ${releaseWhen(target.at)}${target === newest ? " (the newest)" : ""}? ${effect}`,
+    yesLabel: target === newest ? " ⟳ Newest " : " ⟲ Previous ",
+    yesColor: "yellow",
+    // A rollback is live and there is an older one too: the other button goes back to the newest.
+    noLabel: previous && newest ? " ⟳ Newest " : " Cancel ",
+    noColor: previous && newest ? "green" : "gray",
+    hint: previous && newest ? "Y / Enter previous · N newest · Esc cancel" : "Y / Enter switch · Esc cancel",
+    onYes: () => switchRelease(target, prod),
+    onNo: previous && newest ? () => switchRelease(newest, prod) : undefined,
+  };
+  return render();
+}
+
+async function switchRelease(release, prod) {
+  const title = "Rollback";
+  try {
+    await working(`Switching to the release of ${releaseWhen(release.at)}`, async (step) => {
+      step(`dist → build/releases/${release.tag}`);
+      activateRelease(process.cwd(), release.tag);
+      if (prod && state.coreStatus === "online") await restartCore(step);
+    });
+    notice(prod
+      ? `The release built ${releaseWhen(release.at)} is live and the server answers on :${corePort()}.`
+      : `The release built ${releaseWhen(release.at)} is the one production will use. The server keeps serving the source in development.`,
+    "ok", title);
+  } catch (err) {
+    notice(errText(err), "error", title);
+  }
+  refreshServer();
+  await loadRows();
+  return render();
+}
+
 /** Stop the supervisor (and so every process), start it again with the core. */
 async function restartSupervisor() {
   if (buildRunning()) {
@@ -269,6 +336,7 @@ export async function run(action) {
   }
 
   if (action === "logs-all") return showServerLogs(true);
+  if (action === "rollback") return requestRollback();
 
   // Grant/revoke the control plane (Tenant Manager access + reset/destroy
   // protection). The server-side shell is the only place that can grant the

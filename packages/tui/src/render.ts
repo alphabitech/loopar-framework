@@ -5,7 +5,7 @@ import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
 import { openLogs } from "./logs.ts";
 import { renderServer } from "./render-server.ts";
-import { buildRunning } from "./health.ts";
+import { buildRunning, serverState } from "./health.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 
 const ESC = "\x1b";
@@ -80,13 +80,20 @@ export function hr(width) {
 /** Width of the rail, separator included. */
 export const RAIL_W = 17;
 
+/** "⚠3" in the SERVER item: alerts (red when one is an error). */
+function alertBadge() {
+  const a = serverState()?.alerts || [];
+  if (!a.length) return "";
+  return ` \x1b[${a.some((x) => x.level === "error") ? "31" : "33"}m⚠${a.length}\x1b[39m`;
+}
+
 function railItems() {
   const cs = state.coreStatus;
   const dot = cs === "online" ? { c: "32", g: "●" } : cs == null ? { c: "90", g: "○" } : cs === "launching" ? { c: "33", g: "◐" } : { c: "31", g: "●" };
   const run = state.tests?.handle?.run;
   const tests = !run ? "" : run.status === "running" ? ` ◐ ${run.counts.fail ? `${run.counts.fail}✗` : `${run.counts.pass}✓`}` : run.counts.fail ? ` ${run.counts.fail}✗` : ` ${run.counts.pass}✓`;
   return [
-    { label: "SERVER", dot, extra: buildRunning() ? " ⚒" : "", view: "server", action: "tab-server" },
+    { label: "SERVER", dot, extra: `${buildRunning() ? " ⚒" : ""}${alertBadge()}`, view: "server", action: "tab-server" },
     { label: "TENANTS", extra: state.rows.length ? ` ${state.rows.length}` : "", view: "tenants", action: "tab-tenants" },
     { label: "TESTS", extra: tests, view: "tests", action: "tab-tests" },
   ];
@@ -108,7 +115,7 @@ function railRows(height) {
     state.buttonRegions.push({ x1: 1, x2: w + 1, y1: y + 1, y2: y + n, y: y + 1, action });
     return n;
   };
-  let y = 1;
+  let y = 0;
   for (const it of railItems()) {
     const active = state.view === it.view;
     const pressed = state.pressed === it.action;
@@ -217,18 +224,19 @@ function renderTenants(lines, width, height) {
   const longest = state.rows.reduce((n, r) => Math.max(n, r.name.length), 7);
   const sbW = Math.min(30, Math.max(20, longest + 8));
   const left = [];
-  // Title row: the count, and New (a tenant) right-aligned in the sidebar.
+  // New (a tenant): a block across the top of the list, like every button
+  // (the rail already says TENANTS and how many).
   const newOff = !!state.working && !allowedWhileWorking("new");
-  const newLabel = ` + ${U}N${UO}ew `;
-  const newW = displayWidth(stripAnsi(newLabel));
-  const title = `  ${A.bold}${A.gray}TENANTS${A.reset} ${A.dim}${state.rows.length}${A.reset}`;
-  const newX = sbW - newW + 1; // 1-based column inside the content
-  state.buttonRegions.push({ x1: newX, x2: newX + newW - 1, y1: bodyTop, y2: bodyTop, y: bodyTop, action: "new", disabled: newOff });
-  const newChip = newOff ? `${ESC}[48;5;236;90m${newLabel}${A.reset}` : state.pressed === "new" ? `${A.inv}${A.bold}${pill(newLabel, "blue")}` : pill(newLabel, "blue");
-  left.push(padCells(title, sbW - newW) + newChip);
-  const listH = Math.max(1, bodyH - 2); // title + legend
+  const newRows = tall ? 3 : 1;
+  const newW = sbW - 1;
+  const newLabel = padCells(`  + ${U}N${UO}ew tenant`, newW);
+  const paintNew = (t) => newOff ? `${ESC}[48;5;236;90m${t}${A.reset}` : state.pressed === "new" ? `${A.inv}${A.bold}${pill(t, "blue")}` : pill(t, "blue");
+  state.buttonRegions.push({ x1: 1, x2: newW, y1: bodyTop, y2: bodyTop + newRows - 1, y: bodyTop, action: "new", disabled: newOff });
+  for (let i = 0; i < newRows; i++) left.push(paintNew(tall && i !== 1 ? " ".repeat(newW) : newLabel));
+  left.push("");
+  const listH = Math.max(1, bodyH - newRows - 2); // New + gap + legend
   state.tableH = listH;
-  state.rowRegionStart = bodyTop + 1;
+  state.rowRegionStart = bodyTop + newRows + 1;
   state.sidebarW = sbW;
   if (state.selected < state.scroll) state.scroll = state.selected;
   if (state.selected >= state.scroll + listH) state.scroll = state.selected - listH + 1;

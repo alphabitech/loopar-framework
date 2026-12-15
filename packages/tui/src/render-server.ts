@@ -15,7 +15,7 @@
  */
 import { A, displayWidth, stripAnsi } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
-import { serverState, buildProc, buildRunning } from "./health.ts";
+import { serverState, buildProc, buildRunning, HISTORY } from "./health.ts";
 import { pill, headRows, infoRows, padCells, hr, barRows, paintLog, buttonRows, logPaneLines, U, UO } from "./render.ts";
 import { CORE_PROCESS_NAME, BUILD_PROCESS_NAME } from "loopar/bin/process-manager";
 import { corePort, coreEnv } from "loopar/core/config/core-config";
@@ -61,13 +61,27 @@ const SPARK = "▁▂▃▄▅▆▇█";
  * a flat series sits in the middle.
  */
 function spark(values: number[], w: number, floor = 1, color = A.cyan, relative = false) {
-  const shown = values.slice(-w);
-  const max = Math.max(floor, ...shown);
-  const lo = relative ? Math.min(...shown) : 0;
+  // A fixed time axis: the w cells always cover the whole window (HISTORY
+  // samples, 5 minutes), newest at the right; each cell is the peak of its
+  // slice (the average for memory), so a short spike is never averaged away.
+  // Cells with no sample yet are dots.
+  const per = HISTORY / w;
+  const offset = HISTORY - values.length; // the series is right-aligned in the window
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < w; i++) {
+    const from = Math.max(0, Math.floor(i * per) - offset);
+    const to = Math.min(values.length, Math.floor((i + 1) * per) - offset);
+    if (to <= 0 || to <= from) { cells.push(Math.floor((i + 1) * per) - offset > 0 && values.length ? values[Math.max(0, Math.min(values.length - 1, from))] : null); continue; }
+    const slice = values.slice(from, to);
+    cells.push(relative ? slice.reduce((a, b) => a + b, 0) / slice.length : Math.max(...slice));
+  }
+  const known = cells.filter((v): v is number => v !== null);
+  if (!known.length) return `${A.gray}${"·".repeat(w)}${A.reset}`;
+  const max = Math.max(floor, ...known);
+  const lo = relative ? Math.min(...known) : 0;
   const flat = relative && max - lo < max * 0.01;
   const level = (v: number) => (flat ? 3 : Math.min(SPARK.length - 1, Math.round(((v - lo) / (max - lo || 1)) * (SPARK.length - 1))));
-  const cells = shown.map((v) => SPARK[level(v)]).join("");
-  return `${A.gray}${"·".repeat(Math.max(0, w - shown.length))}${A.reset}${color}${cells}${A.reset}`;
+  return cells.map((v) => (v === null ? `${A.gray}·${A.reset}` : `${color}${SPARK[level(v)]}${A.reset}`)).join("");
 }
 
 const cut = (t: string, n: number) => (n <= 0 ? "" : t.length > n ? t.slice(0, Math.max(0, n - 1)) + "…" : t);
@@ -132,7 +146,7 @@ function processLines(w: number) {
 function graphLines(w: number) {
   const s = serverState();
   const h = s?.hist;
-  const out = [title("CORE", `last ${Math.round((h?.cpu.length || 0) * 2 / 60) || "<1"} min · every 2s`)];
+  const out = [title("CORE", `last 5 min · newest at the right · ${Math.round((h?.mem.length || 0) * 2 / 60) || "<1"} min collected`)];
   if (!h || !h.mem.length) { out.push(`${A.dim}collecting…${A.reset}`); return out; }
   const sw = Math.max(10, w - 30);
   const cpuNow = h.cpu.at(-1), cpuPeak = h.cpu.length ? Math.max(...h.cpu) : 0;
@@ -154,10 +168,9 @@ function coreLines(w: number) {
   // Cores: how many processes serve the port (config/core.json `instances`), of the machine's CPUs.
   const cpus = s?.system?.cpus;
   out.push(`${key("process")}pid ${x.pid} · Bun ${x.bun} · ${x.env} · ${x.cores} core${x.cores > 1 ? "s" : ""}${cpus ? ` ${A.dim}of ${cpus} CPU${cpus > 1 ? "s" : ""}${A.reset}` : ""} · up ${fmtDur(x.uptime)}`);
-  const heapPct = x.memory.heapTotal ? (x.memory.heapUsed / x.memory.heapTotal) * 100 : 0;
-  const bw = Math.max(6, Math.min(16, w - 52));
-  // Not an alarm: the heap grows on demand, so used ≈ total is normal. Watch rss and its trend.
-  out.push(`${key("heap")}${bar(heapPct, bw, A.cyan)} ${fmtBytes(x.memory.heapUsed)} / ${fmtBytes(x.memory.heapTotal)}  ${A.dim}rss${A.reset} ${fmtBytes(x.memory.rss)}  ${A.dim}external${A.reset} ${fmtBytes(x.memory.external)}`);
+  // No bar: the heap grows on demand and Bun's heapTotal is not a ceiling
+  // (used can pass it). The trend of the core's memory above is what tells a leak.
+  out.push(`${key("memory")}${fmtBytes(x.memory.rss)} rss ${A.dim}·${A.reset} ${fmtBytes(x.memory.heapUsed)} ${A.dim}heap ·${A.reset} ${fmtBytes(x.memory.external)} ${A.dim}external${A.reset}`);
   const lagC = x.lag.max >= 100 ? A.red : x.lag.max >= 30 ? A.yellow : A.green;
   out.push(`${key("loop lag")}${lagC}${x.lag.now} ms${A.reset} now · ${x.lag.avg} ms avg · ${lagC}${x.lag.max} ms${A.reset} max ${A.dim}(1 min)${A.reset}`);
   if (x.http) out.push(`${key("http")}${x.http.requests} request${x.http.requests === 1 ? "" : "s"} in flight · ${x.http.websockets} websocket${x.http.websockets === 1 ? "" : "s"}`);
@@ -194,9 +207,15 @@ function buildLines(w: number) {
   const b = s?.build;
   const out = [title("BUILD")];
   if (!b) { out.push(`${A.dim}reading…${A.reset}`); return out; }
+  const when = (at: number | null) => (at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "?");
+  const live = b.releases.find((r) => r.live);
   out.push(b.tag
-    ? `${key("live")}${A.bold}${b.tag}${A.reset} ${A.dim}· built ${b.tagAt ? `${fmtDur(since(b.tagAt))} ago (${new Date(b.tagAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })})` : ""} · ${b.releases} release${b.releases === 1 ? "" : "s"} kept${A.reset}`
+    ? `${key("live")}${A.bold}${when(b.tagAt)}${A.reset} ${A.dim}· built ${fmtDur(since(b.tagAt))} ago${A.reset}${live && b.releases[0] && !b.releases[0].live ? ` ${A.yellow}· rolled back (a newer one exists)${A.reset}` : ""}`
     : `${key("live")}${A.yellow}no release yet${A.reset} ${A.dim}— build one to run in production${A.reset}`);
+  if (b.releases.length > 1) {
+    const list = b.releases.map((r) => (r.live ? `${A.green}● ${when(r.at)}${A.reset}` : `${A.dim}${when(r.at)}${A.reset}`)).join(`${A.dim} · ${A.reset}`);
+    out.push(`${key("releases")}${list}`);
+  }
   if (b.pending?.length) {
     const list = b.pending.map((e) => `${e.app} (${e.reason})`).join(" · ");
     out.push(`${key("waiting")}${A.yellow}${b.pending.length} change${b.pending.length === 1 ? "" : "s"}${A.reset} ${A.dim}${cut(list, w - 22)}${A.reset}`);
@@ -224,6 +243,47 @@ function buildLines(w: number) {
     else if (exit) out.push(`${key("state")}${A.red}✖ last build ${code ? `failed (exit ${code})` : "stopped"}${A.reset} ${A.dim}${exit.at ? clock(exit.at) : ""} · ${U}b${UO} builds again${A.reset}`);
     else out.push(`${key("state")}${A.dim}idle — ${U}b${UO} builds a new release${A.reset}`);
   }
+  return out;
+}
+
+function httpsLines(w: number) {
+  const s = serverState();
+  const c = s?.certs;
+  const out = [];
+  if (!c) return out;
+  if (!c.enabled) return [title("HTTPS"), `${A.dim}edge off — the core answers on its port only${A.reset}`];
+  if (!c.https) return [title("HTTPS"), `${A.dim}edge on, HTTPS off (config/core.json edge.https)${A.reset}`];
+  out.push(title("HTTPS", `${c.list.length} domain${c.list.length === 1 ? "" : "s"} · ${c.ca}`));
+  if (!c.list.length) { out.push(`${A.dim}no public domains in the tenant catalog${A.reset}`); return out; }
+  // Problems first, then the soonest to expire; at most 4 rows.
+  const rank = (d) => (d.daysLeft === null ? -1 : d.lastError ? 0 : d.daysLeft);
+  const sorted = [...c.list].sort((a, b) => rank(a) - rank(b));
+  const dw = Math.min(28, Math.max(...sorted.map((d) => d.domain.length)));
+  for (const d of sorted.slice(0, 4)) {
+    const state = d.daysLeft === null ? `${A.red}✖ no certificate${A.reset}`
+      : `${d.daysLeft < 7 ? A.red : d.daysLeft < 14 ? A.yellow : A.green}${d.daysLeft} days${A.reset}`;
+    const err = d.lastError ? ` ${A.dim}· ${cut(`last try: ${d.lastError}`, Math.max(10, w - dw - 22))}${A.reset}` : "";
+    out.push(`${cut(d.domain, dw).padEnd(dw)}  ${state}${err}`);
+  }
+  if (sorted.length > 4) out.push(`${A.dim}+${sorted.length - 4} more, all valid${A.reset}`);
+  return out;
+}
+
+function backupLines(w: number) {
+  const s = serverState();
+  const list = s?.backups;
+  const out = [title("BACKUPS")];
+  if (!list) { out.push(`${A.dim}reading…${A.reset}`); return out; }
+  const scheduled = list.filter((b) => b.scheduled).length;
+  const overdue = list.filter((b) => b.overdue);
+  const never = list.filter((b) => !b.last);
+  const newest = Math.max(0, ...list.map((b) => b.last?.date || 0));
+  out.push(`${key("tenants")}${list.length} ${A.dim}· scheduled on ${scheduled}${newest ? ` · newest ${fmtDur(since(newest))} ago` : ""}${A.reset}`);
+  if (overdue.length) {
+    out.push(`${key("overdue")}${A.red}${cut(overdue.map((b) => `${b.tenant} (last ${b.lastScheduled ? `${fmtDur(since(b.lastScheduled))} ago` : "never"})`).join(" · "), w - 9)}${A.reset}`);
+  }
+  if (never.length) out.push(`${key("none yet")}${A.yellow}${cut(never.map((b) => b.tenant).join(" · "), w - 9)}${A.reset}`);
+  if (!overdue.length && !never.length) out.push(`${key("state")}${A.green}✓ every tenant has a backup${scheduled ? ", schedules on time" : ""}${A.reset}`);
   return out;
 }
 
@@ -262,19 +322,31 @@ export function renderServer(lines: string[], width: number, height: number) {
   try { port = `:${corePort()}`; } catch { /* no core config */ }
   const sup = s?.stats ? `${A.dim}· supervisor pid ${s.stats.daemon.pid} · up ${fmtDur(since(s.stats.daemon.startedAt))}${A.reset}` : "";
   const info = ` ${coreChip} ${A.bold}${port}${A.reset}  ${sup}`;
-  // The mode button IS the mode indicator: the current one in capitals, where it switches to after ⇄.
+  // The mode, under the core's state; the button names where it switches TO.
   let prod = false;
   try { prod = coreEnv() === "production"; } catch { /* no core config */ }
-  const modeLabel = prod ? ` ${A.bold}PROD${"\x1b[22m"} ⇄ dev ` : ` ${A.bold}DEV${"\x1b[22m"} ⇄ prod `;
+  const modeLine = prod
+    ? ` ${A.green}● production${A.reset} ${A.dim}· serving the live release${A.reset}`
+    : ` ${A.magenta}● development${A.reset} ${A.dim}· serving the source (Vite)${A.reset}`;
+  const modeLabel = prod ? ` ⇄ Dev ` : ` ⇄ Prod `; // key: m
+  // What needs attention (health.ts computeAlerts), on the head's third row.
+  const alerts = s?.alerts || [];
+  const alertLine = alerts.length
+    ? ` ${alerts.some((x) => x.level === "error") ? A.red : A.yellow}⚠ ${cut(alerts.map((x) => x.text).join(" · "), Math.max(20, width - 70))}${A.reset}`
+    : s?.stats ? ` ${A.dim}✓ no alerts${A.reset}` : "";
   const running = buildRunning();
   const ours = (() => { const p = buildProc(); return !!p && (p.status === "online" || p.status === "launching"); })();
   lines.push(...headRows({
-    left: infoRows(info, tall), leftW: displayWidth(stripAnsi(info)), x0: 1, y0: lines.length + 1, width: width - 1, tall,
+    left: tall ? [info, modeLine, alertLine] : [`${info} ${A.dim}·${A.reset}${modeLine}`],
+    leftW: Math.max(displayWidth(stripAnsi(info)), displayWidth(stripAnsi(modeLine)), displayWidth(stripAnsi(alertLine))), x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
       { label: ` ↻ ${U}R${UO}estart `, color: "cyan", action: "restart" },
-      { label: modeLabel, color: prod ? "green" : "magenta", action: "mode" },
+      { label: modeLabel, color: prod ? "magenta" : "green", action: "mode" },
       { label: running ? ` ◐ Building… ` : ` ⚒ ${U}B${UO}uild `, color: "yellow", action: "server-build", disabled: running },
-      { label: ` ■ Stop ${U}x${UO} `, color: "red", action: "server-stop-build", disabled: !ours },
+      // One slot: Stop while a build runs here, Rollback otherwise.
+      ours
+        ? { label: ` ■ Stop ${U}x${UO} `, color: "red", action: "server-stop-build" }
+        : { label: ` ⟲ Rollback `, color: "white", action: "rollback", disabled: running || (s?.build?.releases?.length || 0) < 2 },
     ],
   }));
   lines.push(hr(width));
@@ -290,14 +362,17 @@ export function renderServer(lines: string[], width: number, height: number) {
       const lw = Math.min(Math.floor(width * 0.55), Math.max(Math.floor((width - 3) / 2) - 1, Math.min(longest, 22) + 53));
       const rw = width - lw - 5;
       const left = [...processLines(lw), "", ...graphLines(lw), ...coreLines(lw)];
-      const right = [...systemLines(rw), "", ...buildLines(rw)];
+      left.push("", ...backupLines(lw));
+      const https = httpsLines(rw);
+      const right = [...systemLines(rw), "", ...buildLines(rw), ...(https.length ? ["", ...https] : [])];
       const n = Math.min(room, Math.max(left.length, right.length));
       for (let i = 0; i < n; i++) {
         lines.push(` ${padCells(cut2(left[i] || "", lw), lw)} ${A.gray}│${A.reset} ${cut2(right[i] || "", rw)}`);
       }
     } else {
       const w = width - 2;
-      const all = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...systemLines(w), "", ...buildLines(w)];
+      const https = httpsLines(w);
+      const all = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...systemLines(w), "", ...buildLines(w), ...(https.length ? ["", ...https] : []), "", ...backupLines(w)];
       for (const l of all.slice(0, room)) lines.push(` ${cut2(l, w)}`);
     }
     lines.push(hr(width));
@@ -334,7 +409,7 @@ export function renderServer(lines: string[], width: number, height: number) {
   const msgColor = state.messageKind === "error" ? A.red : state.messageKind === "ok" ? A.green : A.dim;
   lines.push(state.message
     ? ` ${icon} ${msgColor}${state.message}${A.reset}`
-    : ` ${A.dim}1 logs · 2 build · ↑↓ scroll · End follow · z expand · a scope · r restart · m mode · b build · x stop · Tab sections${A.reset}`);
+    : ` ${A.dim}1 logs · 2 build · ↑↓ scroll · End follow · z expand · a scope · r restart · m mode · b build · x stop · v rollback · Tab sections${A.reset}`);
 }
 
 /** Cut an ANSI line to `w` cells (keeps colors when it fits, drops them when cut). */

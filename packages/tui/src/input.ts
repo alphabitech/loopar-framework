@@ -35,6 +35,8 @@ function cycleTab(dir) {
 }
 
 function handleTabClick(action) {
+  // A status message belongs to the section that wrote it.
+  if (/^tab-/.test(action) && action !== `tab-${state.view}`) { state.message = ""; state.messageKind = "info"; }
   if (action === "tab-tenants") {
     if (state.view === "server") closeServer();
     if (state.view === "tests") closeTests();
@@ -92,6 +94,7 @@ const SERVER_BUTTONS = {
   "pane-follow": () => scrollPane(Infinity),
   "pane-max": togglePaneMax,
   "pane-scope": togglePaneScope,
+  rollback: () => run("rollback"),
 };
 
 const TEST_BUTTONS = {
@@ -351,6 +354,7 @@ function handleKey(ch, seq) {
       case "a": return togglePaneScope();
       case "b": return requestBuild();
       case "x": return requestStopBuild();
+      case "v": return run("rollback");
       case "r": return run("restart");
       case "m": return run("mode");
       case "n": return run("new");

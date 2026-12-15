@@ -70,6 +70,9 @@ export interface ProcessInfo {
   exitCode: number | null;
   exitSignal: string | null;
   exitedAt: number | null;
+  /** Exits nobody asked for (crashes), and the last one — `restarts` also counts the asked ones. */
+  crashes: number;
+  lastCrash: { at: number; code: number | null; signal: string | null } | null;
   out: string;
   err: string;
   config: ProcessConfig;

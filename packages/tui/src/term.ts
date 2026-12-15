@@ -121,9 +121,11 @@ export function quit(code = 0) {
  * alt-screen TUI) — mute the console while those calls run.
  */
 export async function silenced(fn) {
-  const { log, error } = console;
+  const { log, error, warn, info } = console;
   console.log = () => {};
   console.error = () => {};
+  console.warn = () => {};
+  console.info = () => {};
   try { return await fn(); }
-  finally { console.log = log; console.error = error; }
+  finally { console.log = log; console.error = error; console.warn = warn; console.info = info; }
 }

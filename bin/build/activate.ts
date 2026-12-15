@@ -17,12 +17,13 @@
  *
  *   3. Prune old releases.
  *      Keep the last N timestamped releases so rollback is just
- *      `ln -sfn build/releases/<previous> dist && bun run restart`.
+ *      the TUI's Rollback (SERVER) — or `ln -sfn build/releases/<previous> dist && bun run restart`.
  */
 import fs from 'fs';
 import path from 'pathe';
 import { ROOT, RELEASES_DIR, readTag, clearTag, tagTime } from './lib/release.ts';
 import { clearBuildPending } from 'loopar/bin/build-pending';
+import { activateRelease } from 'loopar/bin/releases';
 import { releaseBuildLock } from 'loopar/bin/build-lock';
 import { CORE_PROCESS_NAME, coreProcessStatus, restartCoreProcess } from 'loopar/bin/process-manager';
 
@@ -32,29 +33,7 @@ const KEEP_RELEASES = 3;
 
 const tag = readTag({ requiredBy: 'activate' });
 
-const releaseTarget = `build/releases/${tag}`;      // relative — symlink stays portable
-const distPath = path.join(ROOT, 'dist');
-const tmpLink = path.join(ROOT, '.dist.swap');
-
-// Clean any leftover from a prior interrupted run
-try { fs.unlinkSync(tmpLink); } catch (_) { /* ignore */ }
-
-fs.symlinkSync(releaseTarget, tmpLink, 'dir');
-
-const existing = fs.lstatSync(distPath, { throwIfNoEntry: false });
-if (existing && existing.isDirectory() && !existing.isSymbolicLink()) {
-  // First migration from the old layout: dist/ is a real folder, not a
-  // symlink. rename(2) cannot replace a non-empty directory with a symlink,
-  // so we move the legacy dist aside first. After this run, dist is always
-  // a symlink and future swaps are a single atomic rename.
-  console.log('⚠️  Legacy dist/ detected (real directory). Moving aside…');
-  fs.renameSync(distPath, path.join(RELEASES_DIR, `_legacy_${tag}`));
-}
-
-// Atomic on POSIX — replaces the existing symlink (or creates fresh) in a
-// single syscall. No window where `dist` is missing.
-fs.renameSync(tmpLink, distPath);
-console.log(`🔗 dist → ${releaseTarget}`);
+activateRelease(ROOT, tag, { log: (m) => console.log(m) });
 
 // The release is live: what was waiting for a build before this one started
 // is in it. Done here, before the reload — the core that queued this build

@@ -23,16 +23,25 @@ import { logPaths, type SupervisorStats } from "loopar/bin/supervisor/protocol";
 import { CORE_PROCESS_NAME, BUILD_PROCESS_NAME, startBuildProcess, stopProcess } from "loopar/bin/process-manager";
 import { readBuildPending } from "loopar/bin/build-pending";
 import { readBuildLock } from "loopar/bin/build-lock";
+import { listReleases, liveRelease, tagTime } from "loopar/bin/releases";
+import { routingTable } from "loopar/bin/tenant/tenant-builder";
+import { CertStore } from "loopar/core/edge/cert-store";
+import { domainStatus, isPublicDomain } from "loopar/core/edge/edge";
+import { listLocalBackups } from "loopar/core/backup/engine";
+import { readSettingsBare } from "loopar/core/backup/settings";
+import { lastSlot } from "loopar/core/backup/schedule";
 import { readTail, STAMP_RE } from "loopar/core/logging/tenant-log";
-import { coreEnv } from "loopar/core/config/core-config";
+import { coreEnv, edgeEnabled, edgeConfig } from "loopar/core/config/core-config";
 import { state, NO_SUPERVISOR } from "./state.ts";
+import { silenced } from "./term.ts";
 import { render } from "./render.ts";
 import { notice, errText } from "./notice.ts";
 import { openLogs, closeLogs, reloadLogs } from "./logs.ts";
 
 const ROOT = process.cwd();
 const POLL_MS = 2000;
-const HISTORY = 150; // samples: 5 minutes
+/** Samples kept for the graphs: 5 minutes at POLL_MS. */
+export const HISTORY = 150;
 const MAX_BUILD_LINES = 600;
 const HEALTH_TIMEOUT_MS = 1500;
 
@@ -47,6 +56,11 @@ export interface ServerState {
   build: ReturnType<typeof buildInfo> | null;
   hist: { cpu: number[]; mem: number[]; lag: number[]; host: number[] };
   buildLines: Array<{ text: string; at: number | null }>;
+  certs: ReturnType<typeof certsInfo> | null;
+  backups: TenantBackupInfo[] | null;
+  alerts: Alert[];
+  /** The core's crash count at the last sample (null before the first). */
+  crashes: number | null;
   /** The supervised build was running at the last sample. */
   building: boolean;
   buildScroll: number; // lines up from the bottom (0 = following)
@@ -57,6 +71,7 @@ function S(): ServerState {
     stats: null, supervisor: null, health: null, healthNote: "", statsNote: "", system: null, build: null,
     hist: { cpu: [], mem: [], lag: [], host: [] },
     buildLines: [], building: false, buildScroll: 0,
+    certs: null, backups: null, alerts: [], crashes: null,
   };
   return state.server;
 }
@@ -211,17 +226,9 @@ export function systemStats() {
   };
 }
 
-/** "2026-12-14_00-42-23" (UTC, bin/build/lib/release.ts) → ms. */
-function tagTime(tag: string | null) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})$/.exec(tag || "");
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
-}
-
 export function buildInfo() {
-  let tag: string | null = null;
-  try { tag = path.basename(fs.readlinkSync(path.join(ROOT, "dist"))); } catch { /* no release yet */ }
-  let releases = 0;
-  try { releases = fs.readdirSync(path.join(ROOT, "build", "releases")).filter((n) => !n.startsWith("_legacy_") && !n.startsWith(".")).length; } catch { /* none */ }
+  const releases = listReleases(ROOT);
+  const tag = liveRelease(ROOT);
   return {
     tag,
     tagAt: tagTime(tag),
@@ -229,6 +236,117 @@ export function buildInfo() {
     pending: readBuildPending(ROOT),
     lock: readBuildLock(ROOT),
   };
+}
+
+// ─── HTTPS certificates (the core's edge: certs/, readable with the core up or down) ───
+
+const CERTS_EVERY_MS = 60_000;
+let certsAt = 0;
+
+export function certsInfo() {
+  let enabled = false, https = false, ca = "";
+  try {
+    enabled = edgeEnabled();
+    const cfg = edgeConfig();
+    https = !!cfg.https;
+    ca = cfg.directoryUrl.includes("staging") ? "Let's Encrypt staging" : new URL(cfg.directoryUrl).host;
+  } catch { /* no core config */ }
+  let domains: string[] = [];
+  try {
+    domains = [...new Set(routingTable().domains.map((d: string) => String(d).toLowerCase()).filter(isPublicDomain))].sort() as string[];
+  } catch { /* no catalog */ }
+  const store = new CertStore(path.join(ROOT, "certs"));
+  const list = domains.map((d) => {
+    try { return domainStatus(store, d, false); }
+    catch { return { domain: d, served: false, notAfter: null, daysLeft: null, issuer: null, lastError: "unreadable", nextAttempt: null }; }
+  });
+  return { enabled, https, ca, list };
+}
+
+// ─── Backups of every tenant (their files and schedule) ─────────────────────
+
+const BACKUPS_EVERY_MS = 5 * 60_000;
+const OVERDUE_GRACE_MS = 2 * 3_600_000; // a scheduled backup may run a little after its slot
+let backupsAt = 0;
+let backupsLoading = false;
+
+export interface TenantBackupInfo {
+  tenant: string;
+  last: { date: number; kind: string } | null;
+  scheduled: boolean;
+  frequency: string;
+  /** The schedule asked for a backup that isn't there. */
+  overdue: boolean;
+  lastScheduled: number | null;
+  error: string | null;
+}
+
+async function loadBackups() {
+  if (backupsLoading) return;
+  backupsLoading = true;
+  try {
+    const now = new Date();
+    const out: TenantBackupInfo[] = [];
+    for (const r of state.rows) {
+      const info: TenantBackupInfo = { tenant: r.name, last: null, scheduled: false, frequency: "", overdue: false, lastScheduled: null, error: null };
+      try {
+        const local = listLocalBackups(ROOT, r.name);
+        if (local[0]) info.last = { date: +local[0].date, kind: local[0].kind };
+        const sched = local.find((b) => b.kind === "scheduled");
+        info.lastScheduled = sched ? +sched.date : null;
+        // silenced: a database that doesn't answer would print over the screen.
+        const settings = await silenced(() => readSettingsBare(ROOT, r.name));
+        info.scheduled = !!settings.enabled;
+        info.frequency = settings.frequency;
+        if (info.scheduled) {
+          const slot = +lastSlot(settings, now);
+          info.overdue = +now > slot + OVERDUE_GRACE_MS && (!info.lastScheduled || info.lastScheduled < slot);
+        }
+      } catch (e) {
+        info.error = (e as Error)?.message || String(e);
+      }
+      out.push(info);
+    }
+    S().backups = out;
+    backupsAt = Date.now();
+  } finally {
+    backupsLoading = false;
+  }
+}
+
+// ─── Alerts ──────────────────────────────────────────────────────────────────
+
+export interface Alert { level: "error" | "warn"; text: string }
+
+function computeAlerts(s: ServerState): Alert[] {
+  const a: Alert[] = [];
+  if (s.statsNote) a.push({ level: "warn", text: "old supervisor — Restart › Core + supervisor" });
+  const core = s.stats?.processes.find((p) => p.name === CORE_PROCESS_NAME);
+  if (s.stats && (!core || ["stopped", "errored"].includes(core.status))) a.push({ level: "error", text: "core down" });
+  const crash = core?.lastCrash;
+  if (crash && Date.now() - crash.at < 3_600_000) a.push({ level: "warn", text: `core crashed ${new Date(crash.at).toTimeString().slice(0, 5)}` });
+  const y = s.system;
+  if (y) {
+    const pct = (used: number, total: number) => (total ? (used / total) * 100 : 0);
+    const mem = pct(y.mem.used, y.mem.total);
+    if (mem >= 80) a.push({ level: mem >= 90 ? "error" : "warn", text: `memory ${Math.round(mem)}%` });
+    if (y.swap && pct(y.swap.used, y.swap.total) >= 50) a.push({ level: "warn", text: `swap ${Math.round(pct(y.swap.used, y.swap.total))}%` });
+    if (y.disk) {
+      const disk = pct(y.disk.total - y.disk.free, y.disk.total);
+      if (disk >= 80) a.push({ level: disk >= 90 ? "error" : "warn", text: `disk ${Math.round(disk)}%` });
+    }
+  }
+  if (s.health?.lag?.max >= 1000) a.push({ level: "warn", text: `loop lag ${s.health.lag.max} ms` });
+  if (s.certs?.enabled && s.certs.https) {
+    for (const c of s.certs.list) {
+      if (c.daysLeft === null) a.push({ level: "error", text: `no certificate: ${c.domain}` });
+      else if (c.daysLeft < 14) a.push({ level: c.daysLeft < 7 ? "error" : "warn", text: `cert ${c.domain}: ${c.daysLeft} days` });
+      else if (c.lastError) a.push({ level: "warn", text: `cert ${c.domain}: renewal failed` });
+    }
+  }
+  const overdue = (s.backups || []).filter((b) => b.overdue).map((b) => b.tenant);
+  if (overdue.length) a.push({ level: "error", text: `backup overdue: ${overdue.join(", ")}` });
+  return a;
 }
 
 /** The build's own log since its last start (when the tab opens, or the TUI starts, mid-build). */
@@ -265,7 +383,6 @@ let ticking = false;
 async function tick() {
   if (ticking) return;
   const s = S();
-  if (state.view !== "server" && !s.building && !s.build?.lock) return;
   ticking = true;
   try {
     const c = await supervisor();
@@ -281,7 +398,7 @@ async function tick() {
     if (s.statsNote) {
       s.health = null;
       s.healthNote = "unknown until the supervisor is restarted";
-    } else if (c && core?.status === "online") {
+    } else if (c && core?.status === "online" && state.view === "server") {
       const h = await askHealth(c);
       s.health = h.health;
       s.healthNote = h.note;
@@ -291,6 +408,17 @@ async function tick() {
     }
     s.system = systemStats();
     s.build = buildInfo();
+    if (Date.now() - certsAt > CERTS_EVERY_MS) { s.certs = certsInfo(); certsAt = Date.now(); }
+    if (Date.now() - backupsAt > BACKUPS_EVERY_MS && state.rows.length) void loadBackups();
+
+    // The core exited on its own since the last sample: the supervisor brought it back.
+    if (core && typeof core.crashes === "number") {
+      if (s.crashes !== null && core.crashes > s.crashes && core.lastCrash) {
+        const how = core.lastCrash.signal || `exit ${core.lastCrash.code}`;
+        notice(`The core crashed (${how}) at ${new Date(core.lastCrash.at).toTimeString().slice(0, 8)} and the supervisor started it again. Its logs (SERVER › Logs) show why.`, "error", "Core crashed");
+      }
+      s.crashes = core.crashes;
+    }
 
     if (core?.cpu != null) push(s.hist.cpu, core.cpu);
     if (core) push(s.hist.mem, core.rss);
@@ -302,10 +430,12 @@ async function tick() {
     const now = procRunning(b);
     if (s.building && !now && b) buildEnded(b);
     s.building = now;
+    s.alerts = computeAlerts(s);
   } finally {
     ticking = false;
   }
-  if (state.view === "server") render();
+  // The rail shows the alert count and the build from every section.
+  if (state.view === "server" || state.view === "tenants" || state.notice) render();
 }
 
 function ensurePolling() {
@@ -481,6 +611,7 @@ export function requestStopBuild() {
 
 /** The TUI starts mid-build (or after one it started): follow it to the end. */
 export async function watchBuildAtBoot() {
+  ensurePolling(); // alerts and the rail's state, from every section
   if (NO_SUPERVISOR) return;
   const c = await supervisor();
   if (!c) return;

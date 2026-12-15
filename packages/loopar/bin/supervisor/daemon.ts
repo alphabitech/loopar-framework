@@ -41,6 +41,8 @@ interface Managed {
   exitCode: number | null;
   exitSignal: string | null;
   exitedAt: number | null;
+  crashes: number;
+  lastCrash: { at: number; code: number | null; signal: string | null } | null;
 }
 
 const procs = new Map<string, Managed>();
@@ -171,6 +173,8 @@ function info(m: Managed): ProcessInfo {
     exitCode: m.exitCode,
     exitSignal: m.exitSignal,
     exitedAt: m.exitedAt,
+    crashes: m.crashes,
+    lastCrash: m.lastCrash,
     out,
     err,
     config: m.config,
@@ -292,6 +296,9 @@ function onExit(m: Managed, child: ChildProcess, code: number | null, signal: st
     m.status = code ? 'errored' : 'stopped';
     return;
   }
+  // Nobody asked for this exit: a crash.
+  m.crashes++;
+  m.lastCrash = { at: Date.now(), code, signal };
   const lived = Date.now() - (m.startedAt || 0);
   m.quickCrashes = lived < QUICK_CRASH_MS ? m.quickCrashes + 1 : 0;
   if (m.quickCrashes >= MAX_QUICK_CRASHES) {
@@ -337,6 +344,7 @@ function managed(config: ProcessConfig): Managed {
     m = {
       config, child: null, status: 'stopped', restarts: 0, quickCrashes: 0, startedAt: null,
       restartTimer: null, ready: null, logs: null, previous: null, exitCode: null, exitSignal: null, exitedAt: null,
+      crashes: 0, lastCrash: null,
     };
     procs.set(config.name, m);
   }
