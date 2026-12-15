@@ -175,6 +175,7 @@ function handleMouse(seq) {
   }
 
   if (state.notice || state.mode !== "list") return; // modals: buttons/keyboard only
+  if (x < (state.contentX || 1)) return; // the navigation rail: only its buttons
 
   // Tests tab: wheel moves the cursor, clicks pick files.
   if (state.view === "tests") {

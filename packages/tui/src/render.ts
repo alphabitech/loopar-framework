@@ -4,10 +4,9 @@ import { state, NO_SUPERVISOR } from "./state.ts";
 import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
 import { openLogs } from "./logs.ts";
-import { renderServer, fmtDur } from "./render-server.ts";
-import { serverState, buildRunning } from "./health.ts";
+import { renderServer } from "./render-server.ts";
+import { buildRunning } from "./health.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
-import { corePort, coreEnv } from "loopar/core/config/core-config";
 
 const ESC = "\x1b";
 const MAGENTA = `${ESC}[35m`;
@@ -67,156 +66,75 @@ export function hr(width) {
   return A.gray + "─".repeat(Math.max(0, width)) + A.reset; // edge to edge
 }
 
-/** Title + spacer + clickable [Tenants][Logs] tabs + separator (4 lines). */
-function pushHeader(lines, width, height) {
-  // The core (generator) this manager talks to — from config/core.json.
-  let coreInfo;
-  try { coreInfo = `${A.gray}core :${corePort()} · ${coreEnv()}${A.reset}`; }
-  catch { coreInfo = `${A.gray}core${A.reset}`; }
+// ─── Navigation rail ─────────────────────────────────────────────────────────
+//
+//   ● SERVER     │ the active section's content: its head (info | actions),
+//     TENANTS 13 │ then its body. No title bar and no global button row:
+//     TESTS ✓    │ each section carries its own actions (Restart and the
+//                │ mode in Server, New in Tenants).
+//     Quit       │
+//
+// The sections are blocks like every other button (3 rows, 1 on short
+// terminals); Tab / Shift+Tab move through them.
 
-  // Live core-process chip (state.coreStatus, set by loadRows).
+/** Width of the rail, separator included. */
+export const RAIL_W = 17;
+
+function railItems() {
   const cs = state.coreStatus;
-  const serverChip =
-    cs === "online" ? pill(" ● server up ", "green") :
-    cs == null       ? `${A.gray}server …${A.reset}` :
-                       pill(" ✖ server down · press c ", "red");
-
-  // A hidden working modal: the work is still running — say so.
-  const w = state.working;
-  const workChip = w?.hidden
-    ? `   ${A.yellow}${spinFrame(w)} ${w.title}${w.steps.length ? ` · ${w.steps.at(-1)}` : ""} ${A.dim}${workingSecs(w)}s${A.reset}`
-    : "";
-  // A build runs (from here, the console or the App Manager): visible from every tab.
-  const srv = serverState();
-  const buildChip = buildRunning()
-    ? `   ${A.yellow}⚒ building${(() => {
-      const p = srv?.stats?.processes.find((x) => x.name === "loopar-build" && (x.status === "online" || x.status === "launching"));
-      const at = p?.startedAt || srv?.build?.lock?.startedAt;
-      return at ? ` ${fmtDur((Date.now() - at) / 1000)}` : "";
-    })()}${A.reset}`
-    : "";
-  lines.push(` ${pill(` ◆ LOOPAR `, "cyan")} ${A.bold}Tenant Manager${A.reset}  ${coreInfo}   ${serverChip}${workChip}${buildChip}`);
+  const dot = cs === "online" ? { c: "32", g: "●" } : cs == null ? { c: "90", g: "○" } : cs === "launching" ? { c: "33", g: "◐" } : { c: "31", g: "●" };
   const run = state.tests?.handle?.run;
-  const testsLabel = !run ? "TESTS"
-    : run.status === "running" ? `TESTS · ◐ ${run.counts.pass}✓ ${run.counts.fail}✗`
-    : `TESTS · ${run.counts.fail ? `${run.counts.fail}✗` : `${run.counts.pass}✓`}`;
-  const tabs = [
-    { label: buildRunning() ? "SERVER · ⚒" : "SERVER", view: "server", action: "tab-server" },
-    { label: "TENANTS", view: "tenants", action: "tab-tenants" },
-    { label: testsLabel, view: "tests", action: "tab-tests" },
+  const tests = !run ? "" : run.status === "running" ? ` ◐ ${run.counts.fail ? `${run.counts.fail}✗` : `${run.counts.pass}✓`}` : run.counts.fail ? ` ${run.counts.fail}✗` : ` ${run.counts.pass}✓`;
+  return [
+    { label: "SERVER", dot, extra: buildRunning() ? " ⚒" : "", view: "server", action: "tab-server" },
+    { label: "TENANTS", extra: state.rows.length ? ` ${state.rows.length}` : "", view: "tenants", action: "tab-tenants" },
+    { label: "TESTS", extra: tests, view: "tests", action: "tab-tests" },
   ];
-  // Tabs are blocks like the footer buttons: 3 rows (1 on short terminals),
-  // inactive ones in a dark chip, the active one in cyan. Row 2 stays empty
-  // so the tabs don't merge with the title chip; the 2-col gaps are split
-  // between neighbours so there are no dead zones.
-  const tall = barRows(height) > 1;
-  const y1 = 3, y2 = tall ? 5 : 3;
-  const GAP = 2;
-  let x = 2; // line starts with one space; x is 1-based
-  const tops = [], mids = [];
-  tabs.forEach((t, i) => {
-    const rendered = `  ${t.label}  `;
-    const w = displayWidth(rendered);
-    const last = i === tabs.length - 1;
-    state.buttonRegions.push({ x1: i === 0 ? x : x - 1, x2: last ? x + w - 1 : x + w, y1, y2, y: y1, action: t.action });
-    const active = state.view === t.view;
-    const pressed = state.pressed === t.action;
-    const paint = (txt) => {
-      if (pressed) return `${A.inv}${A.bold}${pill(txt, active ? "cyan" : "gray")}`;
-      if (active) return `${A.bold}${pill(txt, "cyan")}`;
-      return `${ESC}[48;5;236;37m${txt}${A.reset}`; // dark chip, readable label
-    };
-    tops.push(paint(" ".repeat(w)));
-    mids.push(paint(rendered));
-    x += w + GAP;
-  });
-  const sep = " ".repeat(GAP);
-  const tabsW = x - GAP - 1; // last used column
-
-  // Global (server-wide) actions, right-aligned on the tab row — the bottom
-  // bar is only for the selected tenant. Same blocks as the tabs; they
-  // shrink (padding, then shorter labels) to fit beside the tabs, and move
-  // to the title row as small chips when even that doesn't fit.
-  const titleRow = lines.length - 1; // index of the title line
-  const globals = pushGlobalActions(lines, { width, y1, y2, fromCol: tabsW + 1, titleRow });
-  lines.push(globals.spacer || "");
-  if (tall) lines.push(" " + tops.join(sep) + globals.top);
-  lines.push(" " + mids.join(sep) + globals.mid);
-  if (tall) lines.push(" " + tops.join(sep) + globals.top);
-  lines.push(hr(width));
 }
 
-// The Mode button names where it switches TO (dev → Prod, prod → Dev).
-const globalActions = () => {
-  let toProd = true;
-  try { toProd = coreEnv() !== "production"; } catch { /* no core config yet */ }
-  const mode = toProd ? ` ⇄ ${U}P${UO}rod ` : ` ⇄ ${U}D${UO}ev `;
-  return [
-    { long: ` ↻ ${U}R${UO}estart `, short: ` ↻ ${U}R${UO}estart `, color: "cyan", action: "restart" },
-    { long: mode, short: mode, color: "magenta", action: "mode" },
-    { long: ` + ${U}N${UO}ew `, short: ` + ${U}N${UO}ew `, color: "blue", action: "new" },
-    { long: ` ${U}Q${UO}uit `, short: ` ${U}Q${UO}uit `, color: "gray", action: "quit" },
-  ];
-};
-
-/**
- * Lay out the global actions after the tabs (which end at column
- * `fromCol`). Returns the strings to append to the tab rows ({ top, mid })
- * and registers their click regions. Fallbacks for narrow terminals: chips
- * appended to the title row (lines[titleRow]), then chips on the empty row
- * below it (returned as `spacer`).
- */
-function pushGlobalActions(lines, { width, y1, y2, fromCol, titleRow }) {
-  const GAP = 2;
-  // Something is working: the server actions wait for it (Quit never does).
-  const off = (a) => !!state.working && !allowedWhileWorking(a.action);
-  const paint = (a, txt) => off(a) ? `${ESC}[48;5;236;90m${txt}${A.reset}`
-    : state.pressed === a.action ? `${A.inv}${A.bold}${pill(txt, a.color)}` : pill(txt, a.color);
-  const actionsNow = globalActions();
-  const build = (key, sidePad) => actionsNow.map((a) => {
-    const label = `${" ".repeat(sidePad)}${a[key]}${" ".repeat(sidePad)}`;
-    return { ...a, label, w: displayWidth(stripAnsi(label)) };
-  });
-  const totalW = (items) => items.reduce((n, a) => n + a.w, 0) + GAP * (items.length - 1);
-  const right = width - 1; // keep one free column at the right edge
-  const place = (items, start, ya, yb) => {
-    let x = start;
-    items.forEach((a, i) => {
-      const last = i === items.length - 1;
-      state.buttonRegions.push({ x1: i === 0 ? x : x - 1, x2: last ? x + a.w - 1 : x + a.w, y1: ya, y2: yb, y: ya, action: a.action, disabled: off(a) });
-      x += a.w + GAP;
-    });
+/** The rail's rows (exactly `height` of them, RAIL_W - 1 cells wide each); registers its clicks. */
+function railRows(height) {
+  const w = RAIL_W - 3; // block width (1 margin each side + separator)
+  const tall = barRows(height) > 1;
+  const rows = Array.from({ length: height }, () => "");
+  const block = (y, text, { bg, fg, action }) => {
+    const n = tall ? 3 : 1;
+    const label = padCells(` ${text}`, w);
+    const blank = " ".repeat(w);
+    for (let i = 0; i < n; i++) {
+      if (y + i >= height) break;
+      rows[y + i] = ` \x1b[${bg};${fg}m${tall && i !== 1 ? blank : label}${A.reset}`;
+    }
+    state.buttonRegions.push({ x1: 1, x2: w + 1, y1: y + 1, y2: y + n, y: y + 1, action });
+    return n;
   };
-
-  for (const [key, pad] of [["long", 1], ["long", 0], ["short", 1], ["short", 0]]) {
-    const items = build(key, pad);
-    const start = right - totalW(items) + 1; // 1-based first column
-    if (start < fromCol + 4) continue; // keep a clear gap after the tabs
-    place(items, start, y1, y2);
-    const lead = " ".repeat(start - fromCol); // tab rows end at column fromCol - 1
-    const sep = " ".repeat(GAP);
-    return {
-      top: lead + items.map((a) => paint(a, " ".repeat(a.w))).join(sep),
-      mid: lead + items.map((a) => paint(a, a.label)).join(sep),
-    };
+  let y = 1;
+  for (const it of railItems()) {
+    const active = state.view === it.view;
+    const pressed = state.pressed === it.action;
+    const bg = active ? "46" : "48;5;236";
+    const fg = active ? "30" : "37";
+    // The status dot keeps its color inside the chip, then the chip's color resumes.
+    const dot = it.dot ? `\x1b[${it.dot.c}m${it.dot.g}\x1b[${fg}m ` : "  ";
+    const text = `${dot}${active ? A.bold : ""}${it.label}\x1b[22m${it.extra}`;
+    y += block(y, text, { bg: pressed ? "7" : bg, fg, action: it.action }) + 1;
   }
 
-  // Fallback: small one-row chips on the title row, right-aligned.
-  const items = build("short", 0);
-  const titleW = displayWidth(stripAnsi(lines[titleRow] || ""));
-  const start = right - totalW(items) + 1;
-  const chips = items.map((a) => paint(a, a.label)).join(" ".repeat(GAP));
-  if (start > titleW + 2) {
-    place(items, start, titleRow + 1, titleRow + 1);
-    lines[titleRow] += " ".repeat(start - titleW - 1) + chips;
-    return { top: "", mid: "" };
+  // A hidden working modal: the work still runs.
+  const wk = state.working;
+  if (wk?.hidden && y + 2 < height - 4) {
+    rows[y] = ` ${A.yellow}${spinFrame(wk)} ${cut(wk.title, w - 2)}${A.reset}`;
+    rows[y + 1] = ` ${A.dim}${workingSecs(wk)}s${A.reset}`;
   }
-  // Last resort: the empty row between the title and the tabs.
-  if (start >= 2) {
-    place(items, start, titleRow + 2, titleRow + 2);
-    return { top: "", mid: "", spacer: " ".repeat(start - 1) + chips };
+
+  // Quit at the bottom.
+  const n = tall ? 3 : 1;
+  const qy = Math.max(y + 1, height - n - 1);
+  if (qy + n <= height) {
+    const pressed = state.pressed === "quit";
+    block(qy, `${U}Q${UO}uit`, { bg: pressed ? "7" : "100", fg: "97", action: "quit" });
   }
-  return { top: "", mid: "" }; // the hotkeys (r m n q) still work
+  return rows;
 }
 
 // ─── Tenants: sidebar + panel ────────────────────────────────────────────────
@@ -299,7 +217,15 @@ function renderTenants(lines, width, height) {
   const longest = state.rows.reduce((n, r) => Math.max(n, r.name.length), 7);
   const sbW = Math.min(30, Math.max(20, longest + 8));
   const left = [];
-  left.push(`  ${A.bold}${A.gray}TENANTS${A.reset} ${A.dim}${state.rows.length}${A.reset}`);
+  // Title row: the count, and New (a tenant) right-aligned in the sidebar.
+  const newOff = !!state.working && !allowedWhileWorking("new");
+  const newLabel = ` + ${U}N${UO}ew `;
+  const newW = displayWidth(stripAnsi(newLabel));
+  const title = `  ${A.bold}${A.gray}TENANTS${A.reset} ${A.dim}${state.rows.length}${A.reset}`;
+  const newX = sbW - newW + 1; // 1-based column inside the content
+  state.buttonRegions.push({ x1: newX, x2: newX + newW - 1, y1: bodyTop, y2: bodyTop, y: bodyTop, action: "new", disabled: newOff });
+  const newChip = newOff ? `${ESC}[48;5;236;90m${newLabel}${A.reset}` : state.pressed === "new" ? `${A.inv}${A.bold}${pill(newLabel, "blue")}` : pill(newLabel, "blue");
+  left.push(padCells(title, sbW - newW) + newChip);
   const listH = Math.max(1, bodyH - 2); // title + legend
   state.tableH = listH;
   state.rowRegionStart = bodyTop + 1;
@@ -974,14 +900,29 @@ function drawModal(lines, width, height) {
 export function render() {
   const width = process.stdout.columns || 100;
   const height = process.stdout.rows || 30;
-  const lines = [];
   state.buttonRegions = [];
 
-  pushHeader(lines, width, height);
-  if (state.view === "tests" && state.tests) renderTests(lines, width, height);
-  else if (state.view === "server") renderServer(lines, width, height);
-  else renderTenants(lines, width, height);
-  drawModal(lines, width, height);
+  // The active section renders as if it started at column 1, `cw` wide;
+  // its click regions (and the columns the mouse handler compares) are then
+  // shifted right of the rail.
+  const cw = Math.max(40, width - RAIL_W);
+  const lines = [];
+  const before = state.buttonRegions.length;
+  if (state.view === "tests" && state.tests) renderTests(lines, cw, height);
+  else if (state.view === "tenants") renderTenants(lines, cw, height);
+  else renderServer(lines, cw, height);
+  const XO = RAIL_W;
+  for (const r of state.buttonRegions.slice(before)) { r.x1 += XO; r.x2 += XO; }
+  state.contentX = XO + 1;
+  if (state.panelX) state.panelX += XO;
+  if (state.tests?.splitX) state.tests.splitX += XO;
 
-  process.stdout.write(A.clear + lines.slice(0, height).map((l) => clipLine(l, width)).join("\n"));
+  const rail = railRows(height);
+  const frame = [];
+  for (let i = 0; i < height; i++) {
+    frame.push(`${padCells(rail[i] || "", RAIL_W - 1)}${A.gray}│${A.reset}${clipLine(lines[i] || "", cw)}`);
+  }
+  drawModal(frame, width, height);
+
+  process.stdout.write(A.clear + frame.slice(0, height).map((l) => clipLine(l, width)).join("\n"));
 }

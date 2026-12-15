@@ -49,6 +49,7 @@ export const state = {
   panelLogRowStart: 0, // set by render: 1-based first row of the panel's log lines
   sidebarW: 0, // set by render: width of the tenants sidebar
   panelX: 0, // set by render: 1-based first column of the panel
+  contentX: 1, // set by render: 1-based first column right of the navigation rail
   tableH: 10, // rows per table page (set by render; PgUp/PgDn use it)
 };
 

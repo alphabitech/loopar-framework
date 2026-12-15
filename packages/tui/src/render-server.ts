@@ -18,6 +18,7 @@ import { state, NO_SUPERVISOR } from "./state.ts";
 import { serverState, buildProc, buildRunning } from "./health.ts";
 import { pill, headRows, infoRows, padCells, hr, barRows, paintLog, buttonRows, logPaneLines, U, UO } from "./render.ts";
 import { CORE_PROCESS_NAME, BUILD_PROCESS_NAME } from "loopar/bin/process-manager";
+import { corePort, coreEnv } from "loopar/core/config/core-config";
 
 // ─── formatting ──────────────────────────────────────────────────────────────
 
@@ -257,14 +258,22 @@ export function renderServer(lines: string[], width: number, height: number) {
     : core?.status === "online" ? pill(" ● core online ", "green")
     : core?.status === "launching" ? pill(" ◐ core starting ", "yellow")
     : pill(" ✖ core down · press c ", "red");
-  const sup = s?.stats ? `${A.dim}supervisor pid ${s.stats.daemon.pid} · up ${fmtDur(since(s.stats.daemon.startedAt))}${A.reset}` : "";
-  const info = ` ${coreChip}  ${sup}`;
+  let port = "";
+  try { port = `:${corePort()}`; } catch { /* no core config */ }
+  const sup = s?.stats ? `${A.dim}· supervisor pid ${s.stats.daemon.pid} · up ${fmtDur(since(s.stats.daemon.startedAt))}${A.reset}` : "";
+  const info = ` ${coreChip} ${A.bold}${port}${A.reset}  ${sup}`;
+  // The mode button IS the mode indicator: the current one in capitals, where it switches to after ⇄.
+  let prod = false;
+  try { prod = coreEnv() === "production"; } catch { /* no core config */ }
+  const modeLabel = prod ? ` ${A.bold}PROD${"\x1b[22m"} ⇄ dev ` : ` ${A.bold}DEV${"\x1b[22m"} ⇄ prod `;
   const running = buildRunning();
   const ours = (() => { const p = buildProc(); return !!p && (p.status === "online" || p.status === "launching"); })();
   lines.push(...headRows({
     left: infoRows(info, tall), leftW: displayWidth(stripAnsi(info)), x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
-      { label: running ? ` ◐ Building… ` : ` ⚒ ${U}B${UO}uild `, color: "green", action: "server-build", disabled: running },
+      { label: ` ↻ ${U}R${UO}estart `, color: "cyan", action: "restart" },
+      { label: modeLabel, color: prod ? "green" : "magenta", action: "mode" },
+      { label: running ? ` ◐ Building… ` : ` ⚒ ${U}B${UO}uild `, color: "yellow", action: "server-build", disabled: running },
       { label: ` ■ Stop ${U}x${UO} `, color: "red", action: "server-stop-build", disabled: !ours },
     ],
   }));
@@ -325,7 +334,7 @@ export function renderServer(lines: string[], width: number, height: number) {
   const msgColor = state.messageKind === "error" ? A.red : state.messageKind === "ok" ? A.green : A.dim;
   lines.push(state.message
     ? ` ${icon} ${msgColor}${state.message}${A.reset}`
-    : ` ${A.dim}1 logs · 2 build · ↑↓ scroll · End follow · z expand · a scope · b build · x stop · Tab tabs · q quit${A.reset}`);
+    : ` ${A.dim}1 logs · 2 build · ↑↓ scroll · End follow · z expand · a scope · r restart · m mode · b build · x stop · Tab sections${A.reset}`);
 }
 
 /** Cut an ANSI line to `w` cells (keeps colors when it fits, drops them when cut). */
