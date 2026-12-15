@@ -76,8 +76,10 @@ export const PrintLayout = defineLayout("PrintLayout", ({ ctrl, children }: Reco
   // Stay in the workspace the sheet is shown in (the portal serves prints too).
   const { workspace } = useWorkspace();
   const portal = workspace === "portal";
+  // A print made for another record keeps that record's URL (core/document/linked-records.ts).
+  const owner = Document.printedFor?.entity ? Document.printedFor : { entity, name: Document.name };
   const printUrl = (formatName?) =>
-    `/${portal ? "portal" : "desk"}/${encodeURIComponent(entity)}/print?name=${encodeURIComponent(Document.name)}&format=${encodeURIComponent(formatName)}`;
+    `/${portal ? "portal" : "desk"}/${encodeURIComponent(owner.entity)}/print?name=${encodeURIComponent(owner.name)}&format=${encodeURIComponent(formatName)}`;
 
   const toolbar = useMemo(() => ({
     // The sheet's Print is the page's primary action (the only filled button).

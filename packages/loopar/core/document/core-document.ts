@@ -1290,9 +1290,17 @@ export default class CoreDocument {
       ...(withData || 1==1 ? { data: { ...await this.rawValues(), ...this.versionStamp() } } : {}),
       ...(workflow
         ? { workflow: await this.#workflowWithLifecycle(workflow, lifecycle) }
-        : (lifecycle ? { workflow: lifecycle } : {})),
+        : (lifecycle ? { workflow: lifecycle } : await this.#borrowedWorkflow())),
       spacing: this.__SPACING__
     }
+  }
+
+  /** A record without a workflow of its own may show another record's (linked-records.ts). */
+  async #borrowedWorkflow() {
+    if (this.__IS_NEW__ || typeof (this as any).workflowSource !== 'function') return {};
+    const { borrowedWorkflow } = await import('./linked-records.ts');
+    const workflow = await borrowedWorkflow(this);
+    return workflow ? { workflow } : {};
   }
 
   /** The workflow bar of a submittable record with a workflow: its lifecycle status and Amend. */

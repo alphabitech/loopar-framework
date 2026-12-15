@@ -1,7 +1,7 @@
 /**
- * Logs — realtime log stream, `tail -f` style. Shown by the LOGS tab (the
- * whole server) and, filtered to one tenant, by the "Logs" sub-tab of the
- * Tenants panel (`embedded`). The core stamps a tenant's lines with
+ * Logs — realtime log stream, `tail -f` style. Shown by the Logs pane of the
+ * SERVER tab (the whole server) and, filtered to one tenant, by the "Logs"
+ * sub-tab of the Tenants panel (`embedded`). The core stamps a tenant's lines with
  * "[<tenant>] " (core/server/tenant-log-prefix.ts); continuation lines (a
  * stack trace) belong to the line above them. Scopes:
  */
@@ -33,7 +33,7 @@ const entryOf = (L, stream, raw, extra = {}) => {
   return e ? { s: e.s, text: e.text, t: e.t, ...(e.at ? { at: e.at } : {}), ...extra } : null;
 };
 
-const visible = (L) => !!L && (L.embedded ? state.view === "tenants" : state.view === "logs");
+const visible = (L) => !!L && (L.embedded ? state.view === "tenants" : state.view === "server");
 
 function scheduleRender() {
   if (renderQueued) return;
@@ -175,11 +175,10 @@ function pollFallback() {
 /**
  * name = one process (the core); null = every process, merged.
  * opts.tenant: only that tenant's lines. opts.embedded: shown inside the
- * Tenants panel (doesn't switch to the LOGS tab).
+ * Tenants panel; otherwise in the SERVER tab's Logs pane (it doesn't switch tabs).
  */
 export async function openLogs(name = null, { tenant = null, embedded = false } = {}) {
   closeLogs();
-  if (!embedded) state.view = "logs";
   state.logs = {
     name, // null = all-processes scope
     embedded,
@@ -222,12 +221,15 @@ export async function openLogs(name = null, { tenant = null, embedded = false } 
 }
 
 export function closeLogs() {
-  const wasEmbedded = !!state.logs?.embedded;
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   // The subscription stays open for the next view (see ensureBus).
   lastSig = "";
   state.logs = null;
-  if (!wasEmbedded) state.view = "tenants";
+}
+
+/** The live stream dropped (the supervisor restarted): reconnect on the next open. */
+export function resetLogBus() {
+  busReady = null;
 }
 
 /** F5 — re-resolve paths and rebuild history (restarts the live stream). */

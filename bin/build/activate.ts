@@ -23,6 +23,7 @@ import fs from 'fs';
 import path from 'pathe';
 import { ROOT, RELEASES_DIR, readTag, clearTag, tagTime } from './lib/release.ts';
 import { clearBuildPending } from 'loopar/bin/build-pending';
+import { releaseBuildLock } from 'loopar/bin/build-lock';
 import { CORE_PROCESS_NAME, coreProcessStatus, restartCoreProcess } from 'loopar/bin/process-manager';
 
 // Current + 2 previous: rollback targets AND the source of hashed chunks for
@@ -61,6 +62,8 @@ console.log(`🔗 dist → ${releaseTarget}`);
 // second precision: floor to its second so an entry from that same second stays.
 const startedAt = tagTime(tag);
 if (startedAt !== null) clearBuildPending(ROOT, startedAt - 1);
+// The release is in place: another build may start (the reload below is the supervisor's).
+releaseBuildLock(ROOT);
 
 try {
   const status = await coreProcessStatus();

@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { LayoutGridIcon } from "lucide-react";
-import { useWorkspace } from "@workspace/workspace-context";
-import { usePersist } from "@services/persist-state";
 import Icon from "@icon";
+
+import { APP_HOME, useDeskContext, useSaveDeskContext } from "./desk-context";
 
 /** Shared app helpers of the desk chrome (sidebar, top-bar selector, launcher). */
 
-const appOwns = (app?, key?) =>
-  !!key && (app.home === key || (app.modules || []).some(m => m.link === key || (m.submodules || []).includes(key) || (m.routes || []).some(r => r.description === key)));
-
-/** Home of the apps without a Desk Page of their own: their modules and documents as cards. */
-export const APP_HOME = "App Home";
+export { APP_HOME };
 
 /** The app's entry point: its home Desk Page, else the generic App Home. */
 export const homePath = (app?) => app.home
@@ -19,34 +15,15 @@ export const homePath = (app?) => app.home
   : `/desk/${APP_HOME}/view?app=${encodeURIComponent(app.name)}`;
 
 /**
- * Active app = the one owning the current route (module page or any entity in
- * its modules). Routes owned by no app (Profile, Desk home…) keep the last
- * active one, persisted per user.
+ * Active app = the one the user is working in (desk-context.ts): it follows
+ * where links are clicked, and changes on explicit moves (launcher, an app's
+ * home or module page). Pages owned by no app keep the last one, persisted.
  */
 export function useActiveApp(apps?) {
-  const { activeModule } = useWorkspace();
-  const { pathname, search } = useLocation();
-  const [stored, setStored] = usePersist("desk-active-app", null, { scope: "workspace" });
-
-  const segment = decodeURIComponent(pathname.split("/")[2] || "");
-  const query = new URLSearchParams(search);
-  const dashboard = segment === "Dashboard" ? query.get("name") : null;
-  const appHome = segment === APP_HOME ? query.get("app") : null;
-  const fromRoute = (appHome && apps.find(a => a.name === appHome))
-    || (dashboard && apps.find(a => (a.dashboards || []).some(d => d.name === dashboard)))
-    // The route first: while the next document loads, `activeModule` still names the
-    // previous one's module (App Home lives in core → Loopar flashed in between).
-    || apps.find(a => appOwns(a, segment))
-    // Desk home (/desk, no segment) belongs to no app: keep the stored one (its
-    // document lives in `core`, which would always say Loopar). Other pages
-    // fall back to the active document's module, known from the first render.
-    || (segment && apps.find(a => appOwns(a, activeModule)));
-
-  useEffect(() => {
-    if (fromRoute && fromRoute.name !== stored) setStored(fromRoute.name);
-  }, [fromRoute?.name]);
-
-  return fromRoute || apps.find(a => a.name === stored) || apps[0];
+  const context = useDeskContext(apps);
+  const save = useSaveDeskContext(context);
+  useEffect(save, [context.here, context.app?.name, context.module, context.carried]);
+  return context.app;
 }
 
 /** Short name for the rail label: the app's name, humanized ("my_app" → "My app"). */

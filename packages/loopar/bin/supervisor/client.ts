@@ -7,7 +7,7 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import {
   STATE_DIR, SOCKET_PATH, DAEMON_SCRIPT,
-  type ProcessConfig, type ProcessInfo,
+  type ProcessConfig, type ProcessInfo, type SupervisorStats,
 } from './protocol.ts';
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
@@ -123,6 +123,8 @@ export const restartProcess = (name: string, config?: ProcessConfig) => command<
 export const reloadProcess = (name: string, config?: ProcessConfig) => command<ProcessInfo>('reload', { name, config });
 export const stopProcess = (name: string) => command<ProcessInfo | null>('stop', { name }, { autostart: false }).catch(() => null);
 export const deleteProcess = (name: string) => command<boolean>('delete', { name }, { autostart: false }).catch(() => false);
+/** CPU and memory of every process (and the daemon); null when the supervisor is not running. */
+export const processStats = () => command<SupervisorStats>('stats', {}, { autostart: false }).catch(() => null);
 export const saveProcesses = () => command<string[]>('save');
 /** Stop every process and the daemon; resolves once it is gone (its processes drained). */
 export async function killDaemon({ timeoutMs = 20000 } = {}): Promise<boolean> {

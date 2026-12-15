@@ -4,6 +4,8 @@ import { state, NO_SUPERVISOR } from "./state.ts";
 import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
 import { openLogs } from "./logs.ts";
+import { renderServer, fmtDur } from "./render-server.ts";
+import { serverState, buildRunning } from "./health.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { corePort, coreEnv } from "loopar/core/config/core-config";
 
@@ -11,8 +13,8 @@ const ESC = "\x1b";
 const MAGENTA = `${ESC}[35m`;
 const BLUE = `${ESC}[34m`;
 const WHITE = `${ESC}[37m`;
-const U = `${ESC}[4m`; // underline on (hotkey letter)
-const UO = `${ESC}[24m`; // underline off
+export const U = `${ESC}[4m`; // underline on (hotkey letter)
+export const UO = `${ESC}[24m`; // underline off
 
 // Colored chip with GUARANTEED contrast: background color code + a
 // foreground chosen per background (black on light, bright white on dark).
@@ -27,7 +29,7 @@ const PILL_BG = {
   gray:    { bg: "100", fg: "97" },
   dark:    { bg: "48;5;236", fg: "37" }, // inactive tab
 };
-const pill = (label, color = "white") => {
+export const pill = (label, color = "white") => {
   const c = PILL_BG[color] || PILL_BG.white;
   return `${ESC}[${c.bg};${c.fg}m${label}${A.reset}`;
 };
@@ -61,7 +63,7 @@ const STATUS_META = {
 };
 const statusMeta = (s) => STATUS_META[s] || { dot: "◐", color: A.yellow };
 
-function hr(width) {
+export function hr(width) {
   return A.gray + "─".repeat(Math.max(0, width)) + A.reset; // edge to edge
 }
 
@@ -84,15 +86,23 @@ function pushHeader(lines, width, height) {
   const workChip = w?.hidden
     ? `   ${A.yellow}${spinFrame(w)} ${w.title}${w.steps.length ? ` · ${w.steps.at(-1)}` : ""} ${A.dim}${workingSecs(w)}s${A.reset}`
     : "";
-  lines.push(` ${pill(` ◆ LOOPAR `, "cyan")} ${A.bold}Tenant Manager${A.reset}  ${coreInfo}   ${serverChip}${workChip}`);
-  const logsLabel = `LOGS${state.logs && !state.logs.embedded ? ` · ${state.logs.name || "all"}` : ""}`;
+  // A build runs (from here, the console or the App Manager): visible from every tab.
+  const srv = serverState();
+  const buildChip = buildRunning()
+    ? `   ${A.yellow}⚒ building${(() => {
+      const p = srv?.stats?.processes.find((x) => x.name === "loopar-build" && (x.status === "online" || x.status === "launching"));
+      const at = p?.startedAt || srv?.build?.lock?.startedAt;
+      return at ? ` ${fmtDur((Date.now() - at) / 1000)}` : "";
+    })()}${A.reset}`
+    : "";
+  lines.push(` ${pill(` ◆ LOOPAR `, "cyan")} ${A.bold}Tenant Manager${A.reset}  ${coreInfo}   ${serverChip}${workChip}${buildChip}`);
   const run = state.tests?.handle?.run;
   const testsLabel = !run ? "TESTS"
     : run.status === "running" ? `TESTS · ◐ ${run.counts.pass}✓ ${run.counts.fail}✗`
     : `TESTS · ${run.counts.fail ? `${run.counts.fail}✗` : `${run.counts.pass}✓`}`;
   const tabs = [
+    { label: buildRunning() ? "SERVER · ⚒" : "SERVER", view: "server", action: "tab-server" },
     { label: "TENANTS", view: "tenants", action: "tab-tenants" },
-    { label: logsLabel, view: "logs", action: "tab-logs" },
     { label: testsLabel, view: "tests", action: "tab-tests" },
   ];
   // Tabs are blocks like the footer buttons: 3 rows (1 on short terminals),
@@ -226,7 +236,7 @@ function pushGlobalActions(lines, { width, y1, y2, fromCol, titleRow }) {
  * rows (3 when tall, else 1) and registers the click regions — unless `dry`
  * (measure only). Fits `maxW` by dropping side padding, then the gap.
  */
-function buttonRows(buttons, { x0 = 1, y0 = 1, tall, maxW = Infinity, dry = false }) {
+export function buttonRows(buttons, { x0 = 1, y0 = 1, tall, maxW = Infinity, dry = false }) {
   const base = buttons.reduce((n, b) => n + displayWidth(stripAnsi(b.label)), 0);
   const need = (p, g) => base + buttons.length * p * 2 + (buttons.length - 1) * g;
   const [sidePad, gap] = [[1, 2], [0, 2], [0, 1]].find(([p, g]) => need(p, g) <= maxW) || [0, 1];
@@ -259,7 +269,7 @@ function buttonRows(buttons, { x0 = 1, y0 = 1, tall, maxW = Infinity, dry = fals
  * server actions). `left` is its rows (3 when tall, else 1) and `leftW` their
  * width. Returns the composed rows; registers the buttons' click regions.
  */
-function headRows({ left, leftW, buttons, x0, y0, width, tall }) {
+export function headRows({ left, leftW, buttons, x0, y0, width, tall }) {
   const n = tall ? 3 : 1;
   const room = width - leftW - 2;
   const measured = buttonRows(buttons, { tall, maxW: room, dry: true });
@@ -269,7 +279,7 @@ function headRows({ left, leftW, buttons, x0, y0, width, tall }) {
 }
 
 /** Info text on the label row of a head (the middle one when tall). */
-const infoRows = (text, tall) => (tall ? ["", text, ""] : [text]);
+export const infoRows = (text, tall) => (tall ? ["", text, ""] : [text]);
 
 function statusLabel(st) {
   const m = statusMeta(st);
@@ -392,7 +402,7 @@ function renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall }) {
       ]
       : [
         { label: ` ⤓ Follow `, color: "green", action: "panel-logs-follow", disabled: !L || L.follow },
-        { label: ` ≣ Server logs `, color: "white", action: "tab-logs" },
+        { label: ` ≣ Server logs `, color: "white", action: "server-logs" },
       ],
   }));
 
@@ -503,7 +513,7 @@ const NOISE_WARN_RE = /^(\(node:\d+\)\s*(?:\[\w+\]\s*)?Warning:|Warning:|Each ch
 const CONT_RE = /^(\(Use `node --trace-warnings|See https?:\/\/|\s{2,}\S)/;
 const NOISE_FRAME_RE = /node_modules|node:internal|<anonymous>|react-dom-server|react\.development/;
 
-function paintLog(text, stream) {
+export function paintLog(text, stream?) {
   if (FRAME_RE.test(text)) return NOISE_FRAME_RE.test(text) ? LOG.frame : LOG.ownFrame;
   if (ERROR_RE.test(text)) return LOG.error;
   if (HTTP_WARN_RE.test(text)) return LOG.http;
@@ -512,25 +522,21 @@ function paintLog(text, stream) {
   return "";
 }
 
-function renderLogs(lines, width, height) {
-  const L = state.logs;
-  const scopeInfo = L.name
-    ? (L.paths.out || L.paths.err || "no log file found")
-    : `${L.procs.length} processes, merged live`;
-  lines.push(` ${pill(` ${L.name || "ALL"} `, "cyan")} ${A.dim}${scopeInfo}${A.reset}`);
-
-  // header 4 + info 1 + sep 1 + footer 1 → log window fills the rest
-  const viewH = Math.max(3, height - 7 - (barRows(height) > 1 ? 2 : 0)); // logs: tall tabs, no button bar
+/**
+ * The server's log lines for a pane `width` cells wide and `viewH` tall
+ * (the SERVER tab's Logs pane). Follows the tail unless scrolled up.
+ */
+export function logPaneLines(L, width, viewH) {
+  const out = [];
   L.viewH = viewH;
-
   const total = L.lines.length;
   const maxStart = Math.max(0, total - viewH);
   if (L.follow) L.scroll = maxStart;
   else L.scroll = Math.min(Math.max(0, L.scroll), maxStart);
+  if (!L.follow && L.scroll >= maxStart && total > viewH) L.follow = true; // back at the bottom
 
-  const shown = L.lines.slice(L.scroll, L.scroll + viewH);
-  for (const e of shown) {
-    if (e.s === "meta") { lines.push(` ${A.dim}${e.text}${A.reset}`); continue; }
+  for (const e of L.lines.slice(L.scroll, L.scroll + viewH)) {
+    if (e.s === "meta") { out.push(`${A.dim}${e.text}${A.reset}`); continue; }
     // Live lines carry the bus timestamp; history lines don't.
     const time = e.at ? `${A.dim}${new Date(e.at).toTimeString().slice(0, 8)}${A.reset} ` : "";
     const timeW = e.at ? 9 : 0;
@@ -540,28 +546,19 @@ function renderLogs(lines, width, height) {
     const pfxW = e.p ? 15 : 0;
     const plain = stripAnsi(e.text);
     const color = paintLog(plain, e.s);
-    const room = width - 2 - timeW - pfxW;
+    const room = width - timeW - pfxW;
     // Keep the app's own ANSI when the line fits; drop it when truncating
     // (slicing mid-escape corrupts the frame).
-    const body = plain.length > room ? plain.slice(0, room) : e.text;
+    const body = plain.length > room ? plain.slice(0, Math.max(0, room - 1)) + "…" : e.text;
     // "[tenant] " stamp (core/server/tenant-log-prefix.ts) in the tenant's color.
     const stamp = e.t ? `[${e.t}] ` : "";
     if (stamp && plain.startsWith(stamp)) {
-      lines.push(` ${time}${pfx}${nameColor(e.t)}[${e.t}]${A.reset} ${color}${body.slice(stamp.length)}${A.reset}`);
+      out.push(`${time}${pfx}${nameColor(e.t)}[${e.t}]${A.reset} ${color}${body.slice(stamp.length)}${A.reset}`);
       continue;
     }
-    lines.push(` ${time}${pfx}${color}${body}${A.reset}`);
+    out.push(`${time}${pfx}${color}${body}${A.reset}`);
   }
-  for (let i = shown.length; i < viewH; i++) lines.push("");
-
-  lines.push(hr(width));
-  const pos = total ? `${L.scroll + 1}–${Math.min(L.scroll + viewH, total)}/${total}` : "0/0";
-  const mode = L.live ? `${A.green}● live${A.reset}` : `${A.yellow}◐ polling${A.reset}`;
-  const follow = L.follow
-    ? pill(` following `, "green")
-    : pill(` paused · ${U}f${UO} follows `, "yellow");
-  const scopeKey = L.name ? `${U}a${UO} all procs` : `${U}a${UO} one tenant`;
-  lines.push(` ${A.dim}Tab/Esc tenants · ${scopeKey} · ↑↓/wheel scroll · F5 reload · q quit${A.reset}  ${mode}  ${follow}  ${A.dim}${pos}${A.reset}`);
+  return out;
 }
 
 // ─── Tests tab ───────────────────────────────────────────────────────────────
@@ -775,7 +772,7 @@ function sliceCells(plain, from, to = Infinity) {
   return out;
 }
 
-const padCells = (s, n) => s + " ".repeat(Math.max(0, n - displayWidth(stripAnsi(s))));
+export const padCells = (s, n) => s + " ".repeat(Math.max(0, n - displayWidth(stripAnsi(s))));
 
 /** Text field: gray bar, › prompt, block cursor; shows the tail when long. */
 function inputField(value, w) {
@@ -981,8 +978,8 @@ export function render() {
   state.buttonRegions = [];
 
   pushHeader(lines, width, height);
-  if (state.view === "logs" && state.logs) renderLogs(lines, width, height);
-  else if (state.view === "tests" && state.tests) renderTests(lines, width, height);
+  if (state.view === "tests" && state.tests) renderTests(lines, width, height);
+  else if (state.view === "server") renderServer(lines, width, height);
   else renderTenants(lines, width, height);
   drawModal(lines, width, height);
 

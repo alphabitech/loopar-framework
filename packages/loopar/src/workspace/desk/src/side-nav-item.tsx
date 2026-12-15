@@ -21,6 +21,7 @@ export const SideNavItem = (props?) => {
     title,
     compact,
     submodules = [],
+    anchor,
   } = props;
 
   const linkProps = path ? external : {};
@@ -38,10 +39,13 @@ export const SideNavItem = (props?) => {
   const pathname = usePathname();
 
   useEffect(() => {
-    const moduleName = decodeURIComponent(pathname?.pathname.split('/')[2]);
+    // A page of another app opened from this one: the entry it was opened from stays marked.
+    const location = anchor || pathname;
+    const current = anchor ? anchor.module : activeModule;
+    const moduleName = decodeURIComponent(location?.pathname.split('/')[2]);
     // A submodule (its page or any of its documents) keeps the parent active.
-    setActive(moduleName === path || path == activeModule || submodules.includes(moduleName) || submodules.includes(activeModule));
-  }, [pathname, activeModule]);
+    setActive(moduleName === path || path == current || submodules.includes(moduleName) || submodules.includes(current));
+  }, [pathname, activeModule, anchor?.pathname, anchor?.module]);
 
 
   const link = compact ? (

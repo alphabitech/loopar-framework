@@ -12,8 +12,9 @@ import {
   STATE_DIR, SOCKET_PATH, PID_PATH, DUMP_PATH, CHILDREN_PATH, LOG_DIR,
   ROTATE_BYTES, ROTATE_KEEP,
   logPaths, stamp,
-  type ProcessConfig, type ProcessInfo, type ProcessStatus,
+  type ProcessConfig, type ProcessInfo, type ProcessStatus, type SupervisorStats,
 } from './protocol.ts';
+import { sampleTrees } from './stats.ts';
 
 /** A log file being written, rotated when it grows past ROTATE_BYTES. */
 interface LogFile {
@@ -36,11 +37,16 @@ interface Managed {
   logs: { out: LogFile; err: LogFile } | null;
   /** The child still serving while an overlap reload brings up its successor. */
   previous: ChildProcess | null;
+  /** How the last child ended. */
+  exitCode: number | null;
+  exitSignal: string | null;
+  exitedAt: number | null;
 }
 
 const procs = new Map<string, Managed>();
 const subscribers = new Set<net.Socket>();
 
+const DAEMON_STARTED_AT = Date.now();
 const QUICK_CRASH_MS = 5000;
 const MAX_QUICK_CRASHES = 15;
 
@@ -162,9 +168,34 @@ function info(m: Managed): ProcessInfo {
     pid: m.child?.pid ?? null,
     restarts: m.restarts,
     startedAt: m.startedAt,
+    exitCode: m.exitCode,
+    exitSignal: m.exitSignal,
+    exitedAt: m.exitedAt,
     out,
     err,
     config: m.config,
+  };
+}
+
+/** Every process with its CPU and memory (and those of the processes below it), and the daemon's. */
+function stats(): SupervisorStats {
+  const list = [...procs.values()];
+  const roots = list.map((m) => (alive(m.child) ? m.child!.pid! : 0)).filter(Boolean);
+  const trees = sampleTrees([process.pid, ...roots]);
+  const self = trees.get(process.pid)?.[0];
+  return {
+    at: Date.now(),
+    daemon: { pid: process.pid, startedAt: DAEMON_STARTED_AT, cpu: self?.cpu ?? null, rss: self?.rss ?? process.memoryUsage().rss },
+    processes: list.map((m) => {
+      const tree = (alive(m.child) && trees.get(m.child!.pid!)) || [];
+      const known = tree.filter((n) => n.cpu !== null);
+      return {
+        ...info(m),
+        cpu: known.length ? known.reduce((n, t) => n + (t.cpu || 0), 0) : null,
+        rss: tree.reduce((n, t) => n + t.rss, 0),
+        tree,
+      };
+    }),
   };
 }
 
@@ -179,6 +210,7 @@ function launch(m: Managed, { overlap = false } = {}): Promise<boolean> {
     m.status = 'launching';
   }
   m.startedAt = Date.now();
+  if (!overlap) { m.exitCode = null; m.exitSignal = null; m.exitedAt = null; }
 
   const env: Record<string, string> = { ...process.env } as Record<string, string>;
   for (const [k, v] of Object.entries(c.env || {})) env[k] = String(v);
@@ -236,6 +268,9 @@ function onExit(m: Managed, child: ChildProcess, code: number | null, signal: st
   }
   if (m.child !== child) return; // an older child, already replaced
   m.child = null;
+  m.exitCode = code;
+  m.exitSignal = signal;
+  m.exitedAt = Date.now();
 
   // The successor of an overlap reload died before taking over: the previous one keeps serving.
   if (m.previous && alive(m.previous)) {
@@ -299,7 +334,10 @@ async function stop(m: Managed): Promise<void> {
 function managed(config: ProcessConfig): Managed {
   let m = procs.get(config.name);
   if (!m) {
-    m = { config, child: null, status: 'stopped', restarts: 0, quickCrashes: 0, startedAt: null, restartTimer: null, ready: null, logs: null, previous: null };
+    m = {
+      config, child: null, status: 'stopped', restarts: 0, quickCrashes: 0, startedAt: null,
+      restartTimer: null, ready: null, logs: null, previous: null, exitCode: null, exitSignal: null, exitedAt: null,
+    };
     procs.set(config.name, m);
   }
   return m;
@@ -370,8 +408,9 @@ async function remove(name: string) {
 }
 
 function save() {
+  // One-shot jobs (autorestart: false, e.g. a build) are not brought back at boot.
   const list = [...procs.values()]
-    .filter((m) => m.status === 'online' || m.status === 'launching')
+    .filter((m) => (m.status === 'online' || m.status === 'launching') && m.config.autorestart !== false)
     .map((m) => m.config);
   fs.writeFileSync(DUMP_PATH, JSON.stringify(list, null, 2) + '\n');
   return list.map((c) => c.name);
@@ -408,6 +447,7 @@ async function handle(socket: net.Socket, req: any) {
     switch (cmd) {
       case 'ping': return reply({ pid: process.pid, cwd: process.cwd() });
       case 'list': return reply([...procs.values()].map(info));
+      case 'stats': return reply(stats());
       case 'describe': { const m = procs.get(req.name); return reply(m ? info(m) : null); }
       case 'start': return reply(await start(req.config));
       case 'restart': return reply(await restart(req.name, req.config));

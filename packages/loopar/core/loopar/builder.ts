@@ -265,6 +265,9 @@ export abstract class Builder {
         __EXTENDS__: doc.extends_entity && !isChild && !isSingle
           ? { entity: String(doc.extends_entity), field: doc.extends_field || null, label: doc.extension_label || null, list: doc.extension_list === 'extended' ? 'extended' : 'all', first: doc.extension_tab === 'own' ? 'own' : 'base' }
           : null,
+        // Its records write records of another entity (an estimate writes a
+        // Quote): apps offer it wherever that entity is made.
+        __GENERATES__: doc.generates && !isChild && !isSingle ? String(doc.generates) : null,
         enable_history: this.utils.trueToBinary(doc.enable_history),
         enable_comments: this.utils.trueToBinary(doc.enable_comments),
         require_login_to_comment: this.utils.trueToBinary(doc.require_login_to_comment),

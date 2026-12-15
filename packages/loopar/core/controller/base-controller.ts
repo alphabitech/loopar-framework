@@ -424,7 +424,7 @@ export default class BaseController extends CoreController {
         // data: the workflow (state + available transitions) and, for
         // records whose fields lock per record (contact forms), the structure.
         const submittable = !!loopar.getRef(this.document)?.is_submittable;
-        const recordMeta = (await workflowFor(this.document)) || typeof document.lockedFields === 'function' || submittable
+        const recordMeta = (await workflowFor(this.document)) || typeof document.lockedFields === 'function' || typeof document.workflowSource === 'function' || submittable
           ? await document.__meta__()
           : null;
         return {
@@ -584,10 +584,15 @@ export default class BaseController extends CoreController {
    * the automatic format.
    */
   async actionPrint() {
-    const document = await loopar.getDocument(this.document, this.name);
+    // A record may print another one: the document the customer receives (linked-records.ts).
+    const { printDocumentOf } = await import('../document/linked-records.ts');
+    const document = await printDocumentOf(await loopar.getDocument(this.document, this.name));
+    const entity = document.__ENTITY__?.name || this.document;
     return await this.render(document, {
       linkTitles: await document.linkTitles(),
-      print: await printPayload(this.document, { requested: this.query?.format, designedOnly: this.req?.__WORKSPACE_NAME__ === 'portal' }),
+      print: await printPayload(entity, { requested: this.query?.format, designedOnly: this.req?.__WORKSPACE_NAME__ === 'portal' }),
+      // Printed for another record: the page, its trail and "back" stay that record's.
+      ...(entity !== this.document ? { printedFor: { entity: this.document, name: this.name } } : {}),
     });
   }
 

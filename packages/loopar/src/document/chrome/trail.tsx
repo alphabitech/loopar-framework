@@ -7,6 +7,7 @@ import { cn } from "@cn/lib/utils";
 import { useDocument } from "@loopar/document";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";
+import { useDeskContext } from "@workspace/desk/src/desk-context";
 
 /*
  * Desk trail (breadcrumbs): app › module › … — shown in the desk top bar
@@ -75,6 +76,16 @@ export const moduleCrumbs = (apps?, moduleName?, { self = true }: Record<string,
     crumbs.push({ label: __(humanize(moduleName)), to: `/desk/${encodeURIComponent(moduleName)}` });
   }
   return crumbs;
+};
+
+/**
+ * Ancestors of a document in the desk context: its own app › module, or —
+ * opened from another app (desk-context.ts) — that app and the module it was
+ * opened from, so the user doesn't leave the app they are working in.
+ */
+export const contextCrumbs = (apps?, context?, moduleName?) => {
+  if (!context?.carried || !context.app) return moduleCrumbs(apps, moduleName);
+  return context.module ? moduleCrumbs(apps, context.module) : [appCrumb(context.app)];
 };
 
 /**
@@ -188,11 +199,12 @@ export function PageTrail() {
   const { __META__ } = useWorkspace();
   const { search } = useLocation();
   const apps = Array.isArray(__META__?.menu_data) ? __META__.menu_data : [];
+  const context = useDeskContext(apps.filter(app => app.modules?.length));
   const { Entity = {} } = Document;
   if (inModal || !Entity.name) return null;
 
   const items = homeCrumbs(apps, Document, search) || [
-    ...moduleCrumbs(apps, Entity.module),
+    ...contextCrumbs(apps, context, Entity.module),
     { label: __(Entity.name), to: `/desk/${encodeURIComponent(Entity.name)}/view` },
   ];
   return <Trail items={items} portalOnly />;

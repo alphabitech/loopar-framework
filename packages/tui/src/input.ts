@@ -6,20 +6,23 @@ import { quit } from "./term.ts";
 import { workingModal, hideWorking, allowedWhileWorking } from "./working.ts";
 import { closeNotice } from "./notice.ts";
 import { state, findButton } from "./state.ts";
-import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { render } from "./render.ts";
 import { run, advanceWizard, submitModal } from "./actions.ts";
-import { openLogs, closeLogs, reloadLogs } from "./logs.ts";
+import { closeLogs } from "./logs.ts";
 import {
   openTests, closeTests, runAll, runCore, runOwner, runUnit, runIntegration, runSelection, runFailed,
   stopRun, moveCursor, togglePick, scrollDetail,
 } from "./tests.ts";
 import { reloadBackups, moveBackup, backupNow, restoreSelected, deleteSelected } from "./backups.ts";
+import {
+  openServer, closeServer, requestBuild, requestStopBuild, refreshServer,
+  showServerLogs, setPane, togglePaneMax, togglePaneScope, scrollPane,
+} from "./health.ts";
 
 const DOUBLE_CLICK_MS = 400;
 let lastClick = { row: -1, t: 0 };
 
-const TAB_ORDER = ["tenants", "logs", "tests"];
+const TAB_ORDER = ["server", "tenants", "tests"];
 
 /** Tab / Shift+Tab: move through the header tabs in order (wraps around). */
 function cycleTab(dir) {
@@ -33,19 +36,20 @@ function cycleTab(dir) {
 
 function handleTabClick(action) {
   if (action === "tab-tenants") {
-    if (state.view === "logs") { closeLogs(); render(); }
-    if (state.view === "tests") { closeTests(); render(); }
+    if (state.view === "server") closeServer();
+    if (state.view === "tests") closeTests();
+    state.view = "tenants";
+    render();
     return true;
   }
-  if (action === "tab-logs") {
-    if (state.view !== "logs") {
-      if (state.view === "tests") closeTests();
-      openLogs(CORE_PROCESS_NAME); // logs live in the core process (same as the Logs button)
-    }
+  if (action === "tab-server") {
+    if (state.logs?.embedded) closeLogs();
+    if (state.view !== "server") openServer();
     return true;
   }
   if (action === "tab-tests") {
-    if (state.view === "logs" || state.logs?.embedded) closeLogs();
+    if (state.view === "server") closeServer();
+    if (state.logs?.embedded) closeLogs();
     if (state.view !== "tests") openTests();
     return true;
   }
@@ -77,6 +81,17 @@ const BACKUP_BUTTONS = {
   "backups-restore": restoreSelected,
   "backups-delete": deleteSelected,
   "backups-reload": reloadBackups,
+};
+
+const SERVER_BUTTONS = {
+  "server-build": requestBuild,
+  "server-stop-build": requestStopBuild,
+  "server-logs": () => showServerLogs(false),
+  "pane-logs": () => setPane("logs"),
+  "pane-build": () => setPane("build"),
+  "pane-follow": () => scrollPane(Infinity),
+  "pane-max": togglePaneMax,
+  "pane-scope": togglePaneScope,
 };
 
 const TEST_BUTTONS = {
@@ -123,8 +138,9 @@ function activateButton(btn) {
   if (btn.action === "panel-logs") return setPanelTab("logs");
   if (btn.action === "panel-logs-follow") return scrollPanelLogs(Infinity);
   if (BACKUP_BUTTONS[btn.action]) { state.focus = "panel"; return BACKUP_BUTTONS[btn.action](); }
+  if (SERVER_BUTTONS[btn.action]) return SERVER_BUTTONS[btn.action]();
   if (state.view === "tests") return TEST_BUTTONS[btn.action]?.();
-  if (state.view === "logs") return;
+  if (state.view === "server") return;
   return run(btn.action);
 }
 
@@ -184,11 +200,10 @@ function handleMouse(seq) {
     return;
   }
 
-  // Logs tab: wheel scrolls.
-  if (state.view === "logs") {
-    const L = state.logs;
-    if (b === 64 && L) { L.follow = false; L.scroll = Math.max(0, L.scroll - 3); return render(); }
-    if (b === 65 && L) { L.scroll += 3; return render(); } // render clamps; at bottom it just stays
+  // Server tab: the wheel scrolls the pane (logs or build output).
+  if (state.view === "server") {
+    if (b === 64) return scrollPane(-3);
+    if (b === 65) return scrollPane(3);
     return;
   }
 
@@ -314,24 +329,31 @@ function handleKey(ch, seq) {
     return;
   }
 
-  // Logs tab
-  if (state.view === "logs") {
-    const L = state.logs;
-    if (seq === "\x1b" || ch?.toLowerCase() === "l") {
-      closeLogs();
-      return render();
-    }
-    if (seq === "\x1b[A" && L) { L.follow = false; L.scroll = Math.max(0, L.scroll - 1); return render(); }
-    if (seq === "\x1b[B" && L) { L.scroll += 1; return render(); } // render clamps
-    if (seq === "\x1b[5~" && L) { L.follow = false; L.scroll = Math.max(0, L.scroll - (L.viewH || 10)); return render(); } // PgUp
-    if (seq === "\x1b[6~" && L) { L.scroll += (L.viewH || 10); return render(); } // PgDn (render clamps)
-    if (seq === "\x1b[15~") return reloadLogs(); // F5
+  // Server tab: the pane (logs / build output) answers the arrows.
+  if (state.view === "server") {
+    const page = state.logs?.viewH || 10;
+    if (seq === "\x1b") { if (state.serverMax) return togglePaneMax(); return; }
+    if (seq === "\x1b[A") return scrollPane(-1);
+    if (seq === "\x1b[B") return scrollPane(1);
+    if (seq === "\x1b[5~") return scrollPane(-page);
+    if (seq === "\x1b[6~") return scrollPane(page);
+    if (seq === "\x1b[H" || seq === "\x1b[1~") return scrollPane(-Infinity); // Home: oldest
+    if (seq === "\x1b[F" || seq === "\x1b[4~") return scrollPane(Infinity);  // End: follow
+    if (seq === "\x1b[15~") return refreshServer(); // F5
+    if (ch === "1") return setPane("logs");
+    if (ch === "2") return setPane("build");
     switch (ch?.toLowerCase()) {
       case "q": return quit();
-      case "\x03": return quit(); // Ctrl+C
-      case "a": // toggle scope: the core ↔ every process
-        return void openLogs(L?.name ? null : CORE_PROCESS_NAME);
-      case "f": if (L) { L.follow = true; render(); } return;
+      case "\x03": return quit();
+      case "f": return scrollPane(Infinity);
+      case "z": return togglePaneMax();
+      case "a": return togglePaneScope();
+      case "b": return requestBuild();
+      case "x": return requestStopBuild();
+      case "r": return run("restart");
+      case "m": return run("mode");
+      case "n": return run("new");
+      case "c": return run("core");
     }
     return;
   }

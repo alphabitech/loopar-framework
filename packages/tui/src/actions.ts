@@ -8,11 +8,12 @@ import { tenantList, isLocalDomain } from "loopar/bin/tenant/tenant-builder";
 import * as tenantOps from "loopar/bin/tenant/tenant-ops";
 import { coreEnv, setCoreMode, corePort, edgeEnabled, edgeConfig } from "loopar/core/config/core-config";
 import { distIsReady } from "loopar/core/server/runtime-mode";
-import { restartCoreProcess, coreProcessStatus, CORE_PROCESS_NAME } from "loopar/bin/process-manager";
+import { restartCoreProcess, startCoreProcess, coreProcessStatus, killDaemon } from "loopar/bin/process-manager";
 import { silenced, quit } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { render } from "./render.ts";
-import { openLogs } from "./logs.ts";
+import { resetLogBus } from "./logs.ts";
+import { showServerLogs, buildRunning, afterSupervisorRestart } from "./health.ts";
 import { forgetBackups, reloadBackups } from "./backups.ts";
 import { clearInCore } from "./core-ipc.ts";
 import { working, allowedWhileWorking } from "./working.ts";
@@ -170,6 +171,32 @@ async function restartServer(title = "Restarting the server") {
   return render();
 }
 
+/** Stop the supervisor (and so every process), start it again with the core. */
+async function restartSupervisor() {
+  if (buildRunning()) {
+    notice("A build is running: restarting the supervisor would stop it. Wait for it to finish.", "warn", "Restart");
+    return render();
+  }
+  try {
+    await working("Restarting the supervisor and the server", async (step) => {
+      step("Stopping the server and the supervisor");
+      await silenced(() => killDaemon());
+      step("Starting the supervisor and the server");
+      const ok = await silenced(() => startCoreProcess());
+      if (!ok) throw new Error("the server did not start — see its logs in the SERVER tab");
+      step(`Waiting for :${corePort()} to answer`);
+      await waitForCore();
+    });
+    notice(`The supervisor and the server were restarted; the server answers on :${corePort()}.`, "ok", "Restart");
+  } catch (err) {
+    notice(errText(err), "error", "Restart");
+  }
+  resetLogBus();
+  afterSupervisorRestart();
+  await loadRows();
+  return render();
+}
+
 export async function run(action) {
   const sel = state.rows[state.selected];
 
@@ -241,7 +268,7 @@ export async function run(action) {
     return render();
   }
 
-  if (action === "logs-all") return openLogs(null);
+  if (action === "logs-all") return showServerLogs(true);
 
   // Grant/revoke the control plane (Tenant Manager access + reset/destroy
   // protection). The server-side shell is the only place that can grant the
@@ -269,19 +296,27 @@ export async function run(action) {
   // GLOBAL: Restart = restart the server. There is one core process for every
   // tenant, so a per-tenant restart no longer exists (tenantOps.reload only
   // re-asserted `active`).
+  // Two depths: the core (the usual one: new code of the apps or the
+  // framework, config/core.json), or the supervisor too — only needed when
+  // the supervisor's own code changed (packages/loopar/bin/supervisor).
   if (action === "restart") {
     state.mode = "confirm";
     state.confirm = {
-      title: "Server",
-      question: "Restart the server? Every tenant disconnects for a moment.",
+      title: "Restart",
+      question: "Restart the core? It reloads Loopar and the apps; every tenant disconnects for a moment.\n\nCore + supervisor also restarts the process manager that keeps the core up — only needed after updating the supervisor itself. It stops every process (build-watch too) and the sites are down for a few seconds.",
+      yesLabel: " ↻ Core ",
+      noLabel: " ⟲ Core + supervisor ",
+      noColor: "yellow",
+      hint: "Y / Enter core · N core + supervisor · Esc cancel",
       onYes: () => restartServer(),
+      onNo: () => restartSupervisor(),
     };
     return render();
   }
 
   if (!sel) return;
 
-  if (action === "logs") return openLogs(CORE_PROCESS_NAME);
+  if (action === "logs") return showServerLogs(false);
 
   if (action === "open") {
     if (!sel.url) {

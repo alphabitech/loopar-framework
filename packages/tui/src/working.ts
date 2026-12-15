@@ -67,4 +67,4 @@ export function hideWorking() {
  * around and the tests. Server and tenant actions wait.
  */
 export const allowedWhileWorking = (action) =>
-  action === "quit" || /^(tab|panel|tests)-/.test(action);
+  action === "quit" || /^(tab|panel|tests|pane)-/.test(action) || action === "server-logs";

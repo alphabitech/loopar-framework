@@ -1,5 +1,6 @@
 import { Toolbar, ActionButton, normalizeActions, planActions } from "./toolbar";
-import { Trail, TrailEyebrow, moduleCrumbs, homeCrumbs } from "./trail";
+import { Trail, TrailEyebrow, moduleCrumbs, homeCrumbs, contextCrumbs } from "./trail";
+import { useDeskContext } from "@workspace/desk/src/desk-context";
 import { useLocation } from "react-router";
 import { StateBadge, useWorkflowActions } from "../form/workflow-bar";
 import { cn } from "@cn/lib/utils";
@@ -122,9 +123,14 @@ function canPrint(Document?) {
   return canOn(Entity.name, "print", data);
 }
 
-/** The record behind a print (form if the user may edit it, else the read-only view). */
+/**
+ * The record behind a print (form if the user may edit it, else the read-only
+ * view): the one it was printed for when it prints another record's document
+ * (core/document/linked-records.ts).
+ */
 function recordUrl(Document?) {
-  const { Entity = {}, data = {}, name } = Document;
+  const { Entity = {}, data = {}, name, printedFor } = Document;
+  if (printedFor?.entity) return `/desk/${printedFor.entity}/update?name=${encodeURIComponent(printedFor.name)}`;
   const action = canOn(Entity.name, "update", data) ? "update" : "view";
   return `/desk/${Entity.name}/${action}?name=${encodeURIComponent(name)}`;
 }
@@ -232,7 +238,7 @@ function ViewSwitch({ Document, viewType, viewTypeToggle, setViewType }: Record<
  * Where the page sits: app › module › entity list (› record on its print).
  * Ancestors only — the page itself is the title.
  */
-function trailOf(Document?, contextName?, apps?, search?) {
+function trailOf(Document?, contextName?, apps?, search?, context?) {
   const { Entity = {}, name } = Document;
   const home = homeCrumbs(apps, Document, search);
   if (home) return home;
@@ -242,11 +248,14 @@ function trailOf(Document?, contextName?, apps?, search?) {
     return moduleCrumbs(apps, moduleName);
   }
 
-  const crumbs = moduleCrumbs(apps, Entity.module);
+  const crumbs = contextCrumbs(apps, context, Entity.module);
+  // A print made for another record sits under that record.
+  const owner = contextName === "print" && Document.printedFor?.entity ? Document.printedFor : null;
   if (["form", "view", "print"].includes(contextName) && Entity.name && !Entity.is_single) {
-    crumbs.push({ label: __(Entity.name), to: `/desk/${Entity.name}/list` });
+    const listOf = owner?.entity || Entity.name;
+    crumbs.push({ label: __(listOf), to: `/desk/${listOf}/list` });
   }
-  if (contextName === "print" && name) crumbs.push({ label: name, to: recordUrl(Document) });
+  if (contextName === "print" && name) crumbs.push({ label: owner?.name || name, to: recordUrl(Document) });
   return crumbs;
 }
 
@@ -298,12 +307,13 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
   const { __META__ } = useWorkspace();
   const { search } = useLocation();
   const apps = Array.isArray(__META__?.menu_data) ? __META__.menu_data : [];
+  const deskContext = useDeskContext(apps.filter(app => app.modules?.length));
   const { meta = {}, Entity = {} } = Document;
 
   const contextName = ["create", "update"].includes(meta.action) ? "form" : meta.action;
   const isList = contextName === "list";
   const title = headerTitle(Document, contextName);
-  const crumbs = !inModal && hasBreadcrumb !== false ? trailOf(Document, contextName, apps, search) : [];
+  const crumbs = !inModal && hasBreadcrumb !== false ? trailOf(Document, contextName, apps, search, deskContext) : [];
 
   const workflow = useWorkflowActions(Document);
 

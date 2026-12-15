@@ -16,6 +16,8 @@
  *   actions.ts tenant actions, dispatcher, wizard/confirm flows
  *   logs.ts    log-tail tab (the supervisor's log files + its live stream)
  *   tests.ts   tests tab (node:test in a child process, live results)
+ *   health.ts  server tab data: process CPU/memory, core health, machine, build
+ *   render-server.ts  server tab drawing
  *   backups.ts the selected tenant's backups (tenants panel: tree, back up, restore, delete)
  *   backup-tree.ts lineage tree (same model as the desk's Backups page)
  *   core-ipc.ts asks the running core to restore (supervisor messages)
@@ -52,6 +54,7 @@ const { loadRows, actions } = await import("./actions.ts");
 const { onData } = await import("./input.ts");
 const { notice, errText } = await import("./notice.ts");
 const { startCoreProcess, coreProcessStatus } = await import("loopar/bin/process-manager");
+const { watchBuildAtBoot, openServer } = await import("./health.ts");
 
 if (bootTimer) {
   clearInterval(bootTimer);
@@ -144,9 +147,15 @@ async function main() {
   }
   render();
 
-  // Keep statuses fresh (the logs tab has its own poll in logs.js).
+  // A build started before this TUI opened (from here or elsewhere): follow it.
+  await watchBuildAtBoot().catch(() => {});
+
+  // The SERVER tab opens first: the server's health and logs.
+  if (state.view === "server") openServer();
+
+  // Keep statuses fresh (the server tab polls its own numbers in health.ts).
   setInterval(async () => {
-    if (state.busy || state.mode !== "list" || state.view !== "tenants") return;
+    if (state.busy || state.mode !== "list" || state.view === "tests") return;
     await loadRows();
     render();
   }, 4000);

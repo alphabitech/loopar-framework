@@ -623,6 +623,9 @@ const instances = new Map<string, Loopar>();
 const initInFlight = new Map<string, Promise<Loopar>>();
 const coreInstance = new Loopar();
 
+/** How many tenants are loaded in this process (initialized instances). */
+export const tenantInstanceCount = () => instances.size;
+
 export function registerTenantInstance(tenantId: string, instance: Loopar) {
   instances.set(tenantId, instance);
 }

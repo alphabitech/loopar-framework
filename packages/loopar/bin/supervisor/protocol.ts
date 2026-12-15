@@ -47,6 +47,10 @@ export interface ProcessConfig {
   listenTimeout?: number;
   /** Grace period between SIGINT and SIGKILL when stopping. */
   killTimeout?: number;
+  /**
+   * false: never restarted, nor brought back by `resurrect` — a one-shot job
+   * (the build). Its exit code says how it ended.
+   */
   autorestart?: boolean;
   /**
    * Reload by overlap: the new process starts while the old one still serves
@@ -62,9 +66,37 @@ export interface ProcessInfo {
   pid: number | null;
   restarts: number;
   startedAt: number | null;
+  /** How the last child ended (null while it runs or before it ever exited). */
+  exitCode: number | null;
+  exitSignal: string | null;
+  exitedAt: number | null;
   out: string;
   err: string;
   config: ProcessConfig;
+}
+
+/** One process of a managed process's tree (see stats.ts). */
+export interface ProcessTreeNode {
+  pid: number;
+  ppid: number;
+  depth: number;
+  label: string;
+  /** % of one core since the previous `stats`; null on the first one. */
+  cpu: number | null;
+  /** Resident memory, bytes. */
+  rss: number;
+}
+
+/** The `stats` reply: every managed process with its resource usage, and the daemon's. */
+export interface SupervisorStats {
+  at: number;
+  daemon: { pid: number; startedAt: number; cpu: number | null; rss: number };
+  processes: Array<ProcessInfo & {
+    /** Totals of the process and everything below it. */
+    cpu: number | null;
+    rss: number;
+    tree: ProcessTreeNode[];
+  }>;
 }
 
 /** A log file is rotated past this size; the last ROTATE_KEEP files are kept (name.log.1 …). */

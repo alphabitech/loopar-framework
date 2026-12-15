@@ -9,7 +9,7 @@ export const state = {
   rows: [], // [{ name, port, domain, env, url, status }]
   selected: 0,
   scroll: 0,
-  view: "tenants", // tenants | logs | tests (full-screen tabs; backups live in the tenants panel)
+  view: "server", // server | tenants | tests (full-screen tabs; backups live in the tenants panel)
   mode: "list", // list | create (wizard) | destroy | confirm
   danger: null, // "destroy" | "reset" | "clear" while the name-confirm modal is open
   clearMasters: false, // Clear data: master data goes too (chosen before the name check)
@@ -23,13 +23,18 @@ export const state = {
   working: null, // blocking operation: { title, steps, startedAt, changedAt, hidden, frame } (working.js)
   coreStatus: null, // supervisor status of loopar-core: 'online' | 'stopped' | null (unknown)
 
-  // Logs tab (managed by logs.js while view === "logs")
+  // Log stream (logs.ts): the SERVER tab's Logs pane, or a tenant's (embedded)
   logs: null, // { name|null(=all), lines: [{s,text,at?,p?}], follow, scroll, viewH, paths, procs, live }
 
   // Tests tab (managed by tests.js): { files, cursor, scroll, picked:Set, handle, detailScroll, listH }
   tests: null,
   testRowStart: 0, // first terminal row (1-based) of the test file list
   backupRowStart: 0, // first terminal row (1-based) of the backups tree (tenants panel)
+
+  // Server tab (managed by health.ts): processes, core health, system, build.
+  server: null,
+  serverPane: "logs", // SERVER tab bottom pane: "logs" (the server's) | "build" (the build's output)
+  serverMax: false, // the pane fills the tab (metrics hidden)
 
   // Backups of the selected tenant (managed by backups.js, one cached state per tenant):
   // { tenant, rows, cursor, scroll, listH, destination, remoteError, loading, loaded, head, lineage, tree }

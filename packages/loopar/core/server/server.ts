@@ -21,6 +21,7 @@ import { buildIdMiddleware, buildEndpoint, previousAssetsMiddleware, isBuildAsse
 import { debugCollector } from "../debug/collector.ts";
 import { isRestoring, maintenanceReason, unplugTenant } from "../backup/core-ops.ts";
 import { installBackupIpc } from "../backup/ipc.ts";
+import { installHealthIpc } from "./health-ipc.ts";
 import { PermissionManager } from "../auth/PermissionManager.ts";
 import { broadcast, clustered, isPrimaryCore, onCluster } from "../cluster/cluster.ts";
 import type { ViteDevServer } from "vite";
@@ -438,6 +439,8 @@ export class Server extends Router {
     const host = process.env.HOST || undefined;
     // The terminal Tenant Manager asks this core to run restores (supervisor messages).
     installBackupIpc();
+    // …and reports its health (heap, event-loop lag, requests in flight) to its Server tab.
+    installHealthIpc(() => this.httpServer);
 
     // PORT was checked in initialize(): a number.
     try {

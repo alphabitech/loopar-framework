@@ -7,12 +7,15 @@ import { __ } from "@global/i18n";
 import { SideNavItem } from "./side-nav-item";
 import { APP_HOME, homePath } from "./apps";
 import { readRecent } from "./launcher-store";
+import { useSidebarAnchor } from "./desk-context";
+import { useWorkspace } from "@workspace/workspace-context";
 
 const RECENT_IN_APP = 5;
 
 /** The app's home page, first entry of its module list. */
-function HomeItem({ app, compact }: Record<string, any>) {
-  const { pathname, search } = useLocation();
+function HomeItem({ app, compact, anchor }: Record<string, any>) {
+  const location = useLocation();
+  const { pathname, search } = anchor || location;
   const segment = decodeURIComponent(pathname.split("/")[2] || "");
   const active = app.home
     ? segment === app.home
@@ -37,8 +40,9 @@ function HomeItem({ app, compact }: Record<string, any>) {
 }
 
 /** A dashboard pinned to the app's sidebar (Dashboard: app + "Show in sidebar"). */
-function DashboardItem({ dashboard, compact }: Record<string, any>) {
-  const { pathname, search } = useLocation();
+function DashboardItem({ dashboard, compact, anchor }: Record<string, any>) {
+  const location = useLocation();
+  const { pathname, search } = anchor || location;
   const active = decodeURIComponent(pathname.split("/")[2] || "") === "Dashboard"
     && new URLSearchParams(search).get("name") === dashboard.name;
 
@@ -118,9 +122,12 @@ function AppRecents({ app }: Record<string, any>) {
  * and (expanded) the records of it opened last. Used by the sidebar and the app panel.
  */
 export function ModuleList({ app, compact }: Record<string, any>) {
+  const { __META__ } = useWorkspace();
+  const apps = (Array.isArray(__META__?.menu_data) ? __META__.menu_data : []).filter(a => a.modules?.length);
+  const anchor = useSidebarAnchor(apps);
   return (
     <ul className={cn("flex flex-col gap-1", compact ? "mt-3 px-1" : "px-1")}>
-      {app && <HomeItem app={app} compact={compact} />}
+      {app && <HomeItem app={app} compact={compact} anchor={anchor} />}
       {(app?.modules || []).map((module, key) => (
         <SideNavItem
           key={module.link ?? module.description ?? key}
@@ -134,13 +141,14 @@ export function ModuleList({ app, compact }: Record<string, any>) {
           submodules={module.submodules}
           title={__(module.description)}
           compact={compact}
+          anchor={anchor}
           className="rounded-md py-2 hover:bg-slate-300/50 dark:hover:bg-slate-700/80"
         />
       ))}
       {(app?.dashboards || []).length > 0 && !compact && (
         <li className="mt-4 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{__("Dashboards")}</li>
       )}
-      {(app?.dashboards || []).map(d => <DashboardItem key={d.name} dashboard={d} compact={compact} />)}
+      {(app?.dashboards || []).map(d => <DashboardItem key={d.name} dashboard={d} compact={compact} anchor={anchor} />)}
       {app && !compact && <AppRecents app={app} />}
     </ul>
   );

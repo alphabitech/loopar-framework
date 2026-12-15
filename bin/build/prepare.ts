@@ -9,9 +9,18 @@
  * serving the previous release while the new one is being built.
  */
 import fs from 'fs';
-import { makeTag, releaseDir, writeTag } from './lib/release.ts';
+import { makeTag, releaseDir, writeTag, ROOT } from './lib/release.ts';
+import { acquireBuildLock } from 'loopar/bin/build-lock';
 
 const tag = makeTag();
+
+// One build at a time: the lock belongs to the chain (`bun run build`, our parent).
+try {
+  acquireBuildLock(ROOT, { pid: process.ppid, tag, initiator: process.env.BUILD_INITIATOR || null });
+} catch (err) {
+  console.error(`❌ ${(err as Error).message} — wait for it to finish.`);
+  process.exit(1);
+}
 fs.mkdirSync(releaseDir(tag), { recursive: true });
 writeTag(tag);
 

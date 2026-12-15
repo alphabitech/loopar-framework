@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { createPortal } from "react-dom";
 import {
   EllipsisIcon, GripVerticalIcon, HistoryIcon, HouseIcon, LayoutGridIcon,
-  PinIcon, PinOffIcon, PlusIcon, SearchIcon, XIcon,
+  PinIcon, PinOffIcon, PlusIcon, XIcon,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import {
@@ -35,7 +35,6 @@ const LAUNCHER_PLACEMENT = { align: "start" as const, sideOffset: 4, collisionPa
 const SEEN_KEY = "loopar-desk-launcher-seen";
 const RECENT_MAX = 12;
 const RECENT_SHOWN = 10;
-const CREATE_SHOWN = 6;
 
 /** Shown until the user pins or unpins something (then their own list is saved). */
 const DEFAULT_PINS = [
@@ -53,7 +52,6 @@ const DEFAULT_PINS = [
 
 const keyOf = (link?) => String(link || "").toLowerCase();
 const sameLink = (a?, b?) => keyOf(a) === keyOf(b);
-const fold = (s?) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 const useStore = (store?, serverValue?) => useSyncExternalStore(store.subscribe, store.get, () => serverValue);
 
@@ -191,13 +189,11 @@ const itemText = (item?) => item.sub ? `${__(item.label)} · ${__(item.sub)}` : 
 
 /**
  * Arrow keys across the launcher: the next item in that direction, by position
- * (grids and lists alike). From the search box, Down enters the items; Up from
- * the first row goes back to it.
+ * (grids and lists alike). With nothing focused yet, Down enters the items.
  */
 function moveFocus(root?, key?) {
   const items = [...root.querySelectorAll("[data-launcher-item]")].filter(el => el.offsetParent !== null);
   if (!items.length) return false;
-  const input = root.querySelector("[data-launcher-search]");
   const active = document.activeElement;
 
   if (!items.includes(active)) {
@@ -228,7 +224,6 @@ function moveFocus(root?, key?) {
     if (score < bestScore) { bestScore = score; best = el; }
   }
   if (best) { best.focus(); best.scrollIntoView({ block: "nearest" }); return true; }
-  if (key === "ArrowUp" && input) { input.focus(); return true; }
   return false;
 }
 
@@ -268,7 +263,7 @@ function AppMenu({ app, creates, pinned, onPin }: Record<string, any>) {
   );
 }
 
-function AppTile({ app, active, target, badge, creates, pinned, onPin }: Record<string, any>) {
+function AppTile({ app, active, badge, creates, pinned, onPin }: Record<string, any>) {
   return (
     <div className="group relative">
       <Link
@@ -280,8 +275,7 @@ function AppTile({ app, active, target, badge, creates, pinned, onPin }: Record<
         aria-current={active ? "page" : undefined}
         className={cn(
           "flex flex-col items-center gap-1.5 rounded-lg px-0.5 py-2 text-center text-[11px] text-foreground transition-colors hover:bg-secondary/60 hover:text-foreground sm:p-2 sm:text-xs",
-          ITEM_FOCUS,
-          target && "bg-secondary/60"
+          ITEM_FOCUS
         )}
       >
         <span className={cn("relative flex h-12 w-12 items-center justify-center rounded-xl", tileColor(app), active && "ring-2 ring-primary ring-offset-2 ring-offset-popover")}>
@@ -299,7 +293,7 @@ function AppTile({ app, active, target, badge, creates, pinned, onPin }: Record<
   );
 }
 
-function PageRow({ item, target, icon: IconCmp }: Record<string, any>) {
+function PageRow({ item, icon: IconCmp }: Record<string, any>) {
   return (
     <Link
       award={false}
@@ -309,8 +303,7 @@ function PageRow({ item, target, icon: IconCmp }: Record<string, any>) {
       title={itemText(item)}
       className={cn(
         "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-secondary/60 hover:text-foreground",
-        ITEM_FOCUS,
-        target && "bg-secondary/60"
+        ITEM_FOCUS
       )}
     >
       {IconCmp
@@ -329,7 +322,7 @@ function PageRow({ item, target, icon: IconCmp }: Record<string, any>) {
  * A pinned page: a smaller, neutral tile, so pins read apart from the colored
  * app tiles. Draggable to reorder (not while searching).
  */
-function PinTile({ item, index, target, onUnpin, drag }: Record<string, any>) {
+function PinTile({ item, index, onUnpin, drag }: Record<string, any>) {
   const [over, setOver] = useState(false);
   return (
     <div
@@ -350,8 +343,7 @@ function PinTile({ item, index, target, onUnpin, drag }: Record<string, any>) {
         title={itemText(item)}
         className={cn(
           "flex h-full flex-col items-center gap-1 rounded-lg p-1.5 text-center text-xs text-foreground transition-colors hover:bg-secondary/60 hover:text-foreground",
-          ITEM_FOCUS,
-          target && "bg-secondary/60"
+          ITEM_FOCUS
         )}
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:text-foreground">
@@ -388,18 +380,16 @@ function SectionTitle({ icon: IconCmp, children, action }: Record<string, any>) 
 
 /**
  * The desk launcher (Launchpad / Windows Start pattern), the one place to go
- * anywhere: a search box, every app as a large tile — always in the same
+ * anywhere: every app as a large tile — always in the same
  * order, so each app keeps its place, with its badge and quick actions — the
  * user's pinned pages below them (smaller, neutral tiles), and on the side the
- * pages and records they opened last. Searching also offers "New …" for the
- * documents the user may create. Arrow keys move between items; Enter opens,
- * Mod+Enter in a new tab.
+ * pages and records they opened last. No search box of its own: searching is
+ * the top bar's (Mod+K), one place for it. Arrow keys move between items;
+ * Enter opens, Mod+Enter in a new tab.
  */
-export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }: Record<string, any>) {
-  const { navigate } = useWorkspace();
+export function AppLauncher({ apps, activeApp, open = true }: Record<string, any>) {
   const rootRef = useRef(null);
   const dragFrom = useRef(-1);
-  const [query, setQuery] = useState("");
   const [recent] = useState(() => (typeof window === "undefined" ? [] : readRecent()));
   const index = useSearchIndex();
   const destinations = useDestinations();
@@ -415,91 +405,43 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }: 
   const creates = useMemo(() => (Array.isArray(index) ? index : []).filter(i => i.kind === "new"), [index]);
   const createsOf = (app?) => creates.filter(c => c.app === app.name).slice(0, 8);
 
-  const terms = fold(query).split(/\s+/).filter(Boolean);
-  const matches = (text?) => terms.every(t => fold(text).includes(t));
-
-  const appMatches = terms.length
-    ? apps.filter(app => matches(`${appLabel(app)} ${app.name} ${__(app.description)} ${app.description}`))
-    : apps;
-  const pinShown = pins.map(fresh).filter(p => !terms.length || matches(`${itemText(p)} ${p.label}`));
+  const pinShown = pins.map(fresh);
   const recentAll = recent
     .filter(r => (r.record ? recordReachable(r.entity, destinations) : destinations.has(keyOf(r.link))) && !isPinned(r.link))
     .map(r => (r.record ? r : fresh(r)));
-  const recentShown = recentAll
-    .filter(r => !terms.length || matches(`${itemText(r)} ${r.label}`))
-    .slice(0, RECENT_SHOWN);
-  const createShown = terms.length
-    ? creates
-      .filter(c => matches(`${__("New {0}", [__(c.entity)])} ${c.entity} new`))
-      .slice(0, CREATE_SHOWN)
-      .map(c => ({ ...c, text: __("New {0}", [__(c.entity)]) }))
-    : [];
+  const recentShown = recentAll.slice(0, RECENT_SHOWN);
 
-  // Enter in the search box opens the first match: an app, then a pinned or recent page, then a "New …".
-  const target = terms.length
-    ? (appMatches[0] ? homePath(appMatches[0]) : (pinShown[0] || recentShown[0] || createShown[0])?.link)
-    : null;
-  const onSearchKeyDown = (e?) => {
-    if (e.key === "Enter" && target) {
-      e.preventDefault();
-      if (e.metaKey || e.ctrlKey) window.open(target, "_blank", "noopener");
-      else navigate(target);
-    }
-  };
   const onKeyDown = (e?) => {
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
-    // Left/Right stay in the search box's text.
-    if (e.target?.matches?.("[data-launcher-search]") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
     if (moveFocus(rootRef.current, e.key)) e.preventDefault();
   };
 
   // No pins: suggest the pages opened most recently, one click to pin each.
-  const suggestions = !terms.length && !pinShown.length ? recentAll.slice(0, 3) : [];
-  const nothing = terms.length && !appMatches.length && !pinShown.length && !recentShown.length && !createShown.length;
-  // Searching with no app or pin matching: the side column takes the whole width.
-  const leftEmpty = terms.length > 0 && !appMatches.length && !pinShown.length;
-  const drag = !terms.length && pinShown.length > 1 ? { from: dragFrom, onDrop: move } : null;
+  const suggestions = !pinShown.length ? recentAll.slice(0, 3) : [];
+  const drag = pinShown.length > 1 ? { from: dragFrom, onDrop: move } : null;
 
   return (
     <div ref={rootRef} onKeyDown={onKeyDown} className="flex min-h-0 w-full flex-1 flex-col">
-      <div className="relative shrink-0 border-b p-2">
-        <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          autoFocus={autoFocus}
-          data-launcher-search=""
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onSearchKeyDown}
-          placeholder={__("Search apps and pages...")}
-          aria-label={__("Search apps and pages...")}
-          className="h-9 w-full rounded-md bg-transparent pl-8 pr-24 text-sm outline-none placeholder:text-muted-foreground"
-        />
+      <div className="flex shrink-0 justify-end border-b p-2">
         <Link
           award={false}
           bare
           to="/desk"
           title={__("Desk home")}
-          className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
         >
           <HouseIcon className="h-3.5 w-3.5" />{__("Desk")}
         </Link>
       </div>
 
       {/* Small screens: plain block flow, the whole body scrolls (as grid rows with min-h-0 the sections collapsed onto each other). md: two columns, each scrolling on its own. */}
-      {nothing
-        ? <p className="px-2 py-8 text-center text-sm text-muted-foreground">{__("No results.")}</p>
-        : (
-          <div className={cn(
-            "min-h-0 flex-1 overflow-y-auto overscroll-contain md:grid md:overflow-hidden",
-            leftEmpty ? "md:grid-cols-1" : "md:grid-cols-[minmax(0,1fr)_15rem]"
-          )}>
-            {!leftEmpty && <div className="flex flex-col gap-3 p-2 md:min-h-0 md:overflow-y-auto md:overscroll-contain">
-              {appMatches.length > 0 && (
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:grid md:grid-cols-[minmax(0,1fr)_15rem] md:overflow-hidden">
+            <div className="flex flex-col gap-3 p-2 md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+              {apps.length > 0 && (
                 <section>
                   <SectionTitle>{__("Apps")}</SectionTitle>
                   <div className="grid grid-cols-4 gap-1">
-                    {appMatches.map((app, i) => {
+                    {apps.map((app) => {
                       const home = homePath(app);
                       const pinned = isPinned(home);
                       return (
@@ -507,7 +449,6 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }: 
                           key={app.name}
                           app={app}
                           active={app.name === activeApp?.name}
-                          target={terms.length > 0 && i === 0}
                           badge={badges[app.name]}
                           creates={createsOf(app)}
                           pinned={pinned}
@@ -519,11 +460,10 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }: 
                 </section>
               )}
 
-              {(!terms.length || pinShown.length > 0) && (
-                <section className={cn(appMatches.length > 0 && "border-t pt-3")}>
+              <section className={cn(apps.length > 0 && "border-t pt-3")}>
                   <SectionTitle
                     icon={PinIcon}
-                    action={current && !terms.length && (
+                    action={current && (
                       <button
                         type="button"
                         onClick={togglePin}
@@ -541,7 +481,7 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }: 
                     ? (
                       <div className="grid grid-cols-4 gap-1 sm:grid-cols-6">
                         {pinShown.map((p, i) => (
-                          <PinTile key={p.link} item={p} index={i} onUnpin={unpin} drag={drag} target={!appMatches.length && i === 0 && terms.length > 0} />
+                          <PinTile key={p.link} item={p} index={i} onUnpin={unpin} drag={drag} />
                         ))}
                       </div>
                     )
@@ -566,40 +506,18 @@ export function AppLauncher({ apps, activeApp, open = true, autoFocus = true }: 
                         </div>
                       )
                       : <p className="px-2 py-2 text-xs text-muted-foreground">{__("Nothing pinned yet. Open a page and pin it from here.")}</p>}
-                </section>
-              )}
-            </div>}
+              </section>
+            </div>
 
-            {(recentShown.length > 0 || createShown.length > 0) && (
-              <aside className={cn(
-                "flex flex-col gap-3 p-2 md:min-h-0 md:overflow-y-auto md:overscroll-contain",
-                !leftEmpty && "border-t md:border-l md:border-t-0"
-              )}>
-                {createShown.length > 0 && (
-                  <div>
-                    <SectionTitle icon={PlusIcon}>{__("Create")}</SectionTitle>
-                    {createShown.map((c, i) => (
-                      <PageRow
-                        key={c.link}
-                        item={c}
-                        icon={PlusIcon}
-                        target={!appMatches.length && !pinShown.length && !recentShown.length && i === 0}
-                      />
-                    ))}
-                  </div>
-                )}
-                {recentShown.length > 0 && (
-                  <div>
-                    <SectionTitle icon={HistoryIcon}>{__("Recent")}</SectionTitle>
-                    {recentShown.map((r, i) => (
-                      <PageRow key={r.link} item={r} target={!appMatches.length && !pinShown.length && i === 0 && terms.length > 0} />
-                    ))}
-                  </div>
-                )}
+            {recentShown.length > 0 && (
+              <aside className="flex flex-col gap-3 border-t p-2 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:border-l md:border-t-0">
+                <div>
+                  <SectionTitle icon={HistoryIcon}>{__("Recent")}</SectionTitle>
+                  {recentShown.map(r => <PageRow key={r.link} item={r} />)}
+                </div>
               </aside>
             )}
-          </div>
-        )}
+      </div>
     </div>
   );
 }
@@ -627,8 +545,7 @@ function LauncherPanel({ apps, activeApp }: Record<string, any>) {
       tabIndex={-1}
       className="fixed inset-x-0 bottom-0 top-header-height z-40 flex flex-col border-t bg-background pb-[env(safe-area-inset-bottom)] outline-none animate-in fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
     >
-      {/* Touch screens: no focus on open, so the keyboard does not cover the panel until the user taps search. */}
-      <AppLauncher apps={apps} activeApp={activeApp} open autoFocus={false} />
+      <AppLauncher apps={apps} activeApp={activeApp} open />
     </div>,
     document.body
   );

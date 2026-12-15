@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "@workspace/workspace-context";
 import { useSearchIndex } from "./search-index";
+import { useDeskContext } from "./desk-context";
 import loopar from "loopar";
 import { __ } from "@global/i18n";
 
@@ -233,7 +234,10 @@ const Kbd = ({ children }: Record<string, any>) => (
 
 /** Desk command palette (Ctrl/Cmd+K): jump to any list, form, page, module or record. */
 export function CommandPalette() {
-  const { navigate } = useWorkspace();
+  const { navigate, __META__ } = useWorkspace();
+  // The app the user is working in ranks first among equal matches: the desk's one search, aware of where you are.
+  const { app: activeApp } = useDeskContext((Array.isArray(__META__?.menu_data) ? __META__.menu_data : []).filter(a => a.modules?.length));
+  const here = activeApp?.name;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState([]);
@@ -269,10 +273,10 @@ export function CommandPalette() {
     return entries
       .map(e => ({ e, s: score(e.text, q, tokens) }))
       .filter(x => x.s >= 0)
-      .sort((a, b) => b.s - a.s || a.e.text.length - b.e.text.length)
+      .sort((a, b) => b.s - a.s || Number(b.e.app === here) - Number(a.e.app === here) || a.e.text.length - b.e.text.length)
       .slice(0, RESULTS_MAX)
       .map(x => x.e);
-  }, [query, entries]);
+  }, [query, entries, here]);
 
   const select = useCallback((item?) => {
     const { text, ...stored } = item;
