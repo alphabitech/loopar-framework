@@ -61,16 +61,22 @@ export function homeCrumbs(apps?, Document?, search = "") {
   return app ? [appCrumb(app), { label: __("Home"), to: appHomePath(app) }] : null;
 }
 
+/**
+ * Where a module crumb leads: same as its sidebar entry — the module's only
+ * document when it holds one (`direct`), else the module page.
+ */
+const moduleTarget = (module?) => module.direct || `/desk/${encodeURIComponent(module.link)}`;
+
 export const moduleCrumbs = (apps?, moduleName?, { self = true }: Record<string, any> = {}) => {
   const { app, module, sub } = findModule(apps, moduleName);
   const crumbs = [];
   if (app) crumbs.push(appCrumb(app));
   if (module) {
     if (sub) {
-      crumbs.push({ label: __(module.description || humanize(module.link)), to: `/desk/${encodeURIComponent(module.link)}` });
+      crumbs.push({ label: __(module.description || humanize(module.link)), to: moduleTarget(module) });
       if (self) crumbs.push({ label: __(humanize(sub)), to: `/desk/${encodeURIComponent(sub)}` });
     } else if (self) {
-      crumbs.push({ label: __(module.description || humanize(module.link)), to: `/desk/${encodeURIComponent(module.link)}` });
+      crumbs.push({ label: __(module.description || humanize(module.link)), to: moduleTarget(module) });
     }
   } else if (moduleName && self) {
     crumbs.push({ label: __(humanize(moduleName)), to: `/desk/${encodeURIComponent(moduleName)}` });

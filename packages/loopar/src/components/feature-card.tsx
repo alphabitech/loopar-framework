@@ -18,6 +18,7 @@ export default function FeatureCard(props?) {
     icon = "BadgeCheck",
     icon_size = "lg",
     icon_opacity = "soft",
+    icon_position = "top",
     variant = "default"
   } = data;
 
@@ -85,15 +86,48 @@ export default function FeatureCard(props?) {
   // "plain": no card — a small icon badge over the title and text, for
   // feature lists and service highlights.
   if (variant === "plain") {
-    const badge = { sm: "size-8", md: "size-12", lg: "size-16", xl: "size-24" }[icon_size] || "size-16";
+    // "inline": the badge sits beside the title, centered on it (also on a
+    // two-line title), one size step smaller so it doesn't outweigh the title;
+    // the text runs full width below. With align "end" the badge goes right.
+    const inline = icon_position === "inline";
+    // "wrap": a drop cap — the badge floats inside the title, sized to about two
+    // title lines, so the first lines run beside it and the rest below it.
+    // Centered text can't wrap a float; it falls back to "top".
+    const wrap = icon_position === "wrap" && align !== "center";
+    const badge = (wrap
+      ? { sm: "size-10 md:size-12", md: "size-12 md:size-14", lg: "size-14 md:size-16", xl: "size-16 md:size-20" }
+      : inline
+      ? { sm: "size-8", md: "size-10", lg: "size-12", xl: "size-16" }
+      : { sm: "size-8", md: "size-12", lg: "size-16", xl: "size-24" }
+    )[icon_size] || (wrap ? "size-12 md:size-14" : inline ? "size-12" : "size-16");
+    const iconBadge = icon && (
+      <span className={cn(
+        "flex shrink-0 items-center justify-center rounded-full bg-primary p-2.5 text-primary-foreground",
+        badge,
+        wrap && (align === "end" ? "float-right ml-3 mt-0.5" : "float-left mr-3 mt-0.5")
+      )}>
+        <Icon data={{ icon }} className="h-full w-full" />
+      </span>
+    );
+    const heading = <h3 className="text-xl font-bold text-foreground md:text-2xl">{title}</h3>;
     return (
       <div {...rootProps(props)} style={restStyle} className={cn("flex flex-col gap-3 py-3", alignMap[align], props.className)}>
-        {icon && (
-          <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-primary p-2.5 text-primary-foreground", badge)}>
-            <Icon data={{ icon }} className="h-full w-full" />
-          </span>
+        {wrap ? (
+          <h3 className="flow-root self-stretch text-xl font-bold text-foreground md:text-2xl">
+            {iconBadge}
+            {title}
+          </h3>
+        ) : inline ? (
+          <div className={cn("flex items-center gap-4", align === "end" && "flex-row-reverse")}>
+            {iconBadge}
+            {heading}
+          </div>
+        ) : (
+          <>
+            {iconBadge}
+            {heading}
+          </>
         )}
-        <h3 className="text-xl font-bold text-foreground md:text-2xl">{title}</h3>
         {text && <p className="text-pretty text-muted-foreground">{text}</p>}
       </div>
     );
@@ -213,6 +247,19 @@ FeatureCard.metaFields = () => {
           label: "Icon",
           description: "Lucide icon name (e.g., Network, Database, Zap)",
           default_value: "BadgeCheck"
+        }
+      },
+      icon_position: {
+        element: SELECT,
+        data: {
+          label: "Icon Position",
+          description: "Plain variant only. Top: badge above the title. Inline: badge beside the title (on its side of Text Align), text full width below. Wrap: the title flows around the badge like a drop cap (not with centered text).",
+          options: [
+            { value: "top",    label: "Top" },
+            { value: "inline", label: "Inline with title" },
+            { value: "wrap",   label: "Wrap (drop cap)" }
+          ],
+          default_value: "top"
         }
       },
       icon_size: {

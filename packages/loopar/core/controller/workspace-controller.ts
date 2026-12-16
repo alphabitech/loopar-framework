@@ -118,17 +118,35 @@ async function websiteApps() {
 }
 
 /**
- * A sidebar module with what it opens: its documents (`docs`), one section
- * per submodule, and `direct` — the only document it holds, opened straight
- * from the sidebar instead of through the module page.
+ * { [module, lowercased]: how many documents of any kind it holds } — entities
+ * (child tables included), pages, controllers…: everything its module page lists.
  */
-function withDestinations(module, byModule) {
+function moduleSizes(): Record<string, number> {
+  const sizes: Record<string, number> = {};
+  for (const ref of Object.values(loopar.getRefs() || {}) as any[]) {
+    const key = String(ref.__MODULE__ ?? '').toLowerCase();
+    sizes[key] = (sizes[key] || 0) + 1;
+  }
+  return sizes;
+}
+
+/**
+ * A sidebar module with what it opens: its documents (`docs`), one section
+ * per submodule, and `direct` — its document, opened straight from the
+ * sidebar instead of through the module page, only when the module holds
+ * nothing else (child tables and pages count: they are reached from the
+ * module page, so a module with more keeps its page).
+ */
+function withDestinations(module, byModule, sizes: Record<string, number> = {}) {
   const docs = byModule[String(module.link).toLowerCase()] || [];
   const sections = (module.submodules || [])
     .map(name => ({ name, docs: byModule[String(name).toLowerCase()] || [] }))
     .filter(s => s.docs.length);
   const all = [...docs, ...sections.flatMap(s => s.docs)];
-  return { ...module, docs, sections, direct: all.length === 1 ? all[0].link : null };
+  const size = [module.link, ...(module.submodules || [])]
+    .reduce((n, name) => n + (sizes[String(name).toLowerCase()] || 0), 0);
+  const single = all.length === 1 && size <= 1;
+  return { ...module, docs, sections, direct: single ? all[0].link : null };
 }
 
 /** What a workspace renders with: its menus, languages and site (the desk, the web, the portal). */
@@ -444,13 +462,14 @@ export default class WorkspaceController extends AuthController {
     // Dashboards are records (not part of the built menu): read per request.
     const dashboards = await sidebarDashboards(username);
     const byModule = moduleDestinations(username, sites ?? await websiteApps());
+    const sizes = moduleSizes();
     const isAdmin = username === 'Administrator';
 
     const apps = [];
     for (const app of all) {
       const modules = (app.modules || [])
         .filter(m => isAdmin || PermissionManager.canAccessModule(m.link, username))
-        .map(m => withDestinations(m, byModule));
+        .map(m => withDestinations(m, byModule, sizes));
       const home = app.home && (isAdmin || PermissionManager.can(app.home, 'view', username)) ? app.home : null;
       if (modules.length) apps.push({ ...app, home, modules, dashboards: dashboards[app.name] || [] });
     }

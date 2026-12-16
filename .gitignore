@@ -80,10 +80,13 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 *.err
-/.*
-# Hidden folders that are part of the repo (/.* hides the rest).
-!/.github/
-!/.claude/
+
+# -----------------------------------
+# 🔒 LOCAL STATE AND SECRETS
+# -----------------------------------
+# Hidden files are ignored one by one: project config (.github, .claude,
+# .editorconfig…) belongs in the repo.
+/.tracking-salt
 
 # -----------------------------------
 # 🖥️ IDE CONFIGURATIONS
@@ -186,9 +189,8 @@ sites/
 # -----------------------------------
 # 🛠️ AGENTS FILES
 # -----------------------------------
-# The guardian agents are part of the repo; local settings stay out.
-.claude/*
-!.claude/agents/
+# Agents, skills and shared settings are part of the repo; local settings stay out.
+.claude/settings.local.json
 
 # -----------------------------------
 # 🛠️ BACKUPS FILES
