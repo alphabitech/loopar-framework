@@ -106,6 +106,19 @@ export const getMetaFields = (element?) => {
           element: IMAGE_INPUT,
           data: { label: "Background", height: 150 },
         },
+        // Only elements that paint the background on its own layer (def
+        // `backgroundLayer`): there these classes reach the image alone,
+        // while "Tailwind" (class) stays on the element itself.
+        ...(elementsDict[element.element]?.def?.backgroundLayer ? {
+          background_class: {
+            element: TAILWIND,
+            data: {
+              label: "Background Tailwind",
+              description: "Classes for the background image layer only (e.g. -scale-x-100 to mirror it, blur-sm, brightness-75, grayscale). The content is not affected.",
+              rows: 2,
+            },
+          },
+        } : {}),
         background_priority: {
           element: SWITCH,
           data: {
@@ -131,6 +144,14 @@ export const getMetaFields = (element?) => {
             label: "Background Size",
             options: OPTIONS.background_size,
             selected: DEFAULTS.background_size,
+          },
+        },
+        background_position: {
+          element: INPUT,
+          data: {
+            label: "Background Position",
+            placeholder: "center",
+            description: "CSS background-position: center, top, right, left center, '68% 30%'… Empty = center. With a mirrored background (-scale-x-100) left and right swap.",
           },
         },
         inline_css: {

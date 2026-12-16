@@ -5,7 +5,7 @@ import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
 import { openLogs } from "./logs.ts";
 import { renderServer } from "./render-server.ts";
-import { buildRunning, serverState } from "./health.ts";
+import { buildRunning, serverState, tenantCerts, tenantCertLevel } from "./health.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 
 const ESC = "\x1b";
@@ -245,15 +245,18 @@ function renderTenants(lines, width, height) {
     if (!row) { left.push(i === 0 && !state.rows.length ? `  ${A.dim}none yet — + New tenant${A.reset}` : ""); continue; }
     const isSel = state.scroll + i === state.selected;
     const m = statusMeta(row.status);
-    const nameW = sbW - 7;
+    const nameW = sbW - 8;
     const name = (row.name.length > nameW ? row.name.slice(0, nameW - 1) + "…" : row.name).toUpperCase().padEnd(nameW);
     const cp = row.controlPlane ? "◆" : " ";
-    if (isSel && !focusPanel) left.push(`${A.inv}❯ ${m.dot} ${A.bold}${name}${A.reset}${A.inv} ${cp} ${A.reset}`);
-    else if (isSel) left.push(`${A.cyan}❯${A.reset} ${m.color}${m.dot}${A.reset} ${A.bold}${A.under}${name}${A.reset} ${A.magenta}${cp}${A.reset}`);
-    else left.push(`  ${m.color}${m.dot}${A.reset} ${name} ${A.magenta}${cp}${A.reset}`);
+    // HTTPS: ⚠ when one of its certificates is missing, failing or about to expire.
+    const certLvl = tenantCertLevel(row.name);
+    const ssl = certLvl ? `${certLvl === "error" ? A.red : A.yellow}⚠${A.reset}` : " ";
+    if (isSel && !focusPanel) left.push(`${A.inv}❯ ${m.dot} ${A.bold}${name}${A.reset}${A.inv} ${cp}${A.reset}${ssl}${A.inv} ${A.reset}`);
+    else if (isSel) left.push(`${A.cyan}❯${A.reset} ${m.color}${m.dot}${A.reset} ${A.bold}${A.under}${name}${A.reset} ${A.magenta}${cp}${A.reset}${ssl}`);
+    else left.push(`  ${m.color}${m.dot}${A.reset} ${name} ${A.magenta}${cp}${A.reset}${ssl}`);
   }
   const more = state.rows.length > listH ? ` ${A.dim}${state.scroll + 1}–${Math.min(state.scroll + listH, state.rows.length)}/${state.rows.length}${A.reset}` : "";
-  left.push(`  ${A.green}▶${A.reset}${A.dim}on ${A.reset}${A.red}■${A.reset}${A.dim}off ${A.reset}${A.magenta}◆${A.reset}${A.dim}cp${A.reset}${more}`);
+  left.push(`  ${A.green}▶${A.reset}${A.dim}on ${A.reset}${A.red}■${A.reset}${A.dim}off ${A.reset}${A.magenta}◆${A.reset}${A.dim}cp ${A.reset}${A.yellow}⚠${A.reset}${A.dim}ssl${A.reset}${more}`);
 
   // ── Panel ──
   const px0 = sbW + 3;                 // 1-based column where the panel starts
@@ -293,7 +296,20 @@ function renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall }) {
   const urlTxt = sel.url ? `${sel.url} ↗` : "";
   if (sel.url) state.buttonRegions.push({ x1: urlX, x2: urlX + displayWidth(urlTxt) - 1, y1: y(), y2: y(), y: y(), action: "open" });
   out.push(head + (sel.url ? `${A.cyan}${A.under}${link(sel.url, sel.url)}${A.reset}${A.cyan} ↗${A.reset}` : ""));
-  if (tall) out.push("");
+  // Its HTTPS certificates (one per public domain: primary and websites).
+  const certs = tenantCerts(sel.name);
+  if (tall || certs?.length) {
+    let line = "";
+    if (certs === null) line = `${A.dim}HTTPS off — the edge serves http only (config/core.json edge.https)${A.reset}`;
+    else if (!certs.length) line = `${A.dim}HTTPS · no public domain (local) — nothing to certify${A.reset}`;
+    else {
+      const one = (d) => d.daysLeft === null
+        ? `${A.red}✖ ${d.domain} no certificate${A.reset}${d.lastError ? `${A.dim} (${cut(d.lastError, 48)})${A.reset}` : ""}`
+        : `${d.daysLeft < 7 ? A.red : d.daysLeft < 14 || d.lastError ? A.yellow : A.green}● ${d.domain} ${d.daysLeft} days${A.reset}${d.lastError ? `${A.dim} · renewal failing${A.reset}` : ""}`;
+      line = `${A.dim}HTTPS${A.reset}  ${certs.map(one).join("   ")}`;
+    }
+    out.push(line);
+  }
 
   // Tenant head: its tabs (children) on the left, its actions on the right.
   const tab = state.panelTab === "logs" ? "logs" : "backups";

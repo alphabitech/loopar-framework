@@ -37,6 +37,8 @@ export interface ElementDefinition {
   /** Writable elements that print their own way, whatever their format. */
   print?: PrintKind;
   droppable?: boolean;
+  /** Paints its background image on a layer of its own (banner): gets the "Background Tailwind" field. */
+  backgroundLayer?: boolean;
   designerClasses?: string | null;
   app?: string;
   [key: string]: any;
@@ -412,7 +414,7 @@ export const CORE_ELEMENTS = {
   ],
   components: [
     { element: "feature_card", icon: "BadgeCheck", content: { title: "line", text: "text" } },
-    { element: "banner", icon: "GalleryHorizontalEnd", droppable:true, designerClasses: "h-full w-full p-3 py-6" },
+    { element: "banner", icon: "GalleryHorizontalEnd", droppable:true, backgroundLayer: true, designerClasses: "h-full w-full p-3 py-6" },
     { element: 'review', icon: "Star", content: { title: "line", description: "text", message: "text" } },
     { element: "contact_form", icon: "Contact", content: { success_message: "text", button_text: "line", reset_button_text: "line" } },
     // Public booking on a Calendar (apps/loopar/modules/calendar): free times of its business hours.

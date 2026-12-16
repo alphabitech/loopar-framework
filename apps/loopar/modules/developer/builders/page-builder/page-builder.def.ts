@@ -70,6 +70,15 @@ export default defineEntity({
               element: SWITCH,
               data: { animation_duration: 1000, label: "Enable comments", name: "enable_comments" },
             },
+            {
+              node: "pb_share_accept",
+              element: INPUT,
+              data: {
+                label: "Receives shares",
+                name: "share_accept",
+                description: "Kiosk pages: the file types it receives from the phone's Share menu once installed (e.g. image/*). Empty: none.",
+              },
+            },
           ],
         },
       ],

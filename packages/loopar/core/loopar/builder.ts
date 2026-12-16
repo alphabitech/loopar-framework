@@ -268,6 +268,9 @@ export abstract class Builder {
         // Its records write records of another entity (an estimate writes a
         // Quote): apps offer it wherever that entity is made.
         __GENERATES__: doc.generates && !isChild && !isSingle ? String(doc.generates) : null,
+        // A kiosk page that receives files from the phone's Share menu once
+        // installed (core/global/kiosk-manifest.ts): the types it accepts.
+        __SHARE__: doc.share_accept ? String(doc.share_accept).split(',').map((t) => t.trim()).filter(Boolean) : null,
         enable_history: this.utils.trueToBinary(doc.enable_history),
         enable_comments: this.utils.trueToBinary(doc.enable_comments),
         require_login_to_comment: this.utils.trueToBinary(doc.require_login_to_comment),

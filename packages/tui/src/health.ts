@@ -24,7 +24,7 @@ import { CORE_PROCESS_NAME, BUILD_PROCESS_NAME, startBuildProcess, stopProcess }
 import { readBuildPending } from "loopar/bin/build-pending";
 import { readBuildLock } from "loopar/bin/build-lock";
 import { listReleases, liveRelease, tagTime } from "loopar/bin/releases";
-import { routingTable } from "loopar/bin/tenant/tenant-builder";
+import { tenants } from "loopar/bin/tenant/tenant-builder";
 import { CertStore } from "loopar/core/edge/cert-store";
 import { domainStatus, isPublicDomain } from "loopar/core/edge/edge";
 import { listLocalBackups } from "loopar/core/backup/engine";
@@ -251,16 +251,39 @@ export function certsInfo() {
     https = !!cfg.https;
     ca = cfg.directoryUrl.includes("staging") ? "Let's Encrypt staging" : new URL(cfg.directoryUrl).host;
   } catch { /* no core config */ }
-  let domains: string[] = [];
+  // Every public domain of every tenant: its primary one and its websites' (multi-site).
+  const owners = new Map<string, string>();
   try {
-    domains = [...new Set(routingTable().domains.map((d: string) => String(d).toLowerCase()).filter(isPublicDomain))].sort() as string[];
+    for (const t of tenants()) {
+      for (const d of [t.domain, ...Object.keys(t.sites || {})]) {
+        const dom = String(d || "").toLowerCase();
+        if (dom && isPublicDomain(dom) && !owners.has(dom)) owners.set(dom, t.name);
+      }
+    }
   } catch { /* no catalog */ }
   const store = new CertStore(path.join(ROOT, "certs"));
-  const list = domains.map((d) => {
-    try { return domainStatus(store, d, false); }
-    catch { return { domain: d, served: false, notAfter: null, daysLeft: null, issuer: null, lastError: "unreadable", nextAttempt: null }; }
+  const list = [...owners.keys()].sort().map((d) => {
+    let st;
+    try { st = domainStatus(store, d, false); }
+    catch { st = { domain: d, served: false, notAfter: null, daysLeft: null, issuer: null, lastError: "unreadable", nextAttempt: null }; }
+    return { ...st, tenant: owners.get(d)! };
   });
   return { enabled, https, ca, list };
+}
+
+/** A tenant's certificates (its public domains), or null when HTTPS is off. */
+export function tenantCerts(tenant: string) {
+  const c = serverState()?.certs;
+  if (!c?.enabled || !c.https) return null;
+  return c.list.filter((d) => d.tenant === tenant);
+}
+
+/** The worst state of a tenant's certificates: "error" | "warn" | null (fine, none, or HTTPS off). */
+export function tenantCertLevel(tenant: string): "error" | "warn" | null {
+  const list = tenantCerts(tenant) || [];
+  if (list.some((d) => d.daysLeft === null || d.daysLeft < 7)) return "error";
+  if (list.some((d) => d.daysLeft < 14 || d.lastError)) return "warn";
+  return null;
 }
 
 // ─── Backups of every tenant (their files and schedule) ─────────────────────

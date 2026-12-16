@@ -94,6 +94,7 @@ export interface EntityRef {
    * its records are shown and saved inside the base record's form.
    */
   __GENERATES__?: string | null;
+  __SHARE__?: string[] | null;
   __EXTENDS__: { entity: string; field: string | null; label: string | null; list?: 'all' | 'extended'; first?: 'base' | 'own' } | null;
   enable_history: Flag;
   enable_comments: Flag;

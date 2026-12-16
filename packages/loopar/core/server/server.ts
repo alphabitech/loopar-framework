@@ -14,7 +14,7 @@ import { tenantRegistry } from './tenant-registry.ts';
 import { shouldServeProduction } from './runtime-mode.ts';
 import { Server as SocketEngine } from "@socket.io/bun-engine";
 import { RealtimeManager } from "../realtime/RealtimeManager.ts";
-import { kioskManifest } from "../global/kiosk-manifest.ts";
+import { kioskManifest, KIOSK_SHARE_SW, KIOSK_SW_PATH, SHARE_PREFIX } from "../global/kiosk-manifest.ts";
 import { robotsTxt, sitemapXml } from "../global/seo.ts";
 import { installAssetsVersion } from "./assets-version.ts";
 import { buildIdMiddleware, buildEndpoint, previousAssetsMiddleware, isBuildAsset, IMMUTABLE_CACHE } from "./build-info.ts";
@@ -316,6 +316,21 @@ export class Server extends Router {
       if (!loopar.requestTenantId) return next();
       res.type("application/manifest+json").set("Cache-Control", "no-cache")
         .send(JSON.stringify(kioskManifest(String(req.query?.page || ""))));
+    });
+
+    // Kiosk service worker (receives files from the phone's Share menu for
+    // pages with `share_accept`): served from /kiosk/ so its scope is the kiosk.
+    server.get(KIOSK_SW_PATH, (req, res, next) => {
+      if (!loopar.requestTenantId) return next();
+      res.type("application/javascript").set("Cache-Control", "no-cache").set("Service-Worker-Allowed", "/kiosk/").send(KIOSK_SHARE_SW);
+    });
+    // A share that reached the server (the service worker was not installed
+    // yet): the files can't be kept, so the page opens and asks for them again.
+    server.use(SHARE_PREFIX, (req, res, next) => {
+      if (req.method !== "POST" || !loopar.requestTenantId) return next();
+      const path = String(req.originalUrl || "").split("?")[0];
+      const link = path.slice(SHARE_PREFIX.length).replace(/[^A-Za-z0-9_\-/]/g, "");
+      res.redirect(303, `/kiosk/${link}?share=missed`);
     });
 
     // robots.txt and sitemap.xml of the request's website, generated from its

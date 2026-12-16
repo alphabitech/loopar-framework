@@ -59,6 +59,8 @@ Certificates live in `certs/` at the project root (out of git): `live/<domain>/`
 
 **Behind Cloudflare's proxy** (orange cloud): turn off "Always Use HTTPS" for the domain, or the http-01 check can't reach the edge. `bun run certs` shows it as that domain's error.
 
+**In development there is no HTTPS.** Local domains (`dev.localhost`, `couple.localhost`…) are served over plain http on :80; nothing listens on :443, so an `https://` URL fails with *"refused to connect"*. Use `http://`. Browsers treat `http://*.localhost` as a secure context, so features that need one (crypto, service workers, clipboard…) still work. If the browser keeps switching to https by itself (a domain once served with HTTPS, e.g. by Caddy, leaves an HSTS rule behind), delete that domain under *Delete domain security policies* in `chrome://net-internals/#hsts`, and in Chrome's settings turn off *Always use secure connections* for it.
+
 ## Configuration — `config/core.json`
 
 Server-wide settings (nothing per-tenant). Every key is optional; restart the core to apply.

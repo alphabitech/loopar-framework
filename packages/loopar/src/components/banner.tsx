@@ -169,7 +169,9 @@ function Banner() {
       ),
     )}>
       {/* Clips the cover: an animation that moves it must not overflow the banner. */}
-      <div className="absolute inset-0 z-0 overflow-hidden">
+      {/* background_class goes here, not on Cover: the Cover's animation
+          classes (scale/translate) would merge away a transform like -scale-x-100. */}
+      <div className={cn("absolute inset-0 z-0 overflow-hidden", data.background_class)}>
         <Cover
           className={coverClassName}
           style={props.style}
