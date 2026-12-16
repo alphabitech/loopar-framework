@@ -116,7 +116,7 @@ export default function Row(props?) {
 
   const stackOn = STACK_ON.includes(config.stack_on) ? config.stack_on : DEFAULTS.stack_on;
   const rowHeight = ROW_HEIGHT[config.full_height ? 100 : config.row_height] || "";
-  const verticalAlign = VERTICAL_ALIGN[config.vertical_alignment] || VERTICAL_ALIGN.top;
+  const verticalAlign = VERTICAL_ALIGN[config.vertical_alignment] || VERTICAL_ALIGN[DEFAULTS.vertical_alignment];
 
   return (
     <RowContextProvider

@@ -121,7 +121,7 @@ export const DEFAULTS = {
   layout: [50, 50],
   gap: 1,
   col_padding: "p-0",
-  vertical_alignment: "top",
+  vertical_alignment: "stretch",
   row_height: "auto",
   stack_on: "md",
   reverse_on_mobile: false,
