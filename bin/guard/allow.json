@@ -1,0 +1,9 @@
+[
+  {"file": "packages/loopar/src/components/pricing-plan.tsx", "literal": "Plan", "reason": "Fallback title text of the pricing card, not the control app's Plan entity."},
+  {"file": "test/unit/debug-collector.test.ts", "literal": "pwl", "reason": "Sample job/query data; the test installs no app."},
+  {"file": "test/unit/tenant-log.test.ts", "literal": "gym", "reason": "A tenant name used as sample data."},
+  {"file": "test/unit/virtual-fields.test.ts", "literal": "erp", "reason": "Sample rows for applyVirtualFormulas; no app is installed."},
+  {"file": "apps/erp/modules/billing/fiscal.ts", "literal": "fiscal", "reason": "Name of the fiscal provider hook file (apps/<app>/fiscal.ts), an extension point any app can implement."},
+  {"file": "apps/ren-webpage/tools/sync-docs.ts", "literal": "POS Profile", "reason": "Sidebar label of the docs site."},
+  {"file": "apps/loopar/installer.ts", "literal": "erp", "reason": "One-time migration (7.6.0): CRM and Projects left the framework for erp; tenants with those rows get erp installed. Remove together with #installErpWhenNeeded once every tenant is past 7.6.0."}
+]

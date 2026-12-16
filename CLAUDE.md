@@ -32,6 +32,21 @@ ignored by this monorepo. Its tests must travel with it:
 - Run: `bun run test` (all), `bun run test core`, `bun run test erp`, `bun run test erp --unit`.
   The TUI (Tests tab) and the Debugger find the same files.
 
+## Layers: no contamination
+
+framework (`packages/*`, `apps/loopar`, `bin/`, `test/`) ← `erp` ← verticals
+(`staffing`, `flooring`, `gym`…). Each layer knows only the ones below it; an
+app's layers are its installer.json `requires` (transitively). The framework
+knows no app, and the erp knows no vertical: a change that exists to serve one
+app goes in that app, through a generic mechanism (entity extension, app hooks
+by convention, `loopar.api`).
+
+- `bun run guard` (framework), `bun run guard erp`, `bun run guard --all`
+  check it (`bin/guard/layers.ts`); accepted exceptions, each with its reason,
+  in `bin/guard/allow.json`. CI runs the framework check.
+- The `framework-guardian` and `erp-guardian` agents (`.claude/agents/`)
+  review a diff against this rule; run them before committing such a change.
+
 ## Source files: TypeScript
 
 All the code is TypeScript (`.ts` / `.tsx`): the framework, the root `bin/`

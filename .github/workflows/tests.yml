@@ -1,0 +1,47 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+# Loopar runs on Bun only. Apps with their own repo aren't in this checkout:
+# their tests, types and layers are checked locally.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+
+  # Bun runs the .ts as written, so nothing else checks the types: this job
+  # keeps both projects (server, client) at 0 errors.
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+
+  # The framework may not reach into any app (bin/guard/layers.ts). Without
+  # the apps here, only paths into apps/<app> are checked; app and entity
+  # names are checked where the apps are on disk (bun run guard --all).
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      # Only the parser is needed; skip the install hooks (site setup).
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run guard

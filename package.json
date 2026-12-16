@@ -44,6 +44,7 @@
     "i18n:extract": "bun packages/loopar/bin/i18n/extract.ts",
     "test": "bun bin/test.ts",
     "test:unit": "bun bin/test.ts --unit",
+    "guard": "bun bin/guard/layers.ts",
     "typecheck": "bun packages/loopar/bin/types/aliases.ts && bun node_modules/typescript/bin/tsc -p tsconfig.server.json && bun node_modules/typescript/bin/tsc -p tsconfig.client.json",
     "types:aliases": "bun packages/loopar/bin/types/aliases.ts",
     "types:globals": "bun packages/loopar/bin/types/globals.ts"

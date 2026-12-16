@@ -142,7 +142,6 @@ export function DialogContextProvider() {
           <BaseDialog {...dialog} key={dialog.id} open={dialog.open} />
         );
       })}
-      <Notify />
     </>
   );
 }
@@ -175,6 +174,10 @@ export default function BaseWorkspace(props?) {
   return (
     <>
       <DialogContextProvider key={activePage}/>
+      {/* Outside the keyed provider: a Toaster remounted on every navigation
+          makes sonner replay the toasts it never got to dismiss (a "saved"
+          toast still on screen when the user navigated came back on each page). */}
+      <Notify />
       <Loading/>
       <WorkspaceProviderContext.Provider
         value={{

@@ -81,6 +81,9 @@ yarn-error.log*
 .pnpm-debug.log*
 *.err
 /.*
+# Hidden folders that are part of the repo (/.* hides the rest).
+!/.github/
+!/.claude/
 
 # -----------------------------------
 # 🖥️ IDE CONFIGURATIONS
@@ -183,12 +186,9 @@ sites/
 # -----------------------------------
 # 🛠️ AGENTS FILES
 # -----------------------------------
-.claude/
-
-# -----------------------------------
-# 🛠️ GITHUB FILES
-# -----------------------------------
-.github/
+# The guardian agents are part of the repo; local settings stay out.
+.claude/*
+!.claude/agents/
 
 # -----------------------------------
 # 🛠️ BACKUPS FILES

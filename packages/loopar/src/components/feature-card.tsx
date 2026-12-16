@@ -101,8 +101,11 @@ export default function FeatureCard(props?) {
 
   const v = variantStyles[variant] || variantStyles.default;
 
+  // only:h-full — fills a stretched column (equal-height cards in a row) only
+  // when it is the column's sole content; next to siblings (as the image header
+  // of a panel) a resolved h-full would take the whole height and push them out.
   const className = cn(
-    "group relative overflow-hidden h-full transition-all duration-300",
+    "group relative overflow-hidden only:h-full transition-all duration-300",
     v.wrapper,
     props.className
   );
