@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { createMemo, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import DefaultDetail from "./collection/default-detail.tsx";
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.ts";
@@ -18,45 +19,42 @@ function lookupDetail(entityName?) {
   return detailModules[`./${slug}-detail`]?.default || DefaultDetail;
 }
 
-export default function CollectionView({ data = {} }: Record<string, any>) {
-  const entityName = data.options ? String(data.options).trim() : null;
-  const preloaded = data.preloaded;
-  const layout = data.detail_layout || "page";
-  const Detail = useMemo(() => lookupDetail(entityName), [entityName]);
-
-  if (!entityName) {
-    return (
-      <section className="w-full py-16 px-4 min-h-section-min">
-        <div className="max-w-3xl mx-auto text-center text-sm text-muted-foreground">
-          {__("Collection view has no entity configured.")}
-        </div>
-      </section>
-    );
-  }
-
-  const item = preloaded?.mode === "detail" ? preloaded.item : null;
-  const fields = preloaded?.fields || [];
-  const enableComments = [1, "1", true, "true"].includes(data.enable_comments);
+/** The detail page of one collection item (the preloaded one), with the entity's own detail view when it ships one. */
+export default function CollectionView(props: { data?: Record<string, any> }) {
+  const data = (): Record<string, any> => props.data || {};
+  const entityName = () => (data().options ? String(data().options).trim() : null);
+  const Detail = createMemo(() => lookupDetail(entityName()));
+  const item = () => (data().preloaded?.mode === "detail" ? data().preloaded.item : null);
 
   return (
-    <Detail
-      entity={entityName}
-      fields={fields}
-      preloadedItem={item}
-      slug={item?.slug || null}
-      app={data.app}
-      layout={layout}
-      enableComments={enableComments}
-      galleryMode={data.gallery_mode || "carousel"}
-      galleryColumns={data.gallery_columns || 3}
-      backLabel={data.back_label || "Back"}
-      backHref={data.back_href || "."}
-      onBack={(href, e) => {
-        if (typeof window === "undefined") return;
-        e?.preventDefault?.();
-        window.history.back();
-      }}
-    />
+    <Show
+      when={entityName()}
+      fallback={
+        <section class="min-h-section-min w-full px-4 py-16">
+          <div class="mx-auto max-w-3xl text-center text-sm text-muted-foreground">{__("Collection view has no entity configured.")}</div>
+        </section>
+      }
+    >
+      <Dynamic
+        component={Detail()}
+        entity={entityName()}
+        fields={data().preloaded?.fields || []}
+        preloadedItem={item()}
+        slug={item()?.slug || null}
+        app={data().app}
+        layout={data().detail_layout || "page"}
+        enableComments={[1, "1", true, "true"].includes(data().enable_comments)}
+        galleryMode={data().gallery_mode || "carousel"}
+        galleryColumns={data().gallery_columns || 3}
+        backLabel={data().back_label || "Back"}
+        backHref={data().back_href || "."}
+        onBack={(_href, e) => {
+          if (typeof window === "undefined") return;
+          e?.preventDefault?.();
+          window.history.back();
+        }}
+      />
+    </Show>
   );
 }
 

@@ -1,10 +1,10 @@
 export function makeContainerStyle(data?) {
   const style: Record<string, any> = {};
   if (data.full_height) {
-    style.minHeight = "calc(100vh - var(--spacing-web-header-height)";
+    style["min-height"] = "calc(100vh - var(--spacing-web-header-height))";
   } else {
     const pct = parseFloat(data.aspect_ratio) || 56.25;
-    style.aspectRatio = `${100 / pct}`;
+    style["aspect-ratio"] = `${100 / pct}`;
   }
   return style;
 }
@@ -31,3 +31,6 @@ export function getSlideThumbnail(slide?) {
   }
   return null;
 }
+
+/** A slide given as rendered content (a node or a render function) rather than element meta. */
+export const isRenderedSlide = (item?) => typeof item === "function" || (typeof Node !== "undefined" && item instanceof Node);

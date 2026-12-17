@@ -1,8 +1,8 @@
+import { createSignal, For, Show } from "solid-js";
 import { withRoot } from "./base/with-root.tsx";
-import { useState, useEffect } from "react";
 import { loopar, useRealtime } from "loopar";
-import {useDocument} from "@loopar/document";
-import { useDesigner} from "@context/designer-context";
+import { useDocument } from "@loopar/document";
+import { useDesigner } from "@context/designer-context";
 import { useCaptcha, CaptchaSlot } from "./captcha-widget";
 import { __ } from "@global/i18n";
 import { formatDate } from "@global/format";
@@ -19,54 +19,47 @@ function storeVote(reviewId?, type?) {
   try { localStorage.setItem(`review_vote_${reviewId}`, type); } catch {}
 }
 
-function Stars({ count = 5, interactive = false, onChange }: Record<string, any>) {
-  const [hovered, setHovered] = useState(0);
+function Stars(props: { count?: number; interactive?: boolean; onChange?: (v: number) => void }) {
+  const [hovered, setHovered] = createSignal(0, { ownedWrite: true });
+  const lit = () => (props.interactive ? hovered() || props.count || 0 : props.count || 0);
   return (
-    <div className="flex gap-0.5">
-      {[1, 2, 3, 4, 5].map((v) => (
+    <div class="flex gap-0.5">
+      <For each={[1, 2, 3, 4, 5]}>{(v) => (
         <span
-          key={v}
-          className={`text-base leading-none select-none transition-colors ${
-            v <= (interactive ? hovered || count : count)
-              ? "text-amber-500"
-              : "text-muted-foreground opacity-30"
-          } ${interactive ? "cursor-pointer" : ""}`}
-          onMouseEnter={() => interactive && setHovered(v)}
-          onMouseLeave={() => interactive && setHovered(0)}
-          onClick={() => interactive && onChange?.(v)}
+          class={`select-none text-base leading-none transition-colors ${v <= lit() ? "text-amber-500" : "text-muted-foreground opacity-30"} ${props.interactive ? "cursor-pointer" : ""}`}
+          onMouseEnter={() => props.interactive && setHovered(v)}
+          onMouseLeave={() => props.interactive && setHovered(0)}
+          onClick={() => props.interactive && props.onChange?.(v)}
         >★</span>
-      ))}
+      )}</For>
     </div>
   );
 }
 
-function Avatar({ name }: Record<string, any>) {
+function Avatar(props: { name?: string }) {
   return (
-    <div className="w-9 h-9 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center text-xs font-medium shrink-0">
-      {getInitials(name)}
+    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground">
+      {getInitials(props.name)}
     </div>
   );
 }
 
-function VoteButtons({ review, entity }: Record<string, any>) {
-  const [voted, setVoted] = useState(() => getStoredVote(review.name));
-  const [helpful, setHelpful] = useState(Number(review.helpful) || 0);
-  const [notHelpful, setNotHelpful] = useState(Number(review.not_helpful) || 0);
-  const [loading, setLoading] = useState(false);
+function VoteButtons(props: { review: any; entity: string }) {
+  // Read after mount (localStorage): the server and the hydration render agree.
+  const [voted, setVoted] = createSignal<string | null>(null, { ownedWrite: true });
+  const [helpful, setHelpful] = createSignal(Number(props.review.helpful) || 0, { ownedWrite: true });
+  const [notHelpful, setNotHelpful] = createSignal(Number(props.review.not_helpful) || 0, { ownedWrite: true });
+  const [loading, setLoading] = createSignal(false, { ownedWrite: true });
+  if (typeof window !== "undefined") queueMicrotask(() => setVoted(getStoredVote(props.review.name)));
 
-  const handleVote = async (type?) => {
-    if (voted || loading) return;
+  const handleVote = async (type: string) => {
+    if (voted() || loading()) return;
     setLoading(true);
-
     try {
-      await loopar.call(entity, "voteReview", {
-        body: { review_id: review.name, vote: type }
-      });
-
+      await loopar.call(props.entity, "voteReview", { body: { review_id: props.review.name, vote: type } });
       if (type === "helpful") setHelpful((n) => n + 1);
       else setNotHelpful((n) => n + 1);
-
-      storeVote(review.name, type);
+      storeVote(props.review.name, type);
       setVoted(type);
     } catch (e) {
       console.error("Vote error:", e);
@@ -75,82 +68,64 @@ function VoteButtons({ review, entity }: Record<string, any>) {
     }
   };
 
-  const btnClass = (type?) =>
+  const btnClass = (type: string) =>
     `flex items-center gap-1 text-xs px-2 py-1 rounded-md transition-colors ${
-      voted === type
+      voted() === type
         ? "bg-primary text-primary-foreground"
-        : voted || loading
+        : voted() || loading()
         ? "opacity-40 cursor-not-allowed bg-secondary text-secondary-foreground"
         : "bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
     }`;
 
   return (
-    <div className="flex items-center gap-3 mt-2 pt-2 border-t">
-      <span className="text-xs text-muted-foreground">{__("Helpful?")}</span>
-      <button className={btnClass("helpful")}     onClick={() => handleVote("helpful")}     disabled={!!voted || loading}>👍 {helpful}</button>
-      <button className={btnClass("not_helpful")} onClick={() => handleVote("not_helpful")} disabled={!!voted || loading}>👎 {notHelpful}</button>
+    <div class="mt-2 flex items-center gap-3 border-t pt-2">
+      <span class="text-xs text-muted-foreground">{__("Helpful?")}</span>
+      <button class={btnClass("helpful")} onClick={() => handleVote("helpful")} disabled={!!voted() || loading()}>👍 {helpful()}</button>
+      <button class={btnClass("not_helpful")} onClick={() => handleVote("not_helpful")} disabled={!!voted() || loading()}>👎 {notHelpful()}</button>
     </div>
   );
 }
 
-function ReviewCard({ review , entity}: Record<string, any>) {
+function ReviewCard(props: { review: any; entity: string }) {
   return (
-    <div className="bg-card text-card-foreground border rounded-xl p-4 flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <Avatar name={review.author_name} />
+    <div class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground">
+      <div class="flex items-center gap-2">
+        <Avatar name={props.review.author_name} />
         <div>
-          <p className="text-sm font-medium leading-tight">{review.author_name}</p>
-          <p className="text-xs text-muted-foreground">{review.city}</p>
+          <p class="text-sm font-medium leading-tight">{props.review.author_name}</p>
+          <p class="text-xs text-muted-foreground">{props.review.city}</p>
         </div>
       </div>
-      <Stars count={review.rating} />
-      <p className="text-sm text-muted-foreground leading-relaxed">{review.comment}</p>
-      <p className="text-xs text-muted-foreground opacity-60">
-        {formatDate(review.creation, { month: "long", year: "numeric" })}
-      </p>
-      <VoteButtons review={review} entity={entity} />
+      <Stars count={props.review.rating} />
+      <p class="text-sm leading-relaxed text-muted-foreground">{props.review.comment}</p>
+      <p class="text-xs text-muted-foreground opacity-60">{formatDate(props.review.creation, { month: "long", year: "numeric" })}</p>
+      <VoteButtons review={props.review} entity={props.entity} />
     </div>
   );
 }
 
-function ReviewForm({ requireCity, requireRating, entity }: Record<string, any>) {
-  const [name, setName] = useState("");
-  const [city, setCity] = useState("");
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState("");
-  const {entityMenu, Document} = useDocument();
+function ReviewForm(props: { requireCity?: boolean; requireRating?: boolean; entity: string }) {
+  const [name, setName] = createSignal("", { ownedWrite: true });
+  const [rating, setRating] = createSignal(0, { ownedWrite: true });
+  const [comment, setComment] = createSignal("", { ownedWrite: true });
+  const [loading, setLoading] = createSignal(false, { ownedWrite: true });
+  const [success, setSuccess] = createSignal(false, { ownedWrite: true });
+  const [error, setError] = createSignal("", { ownedWrite: true });
+  const document = useDocument();
   const ts = useCaptcha();
 
-  useEffect(() => {
-    fetch("http://ip-api.com/json")
-      .then((r) => r.json())
-      .then((d) => { if (d.city) setCity(`${d.city}, ${d.region}`); })
-      .catch(() => {});
-  }, []);
-
   const handleSubmit = async () => {
-    if (!name.trim()) return setError("Please enter your name.");
-    if (requireRating && rating === 0) return setError("Please select a rating.");
-    if (requireCity && !city.trim()) return setError("Please enter your city.");
-    if (!comment.trim()) return setError("Please write your review.");
+    if (!name().trim()) return setError("Please enter your name.");
+    if (props.requireRating && rating() === 0) return setError("Please select a rating.");
+    if (!comment().trim()) return setError("Please write your review.");
     if (!ts.ready) return setError("Please complete the verification.");
 
     setError("");
     setLoading(true);
-
     try {
-      await loopar.call(Document.Entity.name, "addReview", {
-        body: {
-          author_name: name.trim(),
-          rating,
-          comment: comment.trim(),
-          captcha_token: ts.token
-        }
+      await loopar.call(document.Document.Entity.name, "addReview", {
+        body: { author_name: name().trim(), rating: rating(), comment: comment().trim(), captcha_token: ts.token },
       });
-
       setSuccess(true);
     } catch (e) {
       setError(e?.message || "Something went wrong. Please try again.");
@@ -160,173 +135,132 @@ function ReviewForm({ requireCity, requireRating, entity }: Record<string, any>)
     }
   };
 
-  if (success) {
-    return (
-      <div className="bg-secondary text-secondary-foreground rounded-xl p-5 text-sm text-center leading-relaxed">
-        {__("Thank you,")} <strong>{name}</strong>{__("! Your review has been submitted and will appear once approved.")}
-      </div>
-    );
-  }
+  const field = "bg-secondary text-secondary-foreground rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary";
 
   return (
-    <div className="bg-card text-card-foreground border rounded-xl p-5 flex flex-col gap-4">
-      <div>
-        <p className="text-sm font-medium mb-2">
-          {__("Your rating")} {requireRating && <span className="text-destructive">*</span>}
-        </p>
-        <Stars count={rating} interactive onChange={setRating} />
-      </div>
+    <Show
+      when={!success()}
+      fallback={
+        <div class="rounded-xl bg-secondary p-5 text-center text-sm leading-relaxed text-secondary-foreground">
+          {__("Thank you,")} <strong>{name()}</strong>{__("! Your review has been submitted and will appear once approved.")}
+        </div>
+      }
+    >
+      <div class="flex flex-col gap-4 rounded-xl border bg-card p-5 text-card-foreground">
+        <div>
+          <p class="mb-2 text-sm font-medium">
+            {__("Your rating")} <Show when={props.requireRating}><span class="text-destructive">*</span></Show>
+          </p>
+          <Stars count={rating()} interactive onChange={setRating} />
+        </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground">{__("Full name *")}</label>
-          <input
-            className="bg-secondary text-secondary-foreground rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
-            placeholder={__("Your name")}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs text-muted-foreground">{__("Full name *")}</label>
+            <input class={field} placeholder={__("Your name")} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs text-muted-foreground">{__("Your review *")}</label>
+          <textarea
+            class={`${field} h-24 resize-none`}
+            placeholder={__("Tell us about your experience...")}
+            value={comment()}
+            onInput={(e) => setComment(e.currentTarget.value)}
           />
         </div>
-        {/* <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground">
-            City {requireCity && <span className="text-destructive">*</span>}
-          </label>
-          <input
-            className="bg-secondary text-secondary-foreground rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
-            placeholder="Boston, MA"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-          />
-        </div> */}
+
+        <Show when={error()}><p class="text-xs text-destructive">{error()}</p></Show>
+
+        <CaptchaSlot captcha={ts} />
+
+        <button
+          class="self-start rounded-lg bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+          onClick={handleSubmit}
+          disabled={loading() || !ts.ready}
+        >
+          {loading() ? "Submitting..." : "Submit review"}
+        </button>
       </div>
-
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-muted-foreground">{__("Your review *")}</label>
-        <textarea
-          className="bg-secondary text-secondary-foreground rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary resize-none h-24"
-          placeholder={__("Tell us about your experience...")}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-        />
-      </div>
-
-      {error && <p className="text-xs text-destructive">{error}</p>}
-
-      <CaptchaSlot captcha={ts} />
-
-      <button
-        className="self-start bg-primary text-primary-foreground rounded-lg px-5 py-2 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-        onClick={handleSubmit}
-        disabled={loading || !ts.ready}
-      >
-        {loading ? "Submitting..." : "Submit review"}
-      </button>
-    </div>
+    </Show>
   );
 }
 
-function MetaReview({
-  data
-}: Record<string, any>) {
-  const {show_avg, show_form, page_size, require_city, require_rating, 
-    title="Review", 
-    description="Review"
-  } = data;
+/** Reviews of the page's entity (approved ones, live), their average, and a form to leave one. */
+function MetaReview(props: { data?: Record<string, any> }) {
+  const data = (): Record<string, any> => props.data || {};
+  const pageSize = () => Number(data().page_size) || 6;
+  const [reviews, setReviews] = createSignal<any[]>(data().reviews || [], { ownedWrite: true });
+  const [visible, setVisible] = createSignal(pageSize(), { ownedWrite: true });
+  const document = useDocument();
+  const designer = useDesigner();
+  const entity = () => document.entityMenu;
 
-  const [reviews, setReviews] = useState(data.reviews || []);
-  const [visible, setVisible] = useState(page_size);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const {entityMenu: entity, Document} = useDocument();
-  const {designerMode, designing} = useDesigner();
+  const displayed = () => reviews().slice(0, visible());
+  const hasMore = () => visible() < reviews().length;
+  const avg = () => (reviews().length
+    ? (reviews().reduce((s, r) => s + Number(r.rating), 0) / reviews().length).toFixed(1)
+    : null);
 
-  const displayed = reviews.slice(0, visible);
-  const hasMore   = visible < reviews.length;
-
-  const avg = reviews.length
-    ? (reviews.reduce((s, r) => s + Number(r.rating), 0) / reviews.length).toFixed(1)
-    : null;
-
-  const loadReviews = async () => {
-    setReviews(await loopar.call(entity, "getReviews"))
-  }
-
-  useRealtime(`Review.changed`, () => {
-    loadReviews()
+  useRealtime(`Review.changed`, async () => {
+    setReviews(await loopar.call(entity(), "getReviews"));
   });
 
   return (
-    <section className="w-full py-12 px-4">
-      <div className="max-w-4xl mx-auto flex flex-col gap-8">
-        <div className="text-center">
-          <h2 className="text-2xl font-medium">{title}</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            {description}
-          </p>
+    <section class="w-full px-4 py-12">
+      <div class="mx-auto flex max-w-4xl flex-col gap-8">
+        <div class="text-center">
+          <h2 class="text-2xl font-medium">{data().title ?? "Review"}</h2>
+          <p class="mt-1 text-sm text-muted-foreground">{data().description ?? "Review"}</p>
         </div>
 
-        {show_avg && avg && (
-          <div className="bg-secondary text-secondary-foreground rounded-xl px-6 py-4 flex items-center gap-5">
-            <span className="text-4xl font-medium leading-none">{avg}</span>
-            <div className="flex flex-col gap-1">
-              <Stars count={Math.round(parseFloat(avg))} />
-              <span className="text-xs text-muted-foreground">
-                {reviews.length === 1 ? __("Based on 1 review") : __("Based on {0} reviews", [reviews.length])}
+        <Show when={data().show_avg && avg()}>
+          <div class="flex items-center gap-5 rounded-xl bg-secondary px-6 py-4 text-secondary-foreground">
+            <span class="text-4xl font-medium leading-none">{avg()}</span>
+            <div class="flex flex-col gap-1">
+              <Stars count={Math.round(parseFloat(avg()))} />
+              <span class="text-xs text-muted-foreground">
+                {reviews().length === 1 ? __("Based on 1 review") : __("Based on {0} reviews", [reviews().length])}
               </span>
             </div>
           </div>
-        )}
+        </Show>
 
-        {loading ? (
-          <div className="text-sm text-muted-foreground text-center py-8">{__("Loading reviews...")}</div>
-        ) : error ? (
-          <div className="text-sm text-destructive text-center py-8">{error}</div>
-        ) : reviews.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-8">
-            {__("No reviews yet. Be the first to leave one!")}
+        <Show
+          when={reviews().length}
+          fallback={<div class="py-8 text-center text-sm text-muted-foreground">{__("No reviews yet. Be the first to leave one!")}</div>}
+        >
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <For each={displayed()}>{(r) => <ReviewCard review={r} entity={entity()} />}</For>
           </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {displayed.map((r) => <ReviewCard key={r.name} review={r} entity={entity} />)}
+
+          <Show when={hasMore()}>
+            <div class="flex justify-center">
+              <button
+                onClick={() => setVisible((v) => v + pageSize())}
+                class="rounded-lg bg-secondary px-6 py-2.5 text-sm font-medium text-secondary-foreground transition-opacity hover:opacity-80"
+              >
+                {__("Load more reviews")}
+              </button>
             </div>
+          </Show>
 
-            {hasMore && (
-              <div className="flex justify-center">
-                <button
-                  onClick={() => setVisible((v) => v + page_size)}
-                  className="bg-secondary text-secondary-foreground rounded-lg px-6 py-2.5 text-sm font-medium hover:opacity-80 transition-opacity"
-                >
-                  {__("Load more reviews")}
-                </button>
-              </div>
-            )}
+          <Show when={!hasMore() && reviews().length > pageSize()}>
+            <p class="text-center text-xs text-muted-foreground">{__("All {0} reviews loaded", [reviews().length])}</p>
+          </Show>
+        </Show>
 
-            {!hasMore && reviews.length > page_size && (
-              <p className="text-xs text-muted-foreground text-center">
-                {__("All {0} reviews loaded", [reviews.length])}
-              </p>
-            )}
-          </>
-        )}
-
-        {show_form && (
-          <>
-            <div className="border-t" />
-            <div className="flex flex-col gap-3">
-              <h3 className="text-lg font-medium">{__("Leave a review")}</h3>
-              <p className="text-sm text-muted-foreground -mt-2">
-                {data.message}
-              </p>
-              {!designerMode &&
-              <ReviewForm
-                entity={entity}
-                requireCity={require_city}
-                requireRating={require_rating}
-              />}
-            </div>
-          </>
-        )}
+        <Show when={data().show_form}>
+          <div class="border-t" />
+          <div class="flex flex-col gap-3">
+            <h3 class="text-lg font-medium">{__("Leave a review")}</h3>
+            <p class="-mt-2 text-sm text-muted-foreground">{data().message}</p>
+            <Show when={!designer.designerMode}>
+              <ReviewForm entity={entity()} requireCity={data().require_city} requireRating={data().require_rating} />
+            </Show>
+          </div>
+        </Show>
       </div>
     </section>
   );

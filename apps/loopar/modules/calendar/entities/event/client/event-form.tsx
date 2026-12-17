@@ -1,5 +1,4 @@
-'use strict';
-
+import { Show } from 'solid-js';
 import { useForm, FormLayout } from '@loopar/form';
 import { useDocumentConfig } from '@loopar/document';
 import { loopar, __ } from 'loopar';
@@ -27,36 +26,39 @@ function openLink(url?) {
  */
 export default function EventForm() {
   const { getValue } = useForm<typeof definition>();
-  const name = getValue('name');
-  const managed = getValue('source') === 'Managed' && !!getValue('managed_by');
-  const managedBy = getValue('managed_by');
-  const managedName = getValue('managed_by_name');
-  const link = getValue('conference_url');
+  const name = () => getValue('name');
+  const managedBy = () => getValue('managed_by');
+  const managedName = () => getValue('managed_by_name');
+  const managed = () => getValue('source') === 'Managed' && !!managedBy();
+  const link = () => getValue('conference_url');
 
   // Nothing to save here: the record that keeps it is where it changes.
-  useDocumentConfig(managed ? { readOnly: true, canUpdate: false } : {});
+  useDocumentConfig(() => (managed() ? { readOnly: true, canUpdate: false } : {}));
 
-  const actions: Record<string, any> = {};
-  if (name && link) {
-    actions.join = { label: __('Join'), icon: Video, onClick: (e?) => { e.preventDefault(); openLink(link); } };
-  }
-  if (managed && managedName) {
-    actions.managed = {
-      label: `${__('Open')} ${managedName}`,
-      icon: ExternalLink,
-      onClick: (e?) => { e.preventDefault(); openLink(`/desk/${encodeURIComponent(managedBy)}/update?name=${encodeURIComponent(managedName)}`); },
-    };
-  }
+  const actions = () => {
+    const list: Record<string, any> = {};
+    if (name() && link()) {
+      list.join = { label: __('Join'), icon: Video, onClick: (e?) => { e.preventDefault(); openLink(link()); } };
+    }
+    if (managed() && managedName()) {
+      list.managed = {
+        label: `${__('Open')} ${managedName()}`,
+        icon: ExternalLink,
+        onClick: (e?) => { e.preventDefault(); openLink(`/desk/${encodeURIComponent(managedBy())}/update?name=${encodeURIComponent(managedName())}`); },
+      };
+    }
+    return list;
+  };
 
   return (
     <>
-      {managed && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
-          <Info className="mt-0.5 size-4 shrink-0" />
-          <span>{__('This event is kept by {what}. Change it there; moving it on the calendar reschedules it.', { what: `${__(managedBy)} ${managedName}` })}</span>
+      <Show when={managed()}>
+        <div class="mb-3 flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+          <Info class="mt-0.5 size-4 shrink-0" />
+          <span>{__('This event is kept by {what}. Change it there; moving it on the calendar reschedules it.', { what: `${__(managedBy())} ${managedName()}` })}</span>
         </div>
-      )}
-      <FormLayout actions={actions} />
+      </Show>
+      <FormLayout actions={actions()} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { createContext, createEffect, createUniqueId, omit, Show, useContext } from "solid-js";
 import { useComponentDefaults } from "./ComponentDefaults";
 import { Droppable } from "@droppable";
+import { domProps } from "@@tools/dom-props";
 import { useDesigner } from "@context/designer-context";
 
 const PreassembledContext = createContext<any>({
@@ -49,12 +50,12 @@ export default function Preassembled(props?) {
       when={props.desacopled}
       fallback={
         <Show when={props.notDroppable} fallback={<Droppable {...rest()}>{props.children}</Droppable>}>
-          <div {...rest()}>{props.children}</div>
+          <div {...domProps(rest())}>{props.children}</div>
         </Show>
       }
     >
       <Show when={props.notDroppable} fallback={<Droppable {...rest()} />}>
-        <div {...rest()} />
+        <div {...domProps(rest())} />
       </Show>
       {props.children}
     </Show>

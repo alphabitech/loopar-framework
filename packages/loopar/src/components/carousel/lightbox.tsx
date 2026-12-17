@@ -1,49 +1,47 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@cn/components/ui/dialog";
+import { Show } from "solid-js";
+import { Dialog, DialogContent, DialogTitle } from "@cn/components/ui/dialog";
 import CarouselBase from "./carousel.tsx";
 import { __ } from "@global/i18n";
 
-export default function CarouselLightbox({
-  open,
-  index,
-  onChange,
-  onClose,
-  slides = [],
-  renderSlide,
-  renderArrowLeft,
-  renderArrowRight,
-  renderIndicators,
-  loop = true,
-  exitDurationMs = 0,
-  transitionDurationMs = 500,
-}: Record<string, any>) {
+/** The slides full screen, one at a time (keys and swipes, no autoplay). */
+export default function CarouselLightbox(props: {
+  open: boolean;
+  index: number | null;
+  onChange: (i: number) => void;
+  onClose?: () => void;
+  slides?: any[];
+  renderSlide: (slide: any, ctx: any) => any;
+  renderArrowLeft?: (slots: any) => any;
+  renderArrowRight?: (slots: any) => any;
+  renderIndicators?: (slots: any) => any;
+  loop?: boolean;
+  exitDurationMs?: number;
+  transitionDurationMs?: number;
+}) {
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose?.(); }}>
-      <DialogContent className="max-w-[96vw] md:max-w-[92vw] w-full h-[92vh] p-0 gap-0 bg-black/95 border-0 sm:rounded-xl overflow-hidden">
-        <DialogTitle className="sr-only">{__("Image viewer")}</DialogTitle>
-        {open && index != null ? (
-          <div className="absolute inset-0">
+    <Dialog open={props.open} onOpenChange={(o) => { if (!o) props.onClose?.(); }}>
+      <DialogContent class="h-[92vh] w-full max-w-[96vw] gap-0 overflow-hidden border-0 bg-black/95 p-0 sm:rounded-xl md:max-w-[92vw]">
+        <DialogTitle class="sr-only">{__("Image viewer")}</DialogTitle>
+        <Show when={props.open && props.index != null}>
+          <div class="absolute inset-0">
             <CarouselBase
-              slides={slides}
-              renderSlide={renderSlide}
-              renderArrowLeft={renderArrowLeft}
-              renderArrowRight={renderArrowRight}
-              renderIndicators={renderIndicators}
-              current={index}
-              onChange={onChange}
+              slides={props.slides || []}
+              renderSlide={props.renderSlide}
+              renderArrowLeft={props.renderArrowLeft}
+              renderArrowRight={props.renderArrowRight}
+              renderIndicators={props.renderIndicators}
+              current={props.index}
+              onChange={props.onChange}
               autoplay={false}
-              loop={loop}
+              loop={props.loop !== false}
               keyboard
               touch
-              exitDurationMs={exitDurationMs}
-              transitionDurationMs={transitionDurationMs}
-              containerClassName="absolute inset-0 w-full h-full grid grid-cols-1 [grid-template-rows:1fr] items-center overflow-hidden select-none group"
+              exitDurationMs={props.exitDurationMs ?? 0}
+              transitionDurationMs={props.transitionDurationMs ?? 500}
+              containerClassName="group absolute inset-0 grid h-full w-full select-none grid-cols-1 items-center overflow-hidden [grid-template-rows:1fr]"
             />
           </div>
-        ) : null}
+        </Show>
       </DialogContent>
     </Dialog>
   );

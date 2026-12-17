@@ -1,102 +1,88 @@
-import { useMemo } from "react";
+import { For, Show } from "solid-js";
 import fileManager from "@@file/file-manager";
-import {Link} from "@link";
+import { Link } from "@link";
 import { __ } from "@global/i18n";
 import { formatDate } from "@global/format";
 
-export default function DefaultCard({ item, fields = [], variant = "default", collectionSlug, hideBadges = false, detailPath }: Record<string, any>) {
-  const fieldsByName = useMemo(() => {
-    const map: Record<string, any> = {};
-    for (const f of (fields || [])) map[f.name] = f;
-    return map;
-  }, [fields]);
+type CardProps = {
+  item: Record<string, any>;
+  fields?: any[];
+  variant?: string;
+  collectionSlug?: string;
+  hideBadges?: boolean;
+  detailPath?: string;
+};
 
-  const cover = useMemo(() => {
+/** A collection item as a card (default, compact, overlay) or a list row. */
+export default function DefaultCard(props: CardProps) {
+  const item = props.item || {};
+  const fields = props.fields || [];
+  const variant = props.variant || "default";
+  const fieldsByName: Record<string, any> = {};
+  for (const f of fields) fieldsByName[f.name] = f;
+
+  const cover = (() => {
     const candidates = [];
     if (fieldsByName.cover_image) candidates.push("cover_image");
     for (const f of fields) {
-      if (f.element === "image_input" && !f.multiple && !candidates.includes(f.name)) {
-        candidates.push(f.name);
-      }
+      if (f.element === "image_input" && !f.multiple && !candidates.includes(f.name)) candidates.push(f.name);
     }
     for (const name of candidates) {
-      const raw = item?.[name];
+      const raw = item[name];
       if (!raw) continue;
-      const mapped = fileManager.getMappedFiles(raw) || [];
-      const hit = mapped.find(x => x && x.src);
+      const hit = (fileManager.getMappedFiles(raw) || []).find((x) => x && x.src);
       if (hit) return hit;
     }
     return null;
-  }, [item, fields, fieldsByName]);
+  })();
 
-  const title = item?.title
-    ?? item?.[fieldsByName.title?.name || ""]
-    ?? item?.[firstField(fields, f => f.element === "input")?.name || ""]
-    ?? item?.name
+  const title = item.title
+    ?? item[fieldsByName.title?.name || ""]
+    ?? item[firstField(fields, (f) => f.element === "input")?.name || ""]
+    ?? item.name
     ?? "Untitled";
 
-  const summary = item?.summary
-    ?? item?.[firstField(fields, f => f.element === "textarea")?.name || ""]
-    ?? null;
+  const summary = item.summary ?? item[firstField(fields, (f) => f.element === "textarea")?.name || ""] ?? null;
+  const tags: string[] = Array.isArray(item.tags) ? item.tags.slice(0, 3) : [];
 
-  const tags = Array.isArray(item?.tags) ? item.tags.slice(0, 3) : [];
+  const dateField = firstField(fields, (f) => f.element === "date" || f.element === "date_time");
+  const dateValue = dateField ? item[dateField.name] : null;
+  const dateLabel = dateValue ? formatDate(dateValue, { month: "short", year: "numeric" }) : null;
 
-  const dateField = firstField(fields, f => f.element === "date" || f.element === "date_time");
-  const dateValue = dateField ? item?.[dateField.name] : null;
-  const dateLabel = dateValue
-    ? formatDate(dateValue, { month: "short", year: "numeric" })
-    : null;
-
-  const badges = useMemo(() => {
-    const out = [];
-    if (hideBadges) return out;
-    if (item?.featured) out.push("Featured");
+  const badges: string[] = [];
+  if (!props.hideBadges) {
+    if (item.featured) badges.push("Featured");
     for (const f of fields) {
-      if (f.element !== "switch" || !f.show_in_card) continue;
-      if (f.name === "featured") continue; // already covered
-      if (item?.[f.name]) out.push(f.label || f.name);
+      if (f.element !== "switch" || !f.show_in_card || f.name === "featured") continue;
+      if (item[f.name]) badges.push(f.label || f.name);
     }
-    return out;
-  }, [item, fields, hideBadges]);
+  }
 
-  const to = item?.custom_url
-    ? String(item.custom_url).trim()
-    : (item?.slug || item?.name || "");
+  const to = item.custom_url ? String(item.custom_url).trim() : (item.slug || item.name || "");
   const isExternal = /^https?:\/\//i.test(to);
   // Detail lives on the page holding the collection; `detailPath` points the
   // cards of a collection placed elsewhere (e.g. the home) to that page.
-  const detailBase = String(detailPath || "").trim().replace(/\/+$/, "");
-  const detailQuery = `collection?collection=${collectionSlug}&detailSlug=${item?.slug}`;
-  const detailTo = detailBase
-    ? `${detailBase.startsWith("/") ? "" : "/"}${detailBase}/${detailQuery}`
-    : detailQuery;
+  const detailBase = String(props.detailPath || "").trim().replace(/\/+$/, "");
+  const detailQuery = `collection?collection=${props.collectionSlug}&detailSlug=${item.slug}`;
+  const detailTo = detailBase ? `${detailBase.startsWith("/") ? "" : "/"}${detailBase}/${detailQuery}` : detailQuery;
+  const external = { notControlled: isExternal, _target: isExternal ? "_blank" : undefined, rel: isExternal ? "noopener noreferrer" : undefined };
 
   if (variant === "list") {
-    const minutes = parseInt(item?.reading_time, 10);
+    const minutes = parseInt(item.reading_time, 10);
     return (
       <Link
         to={isExternal ? to : detailTo}
         bare
-        notControlled={isExternal}
-        _target={isExternal ? "_blank" : undefined}
-        rel={isExternal ? "noopener noreferrer" : undefined}
-        className="group grid grid-cols-1 sm:grid-cols-[6rem_1fr_auto] gap-1 sm:gap-4 items-baseline py-5 border-t border-border last:border-b"
+        {...external}
+        class="group grid grid-cols-1 items-baseline gap-1 border-t border-border py-5 last:border-b sm:grid-cols-[6rem_1fr_auto] sm:gap-4"
       >
-        <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-          {dateValue ? formatDate(dateValue, "medium") : ""}
+        <span class="whitespace-nowrap font-mono text-xs text-muted-foreground">{dateValue ? formatDate(dateValue, "medium") : ""}</span>
+        <span class="flex min-w-0 flex-col gap-1">
+          <span class="text-base font-medium leading-snug transition-colors group-hover:text-primary md:text-lg">{title}</span>
+          <Show when={summary}><span class="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{summary}</span></Show>
+          <Show when={minutes > 0}><span class="text-xs text-muted-foreground">{__("{0} min read", [minutes])}</span></Show>
         </span>
-        <span className="flex flex-col gap-1 min-w-0">
-          <span className="text-base md:text-lg font-medium leading-snug group-hover:text-primary transition-colors">
-            {title}
-          </span>
-          {summary ? (
-            <span className="text-sm text-muted-foreground leading-relaxed line-clamp-2">{summary}</span>
-          ) : null}
-          {minutes > 0 ? (
-            <span className="text-xs text-muted-foreground">{__("{0} min read", [minutes])}</span>
-          ) : null}
-        </span>
-        <span className="hidden sm:inline text-primary transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+        <span class="hidden text-primary transition-transform group-hover:translate-x-1 sm:inline" aria-hidden="true">→</span>
       </Link>
     );
   }
@@ -108,23 +94,16 @@ export default function DefaultCard({ item, fields = [], variant = "default", co
       <Link
         to={detailTo}
         bare
-        notControlled={isExternal}
-        _target={isExternal ? "_blank" : undefined}
-        rel={isExternal ? "noopener noreferrer" : undefined}
-        className="group relative flex h-full min-h-80 flex-col justify-end overflow-hidden rounded-2xl border-2 border-border/70 bg-secondary shadow-md transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-2xl"
+        {...external}
+        class="group relative flex h-full min-h-80 flex-col justify-end overflow-hidden rounded-2xl border-2 border-border/70 bg-secondary shadow-md transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-2xl"
       >
-        {cover ? (
-          <img
-            src={cover.src}
-            alt=""
-            loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : null}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10" aria-hidden="true" />
-        <div className="relative flex flex-col gap-2 p-6">
-          <h3 className="text-xl font-bold leading-tight tracking-tight !text-white drop-shadow-sm">{title}</h3>
-          {summary ? <p className="text-sm leading-relaxed !text-white/85 line-clamp-3">{summary}</p> : null}
+        <Show when={cover}>
+          <img src={cover.src} alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+        </Show>
+        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10" aria-hidden="true" />
+        <div class="relative flex flex-col gap-2 p-6">
+          <h3 class="text-xl font-bold leading-tight tracking-tight !text-white drop-shadow-sm">{title}</h3>
+          <Show when={summary}><p class="line-clamp-3 text-sm leading-relaxed !text-white/85">{summary}</p></Show>
         </div>
       </Link>
     );
@@ -134,74 +113,43 @@ export default function DefaultCard({ item, fields = [], variant = "default", co
     <Link
       to={detailTo}
       bare
-      notControlled={isExternal}
-      _target={isExternal ? "_blank" : undefined}
-      rel={isExternal ? "noopener noreferrer" : undefined}
-      className="group bg-card text-card-foreground border rounded-xl overflow-hidden flex flex-col hover:shadow-lg transition-shadow"
+      {...external}
+      class="group flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground transition-shadow hover:shadow-lg"
     >
-      <div className={`relative bg-secondary overflow-hidden ${
-        variant === "compact" ? "aspect-[16/10]" : "aspect-[4/3]"
-      }`}>
-        {cover ? (
-          <img
-            src={cover.src}
-            alt={cover.name || title}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs opacity-60">
-            {__("No cover")}
+      <div class={`relative overflow-hidden bg-secondary ${variant === "compact" ? "aspect-[16/10]" : "aspect-[4/3]"}`}>
+        <Show
+          when={cover}
+          fallback={<div class="flex h-full w-full items-center justify-center text-xs text-muted-foreground opacity-60">{__("No cover")}</div>}
+        >
+          <img src={cover.src} alt={cover.name || title} loading="lazy" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+        </Show>
+        <Show when={badges.length > 0}>
+          <div class="absolute left-2 top-2 flex flex-wrap gap-1">
+            <For each={badges}>{(b) => (
+              <span class="rounded-md bg-primary px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary-foreground">{b}</span>
+            )}</For>
           </div>
-        )}
-        {badges.length > 0 ? (
-          <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
-            {badges.map(b => (
-              <span key={b} className="text-[10px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-md bg-primary text-primary-foreground">
-                {b}
-              </span>
-            ))}
-          </div>
-        ) : null}
+        </Show>
       </div>
 
-      <div className="p-4 flex flex-col gap-2 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="text-base font-medium leading-tight line-clamp-2">
-            {title}
-          </h3>
-          {dateLabel ? (
-            <span className="text-xs text-muted-foreground whitespace-nowrap mt-0.5">
-              {dateLabel}
-            </span>
-          ) : null}
+      <div class="flex flex-1 flex-col gap-2 p-4">
+        <div class="flex items-start justify-between gap-3">
+          <h3 class="line-clamp-2 text-base font-medium leading-tight">{title}</h3>
+          <Show when={dateLabel}><span class="mt-0.5 whitespace-nowrap text-xs text-muted-foreground">{dateLabel}</span></Show>
         </div>
-
-        {summary ? (
-          <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
-            {summary}
-          </p>
-        ) : null}
-
-        {tags.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 mt-auto pt-2">
-            {tags.map(t => (
-              <span
-                key={t}
-                className="text-xs px-2 py-0.5 rounded-md bg-secondary/60 text-secondary-foreground"
-              >
-                #{t}
-              </span>
-            ))}
+        <Show when={summary}><p class="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{summary}</p></Show>
+        <Show when={tags.length > 0}>
+          <div class="mt-auto flex flex-wrap gap-1.5 pt-2">
+            <For each={tags}>{(t) => <span class="rounded-md bg-secondary/60 px-2 py-0.5 text-xs text-secondary-foreground">#{t}</span>}</For>
           </div>
-        ) : null}
+        </Show>
       </div>
     </Link>
   );
 }
 
 function firstField(fields?, predicate?) {
-  for (const f of (fields || [])) {
+  for (const f of fields || []) {
     if (predicate(f)) return f;
   }
   return null;

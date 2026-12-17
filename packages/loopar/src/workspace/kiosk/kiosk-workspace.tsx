@@ -4,12 +4,12 @@ import { getImage } from "@@file/file-manager";
 import { ThemeToggle } from "@workspace/theme-toggle";
 
 /** The app's logo (light/dark), not a link: a kiosk never leaves its page. */
-function KioskLogo({ webApp }: Record<string, any>) {
-  const logo = (field?) => getImage(webApp, field);
+function KioskLogo(props: { webApp: Record<string, any> }) {
+  const logo = (field: string) => getImage(props.webApp, field);
   return (
-    <div className="flex items-center">
-      <img alt={webApp.name || ""} src={logo("logo")} className="h-10 w-auto dark:hidden" />
-      <img alt={webApp.name || ""} src={logo("logo_dark")} className="hidden h-10 w-auto dark:block" />
+    <div class="flex items-center">
+      <img alt={props.webApp.name || ""} src={logo("logo")} class="h-10 w-auto dark:hidden" />
+      <img alt={props.webApp.name || ""} src={logo("logo_dark")} class="hidden h-10 w-auto dark:block" />
     </div>
   );
 }
@@ -20,18 +20,18 @@ function KioskLogo({ webApp }: Record<string, any>) {
  * footer. The page authenticates the device itself (see WORKSPACE_CAPABILITIES).
  */
 export default function KioskWorkspace() {
-  const { ActiveView, __META__ } = useWorkspace();
-  const webApp: Record<string, any> = __META__.web_app || {};
-  const activePage = __META__.Document?.Entity?.name;
+  const workspace = useWorkspace();
+  const webApp = (): Record<string, any> => workspace.__META__.web_app || {};
+  const activePage = () => workspace.__META__.Document?.Entity?.name;
 
   return (
-    <BaseWorkspace activePage={activePage} webApp={webApp}>
-      <div className="flex min-h-dvh flex-col bg-background">
-        <header className="flex items-center justify-between gap-4 border-b px-4 py-2 sm:px-6">
-          <KioskLogo webApp={webApp} />
+    <BaseWorkspace activePage={activePage()} webApp={webApp()}>
+      <div class="flex min-h-dvh flex-col bg-background">
+        <header class="flex items-center justify-between gap-4 border-b px-4 py-2 sm:px-6">
+          <KioskLogo webApp={webApp()} />
           <ThemeToggle />
         </header>
-        <main className="flex-1">{ActiveView}</main>
+        <main class="flex-1"><workspace.ActiveView /></main>
       </div>
     </BaseWorkspace>
   );

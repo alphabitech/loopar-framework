@@ -1,60 +1,52 @@
+import { Show } from "solid-js";
+import { useHead } from "@solidjs/web";
 
-'use strict';
-
-const ImageWithPlaceholder = ({ data }: Record<string, any>) => {
-  const message = data.message || data.description || 'An error occurred';
-  const status = Number(data.code) || 500;
-  const scope = status >= 500 ? 'SERVER' : status >= 400 ? 'CLIENT' : 'INFO';
-  const reason = data.frame ? 'PARSE ERROR'
-    : status === 404 ? 'NOT FOUND'
-    : status === 403 ? 'FORBIDDEN'
-    : status === 401 ? 'UNAUTHORIZED'
-    : 'ERROR';
-  const detail = data.frame || data.stack || null;
+function ErrorPanel(props: { data: Record<string, any> }) {
+  const data = () => props.data;
+  const message = () => data().message || data().description || "An error occurred";
+  const status = () => Number(data().code) || 500;
+  const scope = () => (status() >= 500 ? "SERVER" : status() >= 400 ? "CLIENT" : "INFO");
+  const reason = () => (data().frame ? "PARSE ERROR"
+    : status() === 404 ? "NOT FOUND"
+    : status() === 403 ? "FORBIDDEN"
+    : status() === 401 ? "UNAUTHORIZED"
+    : "ERROR");
+  const detail = () => data().frame || data().stack || null;
 
   return (
-    <div className="h-full w-full flex flex-1 flex-col justify-center items-center overflow-auto py-10 px-6">
-      <span className="inline-flex items-center gap-2 rounded-full bg-destructive/10 px-3 py-1 mb-4 font-mono text-xs tracking-wide text-destructive">
-        <span className="inline-block w-1.5 h-1.5 rounded-full bg-destructive" />
-        {scope} · {reason}
+    <div class="flex h-full w-full flex-1 flex-col items-center justify-center overflow-auto px-6 py-10">
+      <span class="mb-4 inline-flex items-center gap-2 rounded-full bg-destructive/10 px-3 py-1 font-mono text-xs tracking-wide text-destructive">
+        <span class="inline-block h-1.5 w-1.5 rounded-full bg-destructive" />
+        {scope()} · {reason()}
       </span>
 
       <div
-        className="text-6xl sm:text-8xl md:text-9xl font-extrabold text-primary bg-foreground/5 p-10 rounded-2xl tracking-widest shadow-2xl shadow-destructive/40"
-        style={{ WebkitTextStroke: '3px rgb(212,212,216,0.6)', userSelect: 'none' }}
+        class="rounded-2xl bg-foreground/5 p-10 text-6xl font-extrabold tracking-widest text-primary shadow-2xl shadow-destructive/40 sm:text-8xl md:text-9xl"
+        style={{ "-webkit-text-stroke": "3px rgb(212,212,216,0.6)", "user-select": "none" }}
       >
-        <div className="hover:transform transition-all duration-300 ease-in-out hover:scale-110">{status}</div>
+        <div class="transition-all duration-300 ease-in-out hover:scale-110 hover:transform">{status()}</div>
       </div>
 
-      <h1 className="text-4xl font-bold pt-14 text-foreground">{data.title}</h1>
-      <span className="text-lg font-medium text-muted-foreground mt-2 text-center max-w-[92%]">{message}</span>
+      <h1 class="pt-14 text-4xl font-bold text-foreground">{data().title}</h1>
+      <span class="mt-2 max-w-[92%] text-center text-lg font-medium text-muted-foreground">{message()}</span>
 
-      {detail ? (
+      <Show when={detail()}>
         <pre
-          className="mt-8 w-full max-w-3xl overflow-auto rounded-xl border border-destructive/25 bg-muted/30 p-4 text-left font-mono text-xs md:text-sm leading-relaxed text-muted-foreground"
-          style={{ whiteSpace: 'pre', maxHeight: '42vh' }}
+          class="mt-8 w-full max-w-3xl overflow-auto rounded-xl border border-destructive/25 bg-muted/30 p-4 text-left font-mono text-xs leading-relaxed text-muted-foreground md:text-sm"
+          style={{ "white-space": "pre", "max-height": "42vh" }}
         >
-          {detail}
+          {detail()}
         </pre>
-      ) : null}
+      </Show>
     </div>
   );
 }
 
 /** Standalone: renders outside the document shell on purpose. */
-export default function ErrorView({ Document }: Record<string, any>) {
-  const data: Record<string, any> = Document?.data || {};
-  // Standalone view: no DocumentProvider around it, so it sets its own
-  // <title> (React 19 hoists it into <head>).
-  const title = Document?.meta?.title || data.title || `${data.code || 500} Error`;
+export default function ErrorView(props: { Document?: Record<string, any> }) {
+  const data = (): Record<string, any> => props.Document?.data || {};
+  // Standalone view: no DocumentProvider around it, so it sets its own <title>.
+  useHead(() => ({ tag: "title", props: { children: props.Document?.meta?.title || data().title || `${data().code || 500} Error` } }));
 
-  return (
-    <>
-      <title>{title}</title>
-      <ImageWithPlaceholder
-      src={`/assets/images/illustration/${data.code || '500'}.svg`}
-      data={data}
-    />
-    </>
-  );
+  return <ErrorPanel data={data()} />;
 }

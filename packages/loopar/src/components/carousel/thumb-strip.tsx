@@ -1,36 +1,30 @@
+import { For, Show } from "solid-js";
 import { getSlideThumbnail } from "./utils.ts";
 
-export default function ThumbStrip({ items = [], current = 0, onSelect }: Record<string, any>) {
+export default function ThumbStrip(props: { items?: any[]; current?: number; onSelect?: (i: number) => void }) {
   return (
-    <div className="flex gap-2 overflow-x-auto pb-1 mt-3">
-      {items.map((item, i) => {
-        const thumb = getSlideThumbnail(item);
-        const active = i === current;
+    <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
+      <For each={props.items || []}>{(item, i) => {
+        const thumb = () => getSlideThumbnail(item);
+        const active = () => i() === (props.current ?? 0);
         return (
           <button
             type="button"
-            key={item.node || `thumb-${i}`}
-            onClick={() => onSelect?.(i)}
-            className={`relative shrink-0 w-20 h-14 rounded-md overflow-hidden border-2 transition-all bg-secondary ${
-              active ? "border-primary" : "border-transparent opacity-70 hover:opacity-100"
+            onClick={() => props.onSelect?.(i())}
+            class={`relative h-14 w-20 shrink-0 overflow-hidden rounded-md border-2 bg-secondary transition-all ${
+              active() ? "border-primary" : "border-transparent opacity-70 hover:opacity-100"
             }`}
-            aria-label={`Show slide ${i + 1}`}
+            aria-label={`Show slide ${i() + 1}`}
           >
-            {thumb ? (
-              <img
-                src={thumb}
-                alt={`Thumbnail ${i + 1}`}
-                loading="lazy"
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
-                {i + 1}
-              </span>
-            )}
+            <Show
+              when={thumb()}
+              fallback={<span class="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">{i() + 1}</span>}
+            >
+              <img src={thumb()} alt={`Thumbnail ${i() + 1}`} loading="lazy" class="h-full w-full object-cover" />
+            </Show>
           </button>
         );
-      })}
+      }}</For>
     </div>
   );
 }

@@ -1,273 +1,279 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { createEffect, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
-export default function CarouselBase({
-  slides = [],
-  renderSlide,
+/** What a slide knows about itself: getters, read where they are used. */
+export type SlideContext = {
+  readonly index: number;
+  readonly isCurrent: boolean;
+  readonly isPrev: boolean;
+  readonly isActive: boolean;
+  readonly isExiting: boolean;
+  readonly isTransitioning: boolean;
+};
 
-  defaultIndex = 0,
-  current,
-  onChange,
+type Slots = { index: number; prevIndex: number; count: number; hovered: boolean; goTo: (i: number) => void; next: () => void; prev: () => void };
 
-  autoplay = false,
-  intervalMs = 5000,
-  pauseOnHover = true,
-  loop = true,
-  keyboard = false,
-  touch = true,
-  swipeThreshold = 50,
-  swipeVelocity = 0.3,
+type CarouselProps = {
+  slides?: any[];
+  renderSlide: (slide: any, ctx: SlideContext) => JSX.Element;
+  defaultIndex?: number;
+  current?: number;
+  onChange?: (index: number, previous: number) => void;
+  autoplay?: boolean;
+  intervalMs?: number;
+  pauseOnHover?: boolean;
+  loop?: boolean;
+  keyboard?: boolean;
+  touch?: boolean;
+  swipeThreshold?: number;
+  swipeVelocity?: number;
+  exitDurationMs?: number;
+  transitionDurationMs?: number;
+  containerClassName?: string;
+  containerStyle?: JSX.CSSProperties;
+  ariaLabel?: string;
+  renderArrowLeft?: (slots: { onClick: () => void; hovered: boolean; count: number; disabled: boolean }) => JSX.Element;
+  renderArrowRight?: (slots: { onClick: () => void; hovered: boolean; count: number; disabled: boolean }) => JSX.Element;
+  renderIndicators?: (slots: { current: number; count: number; goTo: (i: number) => void }) => JSX.Element;
+  renderBefore?: (slots: Slots) => JSX.Element;
+  renderAfter?: (slots: { current: number; count: number; goTo: (i: number) => void; slides: any[] }) => JSX.Element;
+  onSlideEnter?: (index: number) => void;
+};
 
-  exitDurationMs = 0,
-  transitionDurationMs = 500,
+/**
+ * Slides with exit/enter timing, autoplay (restarted after every human
+ * navigation, paused while hovered), keyboard and swipe. Controlled through
+ * `current`/`onChange` or on its own (`defaultIndex`).
+ */
+export default function CarouselBase(props: CarouselProps) {
+  const slides = () => props.slides || [];
+  const count = () => slides().length;
+  const loop = () => props.loop !== false;
+  const isControlled = () => typeof props.current === "number";
+  const exitMs = () => props.exitDurationMs ?? 0;
+  const transitionMs = () => props.transitionDurationMs ?? 500;
 
-  containerClassName = "",
-  containerStyle,
-  ariaLabel,
+  // The controlled `current` seeds both: a remount (a cookie-restored slide) starts where it was.
+  const start = untrack(() => clampIndex(typeof props.current === "number" ? props.current : props.defaultIndex ?? 0, count()));
+  const [internalIndex, setInternalIndex] = createSignal(start, { ownedWrite: true });
+  const [prevIndex, setPrevIndex] = createSignal(start, { ownedWrite: true });
+  const [isExiting, setIsExiting] = createSignal(false, { ownedWrite: true });
+  const [isTransitioning, setIsTransitioning] = createSignal(false, { ownedWrite: true });
+  const [isHovered, setIsHovered] = createSignal(false, { ownedWrite: true });
 
-  renderArrowLeft,
-  renderArrowRight,
-  renderIndicators,
-  renderBefore,
-  renderAfter,
+  // Plain mirrors: read in the same tick they are written.
+  let indexNow = start;
+  let hovered = false;
+  let exitTimeout: ReturnType<typeof setTimeout> | null = null;
+  let transitionTimeout: ReturnType<typeof setTimeout> | null = null;
+  let interval: ReturnType<typeof setInterval> | null = null;
+  const touchState = { startX: 0, startY: 0, endX: 0, endY: 0, isDragging: false, startTime: 0 };
 
-  onSlideEnter,
-}: Record<string, any>) {
-  const itemCount = slides.length;
-  const isControlled = typeof current === "number";
-  const [internalIndex, setInternalIndex] = useState(() =>
-    clampIndex(typeof current === "number" ? current : defaultIndex, itemCount)
-  );
-  const [prevIndex, setPrevIndex] = useState(() =>
-    clampIndex(typeof current === "number" ? current : defaultIndex, itemCount)
-  );
-  const [isExiting, setIsExiting] = useState(false);
-  const [isTransitioning, setIsTransitioning] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
+  const index = () => (isControlled() ? clampIndex(props.current, count()) : internalIndex());
 
-  const indexRef = useRef(internalIndex);
-  const isExitingRef = useRef(false);
-  const isTransitioningRef = useRef(false);
-
-  const exitTimeoutRef = useRef(null);
-  const transitionTimeoutRef = useRef(null);
-  const intervalRef = useRef(null);
-  const touchRef = useRef({ startX: 0, startY: 0, endX: 0, endY: 0, isDragging: false, startTime: 0 });
-  const containerRef = useRef(null);
-
-  const index = isControlled ? clampIndex(current, itemCount) : internalIndex;
-
-  useEffect(() => { indexRef.current = index; }, [index]);
-  useEffect(() => { isExitingRef.current = isExiting; }, [isExiting]);
-  useEffect(() => { isTransitioningRef.current = isTransitioning; }, [isTransitioning]);
-
-  const goTo = useCallback((nextIndex?) => {
-    if (itemCount === 0) return;
-    const wrapped = wrapIndex(nextIndex, itemCount, loop);
-    if (wrapped === null) return;
-    if (wrapped === indexRef.current) return;
+  const goTo = (nextIndex: number) => {
+    if (count() === 0) return;
+    const wrapped = wrapIndex(nextIndex, count(), loop());
+    if (wrapped === null || wrapped === indexNow) return;
 
     const commit = () => {
-      const previous = indexRef.current;
+      const previous = indexNow;
       setPrevIndex(previous);
-      if (!isControlled) setInternalIndex(wrapped);
-      indexRef.current = wrapped;
-      onChange?.(wrapped, previous);
-      onSlideEnter?.(wrapped);
+      if (!isControlled()) setInternalIndex(wrapped);
+      indexNow = wrapped;
+      props.onChange?.(wrapped, previous);
+      props.onSlideEnter?.(wrapped);
 
-      if (transitionDurationMs > 0) {
+      if (transitionMs() > 0) {
         setIsTransitioning(true);
-        if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
-        transitionTimeoutRef.current = setTimeout(() => {
-          setIsTransitioning(false);
-        }, transitionDurationMs);
+        if (transitionTimeout) clearTimeout(transitionTimeout);
+        transitionTimeout = setTimeout(() => setIsTransitioning(false), transitionMs());
       }
     };
 
-    if (exitDurationMs > 0) {
-      if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
-      if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
+    if (exitMs() > 0) {
+      if (exitTimeout) clearTimeout(exitTimeout);
+      if (transitionTimeout) clearTimeout(transitionTimeout);
       setIsTransitioning(false);
       setIsExiting(true);
-      exitTimeoutRef.current = setTimeout(() => {
+      exitTimeout = setTimeout(() => {
         setIsExiting(false);
         commit();
-      }, exitDurationMs);
+      }, exitMs());
       return;
     }
-
     commit();
-  }, [itemCount, loop, isControlled, onChange, onSlideEnter, exitDurationMs, transitionDurationMs]);
+  };
 
-  const next = useCallback(() => goTo(indexRef.current + 1), [goTo]);
-  const prev = useCallback(() => goTo(indexRef.current - 1), [goTo]);
+  const next = () => goTo(indexNow + 1);
+  const prev = () => goTo(indexNow - 1);
 
-  const clearAutoplay = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
+  const clearAutoplay = () => {
+    if (interval) {
+      clearInterval(interval);
+      interval = null;
     }
-  }, []);
+  };
 
-  const nextRef = useRef(next);
-  useEffect(() => { nextRef.current = next; }, [next]);
-
-  const startAutoplay = useCallback(() => {
-    if (!autoplay || itemCount <= 1) return;
+  const startAutoplay = () => {
+    if (!props.autoplay || count() <= 1) return;
     clearAutoplay();
-    intervalRef.current = setInterval(() => {
-      nextRef.current();
-    }, Math.max(1000, intervalMs));
-  }, [autoplay, itemCount, intervalMs, clearAutoplay]);
+    interval = setInterval(next, Math.max(1000, props.intervalMs ?? 5000));
+  };
 
-  const isHoveredRef = useRef(false);
-  useEffect(() => { isHoveredRef.current = isHovered; }, [isHovered]);
+  const pauseOnHover = () => props.pauseOnHover !== false;
 
-  const restartAutoplay = useCallback(() => {
-    if (pauseOnHover && isHoveredRef.current) {
+  // After a human navigation the countdown starts again (or stays paused while hovered).
+  const restartAutoplay = () => {
+    if (pauseOnHover() && hovered) {
       clearAutoplay();
       return;
     }
     startAutoplay();
-  }, [pauseOnHover, clearAutoplay, startAutoplay]);
+  };
 
-  const userGoTo = useCallback((i?) => { goTo(i); restartAutoplay(); }, [goTo, restartAutoplay]);
-  const userNext = useCallback(() => { next(); restartAutoplay(); }, [next, restartAutoplay]);
-  const userPrev = useCallback(() => { prev(); restartAutoplay(); }, [prev, restartAutoplay]);
+  const userGoTo = (i: number) => { goTo(i); restartAutoplay(); };
+  const userNext = () => { next(); restartAutoplay(); };
+  const userPrev = () => { prev(); restartAutoplay(); };
 
-  useEffect(() => {
-    if (!isControlled) return;
-    if (current !== indexRef.current) {
-      indexRef.current = current;
-      restartAutoplay();
-    }
-  }, [isControlled, current, restartAutoplay]);
+  // A controlled change from outside (another view, a cookie) moves this one too.
+  createEffect(() => props.current, (current) => {
+    if (typeof current !== "number" || current === indexNow) return;
+    indexNow = current;
+    restartAutoplay();
+  });
 
-  useEffect(() => {
-    startAutoplay();
-    return () => {
-      clearAutoplay();
-      if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
-      if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
-    };
-  }, [startAutoplay, clearAutoplay]);
+  // Autoplay follows its options.
+  createEffect(
+    () => [!!props.autoplay, count(), props.intervalMs] as const,
+    () => {
+      if (!(pauseOnHover() && hovered)) startAutoplay();
+      return clearAutoplay;
+    },
+  );
 
-  useEffect(() => {
-    if (!pauseOnHover) return;
-    if (isHovered) clearAutoplay();
+  onCleanup(() => {
+    clearAutoplay();
+    if (exitTimeout) clearTimeout(exitTimeout);
+    if (transitionTimeout) clearTimeout(transitionTimeout);
+  });
+
+  const setHover = (on: boolean) => {
+    hovered = on;
+    setIsHovered(on);
+    if (!pauseOnHover()) return;
+    if (on) clearAutoplay();
     else startAutoplay();
-  }, [isHovered, pauseOnHover, clearAutoplay, startAutoplay]);
+  };
 
-  useEffect(() => {
-    if (!keyboard) return;
-    const handler = (e?) => {
+  createEffect(() => !!props.keyboard, (enabled) => {
+    if (!enabled) return;
+    const handler = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft") { e.preventDefault(); userPrev(); }
       else if (e.key === "ArrowRight") { e.preventDefault(); userNext(); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [keyboard, userPrev, userNext]);
+  });
 
-  const handlePointerStart = useCallback((x?, y?) => {
-    if (!touch || itemCount <= 1) return;
-    touchRef.current = {
-      startX: x, startY: y, endX: x, endY: y,
-      isDragging: true,
-      startTime: Date.now(),
-    };
+  const touchEnabled = () => props.touch !== false;
+
+  const pointerStart = (x: number, y: number) => {
+    if (!touchEnabled() || count() <= 1) return;
+    Object.assign(touchState, { startX: x, startY: y, endX: x, endY: y, isDragging: true, startTime: Date.now() });
     clearAutoplay();
-  }, [touch, itemCount, clearAutoplay]);
+  };
 
-  const handlePointerMove = useCallback((x?, y?, e?) => {
-    if (!touchRef.current.isDragging) return;
-    touchRef.current.endX = x;
-    touchRef.current.endY = y;
-    if (e?.preventDefault) {
-      const dx = Math.abs(x - touchRef.current.startX);
-      const dy = Math.abs(y - touchRef.current.startY);
+  const pointerMove = (x: number, y: number, e?: Event) => {
+    if (!touchState.isDragging) return;
+    touchState.endX = x;
+    touchState.endY = y;
+    if (e?.cancelable) {
+      const dx = Math.abs(x - touchState.startX);
+      const dy = Math.abs(y - touchState.startY);
       if (dx > dy && dx > 10) e.preventDefault();
     }
-  }, []);
+  };
 
-  const handlePointerEnd = useCallback(() => {
-    if (!touchRef.current.isDragging) return;
-    const { startX, endX, startY, endY, startTime } = touchRef.current;
+  const pointerEnd = () => {
+    if (!touchState.isDragging) return;
+    const { startX, endX, startY, endY, startTime } = touchState;
     const dx = endX - startX;
     const dy = endY - startY;
     const dt = Math.max(1, Date.now() - startTime);
     const velocity = Math.abs(dx) / dt;
-    if (Math.abs(dx) > Math.abs(dy)) {
-      if (Math.abs(dx) > swipeThreshold || velocity > swipeVelocity) {
-        if (dx > 0) prev(); else next();
-      }
+    if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > (props.swipeThreshold ?? 50) || velocity > (props.swipeVelocity ?? 0.3))) {
+      if (dx > 0) prev(); else next();
     }
-    touchRef.current.isDragging = false;
+    touchState.isDragging = false;
     restartAutoplay();
-  }, [prev, next, restartAutoplay, swipeThreshold, swipeVelocity]);
-
-  const onTouchStart = (e?) => { const t = e.touches?.[0]; if (t) handlePointerStart(t.clientX, t.clientY); };
-  const onTouchMove = (e?) => { const t = e.touches?.[0]; if (t) handlePointerMove(t.clientX, t.clientY, e); };
-  const onTouchEnd = () => handlePointerEnd();
-
-  const onMouseDown  = (e?) => handlePointerStart(e.clientX, e.clientY);
-  const onMouseMove  = (e?) => {
-    if (!touchRef.current.isDragging) return;
-    handlePointerMove(e.clientX, e.clientY);
   };
-  const onMouseUp    = () => handlePointerEnd();
+
   const onMouseLeave = () => {
-    if (touchRef.current.isDragging) {
-      touchRef.current.isDragging = false;
-      startAutoplay();
-    }
-    setIsHovered(false);
+    if (touchState.isDragging) touchState.isDragging = false;
+    setHover(false);
   };
 
-  const slideCtx = useCallback((i?) => ({
-    index: i,
-    isCurrent: i === index,
-    isPrev: i === prevIndex && i !== index,
-    isActive: i === index && !isExiting,
-    isExiting,
-    isTransitioning,
-  }), [index, prevIndex, isExiting, isTransitioning]);
+  // Touch moves must be able to cancel the page's scroll: a non-passive listener.
+  let container!: HTMLDivElement;
+  onSettled(() => {
+    const move = (e: TouchEvent) => { const t = e.touches?.[0]; if (t) pointerMove(t.clientX, t.clientY, e); };
+    container?.addEventListener("touchmove", move, { passive: false });
+    return () => container?.removeEventListener("touchmove", move);
+  });
 
-  if (itemCount === 0) {
-    return (
-      <div
-        className={containerClassName}
-        style={containerStyle}
-        role={ariaLabel ? "region" : undefined}
-        aria-label={ariaLabel}
-        ref={containerRef}
-      />
-    );
-  }
+  const ctx = (i: number): SlideContext => ({
+    index: i,
+    get isCurrent() { return i === index(); },
+    get isPrev() { return i === prevIndex() && i !== index(); },
+    get isActive() { return i === index() && !isExiting(); },
+    get isExiting() { return isExiting(); },
+    get isTransitioning() { return isTransitioning(); },
+  });
 
   return (
     <div
-      ref={containerRef}
-      className={containerClassName}
-      style={containerStyle}
-      role={ariaLabel ? "region" : undefined}
-      aria-label={ariaLabel}
-      onMouseEnter={() => setIsHovered(true)}
+      ref={container}
+      class={props.containerClassName || ""}
+      style={props.containerStyle}
+      role={props.ariaLabel ? "region" : undefined}
+      aria-label={props.ariaLabel}
+      onMouseEnter={() => setHover(true)}
       onMouseLeave={onMouseLeave}
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      onMouseDown={onMouseDown}
-      onMouseMove={onMouseMove}
-      onMouseUp={onMouseUp}
+      onTouchStart={(e) => { const t = e.touches?.[0]; if (t) pointerStart(t.clientX, t.clientY); }}
+      onTouchEnd={pointerEnd}
+      onMouseDown={(e) => pointerStart(e.clientX, e.clientY)}
+      onMouseMove={(e) => { if (touchState.isDragging) pointerMove(e.clientX, e.clientY); }}
+      onMouseUp={pointerEnd}
     >
-      {renderBefore?.({ index, prevIndex, count: itemCount, hovered: isHovered, goTo: userGoTo, next: userNext, prev: userPrev })}
+      <Show when={count() > 0}>
+        {props.renderBefore?.({
+          get index() { return index(); },
+          get prevIndex() { return prevIndex(); },
+          get count() { return count(); },
+          get hovered() { return isHovered(); },
+          goTo: userGoTo,
+          next: userNext,
+          prev: userPrev,
+        } as Slots)}
 
-      {slides.map((slide, i) => renderSlide(slide, slideCtx(i)))}
+        <For each={slides()}>{(slide, i) => props.renderSlide(slide, ctx(i()))}</For>
 
-      {renderArrowLeft?.({ onClick: userPrev, hovered: isHovered, count: itemCount, disabled: !loop && index === 0 })}
-      {renderArrowRight?.({ onClick: userNext, hovered: isHovered, count: itemCount, disabled: !loop && index === itemCount - 1 })}
-      {renderIndicators?.({ current: index, count: itemCount, goTo: userGoTo })}
-
-      {renderAfter?.({ current: index, count: itemCount, goTo: userGoTo, slides })}
+        {props.renderArrowLeft?.({
+          onClick: userPrev,
+          get hovered() { return isHovered(); },
+          get count() { return count(); },
+          get disabled() { return !loop() && index() === 0; },
+        })}
+        {props.renderArrowRight?.({
+          onClick: userNext,
+          get hovered() { return isHovered(); },
+          get count() { return count(); },
+          get disabled() { return !loop() && index() === count() - 1; },
+        })}
+        {props.renderIndicators?.({ get current() { return index(); }, get count() { return count(); }, goTo: userGoTo })}
+        {props.renderAfter?.({ get current() { return index(); }, get count() { return count(); }, goTo: userGoTo, get slides() { return slides(); } })}
+      </Show>
     </div>
   );
 }
@@ -280,9 +286,7 @@ function clampIndex(i?, count?) {
 
 function wrapIndex(i?, count?, loop?) {
   if (count <= 0) return null;
-  if (loop) {
-    return ((i % count) + count) % count;
-  }
+  if (loop) return ((i % count) + count) % count;
   if (i < 0 || i >= count) return null;
   return i;
 }

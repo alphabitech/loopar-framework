@@ -1,15 +1,13 @@
+import { createEffect, createMemo, createSignal, lazy, Loading, Show, untrack } from "solid-js";
 import BaseCarousel from "./carousel/base-carousel.tsx";
 import Preassembled from "@preassembled";
 import fileManager from "@@file/file-manager";
-import {loopar} from "loopar"
-import {useState, useCallback, useRef, useMemo, useEffect, useLayoutEffect, lazy, Suspense} from "react"
+import { loopar } from "loopar";
 import { useDesigner } from "@context/designer-context";
 import { useDocument } from "@loopar/document";
 
 // Designer only: kept out of the bundle of the pages that show a gallery.
 const FolderPickerField = lazy(() => import("@@file/folder-picker").then((m) => ({ default: m.FolderPickerField })));
-
-const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const DEFAULT_IMAGES = [
   {
@@ -44,73 +42,69 @@ function imagesToElements(value?, node?, keyPrefix = "img") {
   }));
 }
 
+/**
+ * Gallery: images as slides, a gallery or a grid. Local: the images chosen
+ * in the element. Server: a File Manager folder, page by page (infinite
+ * scroll down, and up from a page reached by URL).
+ */
 export default function MetaGalery(props?) {
-  const data: Record<string, any> = props.data || {};
-  const isServer = data.source === "Server";
-  const {designerMode} = useDesigner();
-  const {Document} = useDocument()
+  const data = (): Record<string, any> => props.data || {};
+  const isServer = () => data().source === "Server";
+  const designer = useDesigner();
+  const document = useDocument();
 
-  const localElements = useMemo(
-    () => imagesToElements(data.images, props.node),
-    [data.images, props.node]
-  );
+  const localElements = createMemo(() => imagesToElements(data().images, props.node));
 
-  const seed = useMemo(() => {
-    if (!isServer) return { elements: [], startPage: 1, totalPages: 1, pageSize: data.page_size };
-    const preloaded: Record<string, any> = data.images || {};
+  // The first page comes with the page (SSR); the rest is fetched.
+  const seed = untrack(() => {
+    if (!isServer()) return { elements: [], startPage: 1, totalPages: 1 };
+    const preloaded: Record<string, any> = data().images || {};
     const pg = (!Array.isArray(preloaded) && preloaded.pagination) || null;
     const startPage = pg ? Number(pg.page) || 1 : 1;
     const totalPages = pg ? Number(pg.totalPages) || startPage : startPage;
-    return {
-      elements: imagesToElements(preloaded, props.node, `p${startPage}`),
-      startPage,
-      totalPages,
-      pageSize: data.page_size
-    };
-  }, [isServer, data.images, props.node]);
+    return { elements: imagesToElements(preloaded, props.node, `p${startPage}`), startPage, totalPages };
+  });
 
-  const [serverElements, setServerElements] = useState(seed.elements);
-  const [firstPage, setFirstPage] = useState(seed.startPage);
-  const [lastPage, setLastPage] = useState(seed.startPage);
-  const [totalPages, setTotalPages] = useState(seed.totalPages);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadingPrev, setLoadingPrev] = useState(false);
-  const loadingRef = useRef(false);
-  const loadingPrevRef = useRef(false);
-  const pendingAnchor = useRef(null);
+  const [serverElements, setServerElements] = createSignal<any[]>(seed.elements, { ownedWrite: true });
+  const [firstPage, setFirstPage] = createSignal(seed.startPage, { ownedWrite: true });
+  const [lastPage, setLastPage] = createSignal(seed.startPage, { ownedWrite: true });
+  const [totalPages, setTotalPages] = createSignal(seed.totalPages, { ownedWrite: true });
+  const [loadingMore, setLoadingMore] = createSignal(false, { ownedWrite: true });
+  const [loadingPrev, setLoadingPrev] = createSignal(false, { ownedWrite: true });
+  let loadingNext = false;
+  let loadingBefore = false;
+  let pendingAnchor: { prevHeight: number } | null = null;
 
-  const hasMore = lastPage < totalPages;
-  const hasPrev = firstPage > 1;
+  const hasMore = () => lastPage() < totalPages();
+  const hasPrev = () => firstPage() > 1;
 
-  const fetchPage = useCallback(async (p?) => {
-    const entity = designerMode ? Document.name : Document?.Entity?.name;
+  const fetchPage = async (p: number) => {
+    const entity = designer.designerMode ? document.name : document.Document?.Entity?.name;
     if (!entity) return { rows: [], pg: null };
-
     const res = await loopar.call(entity, "loadGalery", {
-      body: { page: p, pageSize: parseInt(data.page_size) || 10, library: data.library || "app", folder: data.folder || "" },
+      body: { page: p, pageSize: parseInt(data().page_size) || 10, library: data().library || "app", folder: data().folder || "" },
       freeze: false,
     });
-
     const rows = Array.isArray(res) ? res : (res?.rows || []);
     const pg = Array.isArray(res) ? null : res?.pagination;
     return { rows, pg };
-  }, [designerMode, Document, data.page_size, data.library, data.folder]);
+  };
 
-  const loadMore = useCallback(async () => {
-    if (loadingRef.current || lastPage >= totalPages) return;
-    loadingRef.current = true;
+  const loadMore = async () => {
+    const last = lastPage();
+    if (loadingNext || last >= totalPages()) return;
+    loadingNext = true;
     setLoadingMore(true);
     try {
-      const nextPage = lastPage + 1;
+      const nextPage = last + 1;
       const { rows, pg } = await fetchPage(nextPage);
       const confirmedPage = pg ? Number(pg.page) || nextPage : nextPage;
       const serverTotal = pg?.totalPages ? Number(pg.totalPages) || null : null;
 
-      if (!rows.length || confirmedPage <= lastPage) {
-        setTotalPages(serverTotal && serverTotal <= lastPage ? serverTotal : lastPage);
+      if (!rows.length || confirmedPage <= last) {
+        setTotalPages(serverTotal && serverTotal <= last ? serverTotal : last);
         return;
       }
-
       const els = imagesToElements(rows, props.node, `p${confirmedPage}`);
       setServerElements((prev) => [...prev, ...els]);
       setLastPage(confirmedPage);
@@ -118,73 +112,61 @@ export default function MetaGalery(props?) {
     } catch (e) {
       console.error("Gallery loadMore failed:", e);
     } finally {
-      loadingRef.current = false;
+      loadingNext = false;
       setLoadingMore(false);
     }
-  }, [lastPage, totalPages, props.node, fetchPage]);
+  };
 
-  const loadPrev = useCallback(async () => {
-    if (loadingPrevRef.current || firstPage <= 1) return;
-    loadingPrevRef.current = true;
+  const loadPrev = async () => {
+    const first = firstPage();
+    if (loadingBefore || first <= 1) return;
+    loadingBefore = true;
     setLoadingPrev(true);
     try {
-      const prevPage = firstPage - 1;
+      const prevPage = first - 1;
       const { rows } = await fetchPage(prevPage);
       if (!rows.length) { setFirstPage(1); return; }
       const els = imagesToElements(rows, props.node, `p${prevPage}`);
-      if (typeof document !== "undefined") {
-        pendingAnchor.current = { prevHeight: document.documentElement.scrollHeight };
-      }
+      // Rows added above keep what is on screen where it is.
+      pendingAnchor = { prevHeight: window.document.documentElement.scrollHeight };
       setServerElements((prev) => [...els, ...prev]);
       setFirstPage(prevPage);
     } catch (e) {
       console.error("Gallery loadPrev failed:", e);
     } finally {
-      loadingPrevRef.current = false;
+      loadingBefore = false;
       setLoadingPrev(false);
     }
-  }, [firstPage, props.node, fetchPage]);
-
-  useIsoLayoutEffect(() => {
-    if (pendingAnchor.current == null || typeof window === "undefined") return;
-    const { prevHeight } = pendingAnchor.current;
-    pendingAnchor.current = null;
-    const delta = document.documentElement.scrollHeight - prevHeight;
-    if (delta) window.scrollBy(0, delta);
-  }, [serverElements]);
-
-  const newItem = () => {
-    const count = (props.elements || []).filter((element) => element.element === "image").length;
-
-    return {
-      element: "image",
-      data: {
-        label: `Image ${count + 1}`,
-        background_image:
-          "https://img.freepik.com/free-photo/digital-painting-mountain-with-colorful-tree-foreground_1340-25699.jpg",
-        color_overlay: "rgba(0,0,0,0.3)",
-      },
-    };
   };
 
-  const useBulk = (data.images || []).length > 0 || isServer;
-  const elements = isServer ? serverElements : localElements;
+  createEffect(serverElements, () => {
+    if (!pendingAnchor) return;
+    const { prevHeight } = pendingAnchor;
+    pendingAnchor = null;
+    const delta = window.document.documentElement.scrollHeight - prevHeight;
+    if (delta) window.scrollBy(0, delta);
+  });
+
+  const useBulk = () => (data().images || []).length > 0 || isServer();
+  const elements = () => (isServer() ? serverElements() : localElements());
 
   return (
-    <Preassembled
-      {...props}
-      notDroppable={true}
-      defaultElements={useBulk ? [] : DEFAULT_IMAGES}
-    >
-      <BaseCarousel
-        {...props}
-        {...(useBulk ? { elements } : {})}
-        {...(isServer ? {
-          onLoadMore: loadMore, hasMore, isLoadingMore: loadingMore,
-          onLoadPrev: loadPrev, hasPrev, isLoadingPrev: loadingPrev,
-        } : {})}
-        newItem={newItem}
-      />
+    <Preassembled {...props} notDroppable={true} defaultElements={useBulk() ? [] : DEFAULT_IMAGES}>
+      <Show
+        when={isServer()}
+        fallback={<BaseCarousel {...props} elements={useBulk() ? elements() : props.elements} />}
+      >
+        <BaseCarousel
+          {...props}
+          elements={elements()}
+          onLoadMore={loadMore}
+          hasMore={hasMore()}
+          isLoadingMore={loadingMore()}
+          onLoadPrev={loadPrev}
+          hasPrev={hasPrev()}
+          isLoadingPrev={loadingPrev()}
+        />
+      </Show>
     </Preassembled>
   );
 }
@@ -231,10 +213,10 @@ MetaGalery.metaFields = () => {
             display_on: "source == Server",
           }
         },
-        folder_picker: (
-          <Suspense fallback={null}>
+        folder_picker: () => (
+          <Loading fallback={null}>
             <FolderPickerField field="folder" libraryField="library" when={(values) => values.source === "Server"} />
-          </Suspense>
+          </Loading>
         ),
         images: {
           element: IMAGE_INPUT,

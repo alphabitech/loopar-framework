@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import loopar from "loopar";
 import { CalendarCheckIcon, CalendarOffIcon, ChevronLeftIcon, ChevronRightIcon, Loader2 } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
@@ -24,223 +25,238 @@ const timeLabel = (time?) => new Intl.DateTimeFormat(loopar.language || undefine
 const durationLabel = (minutes?) => (minutes % 60 === 0 ? __("{0} h", [minutes / 60]) : __("{0} min", [minutes]));
 
 const field = "w-full rounded-md border bg-background px-3 py-2 text-sm";
-const chip = (active?) => cn(
+const chip = (active: boolean) => cn(
   "rounded-md border px-3 py-1.5 text-sm transition-colors",
   active ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"
 );
 
-function Step({ title, children }: Record<string, any>) {
+function Step(props: { title: string; children?: JSX.Element }) {
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</p>
-      {children}
+    <div class="space-y-2">
+      <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">{props.title}</p>
+      {props.children}
     </div>
   );
 }
 
+type Config = { durations: number[]; today: string; last_day: string; days: number[]; time_zone: string };
+
 export default function Booking(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { designing } = useDesigner();
-  const calendar = String(data.calendar || "").trim();
+  const data = (): Record<string, any> => props.data || {};
+  const designer = useDesigner();
+  const calendar = () => String(data().calendar || "").trim();
 
-  const [config, setConfig] = useState(null);
-  const [unavailable, setUnavailable] = useState(false);
-  const [duration, setDuration] = useState(null);
-  const [offset, setOffset] = useState(0);
-  const [day, setDay] = useState(null);
-  const [slots, setSlots] = useState(null);
-  const [time, setTime] = useState(null);
-  const [contact, setContact] = useState({ name: "", email: "", phone: "", notes: "" });
-  const [hp, setHp] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState(null);
-  const [booked, setBooked] = useState(null);
+  const [config, setConfig] = createSignal<Config | null>(null, { ownedWrite: true });
+  const [unavailable, setUnavailable] = createSignal(false, { ownedWrite: true });
+  const [duration, setDuration] = createSignal<number | null>(null, { ownedWrite: true });
+  const [offset, setOffset] = createSignal(0, { ownedWrite: true });
+  const [day, setDay] = createSignal<string | null>(null, { ownedWrite: true });
+  const [slots, setSlots] = createSignal<string[] | null>(null, { ownedWrite: true });
+  const [time, setTime] = createSignal<string | null>(null, { ownedWrite: true });
+  const [contact, setContact] = createSignal({ name: "", email: "", phone: "", notes: "" }, { ownedWrite: true });
+  const [hp, setHp] = createSignal("", { ownedWrite: true });
+  const [sending, setSending] = createSignal(false, { ownedWrite: true });
+  const [error, setError] = createSignal<string | null>(null, { ownedWrite: true });
+  const [booked, setBooked] = createSignal<{ day: string; time: string; duration: number } | null>(null, { ownedWrite: true });
   const captcha = useCaptcha();
-  const request = useRef(0);
+  let request = 0;
 
-  useEffect(() => {
-    if (designing || !calendar) return;
-    let alive = true;
-    loopar.call("Calendar", "booking", { query: { calendar }, freeze: false, notifyError: false })
-      .then((r) => {
-        if (!alive) return;
-        if (!r?.booking) return setUnavailable(true);
-        setConfig(r.booking);
-        setDuration(r.booking.durations[0]);
-      })
-      .catch(() => alive && setUnavailable(true));
-    return () => { alive = false; };
-  }, [calendar, designing]);
+  createEffect(
+    () => [calendar(), !!designer.designing] as const,
+    ([cal, designing]) => {
+      if (designing || !cal) return;
+      let alive = true;
+      loopar.call("Calendar", "booking", { query: { calendar: cal }, freeze: false, notifyError: false })
+        .then((r) => {
+          if (!alive) return;
+          if (!r?.booking) return setUnavailable(true);
+          setConfig(r.booking);
+          setDuration(r.booking.durations[0]);
+        })
+        .catch(() => alive && setUnavailable(true));
+      return () => { alive = false; };
+    },
+  );
 
   // The days shown: a week at a time, from today to the last bookable day.
-  const days = useMemo(() => {
-    if (!config) return [];
-    return Array.from({ length: PAGE }, (_, i) => addDays(config.today, offset + i)).filter((d) => d <= config.last_day);
-  }, [config, offset]);
-  const open = (d?) => config.days.includes(utc(d).getUTCDay());
+  const days = createMemo(() => {
+    const c = config();
+    if (!c) return [];
+    return Array.from({ length: PAGE }, (_, i) => addDays(c.today, offset() + i)).filter((d) => d <= c.last_day);
+  });
+  const isOpen = (d: string) => config().days.includes(utc(d).getUTCDay());
 
-  useEffect(() => {
-    if (!config || !day || !duration) return;
-    const id = ++request.current;
-    setSlots(null);
-    setTime(null);
-    loopar.call("Calendar", "slots", { query: { calendar, date: day, duration }, freeze: false, notifyError: false })
-      .then((r) => { if (id === request.current) setSlots(Array.isArray(r?.slots) ? r.slots : []); })
-      .catch(() => { if (id === request.current) setSlots([]); });
-  }, [config, calendar, day, duration]);
+  const loadSlots = (d: string, minutes: number) => {
+    const id = ++request;
+    loopar.call("Calendar", "slots", { query: { calendar: calendar(), date: d, duration: minutes }, freeze: false, notifyError: false })
+      .then((r) => { if (id === request) setSlots(Array.isArray(r?.slots) ? r.slots : []); })
+      .catch(() => { if (id === request) setSlots([]); });
+  };
 
-  const book = (e?) => {
+  createEffect(
+    () => [config(), day(), duration()] as const,
+    ([c, d, minutes]) => {
+      if (!c || !d || !minutes) return;
+      setSlots(null);
+      setTime(null);
+      loadSlots(d, minutes);
+    },
+  );
+
+  const book = (e: SubmitEvent) => {
     e.preventDefault();
-    if (sending || !captcha.ready || !day || !time) return;
+    if (sending() || !captcha.ready || !day() || !time()) return;
     setSending(true);
     setError(null);
     loopar.call("Calendar", "book", {
-      body: { calendar, date: day, time, duration, ...contact, captcha_token: captcha.token, _hp: hp },
+      body: { calendar: calendar(), date: day(), time: time(), duration: duration(), ...contact(), captcha_token: captcha.token, _hp: hp() },
       freeze: false,
       notifyError: false,
-      success: () => { setSending(false); setBooked({ day, time, duration }); },
+      success: () => { setSending(false); setBooked({ day: day(), time: time(), duration: duration() }); },
       error: (err?) => {
         setSending(false);
         captcha.reset();
         setError(err?.message || __("Something went wrong. Please try again."));
         // The time may be gone: show what is free now.
         setTime(null);
-        request.current++;
-        loopar.call("Calendar", "slots", { query: { calendar, date: day, duration }, freeze: false, notifyError: false })
-          .then((r) => setSlots(Array.isArray(r?.slots) ? r.slots : []))
-          .catch(() => setSlots([]));
+        loadSlots(day(), duration());
       },
     });
   };
 
-  const header = (data.title || data.description) && (
-    <div>
-      {data.title && (
-        <h3 className="flex items-center gap-2 text-lg font-semibold">
-          <CalendarCheckIcon className="size-5 text-primary" />
-          {data.title}
-        </h3>
-      )}
-      {data.description && <p className="mt-1 text-sm text-muted-foreground">{data.description}</p>}
-    </div>
-  );
+  const setField = (key: string) => (e: Event) => { setContact({ ...contact(), [key]: (e.currentTarget as HTMLInputElement).value }); };
 
-  const shell = (children?) => (
+  const Shell = (p: { children?: JSX.Element }) => (
     <div {...rootProps(props)}>
-      <div className="space-y-5 rounded-xl border bg-card p-6 text-card-foreground">
-        {header}
-        {children}
+      <div class="space-y-5 rounded-xl border bg-card p-6 text-card-foreground">
+        <Show when={data().title || data().description}>
+          <div>
+            <Show when={data().title}>
+              <h3 class="flex items-center gap-2 text-lg font-semibold">
+                <CalendarCheckIcon class="size-5 text-primary" />
+                {data().title}
+              </h3>
+            </Show>
+            <Show when={data().description}><p class="mt-1 text-sm text-muted-foreground">{data().description}</p></Show>
+          </div>
+        </Show>
+        {p.children}
       </div>
     </div>
   );
 
-  if (designing) {
-    return shell(
-      <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-        {calendar ? __("Booking on the calendar {0}: visitors pick a free time here.", [calendar]) : __("Choose the calendar visitors book on.")}
-      </p>
-    );
-  }
-  if (!calendar) return null;
-  // The calendar doesn't take bookings (missing, booking off or disabled): say so instead of vanishing.
-  if (unavailable) {
-    return shell(
-      <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted-foreground">
-        <CalendarOffIcon className="size-8 opacity-60" />
-        <span className="font-medium text-foreground">{__("Online booking is not available right now.")}</span>
-        <span>{__("Please contact us to schedule an appointment.")}</span>
-      </div>
-    );
-  }
-  if (!config) return shell(<div className="flex justify-center py-6"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>);
-
-  if (booked) {
-    return shell(
-      <div className="py-4 text-center">
-        <CalendarCheckIcon className="mx-auto mb-3 size-10 text-primary" />
-        <p className="text-lg font-semibold">{data.success_message || __("Your booking is confirmed.")}</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {dayLabel(booked.day, { weekday: "long", month: "long", day: "numeric" })} · {timeLabel(booked.time)} · {durationLabel(booked.duration)}
-        </p>
-      </div>
-    );
-  }
-
-  return shell(
-    <form onSubmit={book} className="space-y-5">
-      {config.durations.length > 1 && (
-        <Step title={__("Duration")}>
-          <div className="flex flex-wrap gap-2">
-            {config.durations.map((d) => (
-              <button key={d} type="button" className={chip(d === duration)} onClick={() => setDuration(d)}>{durationLabel(d)}</button>
-            ))}
+  return (
+    <Switch>
+      <Match when={designer.designing}>
+        <Shell>
+          <p class="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+            {calendar() ? __("Booking on the calendar {0}: visitors pick a free time here.", [calendar()]) : __("Choose the calendar visitors book on.")}
+          </p>
+        </Shell>
+      </Match>
+      <Match when={!calendar()}>{null}</Match>
+      {/* The calendar doesn't take bookings (missing, booking off or disabled): say so instead of vanishing. */}
+      <Match when={unavailable()}>
+        <Shell>
+          <div class="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted-foreground">
+            <CalendarOffIcon class="size-8 opacity-60" />
+            <span class="font-medium text-foreground">{__("Online booking is not available right now.")}</span>
+            <span>{__("Please contact us to schedule an appointment.")}</span>
           </div>
-        </Step>
-      )}
-
-      <Step title={__("Day")}>
-        <div className="flex items-center gap-1">
-          <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" disabled={offset === 0} onClick={() => setOffset((o) => Math.max(0, o - PAGE))} title={__("Previous")}>
-            <ChevronLeftIcon className="size-4" />
-          </Button>
-          <div className="grid flex-1 grid-cols-7 gap-1">
-            {days.map((d) => (
-              <button
-                key={d}
-                type="button"
-                disabled={!open(d)}
-                onClick={() => setDay(d)}
-                className={cn(chip(d === day), "flex flex-col items-center px-1 py-1.5 disabled:cursor-not-allowed disabled:opacity-40")}
-              >
-                <span className="text-[11px] uppercase">{dayLabel(d, { weekday: "short" })}</span>
-                <span className="text-base font-semibold leading-tight">{Number(d.slice(8))}</span>
-                <span className="text-[11px]">{dayLabel(d, { month: "short" })}</span>
-              </button>
-            ))}
-          </div>
-          <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" disabled={addDays(config.today, offset + PAGE) > config.last_day} onClick={() => setOffset((o) => o + PAGE)} title={__("Next")}>
-            <ChevronRightIcon className="size-4" />
-          </Button>
-        </div>
-      </Step>
-
-      {day && (
-        <Step title={__("Time")}>
-          {slots === null ? (
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          ) : slots.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{__("No free times that day. Try another one.")}</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {slots.map((s) => (
-                <button key={s} type="button" className={chip(s === time)} onClick={() => setTime(s)}>{timeLabel(s)}</button>
-              ))}
+        </Shell>
+      </Match>
+      <Match when={!config()}>
+        <Shell><div class="flex justify-center py-6"><Loader2 class="size-5 animate-spin text-muted-foreground" /></div></Shell>
+      </Match>
+      <Match when={booked()}>
+        {(b) => (
+          <Shell>
+            <div class="py-4 text-center">
+              <CalendarCheckIcon class="mx-auto mb-3 size-10 text-primary" />
+              <p class="text-lg font-semibold">{data().success_message || __("Your booking is confirmed.")}</p>
+              <p class="mt-1 text-sm text-muted-foreground">
+                {dayLabel(b().day, { weekday: "long", month: "long", day: "numeric" })} · {timeLabel(b().time)} · {durationLabel(b().duration)}
+              </p>
             </div>
-          )}
-          <p className="text-xs text-muted-foreground">{__("Times are in {0}.", [String(config.time_zone).replace(/_/g, " ")])}</p>
-        </Step>
-      )}
+          </Shell>
+        )}
+      </Match>
+      <Match when={true}>
+        <Shell>
+          <form onSubmit={book} class="space-y-5">
+            <Show when={config().durations.length > 1}>
+              <Step title={__("Duration")}>
+                <div class="flex flex-wrap gap-2">
+                  <For each={config().durations}>{(d) => (
+                    <button type="button" class={chip(d === duration())} onClick={() => setDuration(d)}>{durationLabel(d)}</button>
+                  )}</For>
+                </div>
+              </Step>
+            </Show>
 
-      {time && (
-        <Step title={__("Your details")}>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <input className={field} required maxLength={120} placeholder={__("Name")} value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} />
-            <input className={field} required type="email" maxLength={190} placeholder={__("Email")} value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
-            <input className={field} type="tel" maxLength={40} placeholder={__("Phone")} value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} />
-            <textarea className={cn(field, "sm:col-span-2")} rows={3} maxLength={2000} placeholder={__("Anything we should know?")} value={contact.notes} onChange={(e) => setContact({ ...contact, notes: e.target.value })} />
-          </div>
-          {/* Honeypot — invisible to people, bait for bots */}
-          <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", overflow: "hidden" }}>
-            <input type="text" name="website" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
-          </div>
-          <CaptchaSlot captcha={captcha} />
-          {error && <p className="text-sm text-destructive">{String(error)}</p>}
-          <Button type="submit" disabled={sending || !captcha.ready}>
-            {sending ? __("Booking…") : (data.button_text || __("Book"))}
-          </Button>
-        </Step>
-      )}
-    </form>
+            <Step title={__("Day")}>
+              <div class="flex items-center gap-1">
+                <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0" disabled={offset() === 0} onClick={() => setOffset((o) => Math.max(0, o - PAGE))} title={__("Previous")}>
+                  <ChevronLeftIcon class="size-4" />
+                </Button>
+                <div class="grid flex-1 grid-cols-7 gap-1">
+                  <For each={days()}>{(d) => (
+                    <button
+                      type="button"
+                      disabled={!isOpen(d)}
+                      onClick={() => setDay(d)}
+                      class={cn(chip(d === day()), "flex flex-col items-center px-1 py-1.5 disabled:cursor-not-allowed disabled:opacity-40")}
+                    >
+                      <span class="text-[11px] uppercase">{dayLabel(d, { weekday: "short" })}</span>
+                      <span class="text-base font-semibold leading-tight">{Number(d.slice(8))}</span>
+                      <span class="text-[11px]">{dayLabel(d, { month: "short" })}</span>
+                    </button>
+                  )}</For>
+                </div>
+                <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0" disabled={addDays(config().today, offset() + PAGE) > config().last_day} onClick={() => setOffset((o) => o + PAGE)} title={__("Next")}>
+                  <ChevronRightIcon class="size-4" />
+                </Button>
+              </div>
+            </Step>
+
+            <Show when={day()}>
+              <Step title={__("Time")}>
+                <Switch>
+                  <Match when={slots() === null}><Loader2 class="size-5 animate-spin text-muted-foreground" /></Match>
+                  <Match when={slots().length === 0}><p class="text-sm text-muted-foreground">{__("No free times that day. Try another one.")}</p></Match>
+                  <Match when={true}>
+                    <div class="flex flex-wrap gap-2">
+                      <For each={slots()}>{(s) => <button type="button" class={chip(s === time())} onClick={() => setTime(s)}>{timeLabel(s)}</button>}</For>
+                    </div>
+                  </Match>
+                </Switch>
+                <p class="text-xs text-muted-foreground">{__("Times are in {0}.", [String(config().time_zone).replace(/_/g, " ")])}</p>
+              </Step>
+            </Show>
+
+            <Show when={time()}>
+              <Step title={__("Your details")}>
+                <div class="grid gap-2 sm:grid-cols-2">
+                  <input class={field} required maxlength={120} placeholder={__("Name")} value={contact().name} onInput={setField("name")} />
+                  <input class={field} required type="email" maxlength={190} placeholder={__("Email")} value={contact().email} onInput={setField("email")} />
+                  <input class={field} type="tel" maxlength={40} placeholder={__("Phone")} value={contact().phone} onInput={setField("phone")} />
+                  <textarea class={cn(field, "sm:col-span-2")} rows={3} maxlength={2000} placeholder={__("Anything we should know?")} value={contact().notes} onInput={setField("notes")} />
+                </div>
+                {/* Honeypot — invisible to people, bait for bots */}
+                <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", overflow: "hidden" }}>
+                  <input type="text" name="website" tabindex={-1} autocomplete="off" value={hp()} onInput={(e) => setHp(e.currentTarget.value)} />
+                </div>
+                <CaptchaSlot captcha={captcha} />
+                <Show when={error()}><p class="text-sm text-destructive">{String(error())}</p></Show>
+                <Button type="submit" disabled={sending() || !captcha.ready}>
+                  {sending() ? __("Booking…") : (data().button_text || __("Book"))}
+                </Button>
+              </Step>
+            </Show>
+          </form>
+        </Shell>
+      </Match>
+    </Switch>
   );
 }
 

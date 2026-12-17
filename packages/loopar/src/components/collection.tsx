@@ -1,8 +1,8 @@
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { withRoot } from "./base/with-root.tsx";
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { loopar } from "loopar";
 import { ChevronLeftIcon, ChevronRightIcon, Loader2 } from "@@tools/icons";
-
 import DefaultCard from "./collection/default-card.tsx";
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.ts";
@@ -24,116 +24,104 @@ function lookupCard(entityName?) {
 
 function Spinner() {
   return (
-    <div
-      className="flex items-center justify-center py-16 text-muted-foreground"
-      aria-busy="true"
-      aria-live="polite"
-    >
-      <Loader2 className="w-6 h-6 animate-spin opacity-70" />
+    <div class="flex items-center justify-center py-16 text-muted-foreground" aria-busy="true" aria-live="polite">
+      <Loader2 class="h-6 w-6 animate-spin opacity-70" />
     </div>
   );
 }
 
-function Pagination({ page, totalPages, onChange }: Record<string, any>) {
-  if (totalPages <= 1) return null;
-
-  const pages = useMemo(() => {
-    const out = [];
-    const push = (p?) => { if (!out.includes(p)) out.push(p); };
+function Pagination(props: { page: number; totalPages: number; onChange: (page: number) => void }) {
+  const pages = createMemo(() => {
+    const out: number[] = [];
+    const push = (p: number) => { if (!out.includes(p)) out.push(p); };
     push(1);
-    for (let p = page - 1; p <= page + 1; p++) {
-      if (p > 1 && p < totalPages) push(p);
+    for (let p = props.page - 1; p <= props.page + 1; p++) {
+      if (p > 1 && p < props.totalPages) push(p);
     }
-    push(totalPages);
-    const withGaps = [];
+    push(props.totalPages);
+    const withGaps: (number | string)[] = [];
     for (let i = 0; i < out.length; i++) {
       withGaps.push(out[i]);
       if (i < out.length - 1 && out[i + 1] - out[i] > 1) withGaps.push("…");
     }
     return withGaps;
-  }, [page, totalPages]);
+  });
 
-  const btn = (active?) =>
+  const btn = (active: boolean) =>
     `min-w-9 h-9 px-3 rounded-md text-sm transition-colors ${
-      active
-        ? "bg-primary text-primary-foreground"
-        : "bg-secondary text-secondary-foreground hover:bg-primary/10"
+      active ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-primary/10"
     }`;
 
   return (
-    <div className="flex items-center justify-center gap-1 mt-8">
-      <button type="button" onClick={() => onChange(Math.max(1, page - 1))} disabled={page <= 1} className={`${btn(false)} disabled:opacity-40 disabled:cursor-not-allowed`} aria-label={__("Previous page")}>
-        <ChevronLeftIcon className="w-4 h-4 inline" />
-      </button>
-      {pages.map((p, i) =>
-        p === "…" ? (
-          <span key={`gap-${i}`} className="px-2 text-muted-foreground">…</span>
-        ) : (
-          <button type="button" key={p} onClick={() => onChange(p)} className={btn(p === page)}>{p}</button>
-        )
-      )}
-      <button type="button" onClick={() => onChange(Math.min(totalPages, page + 1))} disabled={page >= totalPages} className={`${btn(false)} disabled:opacity-40 disabled:cursor-not-allowed`} aria-label={__("Next page")}>
-        <ChevronRightIcon className="w-4 h-4 inline" />
-      </button>
-    </div>
+    <Show when={props.totalPages > 1}>
+      <div class="mt-8 flex items-center justify-center gap-1">
+        <button type="button" onClick={() => props.onChange(Math.max(1, props.page - 1))} disabled={props.page <= 1} class={`${btn(false)} disabled:cursor-not-allowed disabled:opacity-40`} aria-label={__("Previous page")}>
+          <ChevronLeftIcon class="inline h-4 w-4" />
+        </button>
+        <For each={pages()}>{(p) => (
+          <Show when={p !== "…"} fallback={<span class="px-2 text-muted-foreground">…</span>}>
+            <button type="button" onClick={() => props.onChange(p as number)} class={btn(p === props.page)}>{p}</button>
+          </Show>
+        )}</For>
+        <button type="button" onClick={() => props.onChange(Math.min(props.totalPages, props.page + 1))} disabled={props.page >= props.totalPages} class={`${btn(false)} disabled:cursor-not-allowed disabled:opacity-40`} aria-label={__("Next page")}>
+          <ChevronRightIcon class="inline h-4 w-4" />
+        </button>
+      </div>
+    </Show>
   );
 }
 
-function Collection({ data = {} }: Record<string, any>) {
-  const entityName = data.options ? String(data.options).trim() : null;
-  const Card = useMemo(() => lookupCard(entityName), [entityName]);
-  const preloaded = data.preloaded;
+const GRID_COLS = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 sm:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+};
 
-  const {
-    app: appOverride,
-    page_size = 12,
-    columns = 3,
-    featured_only,
-    exclude_featured,
-    category,
-    tag,
-    title,
-    description,
-    card_variant = "default",
-    hide_badges,
-    detail_path,
-    empty_message = `No items to show yet.`,
-  } = data;
+/**
+ * Collection: the public records of an entity (`publicList`), as cards
+ * (`<entity>-card` when the app ships one), paged. The first page comes with
+ * the page (SSR); changing the page fetches.
+ */
+function Collection(props: { data?: Record<string, any> }) {
+  const data = (): Record<string, any> => props.data || {};
+  const entityName = () => (data().options ? String(data().options).trim() : null);
+  const Card = createMemo(() => lookupCard(entityName()));
+  const preloaded = untrack(() => data().preloaded);
 
-  const pageSize = Math.max(1, Math.min(48, parseInt(page_size, 10) || 12));
-  const cols = Math.max(1, Math.min(4, parseInt(columns, 10) || 3));
+  const pageSize = () => Math.max(1, Math.min(48, parseInt(data().page_size ?? 12, 10) || 12));
+  const cols = () => Math.max(1, Math.min(4, parseInt(data().columns ?? 3, 10) || 3));
+  const variant = () => data().card_variant || "default";
 
-  const [page, setPage] = useState(preloaded?.page || 1);
-  const [items, setItems] = useState(preloaded?.items || []);
-  const [totalPages, setTotalPages] = useState(preloaded?.total_pages || 1);
-  const [loading, setLoading] = useState(!preloaded);
-  const [refetching, setRefetching] = useState(false);
-  const [error, setError] = useState(preloaded?.error || "");
-  const consumedPreloadRef = useRef(false);
+  const [page, setPage] = createSignal(preloaded?.page || 1, { ownedWrite: true });
+  const [items, setItems] = createSignal<any[]>(preloaded?.items || [], { ownedWrite: true });
+  const [totalPages, setTotalPages] = createSignal(preloaded?.total_pages || 1, { ownedWrite: true });
+  const [loading, setLoading] = createSignal(!preloaded, { ownedWrite: true });
+  const [refetching, setRefetching] = createSignal(false, { ownedWrite: true });
+  const [error, setError] = createSignal(preloaded?.error || "", { ownedWrite: true });
   const schemaFields = preloaded?.fields || [];
 
-  const load = useCallback(async (asRefetch = false) => {
-    if (!entityName) return;
+  const query = createMemo(() => {
+    const d = data();
+    const q: Record<string, string> = { page: String(page()), page_size: String(pageSize()) };
+    if (d.app) q.app = String(d.app).trim();
+    if (d.featured_only) q.featured_only = "1";
+    else if (d.exclude_featured) q.exclude_featured = "1";
+    if (d.category) q.category = String(d.category).trim();
+    if (d.tag) q.tag = String(d.tag).trim();
+    return q;
+  });
+
+  const load = async (name: string, q: Record<string, string>, asRefetch: boolean) => {
     if (asRefetch) setRefetching(true);
     else setLoading(true);
     setError("");
-
     try {
-      const query: Record<string, string> = {
-        page: String(page),
-        page_size: String(pageSize),
-      };
-      if (appOverride) query.app = String(appOverride).trim();
-      if (featured_only) query.featured_only = "1";
-      else if (exclude_featured) query.exclude_featured = "1";
-      if (category) query.category = String(category).trim();
-      if (tag) query.tag = String(tag).trim();
-
-      const res = await loopar.call(entityName, "publicList", { query, freeze: false });
+      const res = await loopar.call(name, "publicList", { query: q, freeze: false });
       setItems(Array.isArray(res?.items) ? res.items : []);
       setTotalPages(Math.max(1, parseInt(res?.total_pages, 10) || 1));
     } catch (e) {
-      console.error(`Collection<${entityName}> load error:`, e);
+      console.error(`Collection<${name}> load error:`, e);
       setError(e?.message || "Could not load items.");
       if (!asRefetch) setItems([]);
       setTotalPages(1);
@@ -141,84 +129,77 @@ function Collection({ data = {} }: Record<string, any>) {
       setLoading(false);
       setRefetching(false);
     }
-  }, [entityName, appOverride, page, pageSize, featured_only, exclude_featured, category, tag]);
+  };
 
-  useEffect(() => {
-    if (!consumedPreloadRef.current) {
-      consumedPreloadRef.current = true;
-      if (preloaded && !preloaded.error && page === (preloaded.page || 1)) {
+  // The preloaded page is used as it came; any change after that fetches.
+  let first = true;
+  createEffect(
+    () => [entityName(), JSON.stringify(query())] as const,
+    ([name]) => {
+      if (!name) return;
+      if (first) {
+        first = false;
+        if (preloaded && !preloaded.error && page() === (preloaded.page || 1)) return;
+        load(name, query(), false);
         return;
       }
-      load(false);
-      return;
-    }
-    load(true);
-  }, [load]);
-
-  if (!entityName) {
-    return (
-      <section className="w-full py-12 px-4 min-h-section-min">
-        <div className="max-w-3xl mx-auto text-center text-sm text-muted-foreground">
-          {__("Collection has no entity configured. Set the")} <code>options</code> {__("field.")}
-        </div>
-      </section>
-    );
-  }
-
-  const gridCols = {
-    1: "grid-cols-1",
-    2: "grid-cols-1 sm:grid-cols-2",
-    3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-    4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
-  }[cols];
+      load(name, query(), true);
+    },
+  );
 
   return (
-    <section className={card_variant === "list" ? "w-full" : "w-full py-12 px-4 min-h-section-min"}>
-      <div className={card_variant === "list" ? "flex flex-col gap-4" : "max-w-6xl mx-auto flex flex-col gap-8"}>
-        {(title || description) && (
-          <div className="text-center">
-            {title && <h2 className="text-2xl md:text-3xl font-medium">{title}</h2>}
-            {description && (
-              <p className="text-sm text-muted-foreground mt-2 max-w-2xl mx-auto">
-                {description}
-              </p>
-            )}
+    <Show
+      when={entityName()}
+      fallback={
+        <section class="min-h-section-min w-full px-4 py-12">
+          <div class="mx-auto max-w-3xl text-center text-sm text-muted-foreground">
+            {__("Collection has no entity configured. Set the")} <code>options</code> {__("field.")}
           </div>
-        )}
-
-        {loading ? (
-          <Spinner />
-        ) : error ? (
-          <div className="text-sm text-destructive text-center py-8">{error}</div>
-        ) : items.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-12">
-            {empty_message}
-          </div>
-        ) : (
-          <>
-            <div
-              className={`${card_variant === "list" ? "flex flex-col" : `grid ${gridCols} gap-5`} transition-opacity duration-200 ${
-                refetching ? "opacity-60 pointer-events-none" : "opacity-100"
-              }`}
-              aria-busy={refetching || undefined}
-            >
-              {items.map(item => (
-                <Card
-                  key={item.name}
-                  item={item}
-                  fields={schemaFields}
-                  variant={card_variant}
-                  detailPath={detail_path}
-                  hideBadges={hide_badges === true || hide_badges === 1 || hide_badges === "1"}
-                  collectionSlug={entityName}
-                />
-              ))}
+        </section>
+      }
+    >
+      <section class={variant() === "list" ? "w-full" : "min-h-section-min w-full px-4 py-12"}>
+        <div class={variant() === "list" ? "flex flex-col gap-4" : "mx-auto flex max-w-6xl flex-col gap-8"}>
+          <Show when={data().title || data().description}>
+            <div class="text-center">
+              <Show when={data().title}><h2 class="text-2xl font-medium md:text-3xl">{data().title}</h2></Show>
+              <Show when={data().description}>
+                <p class="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">{data().description}</p>
+              </Show>
             </div>
-            <Pagination page={page} totalPages={totalPages} onChange={setPage} />
-          </>
-        )}
-      </div>
-    </section>
+          </Show>
+
+          <Show when={!loading()} fallback={<Spinner />}>
+            <Show when={!error()} fallback={<div class="py-8 text-center text-sm text-destructive">{error()}</div>}>
+              <Show
+                when={items().length}
+                fallback={<div class="py-12 text-center text-sm text-muted-foreground">{data().empty_message ?? "No items to show yet."}</div>}
+              >
+                <div
+                  class={`${variant() === "list" ? "flex flex-col" : `grid ${GRID_COLS[cols()]} gap-5`} transition-opacity duration-200 ${
+                    refetching() ? "pointer-events-none opacity-60" : "opacity-100"
+                  }`}
+                  aria-busy={refetching() ? "true" : undefined}
+                >
+                  <For each={items()}>{(item) => (
+                    <Dynamic
+                      component={Card()}
+                      item={item}
+                      fields={schemaFields}
+                      variant={variant()}
+                      detailPath={data().detail_path}
+                      hideBadges={[true, 1, "1"].includes(data().hide_badges)}
+                      collectionSlug={entityName()}
+                    />
+                  )}</For>
+                </div>
+                <Pagination page={page()} totalPages={totalPages()} onChange={setPage} />
+              </Show>
+            </Show>
+          </Show>
+        </div>
+      </section>
+    </Show>
   );
 }
 

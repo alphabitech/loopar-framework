@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import MetaComponent from "@meta-component";
 import DeskUI from "../chrome/desk-ui";
 import { defineLayout } from "../base/define-layout";
@@ -8,15 +9,18 @@ import { useDocument } from "../base/document-context";
  * app's gap (the same value rows use between columns), no history. Rows of
  * cards would otherwise touch.
  */
-function DeskPageBody({ ctrl, children }: Record<string, any>) {
-  const { spacing = {} } = useDocument();
-  const gap = Number(spacing.gap ?? 1);
+function DeskPageBody(props: { ctrl: any; children?: JSX.Element }) {
+  const document = useDocument();
+  const gap = () => {
+    const value = Number(document.spacing?.gap ?? 1);
+    return Number.isFinite(value) ? value : 1;
+  };
 
   return (
-    <DeskUI docRef={ctrl}>
-      <div className="flex w-full flex-col" style={{ rowGap: `${Number.isFinite(gap) ? gap : 1}rem` }}>
-        <MetaComponent elements={ctrl.__STRUCTURE__} parent={ctrl} />
-        {children}
+    <DeskUI docRef={props.ctrl}>
+      <div class="flex w-full flex-col" style={{ "row-gap": `${gap()}rem` }}>
+        <MetaComponent elements={props.ctrl.__STRUCTURE__} parent={props.ctrl} />
+        {props.children}
       </div>
     </DeskUI>
   );

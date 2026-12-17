@@ -1,4 +1,4 @@
-'use strict';
+import { For, Show } from "solid-js";
 
 /**
  * Code 39 barcode as SVG (no dependency), plus a printable card carrying one
@@ -34,23 +34,25 @@ export function code39Bars(value?) {
   return { bars, width: x };
 }
 
-export function Barcode({ id, value, height = 60, className, showText = true }: Record<string, any>) {
-  const { bars, width } = code39Bars(value);
+export function Barcode(props: { id?: string; value: string; height?: number; class?: string; showText?: boolean }) {
   const quiet = 10;
+  const height = () => props.height ?? 60;
+  const showText = () => props.showText !== false;
+  const code = () => code39Bars(props.value);
   return (
     <svg
-      id={id}
-      className={className}
-      viewBox={`0 0 ${width + quiet * 2} ${height + (showText ? 18 : 0)}`}
+      id={props.id}
+      class={props.class}
+      viewBox={`0 0 ${code().width + quiet * 2} ${height() + (showText() ? 18 : 0)}`}
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label={value}
+      aria-label={props.value}
     >
       <rect width="100%" height="100%" fill="#fff" />
-      {bars.map((b, i) => <rect key={i} x={b.x + quiet} y={0} width={b.w} height={height} fill="#000" />)}
-      {showText && (
-        <text x="50%" y={height + 14} textAnchor="middle" fontFamily="monospace" fontSize="12" fill="#000">{value}</text>
-      )}
+      <For each={code().bars}>{(b) => <rect x={b.x + quiet} y={0} width={b.w} height={height()} fill="#000" />}</For>
+      <Show when={showText()}>
+        <text x="50%" y={height() + 14} text-anchor="middle" font-family="monospace" font-size="12" fill="#000">{props.value}</text>
+      </Show>
     </svg>
   );
 }

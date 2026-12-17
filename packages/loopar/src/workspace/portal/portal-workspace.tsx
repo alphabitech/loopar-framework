@@ -1,3 +1,4 @@
+import { For, Show } from "solid-js";
 import BaseWorkspace from "@workspace/base/base-workspace";
 import { useWorkspace } from "@workspace/workspace-context";
 import { Link } from "@link";
@@ -23,92 +24,89 @@ function handleLogout() {
   }).finally(() => window.location.reload());
 }
 
-function UserMenu() {
-  const { user: me } = useWorkspace();
-  if (!me) return null;
+const ghostSm = () => `${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`;
 
-  const initial = (me.name || me.email || "?").trim().charAt(0).toUpperCase();
-  const picture = me.profile_picture || me.profilePicture;
+function UserMenu() {
+  const workspace = useWorkspace();
+  const me = () => workspace.user;
+  const initial = () => (me().name || me().email || "?").trim().charAt(0).toUpperCase();
+  const picture = () => me().profile_picture || me().profilePicture;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          className={`${buttonVariants({ size: "icon", variant: "ghost" })} cursor-pointer rounded-full overflow-hidden`}
+    <Show when={me()}>
+      <DropdownMenu placement="bottom-end">
+        <DropdownMenuTrigger
+          class={`${buttonVariants({ size: "icon", variant: "ghost" })} cursor-pointer overflow-hidden rounded-full`}
           aria-label={__("User menu")}
         >
-          {picture ? (
-            <img src={picture} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover" />
-          ) : (
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold">
-              {initial}
-            </span>
-          )}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <div className="border-b px-3 py-2">
-          <div className="truncate text-sm font-medium">{me.name}</div>
-          {me.email ? <div className="truncate text-xs text-muted-foreground">{me.email}</div> : null}
-        </div>
-        <div className="grid grid-cols-1 p-1">
-          <Link to="/portal/Profile/update" className="justify-start" variant="ghost" size="sm">
-            <UserRoundCogIcon className="mr-2 h-4 w-4" /> {__("Profile")}
-          </Link>
-          <a href="/" className={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
-            <GlobeIcon className="mr-2 h-4 w-4" /> {__("Website")}
-          </a>
-          {me.user_type !== "Web" && (
-            <a href="/desk" className={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
-              <LayoutDashboardIcon className="mr-2 h-4 w-4" /> {__("Desk")}
-            </a>
-          )}
-          <button
-            onClick={handleLogout}
-            className={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}
+          <Show
+            when={picture()}
+            fallback={<span class="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold">{initial()}</span>}
           >
-            <LogOutIcon className="mr-2 h-4 w-4" /> {__("Log Out")}
-          </button>
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <img src={picture()} alt="" referrerpolicy="no-referrer" class="h-8 w-8 rounded-full object-cover" />
+          </Show>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent class="w-56">
+          <div class="border-b px-3 py-2">
+            <div class="truncate text-sm font-medium">{me().name}</div>
+            <Show when={me().email}><div class="truncate text-xs text-muted-foreground">{me().email}</div></Show>
+          </div>
+          <div class="grid grid-cols-1 p-1">
+            <Link to="/portal/Profile/update" class="justify-start" variant="ghost" size="sm">
+              <UserRoundCogIcon class="mr-2 h-4 w-4" /> {__("Profile")}
+            </Link>
+            <a href="/" class={ghostSm()}>
+              <GlobeIcon class="mr-2 h-4 w-4" /> {__("Website")}
+            </a>
+            <Show when={me().user_type !== "Web"}>
+              <a href="/desk" class={ghostSm()}>
+                <LayoutDashboardIcon class="mr-2 h-4 w-4" /> {__("Desk")}
+              </a>
+            </Show>
+            <button onClick={handleLogout} class={ghostSm()}>
+              <LogOutIcon class="mr-2 h-4 w-4" /> {__("Log Out")}
+            </button>
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Show>
   );
 }
 
-function PortalNav({ menuData }: Record<string, any>) {
-  const groups = menuData?.groups || [];
-  const profile = menuData?.profile;
-  const home = menuData?.home;
+function PortalNav(props: { menuData: Record<string, any> }) {
+  const groups = () => props.menuData?.groups || [];
 
   return (
-    <nav className="flex flex-col gap-4">
-      {home && (
-        <Link to={home.link} className="justify-start" variant="ghost" size="sm">
-          <HouseIcon className="mr-2 h-4 w-4" /> {__(home.label)}
-        </Link>
-      )}
-      {profile && (
-        <Link to={profile.link} className="justify-start" variant="ghost" size="sm">
-          <UserRoundCogIcon className="mr-2 h-4 w-4" /> {profile.label}
-        </Link>
-      )}
-      {groups.map((group) => (
-        <div key={group.name}>
-          <h5 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {group.name}
-          </h5>
-          <ul className="flex flex-col gap-1">
-            {(group.routes || []).map((route) => (
-              <li key={route.link}>
-                <Link to={route.link} className="justify-start" variant="ghost" size="sm">
-                  {route.icon ? <BaseIcon icon={route.icon} className="mr-2 h-4 w-4" /> : null}
+    <nav class="flex flex-col gap-4">
+      <Show when={props.menuData?.home}>
+        {(home) => (
+          <Link to={home().link} class="justify-start" variant="ghost" size="sm">
+            <HouseIcon class="mr-2 h-4 w-4" /> {__(home().label)}
+          </Link>
+        )}
+      </Show>
+      <Show when={props.menuData?.profile}>
+        {(profile) => (
+          <Link to={profile().link} class="justify-start" variant="ghost" size="sm">
+            <UserRoundCogIcon class="mr-2 h-4 w-4" /> {profile().label}
+          </Link>
+        )}
+      </Show>
+      <For each={groups()}>{(group) => (
+        <div>
+          <h5 class="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.name}</h5>
+          <ul class="flex flex-col gap-1">
+            <For each={group.routes || []}>{(route) => (
+              <li>
+                <Link to={route.link} class="justify-start" variant="ghost" size="sm">
+                  <Show when={route.icon}><BaseIcon icon={route.icon} class="mr-2 h-4 w-4" /></Show>
                   {route.label}
                 </Link>
               </li>
-            ))}
+            )}</For>
           </ul>
         </div>
-      ))}
+      )}</For>
     </nav>
   );
 }
@@ -119,39 +117,42 @@ function PortalNav({ menuData }: Record<string, any>) {
  * a minimal top bar (brand + theme + user menu) and the active document.
  */
 export default function PortalWorkspace(props?) {
-  const { ActiveView, __META__ } = useWorkspace();
-  const menuData: Record<string, any> = props.menuData || {};
-  const webApp: Record<string, any> = __META__?.web_app || {};
-  const hasNav = (menuData.groups || []).length > 0;
+  const workspace = useWorkspace();
+  const menuData = (): Record<string, any> => props.menuData || {};
+  const webApp = (): Record<string, any> => workspace.__META__?.web_app || {};
+  const hasNav = () => (menuData().groups || []).length > 0;
 
   return (
-    <BaseWorkspace webApp={webApp}>
-      <div className="vaul-drawer-wrapper flex min-h-screen flex-col">
+    <BaseWorkspace webApp={webApp()}>
+      <div class="vaul-drawer-wrapper flex min-h-screen flex-col">
         <meta name="robots" content="noindex, nofollow" />
 
-        <header className="sticky top-0 z-40 flex h-web-header-height items-center border-b bg-background/80 px-4 backdrop-blur-sm">
-          {webApp.name ? (
+        <header class="sticky top-0 z-40 flex h-web-header-height items-center border-b bg-background/80 px-4 backdrop-blur-sm">
+          <Show
+            when={webApp().name}
+            fallback={
+              <Link to="/" bare class="font-semibold">
+                <img src={versioned("/assets/public/images/loopar.svg")} alt="loopar" style={{ height: "24px" }} />
+              </Link>
+            }
+          >
             <Logo />
-          ) : (
-            <Link to="/" bare className="font-semibold">
-              <img src={versioned("/assets/public/images/loopar.svg")} alt="loopar" style={{ height: 24 }} />
-            </Link>
-          )}
-          <div className="ml-auto flex items-center gap-1">
+          </Show>
+          <div class="ml-auto flex items-center gap-1">
             <ThemeToggle />
             <UserMenu />
           </div>
         </header>
 
-        <section className="flex flex-1">
-          {hasNav && (
-            <aside className="hidden w-64 shrink-0 border-r p-3 md:block">
-              <PortalNav menuData={menuData} />
+        <section class="flex flex-1">
+          <Show when={hasNav()}>
+            <aside class="hidden w-64 shrink-0 border-r p-3 md:block">
+              <PortalNav menuData={menuData()} />
             </aside>
-          )}
+          </Show>
 
-          <div className="flex-1 overflow-auto p-4">
-            <div className="mx-auto w-full max-w-3xl">{ActiveView}</div>
+          <div class="flex-1 overflow-auto p-4">
+            <div class="mx-auto w-full max-w-3xl"><workspace.ActiveView /></div>
           </div>
         </section>
       </div>
