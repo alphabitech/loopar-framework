@@ -1,15 +1,15 @@
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import loopar from "loopar";
 import BaseInput, { useBaseInput } from "@base-input";
-import {MetaComponent} from "@meta-component";
+import { MetaComponent } from "@meta-component";
 import { isEqual } from "es-toolkit/predicate";
 import { cloneDeep } from "es-toolkit/object";
 
-import { useFieldArray, useWatch } from 'react-hook-form';
 import { useRowFormulas } from "@@tools/use-formulas";
 import { useFormContext, useFormValues, BaseFormContext } from "@form-context";
-import {useRef, useMemo, useCallback, useEffect, memo, useState, useContext } from "react";
-
 import { FormWrapper } from "@form-provider";
+import type { LooparFormImperativeApi } from "@form-provider";
 import { TableProvider } from "./table/TableContext";
 import { useTable } from "./table/table-context";
 
@@ -20,99 +20,75 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import MetaComponents from "@meta-component";
 import { cn } from "@cn/lib/utils";
 import BaseTable from "./table/BaseTable";
-
-import {
-  TableCell,
-  TableRow,
-} from "@cn/components/ui/table";
-
-import { CSS } from '@dnd-kit/utilities';
-
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  TouchSensor,
-  MouseSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { TableCell, TableRow } from "@cn/components/ui/table";
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.ts";
 import { useDocument } from "@loopar/document";
 
 /** Form values seen from one row: its own cells, as a form of their own. */
-function RowValues({ index, children }: Record<string, any>) {
+function RowValues(props: { index: number; children?: JSX.Element }) {
   const ctx = useContext(BaseFormContext);
-  const row = ctx?.values?.rows?.[index];
-  const value = useMemo(() => ctx && ({ ...ctx, values: row || {} }), [ctx, row]);
-  return <BaseFormContext.Provider value={value}>{children}</BaseFormContext.Provider>;
+  const scoped = ctx && Object.create(ctx, {
+    values: { get: () => ctx.values?.rows?.[props.index] || {} },
+  });
+  return <BaseFormContext value={scoped}>{props.children}</BaseFormContext>;
 }
 
-const SortableRow = memo(function SortableRow({ index, row, columns }: Record<string, any>) {
-  const { id } = row;
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
+/**
+ * A row of the grid: its index cell is the drag handle (native drag and
+ * drop); dropping on another row moves it there.
+ */
+function SortableRow(props: { row: any; index: number; columns: any[] }) {
+  const table = useTable();
+  const [over, setOver] = createSignal(false, { ownedWrite: true });
 
   return (
-    <TableRow 
-      ref={setNodeRef} 
-      style={style} 
-      className="p-0 m-0"
-      key={row.id}
+    <TableRow
+      class={cn("m-0 p-0", over() && "border-t-2 border-t-primary")}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("application/x-loopar-row")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        const from = Number(e.dataTransfer.getData("application/x-loopar-row"));
+        if (Number.isNaN(from)) return;
+        e.preventDefault();
+        table.moveRow?.(from, props.index);
+      }}
     >
-      {
-        columns.map((col) => {
-          const cellProps: Record<string, any> = col.cellProps || {};
-          const { data } = col;
-
-          const draggableProps = col.draggable ? {
-            ...listeners,
-            ...attributes
-          } : {};
-
-          const className = `min-w-40 ${cellProps.className || ""} py-0 px-1`;
-
-          return (
-            <TableCell
-              key={`${id}-${data.name}-${index}`}
-              className={className}
-              {...cellProps}
-              {...draggableProps}
-            >
-              {col.render ? col.render(row, index) : row[data.name]}
-            </TableCell>
-          );
-        })
-      }
+      <For each={props.columns}>{(col) => {
+        const cellProps: Record<string, any> = col.cellProps || {};
+        return (
+          <TableCell
+            class={cn("min-w-40 px-1 py-0", cellProps.className || cellProps.class)}
+            draggable={col.draggable ? "true" : undefined}
+            onDragStart={col.draggable ? (e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("application/x-loopar-row", String(props.index));
+            } : undefined}
+          >
+            {col.render ? col.render(props.row, props.index) : props.row[col.data.name]}
+          </TableCell>
+        );
+      }}</For>
     </TableRow>
   );
-});
+}
 
-const MemoizedTableInput = memo(function MemoizedTableInput({ component, cellName, data, register }: Record<string, any>) {
+/** One cell's input, bound to `rows.<index>.<field>` of the table's own form. */
+function TableInput(props: { component: string; cellName: string; data: Record<string, any> }) {
   return (
     <MetaComponent
-      component={component}
+      component={props.component}
       render={(Comp) => (
-        <Comp
-          dontHaveLabel={true}
-          simpleInput={true}
-          data={data}
-          {...register(cellName)}
-        />
+        <Comp dontHaveLabel={true} simpleInput={true} data={props.data} name={props.cellName} />
       )}
     />
   );
-});
+}
 
 const isTrue = (v?) => loopar.utils.trueValue(v);
 
@@ -152,20 +128,22 @@ function blankRow(structure?) {
 }
 
 /** Opens the row form; turns red while a required field outside the grid is empty. */
-function EditRowButton({ index, required, onEdit }: Record<string, any>) {
-  const { control } = useFormContext();
-  const row = useWatch({ control, name: `rows.${index}` });
-  const missing = required.filter((name) => isEmptyValue(row?.[name]));
+function EditRowButton(props: { index: number; required: string[]; onEdit: (index: number) => void }) {
+  const form = useFormContext();
+  const missing = () => {
+    const row = form.values?.rows?.[props.index];
+    return props.required.filter((name) => isEmptyValue(row?.[name]));
+  };
 
   return (
     <Button
       type="button"
-      variant={missing.length ? "outline" : "secondary"}
-      className={cn(missing.length && "border-destructive text-destructive hover:text-destructive")}
-      title={missing.length ? __("Missing: {0}", [missing.join(", ")]) : __("Edit row")}
+      variant={missing().length ? "outline" : "secondary"}
+      class={cn(missing().length && "border-destructive text-destructive hover:text-destructive")}
+      title={missing().length ? __("Missing: {0}", [missing().join(", ")]) : __("Edit row")}
       onClick={(e) => {
         e.preventDefault();
-        onEdit(index);
+        props.onEdit(props.index);
       }}
     >
       <PencilIcon size={16} />
@@ -182,316 +160,278 @@ function EditRowButton({ index, required, onEdit }: Record<string, any>) {
  * keeping what is being typed. Apply validates with the child's schema and
  * closes; Cancel (or closing) puts the row back as it was when opened.
  */
-function RowEditDialog({ structure, index, count, form, onApply, onNavigate, onClose, formulaScope }: Record<string, any>) {
-  const formRef = useRef(null);
-  // The row as it was when this row's form opened (what Cancel restores), and
-  // the row as this form last saw or wrote it (tells its own echo from outside
-  // changes). Taken once per row: the table's form object changes on every edit.
-  const opened = useRef({ index: null, row: null });
-  const known = useRef(null);
-  if (opened.current.index !== index) {
-    opened.current = { index, row: cloneDeep(form.getValues(`rows.${index}`) || {}) };
-    known.current = opened.current.row;
-  }
-  const snapshot = opened.current.row;
-
-  const row = useWatch({ control: form.control, name: `rows.${index}` });
-  // The same row object comes back changed in place: follow its content.
-  const rowContent = JSON.stringify(row ?? null);
-
-  // This form → the row.
-  const writeThrough = useCallback((values?) => {
-    if (!values) return;
-    known.current = { ...known.current, ...cloneDeep(values) };
-    onApply(index, values);
-  }, [index, onApply]);
-
-  // The row → this form: only what changed outside since this form last saw it.
-  useEffect(() => {
-    const inner = formRef.current?.form;
-    if (!inner || !row) return;
-    const current = inner.getValues();
-    for (const [key, value] of Object.entries(row)) {
-      if (key === "id" || isEqual(value, known.current?.[key]) || isEqual(value, current[key])) continue;
-      inner.setValue(key, value, { shouldDirty: true });
-    }
-    known.current = { ...known.current, ...cloneDeep(row) };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowContent]);
-
-  const validate = async () => {
-    const api = formRef.current;
-    if (!api || !(await api.submit())) return false;   // errors are shown in the form
-    // Raw values: the zod output drops keys outside the schema (nested tables, hidden fields).
-    writeThrough(api.getValues());
-    return true;
-  };
-
-  const apply = async () => { if (await validate()) onClose(); };
-  const go = async (delta?) => { if (await validate()) onNavigate(index + delta); };
-  const cancel = () => { onApply(index, snapshot); onClose(); };
-
+function RowEditDialog(props: {
+  structure: any[];
+  index: number;
+  count: number;
+  form: any;
+  onApply: (index: number, values: Record<string, any>) => void;
+  onNavigate: (index: number) => void;
+  onClose: () => void;
+  formulaScope: any;
+}) {
+  // Each row opened gets its own form: the snapshot (what Cancel restores)
+  // and what this form last saw or wrote (tells its own echo from outside changes).
   return (
-    <Dialog open onOpenChange={(open) => !open && cancel()}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{__("Editing row #{0}", [index + 1])}</DialogTitle>
-          <DialogDescription>{__("Changes apply to the row; save the document to store them.")}</DialogDescription>
-        </DialogHeader>
-        {/* Same formulas as the grid: references resolve through the parent entity and this table. */}
-        <FormWrapper key={index} __DATA__={snapshot} STRUCTURE={structure} formRef={formRef} formulaScope={formulaScope} onChange={writeThrough}>
-          <div className="flex flex-col gap-2">
-            {structure.map((el, idx) =>
-              !el.element || !el.data || isTrue(el.data.hidden) ? null : (
-                <MetaComponents key={el.data?.name ?? idx} elements={[el]} />
-              )
-            )}
-          </div>
-        </FormWrapper>
-        <DialogFooter className="flex-row items-center gap-2 sm:justify-between">
-          <div className="flex gap-1">
-            <Button type="button" variant="secondary" size="icon" disabled={index <= 0} title={__("Previous row")} onClick={() => go(-1)}>
-              <ChevronLeftIcon size={16} />
-            </Button>
-            <Button type="button" variant="secondary" size="icon" disabled={index >= count - 1} title={__("Next row")} onClick={() => go(1)}>
-              <ChevronRightIcon size={16} />
-            </Button>
-          </div>
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={cancel}>{__("Cancel")}</Button>
-            <Button type="button" variant="primary" onClick={apply}>{__("Apply")}</Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <For each={[props.index]}>{(index) => {
+      let api: LooparFormImperativeApi | null = null;
+      const snapshot = cloneDeep(untrack(() => props.form.getValues(`rows.${index}`)) || {});
+      let known: Record<string, any> = snapshot;
+
+      // This form → the row.
+      const writeThrough = (values?: Record<string, any>) => {
+        if (!values) return;
+        known = { ...known, ...cloneDeep(values) };
+        props.onApply(index, values);
+      };
+
+      // The row → this form: only what changed outside since this form last saw it.
+      createEffect(
+        () => JSON.stringify(props.form.values?.rows?.[index] ?? null),
+        () => {
+          const inner = api?.form;
+          const row = props.form.getValues(`rows.${index}`);
+          if (!inner || !row) return;
+          const current = inner.getValues();
+          for (const [key, value] of Object.entries(row)) {
+            if (key === "id" || isEqual(value, known?.[key]) || isEqual(value, current[key])) continue;
+            inner.setValue(key, value, { shouldDirty: true });
+          }
+          known = { ...known, ...cloneDeep(row) };
+        },
+      );
+
+      const validate = async () => {
+        if (!api || !(await api.submit())) return false;   // errors are shown in the form
+        // Raw values: the zod output drops keys outside the schema (nested tables, hidden fields).
+        writeThrough(api.getValues());
+        return true;
+      };
+
+      const apply = async () => { if (await validate()) props.onClose(); };
+      const go = async (delta: number) => { if (await validate()) props.onNavigate(index + delta); };
+      const cancel = () => { props.onApply(index, snapshot); props.onClose(); };
+
+      return (
+        <Dialog open onOpenChange={(open) => { if (!open) cancel(); }}>
+          <DialogContent class="max-h-[90vh] max-w-4xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{__("Editing row #{0}", [index + 1])}</DialogTitle>
+              <DialogDescription>{__("Changes apply to the row; save the document to store them.")}</DialogDescription>
+            </DialogHeader>
+            {/* Same formulas as the grid: references resolve through the parent entity and this table. */}
+            <FormWrapper __DATA__={snapshot} STRUCTURE={props.structure} formRef={(a) => { api = a; }} formulaScope={props.formulaScope} onChange={writeThrough}>
+              <div class="flex flex-col gap-2">
+                <For each={props.structure.filter((el) => el.element && el.data && !isTrue(el.data.hidden))}>{(el) => (
+                  <MetaComponents elements={[el]} />
+                )}</For>
+              </div>
+            </FormWrapper>
+            <DialogFooter class="flex-row items-center gap-2 sm:justify-between">
+              <div class="flex gap-1">
+                <Button type="button" variant="secondary" size="icon" disabled={index <= 0} title={__("Previous row")} onClick={() => go(-1)}>
+                  <ChevronLeftIcon size={16} />
+                </Button>
+                <Button type="button" variant="secondary" size="icon" disabled={index >= props.count - 1} title={__("Next row")} onClick={() => go(1)}>
+                  <ChevronRightIcon size={16} />
+                </Button>
+              </div>
+              <div class="flex gap-2">
+                <Button type="button" variant="secondary" onClick={cancel}>{__("Cancel")}</Button>
+                <Button type="button" variant="primary" onClick={apply}>{__("Apply")}</Button>
+              </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      );
+    }}</For>
   );
 }
 
-const FormTable = (props?) => {
-  const { selectedRows, setSelectedRows, baseColumns, selectorCol, rows } = useTable();
-  const { register, move, remove, append, form, structure, formulaScope } = props;
-  const [editing, setEditing] = useState(null);
+type RowOps = {
+  append: (row: Record<string, any>) => void;
+  remove: (indexes: number | number[]) => void;
+  move: (from: number, to: number) => void;
+};
 
-  const required = useMemo(() => requiredOutsideGrid(structure), [structure]);
+function FormTable(props: { ops: RowOps; form: any; structure: any[]; formulaScope: any }) {
+  const table = useTable();
+  const [editing, setEditing] = createSignal<number | null>(null, { ownedWrite: true });
+  const required = createMemo(() => requiredOutsideGrid(props.structure));
 
   // Only the fields that differ: the row form writes through on every change.
-  const applyRow = useCallback((index?, values?) => {
-    const current: Record<string, any> = form.getValues(`rows.${index}`) || {};
+  const applyRow = (index: number, values: Record<string, any>) => {
+    const current: Record<string, any> = props.form.getValues(`rows.${index}`) || {};
     for (const [key, value] of Object.entries(values || {})) {
-      if (key === "id" || isEqual(value, current[key])) continue;   // id: dnd-kit identity of the row
-      form.setValue(`rows.${index}.${key}`, value, { shouldDirty: true });
+      if (key === "id" || isEqual(value, current[key])) continue;   // id: the row's identity in the grid
+      props.form.setValue(`rows.${index}.${key}`, value, { shouldDirty: true });
     }
-  }, [form]);
+  };
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 100, tolerance: 5 } }),
-    useSensor(MouseSensor, { activationConstraint: { delay: 100, tolerance: 5 } })
-  );
-
-  const onDragEnd = useCallback((event?) => {
-    const { active, over } = event;
-
-    if (active.id !== over.id) {
-      const oldIndex = rows.findIndex(f => f.id === active.id);
-      const newIndex = rows.findIndex(f => f.id === over.id);
-      move(oldIndex, newIndex);
-    }
-  }, [rows, move]);
-
-  const handleAppend = useCallback(() => {
+  const append = () => {
     const id = Date.now();
-    append({ ...blankRow(structure), id, name: id });
-  }, [append, structure]);
-
-  const handleRemove = useCallback((index?) => {
-    remove(index);
-  }, [remove]);
+    props.ops.append({ ...blankRow(props.structure), id, name: id });
+  };
 
   // The rows live in the form: removing them from the table's own state alone
   // would bring them back with the next render of the form.
-  const removeSelected = useCallback(() => {
-    const indexes = rows.reduce((acc, row, index) => (selectedRows.includes(row.name) ? [...acc, index] : acc), []);
-    if (indexes.length) remove(indexes);
-    setSelectedRows([]);
-  }, [rows, selectedRows, remove, setSelectedRows]);
+  const removeSelected = () => {
+    const indexes = table.rows.reduce((acc, row, index) => (table.selectedRows.includes(row.name) ? [...acc, index] : acc), []);
+    if (indexes.length) props.ops.remove(indexes);
+    table.setSelectedRows([]);
+  };
 
-  const mappedColumns = useMemo(() => {
-    const baseCols = baseColumns()
-      .filter(col => fieldIsWritable(col) && loopar.utils.trueValue(col.data.in_list_view))
+  const columns = createMemo(() => {
+    const baseCols = table.baseColumns()
+      .filter((col) => fieldIsWritable(col) && loopar.utils.trueValue(col.data.in_list_view))
       .map((col) => {
         const newCol = { ...col };
-        
-        if(newCol.data.name === "name") {
+        if (newCol.data.name === "name") {
           // No title, but a header cell all the same: the columns stay aligned.
           newCol.data = { ...newCol.data, label: () => null };
-          newCol.cellProps = {
-            className: "min-w-40 p-2",
-          };
+          newCol.cellProps = { className: "min-w-40 p-2" };
         }
-        
-        newCol.render = (field, index) => {
+        newCol.render = (_row, index: number) => {
           const cellName = `rows.${index}.${newCol.data.name}`;
           const input = (
-            <MemoizedTableInput 
+            <TableInput
               component={newCol.element}
               cellName={cellName}
               // No help text in the grid (it makes every row tall): the row form shows it.
               data={{ ...newCol.data, name: cellName, label: typeof newCol.data.label === "function" ? null : newCol.data.label, description: "" }}
-              register={register}
             />
           );
           // A cascade (`parent`) reads the other cells of its own row.
           return newCol.data.parent ? <RowValues index={index}>{input}</RowValues> : input;
         };
-        
         return newCol;
       });
 
     return [
-      selectorCol({ header: "checkbox", deleteOnServer: false }),
+      table.selectorCol({ header: "checkbox", deleteOnServer: false }),
       {
         data: { name: "index", label: "#" },
         headProps: { className: "min-w-15 max-w-15 p-2 text-center" },
         draggable: true,
-        cellProps: {
-          className: "min-w-15 max-w-15 p-2 text-center",
-        },
-        render: (row?, idx?) => (
-          <div 
-            className="flex justify-center border-2 rounded-md p-2 drop-shadow-md cursor-move"
-          >
+        cellProps: { className: "min-w-15 max-w-15 p-2 text-center" },
+        render: (_row, idx: number) => (
+          <div class="flex cursor-move justify-center rounded-md border-2 p-2 drop-shadow-md" title={__("Drag to reorder")}>
             <span>{idx + 1}</span>
           </div>
         ),
       },
       ...baseCols,
       {
-        data: {
-          name: "actions",
-          label: "...",
-        },
-        headProps: {
-          className: "w-24 p-2 text-center",
-        },
-        cellProps: {
-          className: "min-w-24 p-2 text-center",
-        },
-        render: (row?, index?) => (
-          <div className="flex justify-center gap-1">
-            <EditRowButton index={index} required={required} onEdit={setEditing} />
+        data: { name: "actions", label: "..." },
+        headProps: { className: "w-24 p-2 text-center" },
+        cellProps: { className: "min-w-24 p-2 text-center" },
+        render: (_row, index: number) => (
+          <div class="flex justify-center gap-1">
+            <EditRowButton index={index} required={required()} onEdit={setEditing} />
             <Button
               type="button"
               variant="destructive"
               title={__("Remove row")}
               onClick={(e) => {
                 e.preventDefault();
-                handleRemove(index);
+                props.ops.remove(index);
               }}
             >
               <Trash2Icon size={16} />
             </Button>
           </div>
         ),
-      }
+      },
     ];
-  }, [baseColumns, selectorCol, register, handleRemove, required]);
+  });
 
   return (
-    <div className="feed py-2">
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={onDragEnd}
-      >
-        <SortableContext
-          items={rows.map(f => f.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          <BaseTable
-            viewType={"List"}
-            hasPagination={false}
-            hasHeaderOptions={true}
-            columns={mappedColumns}
-            rowTemplate={SortableRow}
-          />
-        </SortableContext>
-      </DndContext>
-      <div className="flex flex-row gap-2">
-        {selectedRows.length > 0 && (
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={e => {
-              e.preventDefault();
-              removeSelected();
-            }}
-          >
-            <Trash2Icon className="mr-1" size={16} />
+    <div class="feed py-2">
+      <BaseTable
+        viewType="List"
+        hasPagination={false}
+        hasHeaderOptions={true}
+        columns={columns()}
+        rowTemplate={SortableRow}
+      />
+      <div class="flex flex-row gap-2">
+        <Show when={table.selectedRows.length > 0}>
+          <Button type="button" variant="destructive" onClick={(e) => { e.preventDefault(); removeSelected(); }}>
+            <Trash2Icon class="mr-1" size={16} />
             {__("Remove")}
           </Button>
-        )}
-        <Button
-          type="button"
-          variant="primary"
-          onClick={handleAppend}
-        >
-          <PlusIcon className="mr-1" size={16} />
+        </Show>
+        <Button type="button" variant="primary" onClick={append}>
+          <PlusIcon class="mr-1" size={16} />
           {__("Add row")}
         </Button>
       </div>
-      {editing !== null && editing < rows.length && (
+      <Show when={editing() !== null && editing() < table.rows.length}>
         <RowEditDialog
-          structure={structure}
-          index={editing}
-          count={rows.length}
-          form={form}
+          structure={props.structure}
+          index={editing()}
+          count={table.rows.length}
+          form={props.form}
           onApply={applyRow}
           onNavigate={setEditing}
           onClose={() => setEditing(null)}
-          formulaScope={formulaScope}
+          formulaScope={props.formulaScope}
         />
-      )}
+      </Show>
     </div>
-  )
+  );
 }
 
-const FormTableControl = ({Document, docRef, table}: Record<string, any>) => {
-  const form = useFormContext();
-  const { control, register } = form;
-  const { fields, move, remove, append } = useFieldArray({
-    control,
-    name: 'rows'
+/** The table's rows, read from its own form: one stable object per row id (the grid keeps its cells while rows move). */
+function useRowHandles(form: any) {
+  const handles = new Map<any, { id: any; name: any }>();
+  return createMemo(() => {
+    const rows = form.values?.rows || [];
+    const seen = new Set();
+    const list = rows.map((row) => {
+      const id = row?.id;
+      seen.add(id);
+      let handle = handles.get(id);
+      if (!handle) handles.set(id, (handle = { id, name: row?.name ?? id }));
+      return handle;
+    });
+    for (const id of handles.keys()) if (!seen.has(id)) handles.delete(id);
+    return list;
   });
+}
 
-  const rowStructure = useMemo(
-    () => loopar.utils.JSONparse(Document?.Entity?.doc_structure, []),
-    [Document]
-  );
-  const watchedRows = useWatch({ control, name: 'rows' });
+function FormTableControl(props: { Document: any; docRef: any; table: string }) {
+  const form = useFormContext();
+  const rowStructure = createMemo(() => loopar.utils.JSONparse(props.Document?.Entity?.doc_structure, []));
+  const rows = useRowHandles(form);
+
+  const write = (next: any[]) => form.setValue("rows", next, { shouldDirty: true });
+  const ops: RowOps = {
+    append: (row) => write([...(form.getValues("rows") || []), row]),
+    remove: (indexes) => {
+      const drop = new Set(Array.isArray(indexes) ? indexes : [indexes]);
+      write((form.getValues("rows") || []).filter((_, i) => !drop.has(i)));
+    },
+    move: (from, to) => {
+      if (from === to) return;
+      const next = [...(form.getValues("rows") || [])];
+      const [row] = next.splice(from, 1);
+      next.splice(to, 0, row);
+      write(next);
+    },
+  };
+
   // References in the rows' formulas are resolved through the parent entity and this table.
-  const parentEntity = docRef?.Document?.Entity?.name ?? null;
-  useRowFormulas(form, rowStructure, watchedRows, "rows", { entity: parentEntity, table });
-  const formulaScope = useMemo(() => (parentEntity && table ? { entity: parentEntity, table } : null), [parentEntity, table]);
+  const parentEntity = () => props.docRef?.Document?.Entity?.name ?? null;
+  useRowFormulas(form, rowStructure, () => form.values?.rows, "rows", { entity: parentEntity, table: () => props.table });
+  const formulaScope = () => (parentEntity() && props.table ? { entity: parentEntity(), table: props.table } : null);
 
   return (
-    <TableProvider
-      initialDocument={Document}
-      docRef={docRef}
-      rows={fields}
-    >
-      <FormTable
-        register={register} 
-        move={move} 
-        remove={remove} 
-        append={append}
-        form={form}
-        structure={rowStructure}
-        formulaScope={formulaScope}
-      />
+    <TableProvider initialDocument={props.Document} docRef={props.docRef} rows={rows()} moveRow={ops.move}>
+      <FormTable ops={ops} form={form} structure={rowStructure()} formulaScope={formulaScope()} />
     </TableProvider>
   );
-};
+}
 
 /** A row's identity across the parent and the inner form. */
 const rowKey = (row?) => String(row?.name ?? row?.id ?? "");
@@ -504,124 +444,113 @@ const rowKey = (row?) => String(row?.name ?? row?.id ?? "");
  * themselves (other rows, the record reloaded, a draft restored) remounts
  * the inner form with the parent's rows.
  */
-const FormTableMiddleware = memo(function FormTableMiddleware(props: Record<string, any>) {
-  const { rows, onChange, meta, docRef, table } = props;
-  const [version, setVersion] = useState(0);
-  const formRef = useRef(null);
-  // The rows the parent holds (or is about to). A copy: react-hook-form
-  // changes its values in place, which would make every change look known.
-  const sent = useRef(cloneDeep(rows));
-  const pending = useRef(null);     // { timer, rows } while a change waits for the debounce
+function FormTableMiddleware(props: { rows: () => any[]; onChange: (rows: any[]) => void; meta: any; docRef: any; table: string }) {
+  const [version, setVersion] = createSignal(0, { ownedWrite: true });
+  let inner: LooparFormImperativeApi | null = null;
+  // The rows the parent holds (or is about to): a copy, compared by content.
+  let sent = cloneDeep(untrack(props.rows));
+  let pending: { timer: ReturnType<typeof setTimeout>; rows: any[] } | null = null;
 
   const cancelPending = () => {
-    if (!pending.current) return;
-    clearTimeout(pending.current.timer);
-    pending.current = null;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending = null;
   };
 
-  const flush = useCallback(() => {
-    if (!pending.current) return;
-    const next = pending.current.rows;
+  const flush = () => {
+    if (!pending) return;
+    const next = pending.rows;
     cancelPending();
-    onChange(next);
-  }, [onChange]);
+    props.onChange(next);
+  };
 
-  const saveData = useCallback((values?) => {
+  const saveData = (values?: Record<string, any>) => {
     const next = (values?.rows || []).filter((row) => row?.id);
-    if (isEqual(next, sent.current)) {
+    if (isEqual(next, sent)) {
       // Back to what the parent holds (an outside change applied here): an
       // older change still waiting would overwrite it.
       cancelPending();
       return;
     }
-    sent.current = cloneDeep(next);
-    if (pending.current) clearTimeout(pending.current.timer);
-    pending.current = { rows: next, timer: setTimeout(flush, 300) };
-  }, [flush]);
+    sent = cloneDeep(next);
+    if (pending) clearTimeout(pending.timer);
+    pending = { rows: next, timer: setTimeout(flush, 300) };
+  };
 
   // A change still in the debounce reaches the parent even if the table goes away.
-  useEffect(() => () => flush(), [flush]);
+  onCleanup(flush);
 
-  useEffect(() => {
-    if (isEqual(rows, sent.current)) return;
-    const before = sent.current || [];
-    const inner = formRef.current?.form;
-    const current = inner?.getValues("rows") || [];
-    const sameRows = !!inner && rows.length === current.length
-      && rows.every((row, i) => rowKey(row) === rowKey(current[i]));
+  createEffect(
+    () => JSON.stringify(props.rows()),
+    () => {
+      const rows = untrack(props.rows);
+      if (isEqual(rows, sent)) return;
+      const before = sent || [];
+      const form = inner?.form;
+      const current = form?.getValues("rows") || [];
+      const sameRows = !!form && rows.length === current.length
+        && rows.every((row, i) => rowKey(row) === rowKey(current[i]));
 
-    if (sameRows) {
-      // Only what changed outside goes in: the cells being edited keep their value.
-      rows.forEach((row, i) => {
-        for (const [key, value] of Object.entries(row || {})) {
-          if (key === "id" || isEqual(value, before[i]?.[key]) || isEqual(value, current[i]?.[key])) continue;
-          inner.setValue(`rows.${i}.${key}`, value, { shouldDirty: true });
-        }
-      });
-      sent.current = cloneDeep(rows);
-      return;
-    }
+      if (sameRows) {
+        // Only what changed outside goes in: the cells being edited keep their value.
+        rows.forEach((row, i) => {
+          for (const [key, value] of Object.entries(row || {})) {
+            if (key === "id" || isEqual(value, before[i]?.[key]) || isEqual(value, current[i]?.[key])) continue;
+            form.setValue(`rows.${i}.${key}`, value, { shouldDirty: true });
+          }
+        });
+        sent = cloneDeep(rows);
+        return;
+      }
 
-    cancelPending();
-    sent.current = cloneDeep(rows);
-    setVersion((v) => v + 1);
-  }, [rows]);
+      cancelPending();
+      sent = cloneDeep(rows);
+      setVersion((v) => v + 1);
+    },
+  );
 
   return (
-    <FormWrapper __DATA__={{ rows }} onChange={saveData} formRef={formRef} key={`form-wrapper-${version}`}>
-      <FormTableControl Document={meta} docRef={docRef} table={table}/>
-    </FormWrapper>
+    <For each={[version()]}>{() => (
+      <FormWrapper __DATA__={{ rows: untrack(props.rows) }} onChange={saveData} formRef={(api) => { inner = api; }}>
+        <FormTableControl Document={props.meta} docRef={props.docRef} table={props.table} />
+      </FormWrapper>
+    )}</For>
   );
-});
+}
 
 export default function FormTableInput(props?) {
   const { renderInput, data } = useBaseInput(props);
   // The title only when it has text: an empty label would leave a blank line above the grid.
   const label = typeof data?.label === "string" ? data.label.trim() : "";
   const showLabel = !!label && props.dontHaveLabel !== true && props.withoutLabel !== true;
-  const meta = useMemo(() => props.__META__, [props.__META__]);
   // The document this table belongs to: MetaRender does not hand docRef to
   // components, and the rows resolve their formula references through it.
-  const { docRef }: Record<string, any> = useDocument() || {};
-  // The render callback runs inside the field's Controller, and a read-only
-  // record renders the table as a value without calling it: it must not call
-  // hooks (the Controller would render fewer hooks). The handler lives here.
-  const fieldRef = useRef(null);
-  const handleChange = useCallback((newRows?) => {
-    fieldRef.current?.onChange({ target: { value: newRows } });
-  }, []);
+  const document = useDocument();
+  // The parent form's live value: a cell set from outside (`lines.2.description`
+  // filled by live pricing) must reach the table too.
+  const parentValues = useFormValues();
 
-  // The parent form's live value: the field's Controller only follows changes
-  // of the whole array, not one cell set from outside (`lines.2.description`
-  // filled by live pricing), which the table must see too.
-  const live = useFormValues()?.[props.data?.name];
-  // react-hook-form changes its values in place: the same array comes back
-  // with other cells. A copy per content, so the table sees every change.
-  const liveKey = Array.isArray(live) ? JSON.stringify(live) : null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const liveRows = useMemo(() => (liveKey === null ? null : cloneDeep(live)), [liveKey]);
+  return renderInput((field) => {
+    const rows = () => {
+      const live = parentValues?.[props.data?.name];
+      return (Array.isArray(live) ? cloneDeep(live) : field.value) || [];
+    };
 
-  return (
-    renderInput(field => {
-      const rows = (Array.isArray(liveRows) ? liveRows : field.value) || [];
-      fieldRef.current = field;
-
-      return (
-        <>
-          {showLabel && <FormLabel>{label}</FormLabel>}
-          <FormTableMiddleware
-            rows={rows}
-            onChange={handleChange}
-            meta={meta}
-            docRef={docRef}
-            table={props.data?.name}
-          />
-        </>
-      );
-    })
-  );
+    return (
+      <>
+        <Show when={showLabel}><FormLabel>{label}</FormLabel></Show>
+        <FormTableMiddleware
+          rows={rows}
+          onChange={(next) => field.onChange({ target: { value: next } })}
+          meta={props.__META__}
+          docRef={document?.docRef}
+          table={props.data?.name}
+        />
+      </>
+    );
+  });
 }
- 
+
 FormTableInput.metaFields = ()=>{
   return [
     ...BaseInput.metaFields(),

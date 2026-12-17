@@ -1,54 +1,45 @@
+import { Show } from "solid-js";
 import { useDragAndDrop } from "./drag-and-drop-context";
-import { memo, useLayoutEffect } from 'react';
 
-export const DragGhost = memo(function DragGhost() {
-  const { ghostDomRef, draggingEventRef, currentDragging, containerRef } = useDragAndDrop();
+/**
+ * The element following the pointer while it is dragged: a copy of its
+ * markup. A palette item (new) is placed in the viewport, a moved element in
+ * the canvas.
+ */
+export function DragGhost() {
+  const dnd = useDragAndDrop();
+  const cd = () => dnd?.currentDragging;
 
-  useLayoutEffect(() => {
-    const el = ghostDomRef?.current;
-
-    if (!currentDragging) {
-      draggingEventRef.current = null;
-      return;
-    }
-
-    const ip = currentDragging.initialPosition;
-    if (ip && containerRef?.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const isNew = currentDragging.isNew;
-      draggingEventRef.current = {
-        x: ip.x - (!isNew ? rect.left : 0),
-        y: ip.y - (!isNew ? rect.top : 0),
-      };
-    }
-
-    const ev = draggingEventRef.current;
-    if (el && ev) {
-      el.style.left = `${ev.x}px`;
-      el.style.top = `${ev.y}px`;
-    }
-  }, [currentDragging?.node, ghostDomRef, draggingEventRef, containerRef]);
-
-  if (!currentDragging) return null;
-
-  const { size, offset } = currentDragging;
-  const isNew = currentDragging.isNew;
+  const start = () => {
+    const d = cd();
+    const event = dnd.draggingEvent();
+    if (event) return event;
+    const rect = dnd.container()?.getBoundingClientRect();
+    return {
+      x: d.initialPosition.x - (!d.isNew && rect ? rect.left : 0),
+      y: d.initialPosition.y - (!d.isNew && rect ? rect.top : 0),
+    };
+  };
 
   return (
-    <div
-      ref={ghostDomRef}
-      className={`pointer-events-none ${isNew ? 'fixed' : 'absolute'}`}
-      style={{
-        ...size,
-        transform: `translate(-${offset.x}px, -${offset.y}px)`,
-        transition: "none",
-        zIndex: 9999,
-      }}
-    >
-      <div
-        className={currentDragging.className}
-        dangerouslySetInnerHTML={{ __html: currentDragging?.ref?.innerHTML }}
-      />
-    </div>
+    <Show when={cd()}>
+      {(d) => (
+        <div
+          ref={(el) => dnd.setGhost(el)}
+          class={`pointer-events-none ${d().isNew ? "fixed" : "absolute"}`}
+          style={{
+            width: `${d().size.width}px`,
+            height: `${d().size.height}px`,
+            left: `${start().x}px`,
+            top: `${start().y}px`,
+            transform: `translate(-${d().offset.x}px, -${d().offset.y}px)`,
+            transition: "none",
+            "z-index": 9999,
+          }}
+        >
+          <div class={d().class} innerHTML={d().ref?.innerHTML} />
+        </div>
+      )}
+    </Show>
   );
-});
+}

@@ -1,15 +1,16 @@
-import { useRef, useMemo, useState, useContext } from 'react';
+import { createSignal, For, Show, untrack, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { __META_COMPONENTS__ } from "@loopar/components-loader";
 import loopar from "loopar";
 import { elementsDict } from "@global/element-definition";
-import {MetaComponent} from "@@meta/meta-component";
+import { MetaComponent } from "@@meta/meta-component";
 import { Separator } from "@cn/components/ui/separator";
 import { Input } from "@cn/components/ui/input";
 import { ChevronDown, ChevronRight } from "@@tools/icons";
 import { getMetaFields } from "@@tools/meta-fields";
 import { DesignerContext, useDesigner } from "@context/designer-context";
 import { FormWrapper } from "@form-provider";
-import { isEqual } from 'es-toolkit/predicate';
+import { isEqual } from "es-toolkit/predicate";
 import { __ } from "@global/i18n";
 import { ElementLanguages } from "./element-languages";
 import { useDocument } from "@loopar/document";
@@ -23,22 +24,22 @@ import { evaluateCondition } from "@global/condition";
  * written against sibling props (`parent: "options"`, `display_on`) read the
  * same values without the prefix. Control and registration stay prefixed.
  */
-function UnprefixedValues({ prefix, children }: Record<string, any>) {
+function UnprefixedValues(props: { prefix: string; children?: JSX.Element }) {
   const ctx = useContext(BaseFormContext);
-  const value = useMemo(() => {
-    if (!ctx) return ctx;
-    const values = Object.fromEntries(Object.entries(ctx.values || {}).map(([key, v]) =>
-      [key.startsWith(prefix) ? key.slice(prefix.length) : key, v]));
-    return { ...ctx, values };
-  }, [ctx, prefix]);
-  return <BaseFormContext.Provider value={value}>{children}</BaseFormContext.Provider>;
+  const scoped = ctx && Object.create(ctx, {
+    values: {
+      get: () => Object.fromEntries(Object.entries(ctx.values || {}).map(([key, v]) =>
+        [key.startsWith(props.prefix) ? key.slice(props.prefix.length) : key, v])),
+    },
+  });
+  return <BaseFormContext value={scoped}>{props.children}</BaseFormContext>;
 }
 
 /** Hidden (never unmounted, its value is kept) while `displayOn` is false. */
-function EditorField({ displayOn, className = "", children }: Record<string, any>) {
-  const values: Record<string, any> = useContext(BaseFormContext)?.values || {};
-  const visible = !displayOn || evaluateCondition(displayOn, values);
-  return <div className={visible ? className : "hidden"}>{children}</div>;
+function EditorField(props: { displayOn?: string; class?: string; children?: JSX.Element }) {
+  const form = useContext(BaseFormContext);
+  const visible = () => !props.displayOn || evaluateCondition(props.displayOn, form?.values || {});
+  return <div class={visible() ? props.class || "" : "hidden"}>{props.children}</div>;
 }
 
 function mergeGroups(...arrays) {
@@ -99,273 +100,200 @@ const readActiveSection = () => {
   }
 };
 
+/**
+ * Properties of the selected element: its meta fields by group, as a form
+ * whose changes go straight to the element (the designer's store).
+ * Mounted per selection (the sidebar keys it on the element).
+ */
 export function ElementEditor() {
-  const { updateElement, updatingElement, getElementPath, handleEditElement, metaTree } = useDesigner();
+  const designer = useDesigner();
   // Fields scoped to some document types (data.contexts) show only there.
-  const { entity: documentType } = useDocument();
+  const document = useDocument();
+  const element = untrack(() => designer.updatingElement);
 
-  if (!updatingElement) return null;
+  return (
+    <Show when={element}>
+      {/* An undo/redo of this element remounts the form with its new data. */}
+      <For each={[`${getNodeKey(element)}${designer.updatingElement?.__version__ ?? ""}`]}>{() => (
+        <EditorBody element={untrack(() => designer.updatingElement) || element} documentType={document.entity} />
+      )}</For>
+    </Show>
+  );
+}
 
+function EditorBody(props: { element: any; documentType: string }) {
+  const designer = useDesigner();
+  const updatingElement = props.element;
   const elementName = updatingElement.element;
   // Root → selected chain; ancestors are clickable to select the container.
-  const elementPath = getElementPath ? getElementPath(getNodeKey(updatingElement)) : [];
-
-  const data = useMemo(() => {
-    return {...updatingElement.data,};
-  }, [updatingElement.data, elementName]);
-
+  const elementPath = designer.getElementPath ? designer.getElementPath(getNodeKey(updatingElement)) : [];
+  const data = { ...updatingElement.data };
   const elementKey = updatingElement.node ?? data.key;
-
   const Element: Record<string, any> = __META_COMPONENTS__[elementName]?.default || {};
+  if (typeof data.options === "object") data.options = JSON.stringify(data.options);
+  const dontHaveMetaElements: string[] = Element.dontHaveMetaElements || [];
 
-  typeof data.options === 'object' && (data.options = JSON.stringify(data.options));
+  const metaFields = mergeGroups(getMetaFields(updatingElement), ...((Element.metaFields && Element.metaFields()) || []))
+    .filter(({ elements }: Record<string, any>) => Object.keys(elements || {}).length > 0);
 
-  const dontHaveMetaElements = Element.dontHaveMetaElements || []
-
-  const metaFields = useMemo(() => {
-    const genericMetaFields = getMetaFields(updatingElement);
-    const selfMetaFields = Element.metaFields && Element.metaFields() || [];
-    return mergeGroups(genericMetaFields, ...selfMetaFields)
-      .filter(({ elements }: Record<string, any>) => Object.keys(elements || {}).length > 0);
-  }, [data, Element]);
-
-  const metaFieldsData = useMemo(() => {
-    return metaFields.map(({ group, elements: allElements }: Record<string, any>) => {
-      const elements = Object.fromEntries(Object.entries(allElements).filter(([, props]) =>
-        !Array.isArray(props?.data?.contexts) || props.data.contexts.includes(documentType)
-      ));
-      if (group === 'form' && elementsDict[elementName]?.def?.isWritable && !NO_DEFAULT_VALUE.has(elementName)) {
-        elements['divider_default'] = (
-          <Separator className="my-3" />
-        );
-
-        // The default is edited with the field's own element, but as a plain
-        // editable input: none of the field's behavior flags (read-only,
-        // formula, conditions, write policy…) may lock or hide it here.
-        const presentation = Object.fromEntries(
-          Object.entries(data).filter(([key]) => !DEFAULT_VALUE_DROPPED_KEYS.has(key))
-        );
-        elements['default_value'] = {
-          element: elementName,
-          key: elementKey + "_default",
-          data: {
-            ...presentation,
-            label: "Default",
-            description: "Value a new record starts with.",
-          }
-        };
-      }
-  
-      return { group, elements };
-    });
-  }, [metaFields, elementName, data, documentType]);
-
-  const __FORM_FIELDS__ = useMemo(() => {
-    const formFields: Record<string, any> = {};
-    metaFieldsData.forEach(({ group, elements }: Record<string, any>) => {
-      Object.entries(elements).forEach(([field, props]) => {
-        if (dontHaveMetaElements.includes(field)) return null;
-        if (!props.element) return props;
-        // Same "missing" semantics as applyMetaDefaults (@@tools/meta-defaults):
-        // only undefined/null/"" fall back to the default, so explicit falsy
-        // values (false, 0) set by the user are not overwritten in the form.
-        const value = data[field];
-        formFields[elementKey + field] =
-          (value === undefined || value === null || value === "")
-            ? props?.data?.default_value
-            : value;
-      });
-    });
-
-    return formFields;
-  }, [metaFieldsData, dontHaveMetaElements, data, elementKey]);
-
-  const prevData = useRef(__FORM_FIELDS__);
-  const editingKey = useRef(elementKey);
-
-  if (editingKey.current !== elementKey) {
-    editingKey.current = elementKey;
-    prevData.current = __FORM_FIELDS__;
-  }
-
-  const saveData = (_data?) => {
-    if(!prevData.current || isEqual(prevData.current, _data)) return;
-
-    prevData.current = { ..._data };
-
-    function cleanObject(obj?) {
-      return Object.fromEntries(
-        // Drop only truly empty values; false/0 are legitimate user values
-        // (the old `value ?? false` filter made switches impossible to turn off).
-        Object.entries({...obj}).filter(([_, value]) => value !== undefined && value !== null && value !== "")
-      );
+  const metaFieldsData = metaFields.map(({ group, elements: allElements }: Record<string, any>) => {
+    const elements = Object.fromEntries(Object.entries(allElements).filter(([, p]: [string, any]) =>
+      !Array.isArray(p?.data?.contexts) || p.data.contexts.includes(props.documentType)
+    ));
+    if (group === "form" && elementsDict[elementName]?.def?.isWritable && !NO_DEFAULT_VALUE.has(elementName)) {
+      elements["divider_default"] = () => <Separator class="my-3" />;
+      // The default is edited with the field's own element, but as a plain
+      // editable input: none of the field's behavior flags (read-only,
+      // formula, conditions, write policy…) may lock or hide it here.
+      const presentation = Object.fromEntries(Object.entries(data).filter(([key]) => !DEFAULT_VALUE_DROPPED_KEYS.has(key)));
+      elements["default_value"] = {
+        element: elementName,
+        key: elementKey + "_default",
+        data: { ...presentation, label: "Default", description: "Value a new record starts with." },
+      };
     }
+    return { group, elements };
+  });
 
-    function cleanKey(obj?) {
-      return Object.fromEntries(
-        Object.entries({...obj}).map(([key, value]) => [key.replace(elementKey, ""), value])
-      );
-    }
+  const formFields: Record<string, any> = {};
+  metaFieldsData.forEach(({ elements }: Record<string, any>) => {
+    Object.entries(elements).forEach(([field, p]: [string, any]) => {
+      if (dontHaveMetaElements.includes(field) || !p?.element) return;
+      // Same "missing" semantics as applyMetaDefaults (@@tools/meta-defaults):
+      // only undefined/null/"" fall back to the default, so explicit falsy
+      // values (false, 0) set by the user are not overwritten in the form.
+      const value = data[field];
+      formFields[elementKey + field] = value === undefined || value === null || value === "" ? p?.data?.default_value : value;
+    });
+  });
 
-    const newData = cleanKey(_data);
-    //newData.key = elementKey;
-    newData.value = data.value;
-
-    updateElement(elementKey, cleanObject(newData), false, true);
+  let prevData = formFields;
+  const saveData = (values?: Record<string, any>) => {
+    if (!prevData || isEqual(prevData, values)) return;
+    prevData = { ...values };
+    // Drop only truly empty values; false/0 are legitimate user values.
+    const clean = Object.fromEntries(
+      Object.entries(values || {})
+        .map(([key, value]) => [key.replace(elementKey, ""), value])
+        .filter(([, value]) => value !== undefined && value !== null && value !== ""),
+    );
+    clean.value = data.value;
+    designer.updateElement(elementKey, clean, false, true);
   };
-  
-  const formRef = useRef(null);
 
-  const [search, setSearch] = useState("");
-  const [activeSection, setActiveSection] = useState(readActiveSection);
-  const query = search.trim().toLowerCase();
+  const [search, setSearch] = createSignal("", { ownedWrite: true });
+  const [activeSection, setActiveSection] = createSignal(readActiveSection(), { ownedWrite: true });
+  const query = () => search().trim().toLowerCase();
 
-  const toggleGroup = (group?) => {
-    setActiveSection(prev => {
+  const toggleGroup = (group: string) => {
+    setActiveSection((prev) => {
       const next = prev === group ? NONE : group;
-      try { localStorage.setItem(ACTIVE_SECTION_KEY, next); } catch (e) {}
+      try { localStorage.setItem(ACTIVE_SECTION_KEY, next); } catch {}
       return next;
     });
   };
 
-  const groupNames = metaFieldsData.map(g => g.group);
-  const openGroup =
-    activeSection === NONE ? null :
-    groupNames.includes(activeSection) ? activeSection :
-    groupNames[0];
+  const groupNames = metaFieldsData.map((g) => g.group);
+  const openGroup = () => (activeSection() === NONE ? null : groupNames.includes(activeSection()) ? activeSection() : groupNames[0]);
 
-  const fieldMatches = (field?, props?) => {
-    if (!query) return true;
-    const label = String(props?.data?.label || "");
-    return field.replaceAll("_", " ").toLowerCase().includes(query) ||
-      label.toLowerCase().includes(query);
+  const fieldMatches = (field: string, p: any) => {
+    if (!query()) return true;
+    const label = String(p?.data?.label || "");
+    return field.replaceAll("_", " ").toLowerCase().includes(query()) || label.toLowerCase().includes(query());
   };
 
-  const editorContext = useMemo(() => ({ metaTree, elementKey, element: elementName }), [metaTree, elementKey, elementName]);
+  const editorContext = {
+    get metaTree() { return designer.metaTree; },
+    elementKey,
+    element: elementName,
+  };
 
   return (
-    <ElementEditorContext.Provider value={editorContext}>
-    <DesignerContext.Provider
-      value={{}}
-    >
-      <FormWrapper
-        key={`${elementKey}${updatingElement.__version__ ?? ""}`}
-        __DATA__={__FORM_FIELDS__}
-        onChange={saveData}
-        formRef={formRef}
-      >
-        <UnprefixedValues prefix={elementKey}>
-        <div className="flex flex-col">
-          <div className="sticky top-0 z-10 bg-background dark:bg-background-dark p-2 pb-1">
-            <div className="flex items-baseline gap-2 min-w-0 px-1 pb-1.5">
-              <span className="text-sm font-semibold truncate">{loopar.utils.Capitalize(elementName)}</span>
-              <span className="text-muted-foreground text-xs truncate">{elementKey}</span>
-              <span className="ml-auto shrink-0">
-                <ElementLanguages elementKey={elementKey} element={elementName} data={updatingElement.data} />
-              </span>
-            </div>
-            {elementPath.length > 1 && (
-              <nav
-                aria-label={__("Element path")}
-                className="flex flex-wrap items-center gap-y-0.5 px-1 pb-1.5 text-xs text-muted-foreground"
-              >
-                {elementPath.map((step, i) => {
-                  const last = i === elementPath.length - 1;
-                  const label = loopar.utils.Capitalize(String(step.element || "").replaceAll("_", " "));
-                  return (
-                    <span key={step.key} className="flex items-center">
-                      {i > 0 && <ChevronRight className="h-3 w-3 mx-0.5 shrink-0 opacity-60" />}
-                      {last ? (
-                        <span className="font-medium text-foreground">{label}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="rounded px-0.5 hover:text-foreground hover:bg-muted transition-colors"
-                          onClick={() => handleEditElement(step.key)}
-                        >
-                          {label}
-                        </button>
-                      )}
-                    </span>
-                  );
-                })}
-              </nav>
-            )}
-            <Input
-              type="search"
-              placeholder={__("Search properties...")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          {metaFieldsData.map(({ group, elements }: Record<string, any>, index) => {
-            const fields = Object.entries(elements)
-              .filter(([field]) => !dontHaveMetaElements.includes(field));
-            const matches = query
-              ? fields.filter(([field, props]) => props.element && fieldMatches(field, props)).length
-              : fields.length;
-
-            const isCollapsed = !query && openGroup !== group;
-
-            return (
-              <div
-                key={`${elementKey}-${group}-section`}
-                className={query && matches === 0 ? "hidden" : "pb-2"}
-              >
-                <div className="sticky top-[78px] z-[5] bg-background dark:bg-background-dark px-1 pb-1">
-                  <button
-                    type="button"
-                    className="w-full flex items-center justify-between rounded-md bg-secondary hover:bg-muted px-3 py-2 text-left transition-colors"
-                    onClick={() => toggleGroup(group)}
-                  >
-                    <span className="text-sm font-semibold uppercase tracking-wider">{loopar.utils.Capitalize(group)}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 text-muted-foreground transition-transform ${isCollapsed ? "-rotate-90" : ""}`}
-                    />
-                  </button>
+    <ElementEditorContext value={editorContext}>
+      <DesignerContext value={{}}>
+        <FormWrapper __DATA__={formFields} onChange={saveData}>
+          <UnprefixedValues prefix={elementKey}>
+            <div class="flex flex-col">
+              <div class="sticky top-0 z-10 bg-background p-2 pb-1 dark:bg-background-dark">
+                <div class="flex min-w-0 items-baseline gap-2 px-1 pb-1.5">
+                  <span class="truncate text-sm font-semibold">{loopar.utils.Capitalize(elementName)}</span>
+                  <span class="truncate text-xs text-muted-foreground">{elementKey}</span>
+                  <span class="ml-auto shrink-0">
+                    <ElementLanguages elementKey={elementKey} element={elementName} data={updatingElement.data} />
+                  </span>
                 </div>
-                <div className={`flex-col pl-2 ${isCollapsed ? "hidden" : "flex"}`}>
-                  <div className='w-full border-l-3 p-2 pt-3 border-secondary flex flex-col gap-4'>
-                    {fields.map(([field, props]) => {
-                      if (!props.element) {
-                        return (
-                          <div
-                            key={`${elementKey}-${group}-${field}`}
-                            className={query ? "hidden" : ""}
-                          >{props}</div>
-                        );
-                      }
-
+                <Show when={elementPath.length > 1}>
+                  <nav aria-label={__("Element path")} class="flex flex-wrap items-center gap-y-0.5 px-1 pb-1.5 text-xs text-muted-foreground">
+                    <For each={elementPath}>{(step, i) => {
+                      const last = () => i() === elementPath.length - 1;
+                      const label = loopar.utils.Capitalize(String(step.element || "").replaceAll("_", " "));
                       return (
-                        <EditorField
-                          key={`${elementKey}-${group}-${field}`}
-                          displayOn={props.data?.display_on}
-                          className={query && !fieldMatches(field, props) ? "hidden" : ""}
-                        >
-                          <MetaComponent
-                            component={props.element}
-                            render={Component => (
-                              <Component
-                                data={{
-                                  ...props.data,
-                                  name: elementKey + field,
-                                  label: props.data?.label || loopar.utils.Capitalize(field.replaceAll("_", " ")),
-                                }}
-                              />
-                            )}
-                          />
-                        </EditorField>
+                        <span class="flex items-center">
+                          <Show when={i() > 0}><ChevronRight class="mx-0.5 h-3 w-3 shrink-0 opacity-60" /></Show>
+                          <Show
+                            when={!last()}
+                            fallback={<span class="font-medium text-foreground">{label}</span>}
+                          >
+                            <button type="button" class="rounded px-0.5 transition-colors hover:bg-muted hover:text-foreground" onClick={() => designer.handleEditElement(step.key)}>
+                              {label}
+                            </button>
+                          </Show>
+                        </span>
                       );
-                    })}
-                  </div>
-                </div>
+                    }}</For>
+                  </nav>
+                </Show>
+                <Input type="search" placeholder={__("Search properties...")} value={search()} onInput={(e) => setSearch(e.currentTarget.value)} />
               </div>
-            );
-          })}
-        </div>
-        </UnprefixedValues>
-      </FormWrapper>
-    </DesignerContext.Provider>
-    </ElementEditorContext.Provider>
+              <For each={metaFieldsData}>{({ group, elements }) => {
+                const fields = Object.entries(elements).filter(([field]) => !dontHaveMetaElements.includes(field));
+                const matches = () => (query() ? fields.filter(([field, p]: [string, any]) => p?.element && fieldMatches(field, p)).length : fields.length);
+                const isCollapsed = () => !query() && openGroup() !== group;
+
+                return (
+                  <div class={query() && matches() === 0 ? "hidden" : "pb-2"}>
+                    <div class="sticky top-[78px] z-[5] bg-background px-1 pb-1 dark:bg-background-dark">
+                      <button
+                        type="button"
+                        class="flex w-full items-center justify-between rounded-md bg-secondary px-3 py-2 text-left transition-colors hover:bg-muted"
+                        onClick={() => toggleGroup(group)}
+                      >
+                        <span class="text-sm font-semibold uppercase tracking-wider">{loopar.utils.Capitalize(group)}</span>
+                        <ChevronDown class={`h-4 w-4 text-muted-foreground transition-transform ${isCollapsed() ? "-rotate-90" : ""}`} />
+                      </button>
+                    </div>
+                    <div class={`flex-col pl-2 ${isCollapsed() ? "hidden" : "flex"}`}>
+                      <div class="flex w-full flex-col gap-4 border-l-3 border-secondary p-2 pt-3">
+                        <For each={fields}>{([field, p]: [string, any]) => (
+                          <Show
+                            when={p?.element}
+                            fallback={<div class={query() ? "hidden" : ""}>{typeof p === "function" ? p() : p}</div>}
+                          >
+                            <EditorField displayOn={p.data?.display_on} class={query() && !fieldMatches(field, p) ? "hidden" : ""}>
+                              <MetaComponent
+                                component={p.element}
+                                render={(Component) => (
+                                  <Component
+                                    data={{
+                                      ...p.data,
+                                      name: elementKey + field,
+                                      label: p.data?.label || loopar.utils.Capitalize(field.replaceAll("_", " ")),
+                                    }}
+                                  />
+                                )}
+                              />
+                            </EditorField>
+                          </Show>
+                        )}</For>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }}</For>
+            </div>
+          </UnprefixedValues>
+        </FormWrapper>
+      </DesignerContext>
+    </ElementEditorContext>
   );
-};
+}

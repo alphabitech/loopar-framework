@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
+import { Dynamic, Portal } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { Monitor, Tablet, Smartphone, EyeIcon, XIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
@@ -96,41 +97,34 @@ const syncFrame = (doc?) => {
 };
 
 /**
- * Renders `children` inside an iframe (React portal, so contexts carry over).
+ * Renders `children` inside an iframe (a portal, so contexts carry over).
  * The frame has its own viewport: media queries (`md:`, `lg:`), `vh` units and
  * fixed positioning resolve against the frame, not the browser window — what
  * a visitor on that device width would get.
  */
-export function PreviewFrame({ width, frameRef, onWidth, onEscape, children }: Record<string, any>) {
-  const iframeRef = useRef(null);
-  const [mount, setMount] = useState(null);
-
-  const setRefs = (el?) => {
-    iframeRef.current = el;
-    if (frameRef) frameRef.current = el;
-  };
+export function PreviewFrame(props: { width?: number | null; ref?: (el: HTMLIFrameElement) => void; onWidth?: (w: number) => void; onEscape?: () => void; children?: JSX.Element }) {
+  let iframe!: HTMLIFrameElement;
+  const [mount, setMount] = createSignal<HTMLElement | null>(null, { ownedWrite: true });
 
   const handleLoad = () => {
-    const doc = iframeRef.current?.contentDocument;
+    const doc = iframe?.contentDocument;
     if (!doc) return;
     syncFrame(doc);
     guardInteractions(doc);
     // Keys typed inside the frame never reach the host window.
-    onEscape && doc.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") onEscape();
-    });
+    if (props.onEscape) doc.addEventListener("keydown", (e) => { if (e.key === "Escape") props.onEscape(); });
     setMount(doc.getElementById("lp-preview-root"));
   };
 
   // Keep styles/theme in step with the host (HMR style updates, theme toggle).
-  useEffect(() => {
-    if (!mount) return;
+  createEffect(mount, (el) => {
+    if (!el) return;
     let frame = null;
     const resync = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = null;
-        syncFrame(iframeRef.current?.contentDocument);
+        syncFrame(iframe?.contentDocument);
       });
     };
     const observer = new MutationObserver(resync);
@@ -139,60 +133,58 @@ export function PreviewFrame({ width, frameRef, onWidth, onEscape, children }: R
     observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     return () => {
       observer.disconnect();
-      frame && cancelAnimationFrame(frame);
+      if (frame) cancelAnimationFrame(frame);
     };
-  }, [mount]);
+  });
 
   // Report the actual frame width (desktop = whatever the canvas allows).
-  useEffect(() => {
-    const el = iframeRef.current;
-    if (!el || !onWidth) return;
-    const ro = new ResizeObserver(() => onWidth(Math.round(el.getBoundingClientRect().width)));
-    ro.observe(el);
+  onSettled(() => {
+    if (!iframe || !props.onWidth) return;
+    const ro = new ResizeObserver(() => props.onWidth(Math.round(iframe.getBoundingClientRect().width)));
+    ro.observe(iframe);
     return () => ro.disconnect();
-  }, [onWidth]);
+  });
 
   return (
     <>
       <iframe
-        ref={setRefs}
+        ref={(el) => { iframe = el; props.ref?.(el); }}
         title={__("Preview")}
-        srcDoc={FRAME_DOC}
+        srcdoc={FRAME_DOC}
         onLoad={handleLoad}
-        className="mx-auto block border-0 bg-background transition-[width] duration-200"
+        class="mx-auto block border-0 bg-background transition-[width] duration-200"
         // Fills its box and scrolls inside, like a device viewport. Sizing it
         // to its content would make `vh` sections (min-h-screen heroes) grow
         // with the frame forever.
-        style={{ width: width ? `${width}px` : "100%", maxWidth: "100%", height: "100%" }}
+        style={{ width: props.width ? `${props.width}px` : "100%", "max-width": "100%", height: "100%" }}
       />
-      {mount && createPortal(children, mount)}
+      <Show when={mount()}>{(el) => <Portal mount={el()}>{props.children}</Portal>}</Show>
     </>
   );
 }
 
-export function DeviceSelector({ device, onChange, frameWidth }: Record<string, any>) {
+export function DeviceSelector(props: { device: string; onChange: (name: string) => void; frameWidth?: number | null }) {
   return (
-    <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-      <div role="tablist" className="flex items-center gap-0.5 rounded-md bg-muted/50 p-0.5">
-        {PREVIEW_DEVICES.map(({ name, label, Icon }: Record<string, any>) => (
+    <div class="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+      <div role="tablist" class="flex items-center gap-0.5 rounded-md bg-muted/50 p-0.5">
+        <For each={PREVIEW_DEVICES}>{(d) => (
           <button
-            key={name}
             type="button"
             role="tab"
-            aria-selected={device === name}
-            title={__(label)}
-            className={cn(
+            aria-selected={props.device === d.name ? "true" : "false"}
+            title={__(d.label)}
+            class={cn(
               "flex items-center gap-1.5 rounded px-2 py-1 font-medium transition-colors",
-              device === name ? "bg-background text-foreground shadow-sm" : "hover:text-foreground"
+              props.device === d.name ? "bg-background text-foreground shadow-sm" : "hover:text-foreground",
             )}
-            onClick={() => onChange(name)}
+            onClick={() => props.onChange(d.name)}
           >
-            <Icon className="h-3.5 w-3.5"/>
-            <span>{__(label)}</span>
+            <Dynamic component={d.Icon} class="h-3.5 w-3.5" />
+            <span>{__(d.label)}</span>
           </button>
-        ))}
+        )}</For>
       </div>
-      {frameWidth ? <span className="tabular-nums">{frameWidth}px</span> : null}
+      <Show when={props.frameWidth}><span class="tabular-nums">{props.frameWidth}px</span></Show>
     </div>
   );
 }
@@ -202,16 +194,16 @@ export function DeviceSelector({ device, onChange, frameWidth }: Record<string, 
  * so it is shown as its own window over the designer, which stays mounted
  * underneath untouched.
  */
-export function PreviewModal({ open, title, onClose, frameRef, children }: Record<string, any>) {
-  const [device, setDevice] = useState("desktop");
-  const [frameWidth, setFrameWidth] = useState(null);
+export function PreviewModal(props: { open: boolean; title?: string; onClose: () => void; ref?: (el: HTMLIFrameElement) => void; children?: JSX.Element }) {
+  const [device, setDevice] = createSignal("desktop", { ownedWrite: true });
+  const [frameWidth, setFrameWidth] = createSignal<number | null>(null, { ownedWrite: true });
 
-  useEffect(() => {
+  createEffect(() => props.open, (open) => {
     if (!open) return;
-    const onKey = (e?) => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
-      onClose();
+      props.onClose();
     };
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
@@ -220,50 +212,46 @@ export function PreviewModal({ open, title, onClose, frameRef, children }: Recor
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [open, onClose]);
+  });
 
-  if (!open || typeof document === "undefined") return null;
-
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={__("Preview")}
-      className="fixed inset-0 z-[100] flex flex-col bg-background dark:bg-background-dark"
-    >
-      <div className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border px-3">
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          <EyeIcon className="h-4 w-4 shrink-0 text-muted-foreground"/>
-          <span className="font-medium">{__("Preview")}</span>
-          {title && <span className="truncate text-muted-foreground">{title}</span>}
+  return (
+    <Show when={props.open}>
+      <Portal>
+        <div role="dialog" aria-modal="true" aria-label={__("Preview")} class="fixed inset-0 z-[100] flex flex-col bg-background dark:bg-background-dark">
+          <div class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border px-3">
+            <div class="flex min-w-0 items-center gap-2 text-sm">
+              <EyeIcon class="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span class="font-medium">{__("Preview")}</span>
+              <Show when={props.title}><span class="truncate text-muted-foreground">{props.title}</span></Show>
+            </div>
+            <DeviceSelector device={device()} onChange={setDevice} frameWidth={frameWidth()} />
+            <div class="flex items-center justify-end gap-3">
+              <span class="hidden text-xs text-muted-foreground lg:inline" title={__("Tabs, toggles and inputs stay interactive; links and actions do nothing here.")}>
+                {__("Links and actions are disabled")}
+              </span>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                title={__("Close preview (Esc)")}
+                onClick={() => props.onClose()}
+              >
+                <kbd class="rounded border border-border px-1 text-[10px] leading-4">Esc</kbd>
+                <XIcon class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+          <div class="min-h-0 flex-1 bg-muted/30">
+            <PreviewFrame
+              ref={props.ref}
+              onWidth={setFrameWidth}
+              onEscape={() => props.onClose()}
+              width={PREVIEW_DEVICES.find((d) => d.name === device())?.width}
+            >
+              {props.children}
+            </PreviewFrame>
+          </div>
         </div>
-        <DeviceSelector device={device} onChange={setDevice} frameWidth={frameWidth}/>
-        <div className="flex items-center justify-end gap-3">
-          <span className="hidden text-xs text-muted-foreground lg:inline" title={__("Tabs, toggles and inputs stay interactive; links and actions do nothing here.")}>
-            {__("Links and actions are disabled")}
-          </span>
-          <button
-            type="button"
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-            title={__("Close preview (Esc)")}
-            onClick={onClose}
-          >
-            <kbd className="rounded border border-border px-1 text-[10px] leading-4">Esc</kbd>
-            <XIcon className="h-4 w-4"/>
-          </button>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 bg-muted/30">
-        <PreviewFrame
-          frameRef={frameRef}
-          onWidth={setFrameWidth}
-          onEscape={onClose}
-          width={PREVIEW_DEVICES.find(d => d.name === device)?.width}
-        >
-          {children}
-        </PreviewFrame>
-      </div>
-    </div>,
-    document.body
+      </Portal>
+    </Show>
   );
 }

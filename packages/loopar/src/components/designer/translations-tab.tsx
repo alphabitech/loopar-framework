@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { createSignal, Show } from "solid-js";
 import { useDocument } from "@loopar/document";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __, currentLanguage } from "@global/i18n";
@@ -9,11 +9,8 @@ import { seoTexts } from "@global/page-seo";
 
 /** True when the document being designed has a `translations` field to keep the layout's translations. */
 export function useHasTranslations() {
-  const { Document, docRef } = useDocument();
-  return useMemo(
-    () => !!docRef?.setValue && String(Document?.Entity?.doc_structure || "").includes('"name":"translations"'),
-    [Document?.Entity?.doc_structure, docRef]
-  );
+  const document = useDocument();
+  return () => !!document?.docRef?.setValue && String(document?.Document?.Entity?.doc_structure || "").includes('"name":"translations"');
 }
 
 /**
@@ -26,40 +23,38 @@ export function useHasTranslations() {
  *   - Desk layouts (Entity, Form Builder…): overrides of the dictionary for
  *     these elements; the dictionary translation shows as the hint.
  */
-export function TranslationsTab({ metaComponents }: Record<string, any>) {
-  const { Document, docRef } = useDocument();
-  const { __META__ } = useWorkspace();
-  const [, refresh] = useState(0);
+export function TranslationsTab(props: { metaComponents: any[] }) {
+  const document = useDocument();
+  const workspace = useWorkspace();
+  const [version, refresh] = createSignal(0, { ownedWrite: true });
 
-  const website = WEBSITE_BUILDERS.has(Document?.Entity?.name);
-  const { base, languages } = translationTargets(__META__, website);
+  const website = () => WEBSITE_BUILDERS.has(document?.Document?.Entity?.name);
+  const targets = () => translationTargets(workspace.__META__, website());
   // A page's search/social texts (its `seo` field) are translated with its layout.
-  const seo = docRef?.getValue?.("seo") ?? "";
-  const texts = useMemo(() => [...seoTexts(seo), ...layoutTexts(metaComponents)], [metaComponents, seo]);
+  const texts = () => (version(), [...seoTexts(document.docRef?.getValue?.("seo") ?? ""), ...layoutTexts(props.metaComponents)]);
+  // Re-read on every change: the "Languages" modal may have changed it meanwhile.
+  const value = () => (version(), document.docRef?.getValue?.("translations") ?? "");
+  const all = () => panelLanguages(value(), targets().base, targets().languages);
 
-  // Read on every render: the "Languages" modal may have changed it meanwhile.
-  const value = docRef?.getValue?.("translations") ?? "";
-  const all = panelLanguages(value, base, languages);
-
-  if (!all.length) return <NoLanguages website={website} />;
-
-  const hintFor = website ? null : (t, language) => {
-    if (language !== currentLanguage()) return null;
+  const hintFor = (t, language) => {
+    if (website() || language !== currentLanguage()) return null;
     const hint = __(t.value);
     return hint !== t.value ? hint : null;
   };
 
   return (
-    <div className="p-1">
-      <TranslationsPanel
-        value={value}
-        onChange={(next) => { docRef.setValue("translations", next); refresh((n) => n + 1); }}
-        texts={texts}
-        languages={all}
-        base={base}
-        mode="layout"
-        hintFor={hintFor}
-      />
-    </div>
+    <Show when={all().length} fallback={<NoLanguages website={website()} />}>
+      <div class="p-1">
+        <TranslationsPanel
+          value={value()}
+          onChange={(next) => { document.docRef.setValue("translations", next); refresh((n) => n + 1); }}
+          texts={texts()}
+          languages={all()}
+          base={targets().base}
+          mode="layout"
+          hintFor={website() ? null : hintFor}
+        />
+      </div>
+    </Show>
   );
 }

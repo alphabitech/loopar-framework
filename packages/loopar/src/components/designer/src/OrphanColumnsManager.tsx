@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import loopar from "loopar";
 import {
   AlertTriangle,
@@ -34,146 +35,112 @@ function relativeDate(iso?) {
   return `${d} days ago`;
 }
 
-function StatusBadge({ col }: Record<string, any>) {
-  if (col.state === COLUMN_STATES.RELEASED) {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded
-                       bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-        <ShieldOff size={11} />
-        {__("released")}
-      </span>
-    );
-  }
-  if (!col.nullable) {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded
-                       bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
-        <XCircle size={11} />
-        {__("NOT NULL")}
-      </span>
-    );
-  }
+const BADGE = "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium";
+const CODE = "rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800";
+
+function StatusBadge(props: { col: Record<string, any> }) {
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded
-                     bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20">
-      <CheckCircle2 size={11} />
-      {__("nullable")}
-    </span>
+    <Show
+      when={props.col.state !== COLUMN_STATES.RELEASED}
+      fallback={
+        <span class={`${BADGE} border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400`}>
+          <ShieldOff size={11} />
+          {__("released")}
+        </span>
+      }
+    >
+      <Show
+        when={props.col.nullable}
+        fallback={
+          <span class={`${BADGE} border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400`}>
+            <XCircle size={11} />
+            {__("NOT NULL")}
+          </span>
+        }
+      >
+        <span class={`${BADGE} border-green-500/20 bg-green-500/10 text-green-600 dark:text-green-400`}>
+          <CheckCircle2 size={11} />
+          {__("nullable")}
+        </span>
+      </Show>
+    </Show>
   );
 }
 
-function TypeBadge({ type }: Record<string, any>) {
+function TypeBadge(props: { type: string }) {
   return (
-    <code className="text-xs px-1.5 py-0.5 rounded
-                     bg-[--color-surface-2,theme(colors.zinc.100)] dark:bg-zinc-800
-                     text-[--color-text-muted,theme(colors.zinc.500)]
-                     border border-zinc-200 dark:border-zinc-700 font-mono">
-      {type}
+    <code class="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800">
+      {props.type}
     </code>
   );
 }
 
-
-const CONFIRM_CONFIG: Record<string, any> = {
-  [ACTIONS.DROP]: {
-    icon:       <Trash2 size={36} className="text-red-500" />,
-    title:      "Drop column permanently?",
-    body: (col?, doc?) => (
-      <>
-        <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">{col.name}</code>
-        {" "}{__("will be permanently removed from")}{" "}
-        <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">{doc}</code>.
-        {" "}<strong className="text-red-500">{__("All data in this column will be lost")}</strong> {__("and this action cannot be undone.")}
-      </>
-    ),
-  },
-  [ACTIONS.RELEASE]: {
-    icon:       <Unlock size={36} className="text-amber-500" />,
-    title:      "Release column constraints?",
-    body: (col?) => (
-      <>
-        {__("Removes")} <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">NOT NULL</code>,{" "}
-        <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">DEFAULT</code> {__("and")}{" "}
-        <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">UNIQUE</code> {__("from")}{" "}
-        <code className="text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded font-mono">{col.name}</code>.
-        {" "}{__("The column stays in the database and data is preserved.")}
-      </>
-    ),
-  },
+const confirmBody: Record<string, (col: Record<string, any>, doc: string) => JSX.Element> = {
+  [ACTIONS.DROP]: (col, doc) => (
+    <div class="flex items-start gap-3">
+      <Trash2 size={36} class="shrink-0 text-red-500" />
+      <p>
+        <code class={CODE}>{col.name}</code> {__("will be permanently removed from")} <code class={CODE}>{doc}</code>.{" "}
+        <strong class="text-red-500">{__("All data in this column will be lost")}</strong> {__("and this action cannot be undone.")}
+      </p>
+    </div>
+  ),
+  [ACTIONS.RELEASE]: (col) => (
+    <div class="flex items-start gap-3">
+      <Unlock size={36} class="shrink-0 text-amber-500" />
+      <p>
+        {__("Removes")} <code class={CODE}>NOT NULL</code>, <code class={CODE}>DEFAULT</code> {__("and")}{" "}
+        <code class={CODE}>UNIQUE</code> {__("from")} <code class={CODE}>{col.name}</code>.{" "}
+        {__("The column stays in the database and data is preserved.")}
+      </p>
+    </div>
+  ),
 };
-
 
 function EmptyState() {
   return (
-    <div className="flex flex-col items-center justify-center py-16 gap-3
-                    text-zinc-400 dark:text-zinc-600">
-      <Database size={32} strokeWidth={1.25} />
-      <p className="text-sm">{__("No orphan columns found")}</p>
+    <div class="flex flex-col items-center justify-center gap-3 py-16 text-zinc-400 dark:text-zinc-600">
+      <Database size={32} stroke-width={1.25} />
+      <p class="text-sm">{__("No orphan columns found")}</p>
     </div>
   );
 }
 
-function ColumnRow({ col, onAction }: Record<string, any>) {
-  const isInactive = col.state !== COLUMN_STATES.ORPHAN;
-
+function ColumnRow(props: { col: Record<string, any>; onAction: (action: string, col: Record<string, any>) => void }) {
+  const col = () => props.col;
   return (
-    <tr className={`group border-b border-zinc-100 dark:border-zinc-800 last:border-0
-                    transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50
-                    ${isInactive ? "opacity-50" : ""}`}>
-
-      <td className="py-3 pl-4 pr-3">
-        <div className="flex items-center gap-2">
-          <code className="text-xs font-mono font-medium text-zinc-800 dark:text-zinc-200">
-            {col.name}
-          </code>
-          {col.default !== null && col.default !== undefined && (
-            <span className="text-[10px] text-zinc-400 dark:text-zinc-600">
-              {__("default:")} {String(col.default)}
-            </span>
-          )}
+    <tr class={`group border-b border-zinc-100 transition-colors last:border-0 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${col().state !== COLUMN_STATES.ORPHAN ? "opacity-50" : ""}`}>
+      <td class="py-3 pl-4 pr-3">
+        <div class="flex items-center gap-2">
+          <code class="font-mono text-xs font-medium text-zinc-800 dark:text-zinc-200">{col().name}</code>
+          <Show when={col().default !== null && col().default !== undefined}>
+            <span class="text-[10px] text-zinc-400 dark:text-zinc-600">{__("default:")} {String(col().default)}</span>
+          </Show>
         </div>
       </td>
-
-      <td className="py-3 px-3">
-        <TypeBadge type={col.type} />
-      </td>
-
-      <td className="py-3 px-3">
-        <StatusBadge col={col} />
-      </td>
-
-      <td className="py-3 px-3">
-        <span className="flex items-center gap-1.5 text-xs text-zinc-400 dark:text-zinc-600">
+      <td class="px-3 py-3"><TypeBadge type={col().type} /></td>
+      <td class="px-3 py-3"><StatusBadge col={col()} /></td>
+      <td class="px-3 py-3">
+        <span class="flex items-center gap-1.5 text-xs text-zinc-400 dark:text-zinc-600">
           <Clock size={11} />
-          {relativeDate(col.detected_at)}
+          {relativeDate(col().detected_at)}
         </span>
       </td>
-
-      <td className="py-3 pl-3 pr-4">
-        <div className="flex items-center gap-1.5 justify-end">
+      <td class="py-3 pl-3 pr-4">
+        <div class="flex items-center justify-end gap-1.5">
           <button
-            disabled={col.state === COLUMN_STATES.RELEASED}
+            disabled={col().state === COLUMN_STATES.RELEASED}
             title={__("Release constraints (NOT NULL, UNIQUE)")}
-            onClick={() => onAction(ACTIONS.RELEASE, col)}
-            className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg
-                       border border-amber-200 dark:border-amber-900/60
-                       text-amber-700 dark:text-amber-400
-                       hover:bg-amber-50 dark:hover:bg-amber-900/20
-                       disabled:opacity-30 disabled:cursor-not-allowed
-                       transition-colors"
+            onClick={() => props.onAction(ACTIONS.RELEASE, col())}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs text-amber-700 transition-colors hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-30 dark:border-amber-900/60 dark:text-amber-400 dark:hover:bg-amber-900/20"
           >
             <Unlock size={12} />
             {__("Release")}
           </button>
-
           <button
             title={__("Drop column permanently from the table")}
-            onClick={() => onAction(ACTIONS.DROP, col)}
-            className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg
-                       border border-red-200 dark:border-red-900/60
-                       text-red-600 dark:text-red-400
-                       hover:bg-red-50 dark:hover:bg-red-900/20
-                       transition-colors"
+            onClick={() => props.onAction(ACTIONS.DROP, col())}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-900/20"
           >
             <Trash2 size={12} />
             {__("Drop")}
@@ -190,217 +157,151 @@ const FILTERS = [
   { key: COLUMN_STATES.RELEASED, label: "Released" },
 ];
 
-function FilterBar({ active, counts, onChange }: Record<string, any>) {
+function FilterBar(props: { active: string; counts: Record<string, number>; onChange: (key: string) => void }) {
   return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      {FILTERS.map((f) => {
-        const count = f.key === "all" ? Object.values(counts).reduce((a, b) => a + b, 0) : (counts[f.key] || 0);
-        const isActive = active === f.key;
+    <div class="flex flex-wrap items-center gap-1.5">
+      <For each={FILTERS}>{(f) => {
+        const count = () => (f.key === "all" ? Object.values(props.counts).reduce((a, b) => a + b, 0) : props.counts[f.key] || 0);
+        const isActive = () => props.active === f.key;
         return (
           <button
-            key={f.key}
-            onClick={() => onChange(f.key)}
-            className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border
-                        transition-colors
-                        ${isActive
-                          ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-transparent font-medium"
-                          : "border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800"}`}
+            onClick={() => props.onChange(f.key)}
+            class={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+              isActive()
+                ? "border-transparent bg-zinc-900 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "border-zinc-200 text-zinc-500 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            }`}
           >
-            {f.label}
-            {count > 0 && (
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full
-                               ${isActive
-                                 ? "bg-white/20 dark:bg-black/20"
-                                 : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"}`}>
-                {count}
+            {__(f.label)}
+            <Show when={count() > 0}>
+              <span class={`rounded-full px-1.5 py-0.5 text-[10px] ${isActive() ? "bg-white/20 dark:bg-black/20" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"}`}>
+                {count()}
               </span>
-            )}
+            </Show>
           </button>
         );
-      })}
+      }}</For>
     </div>
   );
 }
 
-export function OrphanColumnsManager({
-  document: doc = "Document",
-  columns  = [],
-  onRefresh,
-  loading  = false,
-}: Record<string, any>) {
-  const [cols,    setCols]    = useState(() => columns.map((c, i) => ({ ...c, _id: i })));
-  const [filter,  setFilter]  = useState("all");
-  const [working, setWorking] = useState(false);
+/**
+ * Columns still in an entity's table whose field was removed from its
+ * structure: release their constraints or drop them.
+ */
+export function OrphanColumnsManager(props: { document?: string }) {
+  const doc = () => props.document || "Document";
+  const [cols, setCols] = createSignal<Record<string, any>[]>([], { ownedWrite: true });
+  const [filter, setFilter] = createSignal("all", { ownedWrite: true });
+  const [loading, setLoading] = createSignal(false, { ownedWrite: true });
 
   const loadColumns = () => {
+    setLoading(true);
     loopar.call("Entity", "orphanColumns", {
-      query: { name: doc },
-      success: (c?) => {
-        setCols(c.map((c, i) => ({ ...c, _id: i })));
-      }
-    })
-  }
-  useEffect(() => {
-    loadColumns()
-  }, []);
+      query: { name: doc() },
+      success: (c: any[]) => setCols(c.map((col, i) => ({ ...col, _id: i }))),
+      always: () => setLoading(false),
+      freeze: false,
+    });
+  };
+  onSettled(loadColumns);
 
+  const run = (action: string, col: Record<string, any>) => {
+    const method = action === ACTIONS.RELEASE ? "releaseColumn" : "dropColumn";
+    loopar.call("Entity", method, {
+      query: { name: doc(), column: col.name },
+      success: () => {
+        if (action === ACTIONS.RELEASE) loopar.notify(`Constraints released on "${col.name}"`, "warn");
+        else loopar.notify(`Column "${col.name}" dropped permanently`);
+        loadColumns();
+      },
+    });
+  };
 
-  const handleAction = useCallback((action?, col?) => {
-    const confirm = CONFIRM_CONFIG[action];
-    confirm.content = confirm.body(col);
-    loopar.confirm(confirm, () => handleConfirm(action, col))
-  }, []);
+  const handleAction = (action: string, col: Record<string, any>) => {
+    loopar.confirm((() => confirmBody[action](col, doc())) as any, () => run(action, col));
+  };
 
-  const handleConfirm = useCallback(async (action?, col?) => {
-    setWorking(true);
-
-    try {
-      if (action === ACTIONS.RELEASE) {
-        loopar.call("Entity", "releaseColumn", {
-          query: { name: document, column: col.name },
-          success: () => {
-            loopar.notify(`Constraints released on "${col.name}"`, "warn")
-            loadColumns()
-          }
-        })
-        /* await onRelease?.(col);
-        setCols((prev) =>
-          prev.map((c) => c._id === col._id ? { ...c, state: COLUMN_STATES.RELEASED, nullable: true } : c)
-        );
-        loopar.notify(`Constraints released on "${col.name}"`, "warn") */
-
-      } else if (action === ACTIONS.DROP) {
-        loopar.call("Entity", "dropColumn", {
-          query: { name: document, column: col.name },
-          success: () => {
-            loopar.notify(`Column "${col.name}" dropped permanently`)
-            loadColumns()
-          }
-        })
-        /* await onDrop?.(col);
-        setCols((prev) => prev.filter((c) => c._id !== col._id));
-        loopar.notify(`Column "${col.name}" dropped permanently`) */
-      }
-    } catch (err) {
-      loopar.notify(err?.message || "Operation failed", "error")
-    } finally {
-      setWorking(false);
-    }
-  }, []);
-
-  const counts: Record<string, any> = cols.reduce((acc, c) => {
+  const counts = createMemo(() => cols().reduce((acc, c) => {
     acc[c.state] = (acc[c.state] || 0) + 1;
     return acc;
-  }, {});
+  }, {} as Record<string, number>));
 
-  const visible = filter === "all" ? cols : cols.filter((c) => c.state === filter);
-
-  const hasBlockers = cols.some(
-    (c) => c.state === COLUMN_STATES.ORPHAN && !c.nullable
-  );
+  const visible = () => (filter() === "all" ? cols() : cols().filter((c) => c.state === filter()));
+  const hasBlockers = () => cols().some((c) => c.state === COLUMN_STATES.ORPHAN && !c.nullable);
 
   return (
-    <>
-      <div className="flex flex-col gap-4">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800">
-              <Database size={16} className="text-zinc-500 dark:text-zinc-400" />
-            </div>
-            <div>
-              <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                {__("Orphan columns")}
-              </h2>
-              <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">
-                <code className="font-mono">{doc}</code> — {cols.length} {__("column")}{cols.length !== 1 ? "s" : ""} {__("removed from field structure")}
-              </p>
-            </div>
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="rounded-lg bg-zinc-100 p-2 dark:bg-zinc-800">
+            <Database size={16} class="text-zinc-500 dark:text-zinc-400" />
           </div>
-
-          <button
-            onClick={onRefresh}
-            disabled={loading || working}
-            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg
-                       border border-zinc-200 dark:border-zinc-700
-                       text-zinc-500 dark:text-zinc-400
-                       hover:bg-zinc-50 dark:hover:bg-zinc-800
-                       disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-            {__("Refresh")}
-          </button>
-        </div>
-
-        {hasBlockers && (
-          <div className="flex items-start gap-2.5 p-3 rounded-lg
-                          bg-red-50 dark:bg-red-900/10
-                          border border-red-200 dark:border-red-900/40
-                          text-red-700 dark:text-red-400">
-            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-            <p className="text-xs leading-relaxed">
-              {__("One or more orphan columns still carry")} <strong>{__("NOT NULL")}</strong> {__("constraints. New records are currently padded at runtime to avoid constraint errors. Use")} <strong>{__("Release")}</strong> {__("to fix the schema, or")} <strong>{__("Drop")}</strong> {__("to remove the column.")}
+          <div>
+            <h2 class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{__("Orphan columns")}</h2>
+            <p class="mt-0.5 text-xs text-zinc-400 dark:text-zinc-500">
+              <code class="font-mono">{doc()}</code> — {cols().length} {__("column")}{cols().length !== 1 ? "s" : ""} {__("removed from field structure")}
             </p>
           </div>
-        )}
-
-        {(counts[COLUMN_STATES.RELEASED] || 0) > 0 && (
-          <div className="flex items-start gap-2.5 p-3 rounded-lg
-                          bg-amber-50 dark:bg-amber-900/10
-                          border border-amber-200 dark:border-amber-900/40
-                          text-amber-700 dark:text-amber-400">
-            <Info size={14} className="mt-0.5 shrink-0" />
-            <p className="text-xs leading-relaxed">
-              {__("Released columns have no constraints but still occupy space in the table. Drop them when you are confident the data is no longer needed.")}
-            </p>
-          </div>
-        )}
-
-        {cols.length > 0 && (
-          <FilterBar active={filter} counts={counts} onChange={setFilter} />
-        )}
-
-        <div className="ounded-xl border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
-          {visible.length === 0 ? (
-            <EmptyState />
-          ) : (
-            <table className="w-full text-left border-collapse min-w-[640px]">
-              <thead>
-                <tr className="bg-zinc-50 dark:bg-zinc-800/60">
-                  {["Column", "Type", "Status", "Detected", "Actions"].map((h) => (
-                    <th
-                      key={h}
-                      className={`text-[11px] font-medium uppercase tracking-wide
-                                  text-zinc-400 dark:text-zinc-500
-                                  border-b border-zinc-200 dark:border-zinc-800
-                                  py-2.5 px-3 first:pl-4 last:pr-4
-                                  ${h === "Actions" ? "text-right" : ""}`}
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((col) => (
-                  <ColumnRow
-                    key={col._id}
-                    col={col}
-                    onAction={handleAction}
-                  />
-                ))}
-              </tbody>
-            </table>
-          )}
         </div>
-
-        {cols.length > 0 && (
-          <p className="text-[11px] text-zinc-400 dark:text-zinc-600 leading-relaxed">
-            {__("Orphan columns are detected automatically during")}{" "}
-            <code className="font-mono">makeTable</code>{__(". Dropped columns cannot be recovered — ensure you have a database backup before dropping.")}{" "}
-            {__("To bring a column back, add a field with the same name in the designer: the column and its data are reused.")}
-          </p>
-        )}
+        <button
+          onClick={loadColumns}
+          disabled={loading()}
+          class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-500 transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        >
+          <RefreshCw size={12} class={loading() ? "animate-spin" : ""} />
+          {__("Refresh")}
+        </button>
       </div>
-    </>
+
+      <Show when={hasBlockers()}>
+        <div class="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-red-700 dark:border-red-900/40 dark:bg-red-900/10 dark:text-red-400">
+          <AlertTriangle size={14} class="mt-0.5 shrink-0" />
+          <p class="text-xs leading-relaxed">
+            {__("One or more orphan columns still carry")} <strong>{__("NOT NULL")}</strong> {__("constraints. New records are currently padded at runtime to avoid constraint errors. Use")} <strong>{__("Release")}</strong> {__("to fix the schema, or")} <strong>{__("Drop")}</strong> {__("to remove the column.")}
+          </p>
+        </div>
+      </Show>
+
+      <Show when={(counts()[COLUMN_STATES.RELEASED] || 0) > 0}>
+        <div class="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-700 dark:border-amber-900/40 dark:bg-amber-900/10 dark:text-amber-400">
+          <Info size={14} class="mt-0.5 shrink-0" />
+          <p class="text-xs leading-relaxed">
+            {__("Released columns have no constraints but still occupy space in the table. Drop them when you are confident the data is no longer needed.")}
+          </p>
+        </div>
+      </Show>
+
+      <Show when={cols().length > 0}>
+        <FilterBar active={filter()} counts={counts()} onChange={setFilter} />
+      </Show>
+
+      <div class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
+        <Show when={visible().length} fallback={<EmptyState />}>
+          <table class="w-full min-w-[640px] border-collapse text-left">
+            <thead>
+              <tr class="bg-zinc-50 dark:bg-zinc-800/60">
+                <For each={["Column", "Type", "Status", "Detected", "Actions"]}>{(h) => (
+                  <th class={`border-b border-zinc-200 px-3 py-2.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400 first:pl-4 last:pr-4 dark:border-zinc-800 dark:text-zinc-500 ${h === "Actions" ? "text-right" : ""}`}>
+                    {__(h)}
+                  </th>
+                )}</For>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={visible()}>{(col) => <ColumnRow col={col} onAction={handleAction} />}</For>
+            </tbody>
+          </table>
+        </Show>
+      </div>
+
+      <Show when={cols().length > 0}>
+        <p class="text-[11px] leading-relaxed text-zinc-400 dark:text-zinc-600">
+          {__("Orphan columns are detected automatically during")} <code class="font-mono">makeTable</code>
+          {__(". Dropped columns cannot be recovered — ensure you have a database backup before dropping.")}{" "}
+          {__("To bring a column back, add a field with the same name in the designer: the column and its data are reused.")}
+        </p>
+      </Show>
+    </div>
   );
 }

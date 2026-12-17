@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { ChevronRight, EyeOff, ChevronsDownUp, ChevronsUpDown } from "@@tools/icons";
 import loopar from "loopar";
 import Icon from "@icon";
@@ -18,7 +18,7 @@ const ICON_TONE = {
 
 const INDENT = 12;
 
-const canContain = (element?) => global.elementIsDroppable(element);
+const canContain = (element?) => (globalThis as any).elementIsDroppable(element);
 
 const snippetOf = (data: Record<string, any> = {}) => {
   const raw = data.label || data.title || data.text || data.name || "";
@@ -50,88 +50,84 @@ const ancestorsOf = (elements?, key?, trail = []) => {
 const canvasNode = (key?) =>
   key ? document.querySelector<HTMLElement>(`[data-node-key="${CSS.escape(key)}"]`) : null;
 
+/** The design as a tree: select, reveal and move (drag) elements. */
 export function Navigator() {
-  const { metaTree, updatingElement, selectElement, moveElement } = useDesigner();
-  const [collapsed, setCollapsed] = useState(() => new Set<any>());
-  const [drop, setDrop] = useState(null); // { key, position }
-  const draggingRef = useRef(null);
-  const listRef = useRef(null);
-  const hoverRef = useRef(null);
+  const designer = useDesigner();
+  const [collapsed, setCollapsed] = createSignal<Set<string>>(new Set(), { ownedWrite: true });
+  const [drop, setDrop] = createSignal<{ key: string; position: string } | null>(null, { ownedWrite: true });
+  let dragging: { key: string; el: any } | null = null;
+  let list!: HTMLDivElement;
+  let hovered: { el: HTMLElement; outline: string; outlineOffset: string } | null = null;
 
-  const selectedKey = updatingElement ? getNodeKey(updatingElement) : null;
-  const rows = useMemo(() => flatten(metaTree, collapsed), [metaTree, collapsed]);
-  const parentOf = useMemo(() => {
+  const selectedKey = () => (designer.updatingElement ? getNodeKey(designer.updatingElement) : null);
+  const rows = createMemo(() => flatten(designer.metaTree, collapsed()));
+  const parentOf = createMemo(() => {
     const map: Record<string, any> = {};
-    const walk = (elements?, parent?) => (elements || []).forEach(el => {
+    const walk = (elements, parent) => (elements || []).forEach((el) => {
       if (!el?.data) return;
       const k = getNodeKey(el);
       map[k] = parent;
       walk(el.elements, el);
     });
-    walk(metaTree, null);
+    walk(designer.metaTree, null);
     return map;
-  }, [metaTree]);
+  });
 
   // Reveal the selected node: expand its ancestors and scroll its row into view.
-  useEffect(() => {
-    if (!selectedKey) return;
-    const ancestors = ancestorsOf(metaTree, selectedKey) || [];
-    if (ancestors.some(k => collapsed.has(k))) {
-      setCollapsed(prev => {
-        const next = new Set(prev);
-        ancestors.forEach(k => next.delete(k));
-        return next;
-      });
-      return;
-    }
-    const row = listRef.current?.querySelector(`[data-nav-key="${CSS.escape(selectedKey)}"]`);
-    row?.scrollIntoView({ block: "nearest" });
-  }, [selectedKey, metaTree, collapsed]);
+  createEffect(
+    () => [selectedKey(), designer.metaTree, collapsed()] as const,
+    ([key, tree, closed]) => {
+      if (!key) return;
+      const ancestors = ancestorsOf(tree, key) || [];
+      if (ancestors.some((k) => closed.has(k))) {
+        const next = new Set(closed);
+        ancestors.forEach((k) => next.delete(k));
+        setCollapsed(next);
+        return;
+      }
+      list?.querySelector(`[data-nav-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" });
+    },
+  );
 
   // Canvas highlight while hovering a row (inline, no re-render of the canvas).
-  const clearHover = useCallback(() => {
-    const prev = hoverRef.current;
-    if (prev) {
-      prev.el.style.outline = prev.outline;
-      prev.el.style.outlineOffset = prev.outlineOffset;
+  const clearHover = () => {
+    if (hovered) {
+      hovered.el.style.outline = hovered.outline;
+      hovered.el.style.outlineOffset = hovered.outlineOffset;
     }
-    hoverRef.current = null;
-  }, []);
-
-  const hoverCanvas = useCallback((key?) => {
+    hovered = null;
+  };
+  const hoverCanvas = (key: string) => {
     clearHover();
     const el = canvasNode(key);
     if (!el) return;
-    hoverRef.current = { el, outline: el.style.outline, outlineOffset: el.style.outlineOffset };
+    hovered = { el, outline: el.style.outline, outlineOffset: el.style.outlineOffset };
     el.style.outline = "2px solid var(--color-primary)";
     el.style.outlineOffset = "2px";
-  }, [clearHover]);
+  };
+  onCleanup(clearHover);
 
-  useEffect(() => clearHover, [clearHover]);
-
-  const toggle = (key?) => setCollapsed(prev => {
+  const toggle = (key: string) => setCollapsed((prev) => {
     const next = new Set(prev);
     next.has(key) ? next.delete(key) : next.add(key);
     return next;
   });
 
-  const collapseAll = () => setCollapsed(new Set(rows.filter(r => r.hasChildren).map(r => r.key)));
-  const expandAll = () => setCollapsed(new Set<any>());
+  const collapseAll = () => setCollapsed(new Set<string>(rows().filter((r) => r.hasChildren).map((r) => r.key)));
+  const expandAll = () => setCollapsed(new Set<string>());
 
-  const select = (key?) => {
-    selectElement(key);
+  const select = (key: string) => {
+    designer.selectElement(key);
     const el = canvasNode(key);
     if (!el) return;
     const r = el.getBoundingClientRect();
-    if (r.top < 80 || r.top > window.innerHeight - 80) {
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
-    }
+    if (r.top < 80 || r.top > window.innerHeight - 80) el.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
   // Whether `dragged` may become a child of `parentEl` (null = page root).
   // Elements that declare a parent (col → row, tab → tabs) only live there;
   // anything else goes into any container, as on the canvas.
-  const allowedIn = (dragged?, parentEl?) => {
+  const allowedIn = (dragged, parentEl) => {
     const draggedDef: Record<string, any> = elementsDict[dragged.element]?.def || {};
     const parentElement = parentEl?.element ?? null;
     if (draggedDef.parent && draggedDef.parent !== parentElement) return false;
@@ -139,123 +135,103 @@ export function Navigator() {
     return true;
   };
 
-  const isDescendant = (key?, ofKey?) => {
-    let p = parentOf[key];
+  const isDescendant = (key: string, ofKey: string) => {
+    let p = parentOf()[key];
     while (p) {
       const pk = getNodeKey(p);
       if (pk === ofKey) return true;
-      p = parentOf[pk];
+      p = parentOf()[pk];
     }
     return false;
   };
 
-  const resolveDrop = (e?, row?) => {
-    const dragged = draggingRef.current;
-    if (!dragged || dragged.key === row.key || isDescendant(row.key, dragged.key)) return null;
-
-    const rect = e.currentTarget.getBoundingClientRect();
+  const resolveDrop = (e: DragEvent, row) => {
+    if (!dragging || dragging.key === row.key || isDescendant(row.key, dragging.key)) return null;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const y = (e.clientY - rect.top) / rect.height;
     const container = canContain(row.el.element);
-    const parentEl = parentOf[row.key] || null;
-
+    const parentEl = parentOf()[row.key] || null;
     const candidates = container
       ? (y < 0.25 ? ["before", "inside"] : y > 0.75 ? ["after", "inside"] : ["inside", y < 0.5 ? "before" : "after"])
       : [y < 0.5 ? "before" : "after"];
 
     for (const position of candidates) {
       const target = position === "inside" ? row.el : parentEl;
-      if (allowedIn(dragged.el, target)) return { key: row.key, position };
+      if (allowedIn(dragging.el, target)) return { key: row.key, position };
     }
     return null;
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="sticky top-0 z-10 flex items-center gap-1 bg-background dark:bg-background-dark px-3 py-2">
-        <span className="text-sm font-semibold">{__("Navigator")}</span>
-        <span className="text-xs text-muted-foreground">{rows.length}</span>
-        <button
-          type="button"
-          className="ml-auto rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          title={__("Expand all")}
-          onClick={expandAll}
-        >
-          <ChevronsUpDown className="h-4 w-4"/>
+    <div class="flex h-full flex-col">
+      <div class="sticky top-0 z-10 flex items-center gap-1 bg-background px-3 py-2 dark:bg-background-dark">
+        <span class="text-sm font-semibold">{__("Navigator")}</span>
+        <span class="text-xs text-muted-foreground">{rows().length}</span>
+        <button type="button" class="ml-auto rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" title={__("Expand all")} onClick={expandAll}>
+          <ChevronsUpDown class="h-4 w-4" />
         </button>
-        <button
-          type="button"
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          title={__("Collapse all")}
-          onClick={collapseAll}
-        >
-          <ChevronsDownUp className="h-4 w-4"/>
+        <button type="button" class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" title={__("Collapse all")} onClick={collapseAll}>
+          <ChevronsDownUp class="h-4 w-4" />
         </button>
       </div>
 
-      <div
-        ref={listRef}
-        role="tree"
-        className="flex flex-col pb-4"
-        onMouseLeave={clearHover}
-      >
-        {rows.length === 0 && (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">{__("This page has no elements yet.")}</p>
-        )}
-        {rows.map(row => {
-          const { key, el, depth, hasChildren } = row;
-          const def: Record<string, any> = elementsDict[el.element]?.def || {};
-          const isSelected = key === selectedKey;
-          const isCollapsed = collapsed.has(key);
-          const hidden = [true, "true", 1, "1"].includes(el.data?.hidden);
-          const snippet = snippetOf(el.data);
-          const dropHere = drop?.key === key ? drop.position : null;
+      <div ref={list} role="tree" class="flex flex-col pb-4" onMouseLeave={clearHover}>
+        <Show when={rows().length === 0}>
+          <p class="px-3 py-6 text-center text-sm text-muted-foreground">{__("This page has no elements yet.")}</p>
+        </Show>
+        <For each={rows()}>{(row) => {
+          const def: Record<string, any> = elementsDict[row.el.element]?.def || {};
+          const isSelected = () => row.key === selectedKey();
+          const isCollapsed = () => collapsed().has(row.key);
+          const hidden = [true, "true", 1, "1"].includes(row.el.data?.hidden);
+          const snippet = snippetOf(row.el.data);
+          const dropHere = () => (drop()?.key === row.key ? drop().position : null);
 
           return (
             <div
-              key={key}
               role="treeitem"
-              aria-selected={isSelected}
-              aria-expanded={hasChildren ? !isCollapsed : undefined}
-              data-nav-key={key}
-              draggable
-              className={cn(
+              aria-selected={isSelected() ? "true" : "false"}
+              aria-expanded={row.hasChildren ? (!isCollapsed() ? "true" : "false") : undefined}
+              data-nav-key={row.key}
+              draggable="true"
+              class={cn(
                 "group relative flex h-7 shrink-0 cursor-pointer select-none items-center gap-1 pr-2 text-sm",
-                isSelected ? "bg-primary/15 text-foreground" : "hover:bg-muted",
-                dropHere === "inside" && "bg-primary/10 ring-1 ring-inset ring-primary",
-                hidden && "opacity-50"
+                isSelected() ? "bg-primary/15 text-foreground" : "hover:bg-muted",
+                dropHere() === "inside" && "bg-primary/10 ring-1 ring-inset ring-primary",
+                hidden && "opacity-50",
               )}
-              style={{ paddingLeft: 4 + depth * INDENT }}
-              onClick={() => select(key)}
-              onMouseEnter={() => hoverCanvas(key)}
+              style={{ "padding-left": `${4 + row.depth * INDENT}px` }}
+              onClick={() => select(row.key)}
+              onMouseEnter={() => hoverCanvas(row.key)}
               onDragStart={(e) => {
-                draggingRef.current = { key, el };
+                dragging = { key: row.key, el: row.el };
                 e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData("text/plain", key);
+                e.dataTransfer.setData("text/plain", row.key);
                 clearHover();
               }}
               onDragOver={(e) => {
                 const target = resolveDrop(e, row);
                 if (!target) {
-                  drop?.key === key && setDrop(null);
+                  if (drop()?.key === row.key) setDrop(null);
                   return;
                 }
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
-                if (drop?.key !== target.key || drop?.position !== target.position) setDrop(target);
+                if (drop()?.key !== target.key || drop()?.position !== target.position) setDrop(target);
               }}
               onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node) && drop?.key === key) setDrop(null);
+                if (!e.currentTarget.contains(e.relatedTarget as Node) && drop()?.key === row.key) setDrop(null);
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                const dragged = draggingRef.current;
-                const target = drop;
+                const dragged = dragging;
+                const target = drop();
                 setDrop(null);
-                draggingRef.current = null;
+                dragging = null;
                 if (!dragged || !target) return;
-                moveElement(dragged.key, target.key, target.position);
+                designer.moveElement(dragged.key, target.key, target.position);
                 if (target.position === "inside") {
-                  setCollapsed(prev => {
+                  setCollapsed((prev) => {
                     const next = new Set(prev);
                     next.delete(target.key);
                     return next;
@@ -263,43 +239,35 @@ export function Navigator() {
                 }
               }}
               onDragEnd={() => {
-                draggingRef.current = null;
+                dragging = null;
                 setDrop(null);
               }}
             >
-              {(dropHere === "before" || dropHere === "after") && (
+              <Show when={dropHere() === "before" || dropHere() === "after"}>
                 <span
-                  className={cn(
-                    "pointer-events-none absolute right-1 h-0.5 rounded-full bg-primary",
-                    dropHere === "before" ? "-top-px" : "-bottom-px"
-                  )}
-                  style={{ left: 4 + depth * INDENT }}
+                  class={cn("pointer-events-none absolute right-1 h-0.5 rounded-full bg-primary", dropHere() === "before" ? "-top-px" : "-bottom-px")}
+                  style={{ left: `${4 + row.depth * INDENT}px` }}
                 />
-              )}
+              </Show>
               <span
-                className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded text-muted-foreground", hasChildren && "hover:bg-muted-foreground/20")}
+                class={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded text-muted-foreground", row.hasChildren && "hover:bg-muted-foreground/20")}
                 onClick={(e) => {
-                  if (!hasChildren) return;
+                  if (!row.hasChildren) return;
                   e.stopPropagation();
-                  toggle(key);
+                  toggle(row.key);
                 }}
               >
-                {hasChildren && (
-                  <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", !isCollapsed && "rotate-90")}/>
-                )}
+                <Show when={row.hasChildren}>
+                  <ChevronRight class={cn("h-3.5 w-3.5 transition-transform", !isCollapsed() && "rotate-90")} />
+                </Show>
               </span>
-              <Icon
-                data={{ icon: def.icon || "Box" }}
-                className={cn("h-3.5 w-3.5 shrink-0", ICON_TONE[el.element] || "text-muted-foreground")}
-              />
-              <span className="shrink-0">{loopar.utils.Capitalize(String(el.element || "").replaceAll("_", " "))}</span>
-              {snippet && (
-                <span className="min-w-0 truncate text-xs text-muted-foreground">{snippet}</span>
-              )}
-              {hidden && <EyeOff className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground"/>}
+              <Icon data={{ icon: def.icon || "Box" }} class={cn("h-3.5 w-3.5 shrink-0", ICON_TONE[row.el.element] || "text-muted-foreground")} />
+              <span class="shrink-0">{loopar.utils.Capitalize(String(row.el.element || "").replaceAll("_", " "))}</span>
+              <Show when={snippet}><span class="min-w-0 truncate text-xs text-muted-foreground">{snippet}</span></Show>
+              <Show when={hidden}><EyeOff class="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" /></Show>
             </div>
           );
-        })}
+        }}</For>
       </div>
     </div>
   );

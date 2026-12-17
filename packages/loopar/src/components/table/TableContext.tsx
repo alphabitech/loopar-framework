@@ -294,6 +294,8 @@ export const TableProvider = (props: Record<string, any> & { children?: JSX.Elem
     get selectedRows() { return selectedRows(); },
     setSelectedRows,
     get docRef() { return props.docRef || {}; },
+    /** Moves a row of a child table (drag and drop): the table's form does it. */
+    get moveRow() { return props.moveRow; },
     get rowsCount() { return rowsCount(); },
     get selectedCount() { return selectedCount(); },
     get selectorAllStatus() { return selectorAllStatus(); },

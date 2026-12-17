@@ -32,7 +32,7 @@ export default function MetaComponentBase(props: { elements?: any[]; parent?: an
     <For each={props.elements || []} keyed={keyOf}>
       {(meta) => (
         <Show when={!isRendered(meta())} fallback={meta() as JSX.Element}>
-          <Errored fallback={null}>
+          <Errored fallback={(err) => { const e = typeof err === "function" ? err() : err; console.error("[MetaComponent]", meta()?.element, e?.message ?? e, e?.stack?.slice(0, 1200)); return null; }}>
             <Loading fallback={null}>
               <Meta meta={meta()} parent={props.parent} class={props.class} parentKey={props.parentKey} />
             </Loading>
@@ -67,9 +67,7 @@ function MetaComponentLoaded(props: Record<string, any>) {
   return (
     <Show when={Comp()}>
       <Show when={designer.designerMode} fallback={props.render?.(Comp())}>
-        <DesignElement Comp={Comp()} element={{ ...props, element: component() }}>
-          {props.render && props.render(Comp())}
-        </DesignElement>
+        <DesignElement Comp={Comp()} element={{ ...props, element: component() }} />
       </Show>
     </Show>
   );

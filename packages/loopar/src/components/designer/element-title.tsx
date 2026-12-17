@@ -1,68 +1,52 @@
-import { memo, useCallback } from "react";
-import { PencilIcon, Trash2Icon } from "@@tools/icons";
+import { Show } from "solid-js";
+import { Trash2Icon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";
 import { getNodeKey } from "@global/prune-doc-structure";
-import {elementsDict} from "@global/element-definition"
+import { elementsDict } from "@global/element-definition";
 import Icon from "@icon";
 
-export const ElementTitle = memo(function ElementTitle({ 
-  element, 
-  active, 
-  isDroppable,
-  ...props 
-}: Record<string, any>) {
+/** The chip on an element in the designer: delete, and its icon (opens its properties). */
+export function ElementTitle(props: { element: Record<string, any>; active: boolean; isDroppable?: boolean; class?: string }) {
   const designer = useDesigner();
-  const title = element.elementTitle || element.element || "";
-
-  const elKey = getNodeKey(element);
-  const handleEditElement = useCallback((e?) => {
-    e.preventDefault();
-    e.stopPropagation();
-    designer.handleEditElement(elKey);
-  }, [designer, elKey]);
-
-  const handleDeleteElement = useCallback((e?) => {
-    e.preventDefault();
-    e.stopPropagation();
-    designer.handleDeleteElement(elKey);
-  }, [designer, elKey]);
-
-  if (!title) return null;
-
-  const icon = elementsDict[element.element]?.def?.icon || "code"
+  const title = () => props.element.elementTitle || props.element.element || "";
+  const key = () => getNodeKey(props.element);
+  const icon = () => elementsDict[props.element.element]?.def?.icon || "code";
 
   return (
-    <span
-      className={cn(
-        "absolute z-11 flex items-center gap-0.5 rounded px-1.5 py-0.5 top-0 right-0",
-        "bg-zinc-800/95 border border-zinc-600/60 shadow-md backdrop-blur-sm",
-        "transition-opacity duration-150",
-        active ? "opacity-100" : "opacity-0 pointer-events-none",
-        props.className
-      )}
-      {...props}
-    >
-      <div
-        className={cn(
-          "flex items-center transition-opacity duration-150 no-drag pr-1",
-          active ? "opacity-100" : "opacity-0 hidden"
+    <Show when={title()}>
+      <span
+        class={cn(
+          "absolute right-0 top-0 z-11 flex items-center gap-0.5 rounded px-1.5 py-0.5",
+          "border border-zinc-600/60 bg-zinc-800/95 shadow-md backdrop-blur-sm",
+          "transition-opacity duration-150",
+          props.active ? "opacity-100" : "pointer-events-none opacity-0",
+          props.class,
         )}
       >
-        <div
-          className="px-2 py-0.5 hover:bg-destructive/70 cursor-pointer"
-          onClick={handleDeleteElement}
-        >
-          <Trash2Icon className="h-4 w-4 text-gray-400" strokeWidth={2} />
+        <div class={cn("no-drag flex items-center pr-1 transition-opacity duration-150", props.active ? "opacity-100" : "hidden opacity-0")}>
+          <div
+            class="cursor-pointer px-2 py-0.5 hover:bg-destructive/70"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              designer.handleDeleteElement(key());
+            }}
+          >
+            <Trash2Icon class="h-4 w-4 text-gray-400" strokeWidth={2} />
+          </div>
         </div>
-      </div>
-
-      <span
-        className="text-primary font-semibold cursor-pointer leading-none"
-        onClick={handleEditElement}
-      >
-        <Icon data={{icon}} className="w-5 h-5"/>
+        <span
+          class="cursor-pointer font-semibold leading-none text-primary"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            designer.handleEditElement(key());
+          }}
+        >
+          <Icon data={{ icon: icon() }} class="h-5 w-5" />
+        </span>
       </span>
-    </span>
+    </Show>
   );
-});
+}

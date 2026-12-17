@@ -1,27 +1,27 @@
 import loopar from "loopar";
-import { BrushIcon, BracesIcon, EyeIcon, SparkleIcon, HandGrab, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "@@tools/icons";
+import { BrushIcon, BracesIcon, EyeIcon, SparkleIcon, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon, Maximize2 } from "@@tools/icons";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { TranslationsTab, useHasTranslations } from "./translations-tab";
 import { SeoTab, useHasSeo } from "./seo-tab";
 import { BaseFormContext } from "@form-context";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { FormWrapper } from "@form-provider";
 import { DesignerContext, useDesigner } from "@context/designer-context";
 import MetaComponent from "@meta-component";
 import { PreviewModal, guardInteractions } from "./preview-frame";
-import { Maximize2 } from "@@tools/icons";
-import {Button} from "@cn/components/ui/button";
-import Tab from "@tab";
+import { Button } from "@cn/components/ui/button";
 import Tabs from "@tabs";
-import {usePersist} from "@services/persist-state";
-import {cn} from "@cn/lib/utils";
+import { usePersist } from "@services/persist-state";
+import { cn } from "@cn/lib/utils";
 import { isEqual } from "es-toolkit/predicate";
 import { Sidebar } from "./sidebar";
-import {useDocument} from "@loopar/document";
+import { useDocument } from "@loopar/document";
 import elementManage from "@@tools/element-manage";
-import {DragAndDropProvider} from "../droppable/DragAndDropContext.tsx";
-import {Prompt} from "./src/prompt/Prompt.tsx";
-import MarkdownPreview from '@uiw/react-markdown-preview';
-import {elementsNames, documentContextName} from "@global/element-definition";
-import {OrphanColumnsManager} from "./src/OrphanColumnsManager.tsx"
+import { DragAndDropProvider } from "../droppable/DragAndDropContext.tsx";
+import { Prompt } from "./src/prompt/Prompt.tsx";
+import { Preview as MarkdownPreview } from "../markdown/preview.tsx";
+import { elementsNames, documentContextName } from "@global/element-definition";
+import { OrphanColumnsManager } from "./src/OrphanColumnsManager.tsx";
 import { ElementStore, ElementStoreContext } from "./element-store.ts";
 import { getNodeKey, pruneDocStructure } from "@global/prune-doc-structure";
 import Emitter from "@services/emitter/emitter";
@@ -52,7 +52,7 @@ const updateE = (structure?, data?, node?, merge?) => {
 
 // Walks the meta tree and fills in missing data fields (key/id/label/name).
 // Preserves structural sharing: if a node and its descendants don't need any
-// changes, the same reference is returned. This keeps React from re-rendering
+// changes, the same reference is returned. This keeps Solid from re-rendering
 // the entire designer on every drop — only the path from root to the touched
 // nodes gets new identities.
 const fixMeta = (structure?, path = "") => {
@@ -130,275 +130,286 @@ const hashStr = (s?) => {
   return h.toString(36);
 };
 
-const DesignerButton = () => {
-  const { designerMode, previewInline } = useDesigner();
-  const { sidebarOpen, name } = useDocument();
-
-  if (!designerMode || previewInline) {
-    return <><BrushIcon className="mr-2" /> {__("Design")}</>
-  }
-
-  // Designing with the side panel closed: the button reopens the panel.
-  if (!sidebarOpen) {
-    return <><BrushIcon className="mr-2" /> {__("Design")}</>
-  }
-
-  return <><EyeIcon className="mr-2" /> {__("Preview")}</>
+/** Inline preview: the same link/action guard the full-screen frame uses. */
+function Guarded(props: { children?: JSX.Element }) {
+  let el!: HTMLDivElement;
+  onSettled(() => guardInteractions(el));
+  return <div ref={el}>{props.children}</div>;
 }
 
-export const BaseDesigner = (props?) => {
-  const {data, node, metaComponents} = props;
-  const [activeId] = useState(null);
-  const {designerMode} = useDesigner();
-  const {name, entity, sidebarOpen, handleSetSidebarOpen} = useDocument();
+function DesignerButton() {
+  const designer = useDesigner();
+  const document = useDocument();
+  // Designing with the side panel open: the button switches to the preview;
+  // otherwise it (re)opens the design.
+  return (
+    <Show
+      when={designer.designerMode && !designer.previewInline && document.sidebarOpen}
+      fallback={<><BrushIcon class="mr-2" /> {__("Design")}</>}
+    >
+      <EyeIcon class="mr-2" /> {__("Preview")}
+    </Show>
+  );
+}
+
+const tabLabel = (Icon: (p: any) => JSX.Element, text: string) => (
+  <div class="flex"><Icon class="h-6 w-6 pr-2" /> {text}</div>
+);
+
+type DesignerProps = {
+  data: Record<string, any>;
+  node?: string;
+  metaComponents: any[];
+  onChange?: (json: string) => void;
+};
+
+export function BaseDesigner(props: DesignerProps) {
+  const outer = useDesigner();
+  const document = useDocument();
   // The layout's translations live in the document's `translations` field.
   const hasTranslations = useHasTranslations();
   // Website pages keep their search/social settings in the document's `seo` field.
   const hasSeo = useHasSeo();
-  const [dragEnabled, setDragEnable] = useState(true);
+  const [dragEnabled, setDragEnable] = createSignal(true, { ownedWrite: true });
 
-  const [updatingElementName, setUpdatingElementName] = usePersist(name + "updatingElementName");
+  const name = () => document.name;
+  const entity = () => document.entity;
+  const selfKey = untrack(() => props.node || props.data.key);
+
+  const [updatingElementName, setUpdatingElementName] = usePersist(() => name() + "updatingElementName");
   // Side panel view: "elements" (palette) | "navigator" | "properties".
   // null = follow the mode (editor → properties, otherwise the palette).
-  const [sidebarView, setSidebarView] = useState(null);
-  const [designerModeType, setDesignerModeType] = usePersist(name + "designer-mode-type");
-  const [sendingPrompt, setSendingPrompt] = useState(false);
-  const [currentPrompt, setCurrentPrompt] = useState("Generate a form that allows me to manage inventory data");
-  const [updatingFromEditor, setUpdatingFromEditor] = useState(false);
-  const selfKey = node || data.key;
+  const [sidebarView, setSidebarView] = createSignal<string | null>(null, { ownedWrite: true });
+  const [designerModeType, setDesignerModeType] = usePersist<string>(() => name() + "designer-mode-type");
+  const [sendingPrompt, setSendingPrompt] = createSignal(false, { ownedWrite: true });
 
   // Scoped by entity AND record: new records have no name, so a key without the
   // entity made every unsaved design (Page, Form, Print Format…) share one
   // draft. A new record keeps one draft per entity ("__new__").
-  const draftKey = `loopar-designer-draft:${entity || ""}:${name || "__new__"}:${selfKey}`;
+  const draftKey = () => `loopar-designer-draft:${entity() || ""}:${name() || "__new__"}:${selfKey}`;
   const readDraft = () => {
     if (typeof window === "undefined") return null;
     try {
-      const raw = window.localStorage.getItem(draftKey);
+      const raw = window.localStorage.getItem(draftKey());
       const d = raw ? JSON.parse(raw) : null;
-      return (d && Array.isArray(d.meta)) ? d : null;
+      return d && Array.isArray(d.meta) ? d : null;
     } catch { return null; }
   };
+  const writeDraft = (meta: any[] | null) => {
+    if (typeof window === "undefined") return;
+    try {
+      if (meta) window.localStorage.setItem(draftKey(), JSON.stringify({ meta, baseHash: state.serverBaseHash }));
+      else window.localStorage.removeItem(draftKey());
+    } catch {}
+  };
 
-  const serverBaseHashRef = useRef(null);
-  // Hashes of the JSON this designer itself emitted through onChange. The
-  // parent (designer.jsx) feeds field.value straight back as metaComponents,
-  // so every edit ECHOES into the prop — those echoes must never be mistaken
-  // for a server-content change (that reset state and deleted the draft).
-  const emittedHashesRef = useRef(new Set<any>());
-  const rememberEmitted = useCallback((json?) => {
-    const s = emittedHashesRef.current;
-    s.add(hashStr(json));
-    if (s.size > 20) s.delete(s.values().next().value);
-  }, []);
-
-  // IMPORTANT: the first client render must match the server, and the server
-  // never has localStorage. So we ALWAYS seed from the server base here and
-  // defer any draft restore to a mount effect below. Reading the draft in this
-  // initializer is exactly what caused the SSR hydration mismatch (server =
-  // base, client = restored draft → divergent undo state, gallery slides, etc.).
-  const [localMetaComponents, setLocalMetaComponents] = useState(() => {
-    const base = fixMeta(metaComponents || []);
+  // Plain (non-reactive) state: written and read in the same tick, where a
+  // signal's read would still give the previous value.
+  const initialMeta = untrack(() => props.metaComponents || []);
+  const store = new ElementStore();
+  const base = fixMeta(initialMeta);
+  store.populate(base);
+  const state = {
+    meta: base,
     // Hash the RAW server meta (not the fixMeta'd tree): deterministic by
     // construction and immune to anything fixMeta fills in.
-    serverBaseHashRef.current = hashStr(JSON.stringify(metaComponents || []));
-    return base;
-  });
-  const commitTimerRef = useRef(null);
-  const storeRef = useRef(null);
+    serverBaseHash: hashStr(JSON.stringify(initialMeta)),
+    // Hashes of the JSON this designer itself emitted through onChange. The
+    // parent feeds field.value straight back as metaComponents, so every edit
+    // ECHOES into the prop — those echoes must never be mistaken for a
+    // server-content change (that reset state and deleted the draft).
+    emitted: new Set<string>(),
+    history: { stack: [JSON.stringify(store.reconcileTree(base))], index: 0 },
+    commitTimer: null as ReturnType<typeof setTimeout> | null,
+    conflictDraft: null as any[] | null,
+    previewOpen: false,
+    previewInline: false,
+    scrollAnchor: null as { key: string; offset: number; inFrame: boolean } | null,
+  };
 
-  const historyRef = useRef(null);
-  if (storeRef.current === null) {
-    storeRef.current = new ElementStore();
-    const base = fixMeta(metaComponents || []);
-    storeRef.current.populate(base);
-    const baseJson = JSON.stringify(storeRef.current.reconcileTree(base));
-    historyRef.current = { stack: [baseJson], index: 0 };
-  }
+  const rememberEmitted = (json: string) => {
+    state.emitted.add(hashStr(json));
+    if (state.emitted.size > 20) state.emitted.delete(state.emitted.values().next().value);
+  };
+  const emit = (json: string) => {
+    rememberEmitted(json);
+    props.onChange?.(json);
+  };
+
+  // The first client render must match the server, which never has
+  // localStorage: always seed from the server base, restore any draft after mount.
+  const [metaTree, setMetaTreeSignal] = createSignal<any[]>(base, { ownedWrite: true });
+  const setMetaTree = (meta: any[]) => {
+    state.meta = meta;
+    setMetaTreeSignal(meta);
+  };
 
   // Draft UX state — client-only, both start false so SSR and the first client
-  // render agree. `hasUnsavedChanges` drives the "unsaved" badge; `draftConflict`
-  // surfaces a stale draft whose base no longer matches the server.
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [draftConflict, setDraftConflict] = useState(false);
-  const conflictDraftRef = useRef(null);
-  const draftHandledRef = useRef(false);
+  // render agree.
+  const [hasUnsavedChanges, setHasUnsavedChanges] = createSignal(false, { ownedWrite: true });
+  const [draftConflict, setDraftConflict] = createSignal(false, { ownedWrite: true });
 
-  const [canUndo, setCanUndo] = useState(() => historyRef.current.index > 0);
-  const [canRedo, setCanRedo] = useState(() => historyRef.current.index < historyRef.current.stack.length - 1);
-  const syncHistory = useCallback(() => {
-    const h = historyRef.current;
+  const [canUndo, setCanUndo] = createSignal(false, { ownedWrite: true });
+  const [canRedo, setCanRedo] = createSignal(false, { ownedWrite: true });
+  const syncHistory = () => {
+    const h = state.history;
     setCanUndo(h.index > 0);
     setCanRedo(h.index < h.stack.length - 1);
-  }, []);
+  };
 
-  const stateRef = useRef<Record<string, any>>({});
-  stateRef.current.localMetaComponents = localMetaComponents;
-  stateRef.current.updatingElementName = updatingElementName;
-  stateRef.current.designerModeType = designerModeType;
-  stateRef.current.sidebarOpen = sidebarOpen;
-  stateRef.current.selfKey = selfKey;
-  stateRef.current.onChange = props.onChange;
-  stateRef.current.handleSetSidebarOpen = handleSetSidebarOpen;
-  stateRef.current.setUpdatingElementName = setUpdatingElementName;
-  stateRef.current.setDesignerModeType = setDesignerModeType;
-
-  // Apply a saved draft AFTER mount (never during the first render — see the
-  // localMetaComponents initializer). Also reused by "restore anyway" on a
-  // conflicting draft.
-  const applyDraft = useCallback((draftMeta?) => {
+  // Apply a saved draft AFTER mount. Also "restore anyway" on a conflicting draft.
+  const applyDraft = (draftMeta: any[]) => {
     const restored = fixMeta(draftMeta);
-    storeRef.current.populate(restored);
-    const draftJson = JSON.stringify(storeRef.current.reconcileTree(restored));
-    historyRef.current = { stack: [historyRef.current.stack[0], draftJson], index: 1 };
-    setLocalMetaComponents(restored);
+    store.populate(restored);
+    const draftJson = JSON.stringify(store.reconcileTree(restored));
+    state.history = { stack: [state.history.stack[0], draftJson], index: 1 };
+    setMetaTree(restored);
     syncHistory();
     setDraftConflict(false);
     setHasUnsavedChanges(true);
     // Re-stamp the draft against the CURRENT base hash so "Restore anyway"
     // doesn't re-surface the same conflict on the next reload.
-    if (typeof window !== "undefined") { try { window.localStorage.setItem(draftKey, JSON.stringify({ meta: JSON.parse(draftJson), baseHash: serverBaseHashRef.current })); } catch {} }
-    const emitted = JSON.stringify(restored);
-    rememberEmitted(emitted);
-    stateRef.current.onChange?.(emitted);
-  }, [syncHistory, draftKey, rememberEmitted]);
+    writeDraft(JSON.parse(draftJson));
+    emit(JSON.stringify(restored));
+  };
 
-  const discardDraft = useCallback(() => {
-    if (typeof window !== "undefined") { try { window.localStorage.removeItem(draftKey); } catch {} }
-    conflictDraftRef.current = null;
+  const discardDraft = () => {
+    writeDraft(null);
+    state.conflictDraft = null;
     setDraftConflict(false);
-  }, [draftKey]);
+  };
+
+  const clearCommit = () => {
+    if (state.commitTimer) {
+      clearTimeout(state.commitTimer);
+      state.commitTimer = null;
+    }
+  };
 
   // The form-level "discard unsaved changes" (use-form-draft) covers this
   // designer too: drop our draft and go back to the server base. The form has
   // already reset the field, so no onChange here; the resulting prop update
-  // hashes to the base and is ignored by the re-sync effect below.
-  useEffect(() => {
+  // hashes to the base and is ignored by the re-sync below.
+  onSettled(() => {
     const onDiscard = (evt: Record<string, any> = {}) => {
-      if (evt.entity !== entity || (evt.name || "__new__") !== (name || "__new__")) return;
-      if (commitTimerRef.current) { clearTimeout(commitTimerRef.current); commitTimerRef.current = null; }
+      if (evt.entity !== entity() || (evt.name || "__new__") !== (name() || "__new__")) return;
+      clearCommit();
       discardDraft();
-      const baseJson = historyRef.current.stack[0];
-      const base = JSON.parse(baseJson);
-      storeRef.current.populate(base);
-      historyRef.current = { stack: [baseJson], index: 0 };
-      emittedHashesRef.current.clear();
-      setLocalMetaComponents(base);
+      const baseJson = state.history.stack[0];
+      const next = JSON.parse(baseJson);
+      store.populate(next);
+      state.history = { stack: [baseJson], index: 0 };
+      state.emitted.clear();
+      setMetaTree(next);
       setHasUnsavedChanges(false);
       syncHistory();
     };
     Emitter.on("form-draft:discard", onDiscard);
     return () => { Emitter.off("form-draft:discard", onDiscard); };
-  }, [entity, name, discardDraft, syncHistory]);
+  });
 
   // Once, on mount: decide what to do with any persisted draft.
-  useEffect(() => {
-    if (draftHandledRef.current) return;
-    draftHandledRef.current = true;
+  onSettled(() => {
     const draft = readDraft();
     if (!draft) return;
-    const base = fixMeta(metaComponents || []);
-    
-    if (isEqual(pruneDocStructure(draft.meta), pruneDocStructure(base))) {
+    if (isEqual(pruneDocStructure(draft.meta), pruneDocStructure(fixMeta(initialMeta)))) {
       discardDraft();
       return;
     }
     // Server base changed since the draft was saved -> the draft is stale. Don't
-    // silently apply it over newer content; tell the client so the user decides.
-    if (draft.baseHash !== serverBaseHashRef.current) {
-      conflictDraftRef.current = draft.meta;
+    // silently apply it over newer content; let the user decide.
+    if (draft.baseHash !== state.serverBaseHash) {
+      state.conflictDraft = draft.meta;
       setDraftConflict(true);
       return;
     }
     applyDraft(draft.meta);
-  }, [applyDraft, discardDraft]);
+  });
 
-  // Re-sync to the server meta only when the prop actually changes AFTER mount
-  // (reload / navigation), never on the initial mount — that would race the
-  // draft-restore effect above and clobber the restored draft.
-  const initialMetaSyncRef = useRef(true);
-  useEffect(() => {
-    if (initialMetaSyncRef.current) { initialMetaSyncRef.current = false; return; }
-    if (commitTimerRef.current !== null) return;
-    // Detect a real server-content change by hashing the RAW prop against the
-    // recorded base hash. The old check (isEqual of the fixMeta'd local tree
-    // vs the raw prop) was almost always unequal, so any parent re-render
-    // with a fresh prop reference clobbered local edits and history.
-    const nextHash = hashStr(JSON.stringify(metaComponents || []));
-    if (nextHash !== serverBaseHashRef.current) {
-      // Echo of our own edit coming back through the form -> not a server
-      // change: keep local state, history and the draft untouched.
-      if (emittedHashesRef.current.has(nextHash)) return;
-      const next = fixMeta(metaComponents || []);
-      storeRef.current.populate(next);
-      const baseJson = JSON.stringify(storeRef.current.reconcileTree(next));
-      serverBaseHashRef.current = nextHash;
-      historyRef.current = { stack: [baseJson], index: 0 };
-      setLocalMetaComponents(next);
+  // Re-sync to the server meta when the prop changes AFTER mount (reload /
+  // navigation) to different content than the base and than our own echoes.
+  createEffect(
+    () => props.metaComponents,
+    (meta) => {
+      if (state.commitTimer !== null) return;
+      const nextHash = hashStr(JSON.stringify(meta || []));
+      if (nextHash === state.serverBaseHash || state.emitted.has(nextHash)) return;
+      const next = fixMeta(meta || []);
+      store.populate(next);
+      state.serverBaseHash = nextHash;
+      state.history = { stack: [JSON.stringify(store.reconcileTree(next))], index: 0 };
+      setMetaTree(next);
       syncHistory();
       setHasUnsavedChanges(false);
-      emittedHashesRef.current.clear();
+      state.emitted.clear();
       // Re-evaluate any stored draft against the NEW server content: one that
       // matches is a leftover from a completed save -> delete it; one that
       // differs is kept and surfaced as a conflict the user can restore.
       const draft = readDraft();
       if (draft && !isEqual(pruneDocStructure(draft.meta), pruneDocStructure(next))) {
-        conflictDraftRef.current = draft.meta;
+        state.conflictDraft = draft.meta;
         setDraftConflict(true);
       } else {
-        if (draft && typeof window !== "undefined") { try { window.localStorage.removeItem(draftKey); } catch {} }
+        if (draft) writeDraft(null);
         setDraftConflict(false);
       }
-    }
-  }, [metaComponents, draftKey]);
+    },
+  );
 
-  useEffect(() => {
-    return () => {
-      if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
-    };
-  }, []);
+  onCleanup(clearCommit);
 
-  const findElement = useCallback((field?, value?, els?) => {
-    const list = els ?? stateRef.current.localMetaComponents;
+  const findElement = (field: string, value: any, els?: any[]): any => {
+    const list = els ?? state.meta;
     if (!value || value == "null" || value.length == 0 || !list) return null;
-
-    for (let i = 0; i < list.length; i++) {
-      if ((field == "node" && getNodeKey(list[i]) == value) || (field != "node" && list[i]?.data?.[field] == value)) {
-        return list[i];
-      } else if (Array.isArray(list[i]?.elements)) {
-        const found = findElement(field, value, list[i].elements || []);
+    for (const el of list) {
+      if ((field == "node" && getNodeKey(el) == value) || (field != "node" && el?.data?.[field] == value)) return el;
+      if (Array.isArray(el?.elements)) {
+        const found = findElement(field, value, el.elements);
         if (found) return found;
       }
     }
-
     return null;
-  }, []);
+  };
 
-  const [updatingElement, setUpdatingElement] = useState(() =>
-    findElement("node", updatingElementName)
+  const liveElement = (found: any, extra: Record<string, any> = {}) => {
+    const nodeKey = getNodeKey(found);
+    const liveData = store.get(nodeKey) || found.data;
+    return liveData === found.data && !Object.keys(extra).length ? found : { ...found, node: nodeKey, data: liveData, ...extra };
+  };
+
+  const [updatingElement, setUpdatingElement] = createSignal<any>(
+    untrack(() => {
+      const found = findElement("node", updatingElementName());
+      return found ? liveElement(found) : null;
+    }),
+    { ownedWrite: true },
+  );
+  let current = untrack(updatingElement);
+  const setEditing = (el: any) => {
+    current = el;
+    setUpdatingElement(el);
+  };
+
+  createEffect(
+    () => [updatingElementName(), metaTree()] as const,
+    ([key, tree]) => {
+      const found = findElement("node", key, tree);
+      if (!found) {
+        if (current) setEditing(null);
+        return;
+      }
+      if (current && getNodeKey(current) === getNodeKey(found)) return;
+      setEditing(liveElement(found));
+    },
   );
 
-  useEffect(() => {
-    const found = findElement("node", updatingElementName, localMetaComponents);
-
-    setUpdatingElement(prev => {
-      if (prev && found && getNodeKey(prev) === getNodeKey(found)) return prev;
-      if (!found) return null;
-
-      const nodeKey = getNodeKey(found);
-      const liveData = storeRef.current.get(nodeKey) || found.data;
-      return liveData === found.data ? found : { ...found, node: nodeKey, data: liveData };
-    });
-  }, [updatingElementName, localMetaComponents, findElement]);
-
-  const scheduleCommit = useCallback(() => {
-    if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
-    commitTimerRef.current = setTimeout(() => {
-      commitTimerRef.current = null;
-      const reconciled = storeRef.current.reconcileTree(stateRef.current.localMetaComponents);
+  const scheduleCommit = () => {
+    clearCommit();
+    state.commitTimer = setTimeout(() => {
+      state.commitTimer = null;
+      const reconciled = store.reconcileTree(state.meta);
       const json = JSON.stringify(reconciled);
-
-      const h = historyRef.current;
+      const h = state.history;
       if (h.stack[h.index] !== json) {
         h.stack = h.stack.slice(0, h.index + 1);
         h.stack.push(json);
@@ -407,93 +418,70 @@ export const BaseDesigner = (props?) => {
         syncHistory();
       }
       const dirty = json !== h.stack[0];
-      if (typeof window !== "undefined") {
-        try {
-          // A no-op commit must not leave a draft behind: stale drafts are
-          // what resurfaced as phantom conflict/unsaved banners on reload.
-          if (dirty) window.localStorage.setItem(draftKey, JSON.stringify({ meta: reconciled, baseHash: serverBaseHashRef.current }));
-          else window.localStorage.removeItem(draftKey);
-        } catch {}
-      }
+      // A no-op commit must not leave a draft behind: stale drafts are what
+      // resurfaced as phantom conflict/unsaved banners on reload.
+      writeDraft(dirty ? reconciled : null);
       setHasUnsavedChanges(dirty);
-      rememberEmitted(json);
-      stateRef.current.onChange?.(json);
+      emit(json);
     }, 300);
-  }, [syncHistory, draftKey, rememberEmitted]);
+  };
 
   // External content loaded INTO the design as a user edit (history entry,
-  // unsaved badge, draft, echo-filtered onChange) — never as a server reset,
-  // which would drop the undo history and could raise a false draft conflict.
+  // unsaved badge, draft, echo-filtered onChange) — never as a server reset.
   //   Emitter.emit("designer:load", { field: "doc_structure", elements, mode: "replace" | "append" })
   // Used by the Print Format Builder's "Load entity".
-  useEffect(() => {
+  onSettled(() => {
     const onLoad = ({ field, elements, mode = "replace" }: Record<string, any> = {}) => {
-      if (!field || field !== data?.name) return;
+      if (!field || field !== props.data?.name) return;
       const incoming = fixMeta(Array.isArray(elements) ? elements : []);
-      const next = mode === "append"
-        ? [...(stateRef.current.localMetaComponents || []), ...incoming]
-        : incoming;
-      storeRef.current.populate(next);
-      setLocalMetaComponents(next);
+      const next = mode === "append" ? [...(state.meta || []), ...incoming] : incoming;
+      store.populate(next);
+      setMetaTree(next);
       scheduleCommit();
     };
     Emitter.on("designer:load", onLoad);
     return () => { Emitter.off("designer:load", onLoad); };
-  }, [data?.name, scheduleCommit]);
+  });
 
-  const applyHistory = useCallback((json?) => {
-    if (commitTimerRef.current) { clearTimeout(commitTimerRef.current); commitTimerRef.current = null; }
-    const state = JSON.parse(json);
-    storeRef.current.populate(state);
-    setLocalMetaComponents(state);
-    const dirty = json !== historyRef.current.stack[0];
-    if (typeof window !== "undefined") {
-      try {
-        if (dirty) window.localStorage.setItem(draftKey, JSON.stringify({ meta: state, baseHash: serverBaseHashRef.current }));
-        else window.localStorage.removeItem(draftKey); // undone back to base -> nothing to restore
-      } catch {}
-    }
+  const applyHistory = (json: string) => {
+    clearCommit();
+    const next = JSON.parse(json);
+    store.populate(next);
+    setMetaTree(next);
+    const dirty = json !== state.history.stack[0];
+    writeDraft(dirty ? next : null); // undone back to base -> nothing to restore
     setHasUnsavedChanges(dirty);
-    rememberEmitted(json);
-    stateRef.current.onChange?.(json);
+    emit(json);
 
-    const selKey = stateRef.current.updatingElementName;
+    const selKey = updatingElementName();
     if (selKey && selKey !== "null") {
-      const found = findElement("node", selKey, state);
-      if (found) {
-        const nodeKey = getNodeKey(found);
-        const liveData = storeRef.current.get(nodeKey) || found.data;
-        setUpdatingElement({ ...found, node: nodeKey, data: liveData, __version__: Date.now() });
-      } else {
-        setUpdatingElement(null);
-      }
+      const found = findElement("node", selKey, next);
+      setEditing(found ? liveElement(found, { __version__: Date.now() }) : null);
     }
-  }, [findElement, draftKey, rememberEmitted]);
+  };
 
-  const undo = useCallback(() => {
-    const h = historyRef.current;
+  const undo = () => {
+    const h = state.history;
     if (h.index <= 0) return;
     h.index -= 1;
     applyHistory(h.stack[h.index]);
     syncHistory();
-  }, [applyHistory, syncHistory]);
+  };
 
-  const redo = useCallback(() => {
-    const h = historyRef.current;
+  const redo = () => {
+    const h = state.history;
     if (h.index >= h.stack.length - 1) return;
     h.index += 1;
     applyHistory(h.stack[h.index]);
     syncHistory();
-  }, [applyHistory, syncHistory]);
+  };
 
   // `asBase`: structural normalization a component applies on its own when it
   // mounts (e.g. Row adding the columns its layout requires). It is NOT a user
   // edit: it is folded into the history base (stack[0]) without a draft, the
-  // "Unsaved changes" badge or onChange. Otherwise every load of a document
-  // that needs normalizing writes a draft that differs from the server, which
-  // resurfaces as a permanent "Unsaved changes" (or a conflict) on reload.
-  // Only honored while the user hasn't edited yet; afterwards it's a normal edit.
-  const setMeta = useCallback((meta?, { asBase = false }: Record<string, any> = {}) => {
+  // "Unsaved changes" badge or onChange. Only honored while the user hasn't
+  // edited yet; afterwards it's a normal edit.
+  const setMeta = (meta: any, { asBase = false }: Record<string, any> = {}) => {
     let parsed;
     if (Array.isArray(meta)) {
       parsed = meta;
@@ -506,70 +494,52 @@ export const BaseDesigner = (props?) => {
     }
 
     const fixed = fixMeta(parsed);
+    store.populate(fixed);
+    setMetaTree(fixed);
 
-    storeRef.current.populate(fixed);
-    setLocalMetaComponents(fixed);
-
-    const h = historyRef.current;
-    if (asBase && h.index === 0 && commitTimerRef.current === null) {
-      h.stack = [JSON.stringify(storeRef.current.reconcileTree(fixed))];
+    const h = state.history;
+    if (asBase && h.index === 0 && state.commitTimer === null) {
+      h.stack = [JSON.stringify(store.reconcileTree(fixed))];
       syncHistory();
       return;
     }
-
     scheduleCommit();
-  }, [scheduleCommit, syncHistory]);
+  };
 
-  const updateElements = useCallback((target?, elements?, current = null, options: Record<string, any> = {}) => {
-    const currentElements = storeRef.current.reconcileTree(stateRef.current.localMetaComponents);
-    const selfKeyNow = stateRef.current.selfKey;
+  const updateElements = (target: any, elements: any[], current: any = null, options: Record<string, any> = {}) => {
+    const currentElements = store.reconcileTree(state.meta);
     const targetKey = getNodeKey(target);
     const currentKey = current ? getNodeKey(current) : null;
     const lastParentKey = current ? current.parentKey : null;
 
-    const setElementsInTarget = (structure?) => {
+    const setElementsInTarget = (structure: any[]) => structure.map((el) => {
+      el.elements = getNodeKey(el) === targetKey ? elements : setElementsInTarget(el.elements || []);
+      return el;
+    });
+
+    let newElements = targetKey === selfKey ? elements : setElementsInTarget(currentElements);
+
+    const deleteCurrentOnLastParent = (structure: any[], parent: string) => {
+      if (lastParentKey === parent) return structure.filter((e) => getNodeKey(e) !== currentKey);
       return structure.map((el) => {
-        el.elements = getNodeKey(el) === targetKey ? elements
-          : setElementsInTarget(el.elements || []);
-        return el;
-      });
-    };
-
-    let newElements = targetKey === selfKeyNow ? elements
-      : setElementsInTarget(currentElements);
-
-    const deleteCurrentOnLastParent = (structure?, parent?) => {
-      if (lastParentKey === parent) {
-        return structure.filter(e => getNodeKey(e) !== currentKey);
-      }
-
-      return structure.map(el => {
         el.elements = deleteCurrentOnLastParent(el.elements || [], getNodeKey(el));
         return el;
       });
     };
 
-    if (current && lastParentKey !== targetKey) {
-      newElements = deleteCurrentOnLastParent(newElements, selfKeyNow);
-    }
-
+    if (current && lastParentKey !== targetKey) newElements = deleteCurrentOnLastParent(newElements, selfKey);
     setMeta(JSON.stringify(newElements), options);
-  }, [setMeta]);
+  };
 
-  const updateElement = useCallback((node?, data?, merge = true, fromEditor = false) => {
-    const { localMetaComponents: current, updatingElementName: editingName } = stateRef.current;
-    const store = storeRef.current;
-
+  const updateElement = (node: string, data: Record<string, any>, merge = true, fromEditor = false) => {
     if (data.name) {
-      const reconciled = store.reconcileTree(current);
-      const exist = findElement("name", data.name, reconciled);
-
+      const exist = findElement("name", data.name, store.reconcileTree(state.meta));
       if (exist && getNodeKey(exist) !== node) {
         console.error(["Duplicate field", getNodeKey(exist), node, data.name]);
         return loopar.throw(
           "Duplicate field",
           `The field with the name: ${data.name} already exists, your current field will keep the name: ${data.name} please check your fields and try again.`,
-          false
+          false,
         );
       }
     }
@@ -580,92 +550,75 @@ export const BaseDesigner = (props?) => {
       return;
     }
 
-    const reconciled = store.reconcileTree(current);
-    setMeta(JSON.stringify(updateE(reconciled, data, node, merge)));
+    setMeta(JSON.stringify(updateE(store.reconcileTree(state.meta), data, node, merge)));
 
-    if ( node === editingName) {
-      setUpdatingElement(prev => prev ? {
-        ...prev,
-        data: merge ? {...prev.data, ...data} : {...data},
-        __version__: (prev.__version__ || 0) + 1
-      } : prev);
+    if (node === updatingElementName() && current) {
+      setEditing({
+        ...current,
+        data: merge ? { ...current.data, ...data } : { ...data },
+        __version__: (current.__version__ || 0) + 1,
+      });
     }
-  }, [findElement, setMeta, scheduleCommit]);
+  };
 
   // Current structure for the AI prompt ("edit current design" mode)
-  const getCurrentDesign = useCallback(() => {
-    return storeRef.current.reconcileTree(stateRef.current.localMetaComponents);
-  }, []);
+  const getCurrentDesign = () => store.reconcileTree(state.meta);
 
-  const deleteElement = useCallback((element?) => {
-    const removeElement = (elements?) => {
-      return elements.filter((el) => {
-        if (getNodeKey(el) === element) return false;
-        if (el.elements) el.elements = removeElement(el.elements);
-        return true;
-      });
-    };
-
-    const reconciled = storeRef.current.reconcileTree(stateRef.current.localMetaComponents);
-    setMeta(JSON.stringify(removeElement(reconciled)));
-  }, [setMeta]);
+  const deleteElement = (key: string) => {
+    const removeElement = (elements: any[]) => elements.filter((el) => {
+      if (getNodeKey(el) === key) return false;
+      if (el.elements) el.elements = removeElement(el.elements);
+      return true;
+    });
+    setMeta(JSON.stringify(removeElement(store.reconcileTree(state.meta))));
+  };
 
   // Switching between design and preview remounts the whole canvas (wrappers
   // in, wrappers out), so the page height changes and a raw scroll offset
   // lands somewhere else. Instead, anchor on the element under the reading
   // line and bring that same element back to the same screen position.
-  const canvasRef = useRef(null);
-  const frameRef = useRef(null);
-  const scrollAnchorRef = useRef(null);
+  let canvas: HTMLDivElement | undefined;
+  let frame: HTMLIFrameElement | undefined;
   // Preview, two levels:
   // - inline: rendered in the canvas itself, same container, width and
   //   breakpoints as the designer (coherent by construction);
   // - full screen (previewOpen): its own frame/viewport over everything, with
   //   device widths — the real render.
-  const [previewInline, setPreviewInline] = useState(false);
-  // Design ⇄ inline preview swaps the whole canvas tree (and may load element
-  // modules). As a transition, the current view stays on screen until the new
-  // one is ready, instead of flashing Suspense fallbacks / half-built layouts.
-  const [switchingPreview, startPreviewTransition] = useTransition();
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const inlinePreviewRef = useRef(null);
-  stateRef.current.previewOpen = previewOpen;
-  stateRef.current.previewInline = previewInline;
+  const [previewInline, setPreviewInlineSignal] = createSignal(false, { ownedWrite: true });
+  const [previewOpen, setPreviewOpenSignal] = createSignal(false, { ownedWrite: true });
+  const setPreviewInline = (on: boolean) => { state.previewInline = on; setPreviewInlineSignal(on); };
+  const setPreviewOpen = (on: boolean) => { state.previewOpen = on; setPreviewOpenSignal(on); };
 
   // Preview renders inside an iframe: its document is where nodes live then.
-  const frameDoc = () => {
-    const frame = frameRef.current;
-    return frame?.isConnected ? frame.contentDocument : null;
-  };
+  const frameDoc = () => (frame?.isConnected ? frame.contentDocument : null);
 
   // Viewport-relative top of a node, in host coordinates (frame nodes are
   // offset by the frame's own position).
-  const topOf = (el?) => {
+  const topOf = (el: Element) => {
     const top = el.getBoundingClientRect().top;
-    return el.ownerDocument === document ? top : top + frameRef.current.getBoundingClientRect().top;
+    return el.ownerDocument === window.document ? top : top + frame.getBoundingClientRect().top;
   };
 
-
   const nodeKeys = () => {
-    const keys = new Set<any>();
-    const walk = (elements?) => (elements || []).forEach(el => {
+    const keys = new Set<string>();
+    const walk = (elements: any[]) => (elements || []).forEach((el) => {
       if (!el?.data) return;
       keys.add(getNodeKey(el));
       walk(el.elements);
     });
-    walk(stateRef.current.localMetaComponents);
+    walk(state.meta);
     return keys;
   };
 
   // Design wrappers carry data-node-key; the published render exposes the key
   // as `node` (containers) or `id` (leaves).
-  const keyOf = (el?) => el.getAttribute?.("data-node-key") || el.getAttribute?.("node") || el.id || null;
+  const keyOf = (el: any) => el.getAttribute?.("data-node-key") || el.getAttribute?.("node") || el.id || null;
 
   // `inFrame`: look only in the preview frame (true) or only in the design
   // canvas (false) — while the frame loads, the canvas underneath still has
   // the same keys and must not be scrolled instead.
-  const findByKey = (key?, inFrame?) => {
-    const root = inFrame ? frameDoc()?.getElementById("lp-preview-root") : canvasRef.current;
+  const findByKey = (key: string, inFrame: boolean) => {
+    const root = inFrame ? frameDoc()?.getElementById("lp-preview-root") : canvas;
     if (!root || !key) return null;
     const k = CSS.escape(key);
     return root.querySelector(`[data-node-key="${k}"]`) || root.querySelector(`[node="${k}"]`) || root.querySelector(`#${k}`);
@@ -676,8 +629,7 @@ export const BaseDesigner = (props?) => {
   const captureScrollAnchor = () => {
     if (typeof window === "undefined") return null;
     const keys = nodeKeys();
-    const frame = frameRef.current;
-    let el, stop;
+    let el: Element | null, stop: Element | null | undefined;
 
     if (frame?.isConnected) {
       const fr = frame.getBoundingClientRect();
@@ -685,15 +637,14 @@ export const BaseDesigner = (props?) => {
       el = doc?.elementFromPoint(fr.width / 2, fr.height * 0.35) || null;
       stop = doc?.body;
     } else {
-      const canvas = canvasRef.current;
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
       // The side panel is fixed over the right edge; probe the visible canvas.
-      const right = Math.min(rect.right, stateRef.current.sidebarOpen ? window.innerWidth - 300 : window.innerWidth);
+      const right = Math.min(rect.right, document.sidebarOpen ? window.innerWidth - 300 : window.innerWidth);
       const x = Math.max(rect.left + 8, (rect.left + right) / 2);
       const y = Math.min(Math.max(window.innerHeight * 0.35, rect.top + 8), rect.bottom - 8);
       if (y <= rect.top) return null;
-      el = document.elementFromPoint(x, y);
+      el = window.document.elementFromPoint(x, y);
       stop = canvas;
     }
 
@@ -705,102 +656,101 @@ export const BaseDesigner = (props?) => {
     return null;
   };
 
-  const openPreview = useCallback(() => {
+  const anchorFor = (inFrame: boolean) => {
     const anchor = captureScrollAnchor();
-    scrollAnchorRef.current = anchor && { ...anchor, inFrame: true };
+    state.scrollAnchor = anchor && { ...anchor, inFrame };
+  };
+
+  const openPreview = () => {
+    anchorFor(true);
     setPreviewOpen(true);
-  }, []);
+  };
 
-  const setInline = useCallback((on?) => {
-    if (stateRef.current.previewInline === on) return;
-    const anchor = captureScrollAnchor();
-    scrollAnchorRef.current = anchor && { ...anchor, inFrame: false };
-    startPreviewTransition(() => setPreviewInline(on));
-  }, []);
+  const setInline = (on: boolean) => {
+    if (state.previewInline === on) return;
+    anchorFor(false);
+    setPreviewInline(on);
+  };
 
-  const closePreview = useCallback(() => {
-    if (!stateRef.current.previewOpen) return;
-    const anchor = captureScrollAnchor();
-    scrollAnchorRef.current = anchor && { ...anchor, inFrame: false };
+  const closePreview = () => {
+    if (!state.previewOpen) return;
+    anchorFor(false);
     setPreviewOpen(false);
-  }, []);
+  };
 
-  useEffect(() => {
-    const anchor = scrollAnchorRef.current;
-    scrollAnchorRef.current = null;
-    if (!anchor) return;
+  createEffect(
+    () => [previewOpen(), previewInline()] as const,
+    () => {
+      const anchor = state.scrollAnchor;
+      state.scrollAnchor = null;
+      if (!anchor) return;
 
-    // Modules and wrappers mount over a few frames: keep correcting until the
-    // anchor holds still, and give up as soon as the user scrolls.
-    let cancelled = false, frames = 0, stable = 0;
-    const cancel = () => { cancelled = true; };
-    const events = ["wheel", "touchmove", "keydown", "pointerdown"];
-    const targets = [window];
-    const listen = (w?) => {
-      if (!w || targets.includes(w)) return;
-      targets.push(w);
-      events.forEach(ev => w.addEventListener(ev, cancel, { passive: true }));
-    };
-    events.forEach(ev => window.addEventListener(ev, cancel, { passive: true }));
+      // Modules and wrappers mount over a few frames: keep correcting until the
+      // anchor holds still, and give up as soon as the user scrolls.
+      let cancelled = false, frames = 0, stable = 0;
+      const cancel = () => { cancelled = true; };
+      const events = ["wheel", "touchmove", "keydown", "pointerdown"];
+      const targets: Window[] = [window];
+      const listen = (w: Window | null) => {
+        if (!w || targets.includes(w)) return;
+        targets.push(w);
+        events.forEach((ev) => w.addEventListener(ev, cancel, { passive: true }));
+      };
+      events.forEach((ev) => window.addEventListener(ev, cancel, { passive: true }));
+      const cleanup = () => targets.forEach((w) => events.forEach((ev) => w.removeEventListener(ev, cancel)));
 
-    const tick = () => {
-      if (cancelled) return;
-      frames++;
-      const el = findByKey(anchor.key, anchor.inFrame);
-      if (el) {
-        // Opening restores inside the frame; closing restores the designer.
-        const inFrame = el.ownerDocument !== document;
-        inFrame && listen(el.ownerDocument.defaultView);
-        const delta = topOf(el) - anchor.offset;
-        if (Math.abs(delta) > 1) {
-          (inFrame ? el.ownerDocument.defaultView : window).scrollBy(0, delta);
-          stable = 0;
-        } else {
-          stable++;
+      let timer: ReturnType<typeof setTimeout>;
+      const tick = () => {
+        if (cancelled) return;
+        frames++;
+        const el = findByKey(anchor.key, anchor.inFrame);
+        if (el) {
+          // Opening restores inside the frame; closing restores the designer.
+          const inFrame = el.ownerDocument !== window.document;
+          if (inFrame) listen(el.ownerDocument.defaultView);
+          const delta = topOf(el) - anchor.offset;
+          if (Math.abs(delta) > 1) {
+            (inFrame ? el.ownerDocument.defaultView : window).scrollBy(0, delta);
+            stable = 0;
+          } else {
+            stable++;
+          }
         }
-      }
-      // setTimeout, not rAF: animation frames pause in background tabs.
-      if (stable < 6 && frames < 240) timer = setTimeout(tick, 16);
-      else cleanup();
-    };
-    const cleanup = () => targets.forEach(w => events.forEach(ev => w.removeEventListener(ev, cancel)));
-
-    let timer = setTimeout(tick, 16);
-    return () => { cancel(); clearTimeout(timer); cleanup(); };
-  }, [previewOpen, previewInline]);
-
-  // Inline preview: same link/action guard the full-screen frame uses.
-  useEffect(() => {
-    if (!previewInline) return;
-    return guardInteractions(inlinePreviewRef.current);
-  }, [previewInline]);
+        // setTimeout, not rAF: animation frames pause in background tabs.
+        if (stable < 6 && frames < 240) timer = setTimeout(tick, 16);
+        else cleanup();
+      };
+      timer = setTimeout(tick, 16);
+      return () => { cancel(); clearTimeout(timer); cleanup(); };
+    },
+  );
 
   // "preview" used to be a designer mode; a persisted one resumes as design.
-  useEffect(() => {
-    designerModeType === "preview" && setDesignerModeType("designer");
-  }, [designerModeType]);
+  createEffect(designerModeType, (mode) => {
+    if (mode === "preview") setDesignerModeType("designer");
+  });
 
   // "preview" = inline preview; design modes leave it and open the panel.
-  const handleSetMode = useCallback((newMode?) => {
+  const handleSetMode = (newMode: string) => {
     if (newMode === "preview") return setInline(true);
     setInline(false);
-    stateRef.current.setDesignerModeType(newMode);
-    stateRef.current.handleSetSidebarOpen(true);
-  }, [setInline]);
+    setDesignerModeType(newMode);
+    document.handleSetSidebarOpen(true);
+  };
 
   // Toolbar toggle: full screen → back to inline; inline → design; a closed
   // side panel is reopened; otherwise design → inline preview.
-  const handleChangeMode = useCallback((opt = null) => {
+  const handleChangeMode = (opt: string | null = null) => {
     if (opt !== null) return handleSetMode(opt);
-    if (stateRef.current.previewOpen) return closePreview();
-    if (stateRef.current.previewInline) return setInline(false);
-    if (!stateRef.current.sidebarOpen) return stateRef.current.handleSetSidebarOpen(true);
+    if (state.previewOpen) return closePreview();
+    if (state.previewInline) return setInline(false);
+    if (!document.sidebarOpen) return document.handleSetSidebarOpen(true);
     setInline(true);
-  }, [handleSetMode, setInline, closePreview]);
+  };
 
   // Ancestor chain (root → element) of a node, for the selection breadcrumb.
-  const getElementPath = useCallback((key?) => {
-    const walk = (elements?, trail?) => {
+  const getElementPath = (key: string) => {
+    const walk = (elements: any[], trail: any[]) => {
       for (const el of elements || []) {
         if (!el?.data) continue;
         const k = getNodeKey(el);
@@ -811,30 +761,28 @@ export const BaseDesigner = (props?) => {
       }
       return null;
     };
-    return walk(stateRef.current.localMetaComponents, []) || [];
-  }, []);
+    return walk(state.meta, []) || [];
+  };
 
-  const handleEditElement = useCallback((element?) => {
-    stateRef.current.setUpdatingElementName(element);
-    setSidebarView(v => element ? "properties" : (v === "properties" ? null : v));
-    handleChangeMode(element ? "editor" : "designer");
-  }, [handleChangeMode]);
+  const handleEditElement = (key: string | null) => {
+    setUpdatingElementName(key);
+    setSidebarView((v) => (key ? "properties" : v === "properties" ? null : v));
+    handleChangeMode(key ? "editor" : "designer");
+  };
 
   // Selects without switching the side panel view (used by the navigator).
-  const selectElement = useCallback((element?) => {
-    stateRef.current.setUpdatingElementName(element);
-    handleChangeMode(element ? "editor" : "designer");
-  }, [handleChangeMode]);
+  const selectElement = (key: string | null) => {
+    setUpdatingElementName(key);
+    handleChangeMode(key ? "editor" : "designer");
+  };
 
   // Moves a node next to (before/after) or into (inside, appended) another one.
   // Same path as any structural edit: setMeta → commit → undo history.
-  const moveElement = useCallback((key?, targetKey?, position?) => {
+  const moveElement = (key: string, targetKey: string, position: string) => {
     if (!key || !targetKey || key === targetKey) return;
-
-    const tree = storeRef.current.reconcileTree(stateRef.current.localMetaComponents);
     let moved = null;
 
-    const remove = (elements?) => (elements || []).reduce((acc, el) => {
+    const remove = (elements: any[]) => (elements || []).reduce((acc, el) => {
       if (el?.data && getNodeKey(el) === key) {
         moved = el;
         return acc;
@@ -843,20 +791,16 @@ export const BaseDesigner = (props?) => {
       return acc;
     }, []);
 
-    const place = (elements?) => {
-      const i = elements.findIndex(el => el?.data && getNodeKey(el) === targetKey);
+    const place = (elements: any[]): [any[], boolean] => {
+      const i = elements.findIndex((el) => el?.data && getNodeKey(el) === targetKey);
       if (i >= 0) {
         const copy = [...elements];
-        if (position === "inside") {
-          copy[i] = { ...copy[i], elements: [...(copy[i].elements || []), moved] };
-        } else {
-          copy.splice(position === "after" ? i + 1 : i, 0, moved);
-        }
+        if (position === "inside") copy[i] = { ...copy[i], elements: [...(copy[i].elements || []), moved] };
+        else copy.splice(position === "after" ? i + 1 : i, 0, moved);
         return [copy, true];
       }
-
       let done = false;
-      const out = elements.map(el => {
+      const out = elements.map((el) => {
         if (done || !el?.elements) return el;
         const [children, ok] = place(el.elements);
         if (!ok) return el;
@@ -866,24 +810,20 @@ export const BaseDesigner = (props?) => {
       return [out, done];
     };
 
-    const without = remove(tree);
+    const without = remove(store.reconcileTree(state.meta));
     if (!moved) return;
     const [next, ok] = place(without);
-    if (!ok) return;
+    if (ok) setMeta(JSON.stringify(next));
+  };
 
-    setMeta(JSON.stringify(next));
-  }, [setMeta]);
+  const handleDeleteElement = (key: string) => {
+    loopar.confirm("Are you sure you want to delete this element?", () => deleteElement(key));
+  };
 
-  const handleDeleteElement = useCallback((element?) => {
-    loopar.confirm("Are you sure you want to delete this element?", () => {
-      deleteElement(element);
-    });
-  }, [deleteElement]);
-
-  useEffect(() => {
-    const onKey = (e?) => {
-      if (stateRef.current.previewOpen || stateRef.current.previewInline) return;
-      const ae = document.activeElement as HTMLElement;
+  onSettled(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (state.previewOpen || state.previewInline) return;
+      const ae = window.document.activeElement as HTMLElement;
       if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable)) return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -897,9 +837,8 @@ export const BaseDesigner = (props?) => {
         return;
       }
 
-      const selKey = stateRef.current.updatingElementName;
+      const selKey = updatingElementName();
       if (!selKey || selKey === "null") return;
-
       if (e.key === "Escape") {
         handleEditElement(null);
       } else if (e.key === "Delete" || e.key === "Backspace") {
@@ -908,327 +847,246 @@ export const BaseDesigner = (props?) => {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [handleEditElement, handleDeleteElement, undo, redo]);
-
-  useEffect(() => {
-    if (designerMode) return;
-
-    if (!updatingElementName || updatingElementName == "null") {
-      handleSetMode("designer");
-    } else if (!findElement("node", updatingElementName)) {
-      setUpdatingElementName(null);
+    syncHistory();
+    if (!outer.designerMode) {
+      const selected = updatingElementName();
+      if (!selected || selected == "null") handleSetMode("designer");
+      else if (!findElement("node", selected)) setUpdatingElementName(null);
     }
-  }, []);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
-  const handleSetMeta = useCallback((e?) => {
+  const handleSetMeta = (e: MouseEvent) => {
     e.preventDefault();
-
-    !designerMode && loopar.prompt({
+    if (outer.designerMode) return;
+    loopar.prompt({
       title: "META",
       label: "JSON META object",
       placeholder: "Enter a valid JSON META object",
       ok: setMeta,
       size: "lg",
-      validate: (meta?) => {
-        !loopar.utils.isJSON(meta) && loopar.throw("Invalid JSON object");
+      validate: (meta: string) => {
+        if (!loopar.utils.isJSON(meta)) loopar.throw("Invalid JSON object");
         return true;
-      }
+      },
     });
-  }, [designerMode, setMeta]);
+  };
 
-  const isDesigner = typeof designerMode != "undefined" ? !designerMode : true;
+  const designing = () => designerModeType() === "designer" || designerModeType() === "editor";
+  const designerRef = { updateElements, updateElement };
 
-  const designerRef = useMemo(
-    () => ({ updateElements, updateElement }),
-    [updateElements, updateElement]
-  );
-
-  const designing = designerModeType === "designer" || designerModeType === "editor";
-
-  const contextValue = useMemo(() => ({
-    designerMode: isDesigner,
-    designerModeType,
+  const context = {
+    get designerMode() { return !outer.designerMode; },
+    get designerModeType() { return designerModeType(); },
     designerRef,
     updateElements,
-    updatingElement,
+    get updatingElement() { return updatingElement(); },
     updateElement,
-    designing,
+    get designing() { return designing(); },
     handleEditElement,
     handleDeleteElement,
-    activeId,
     handleChangeMode,
     handleSetMode,
     getElementPath,
     selectElement,
     moveElement,
-    metaTree: localMetaComponents,
-    sidebarView,
+    get metaTree() { return metaTree(); },
+    get sidebarView() { return sidebarView(); },
     setSidebarView,
-    previewInline,
+    get previewInline() { return previewInline(); },
     openPreview,
-    updatingFromEditor,
-    dragEnabled,
+    get dragEnabled() { return dragEnabled(); },
     setDragEnable,
     undo,
     redo,
-    canUndo,
-    canRedo,
-  }), [
-    isDesigner,
-    designerModeType,
-    designerRef,
-    updateElements,
-    updatingElement,
-    updateElement,
-    designing,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-    handleEditElement,
-    handleDeleteElement,
-    activeId,
-    handleChangeMode,
-    handleSetMode,
-    selectElement,
-    moveElement,
-    localMetaComponents,
-    sidebarView,
-    previewInline,
-    updatingFromEditor,
-    dragEnabled,
-  ]);
+    get canUndo() { return canUndo(); },
+    get canRedo() { return canRedo(); },
+  };
+
+  // The preview's fields live in a throwaway form of their own: typing works, nothing is kept.
+  const preview = () => (
+    <DesignerContext value={PREVIEW_CONTEXT}>
+      <FormWrapper __DATA__={{}}>
+        <div class={previewHostClass(entity())}>
+          <MetaComponent elements={metaTree()} parentKey={selfKey} />
+        </div>
+      </FormWrapper>
+    </DesignerContext>
+  );
+
+  // The canvas is client-only: the server and the hydration render the same
+  // placeholder, then the design (drop zones load on demand) mounts.
+  const [mounted, setMounted] = createSignal(false, { ownedWrite: true });
+  onSettled(() => { setMounted(true); });
+
+  const designerTab = () => (
+    <Show when={mounted()} fallback={<div class="h-40 w-full animate-pulse rounded border bg-muted/30" />}>
+      <div
+        ref={(el) => { canvas = el; }}
+        class="w-full rounded border shadow-sm transition-opacity duration-150"
+      >
+        <Show
+          when={previewInline()}
+          fallback={
+            <DragAndDropProvider metaComponents={metaTree()} data={props.data} node={selfKey} onDrop={setMeta}>
+              <Show when={document.sidebarOpen}><Sidebar /></Show>
+            </DragAndDropProvider>
+          }
+        >
+          <div class="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs text-muted-foreground">
+            <EyeIcon class="h-3.5 w-3.5" />
+            <span class="font-medium text-foreground">{__("Preview")}</span>
+            <span class="hidden sm:inline">{__("Links and actions are disabled")}</span>
+            <button
+              type="button"
+              class="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-muted hover:text-foreground"
+              title={__("Full screen preview with device widths")}
+              onClick={openPreview}
+            >
+              <Maximize2 class="h-3.5 w-3.5" />
+              {__("Full screen")}
+            </button>
+          </div>
+          {/* Inline preview: same link/action guard the full-screen frame uses. */}
+          <Guarded>{preview()}</Guarded>
+          <Show when={document.sidebarOpen}><Sidebar /></Show>
+        </Show>
+      </div>
+      <PreviewModal open={previewOpen()} title={name() || props.data.label} onClose={closePreview} ref={(el) => { frame = el; }}>
+        {preview()}
+      </PreviewModal>
+    </Show>
+  );
+
+  const tabs = createMemo(() => [
+    { name: `${selfKey}-designer_tab`, label: tabLabel(BrushIcon, __("Designer")), content: designerTab },
+    {
+      name: `${selfKey}-meta_tab`,
+      label: tabLabel(BracesIcon, __("META")),
+      content: () => (
+        <div class="max-h-[720px] overflow-x-auto">
+          <div class="prose contents w-full dark:prose-invert">
+            <MarkdownPreview source={`\`\`\`json\n${JSON.stringify(props.metaComponents, null, 2)}\n\`\`\``} />
+          </div>
+        </div>
+      ),
+    },
+    {
+      name: `${selfKey}-clean_tab`,
+      label: tabLabel(BrushCleaning, __("Clean")),
+      content: () => (
+        <div class="max-h-[720px] overflow-x-auto">
+          <div class="prose contents w-full dark:prose-invert">
+            <Show when={name()}><OrphanColumnsManager document={name()} /></Show>
+          </div>
+        </div>
+      ),
+    },
+    hasSeo() && { name: `${selfKey}-seo_tab`, label: tabLabel(SearchIcon, __("SEO")), content: () => <SeoTab /> },
+    hasTranslations() && {
+      name: `${selfKey}-translations_tab`,
+      label: tabLabel(LanguagesIcon, __("Translations")),
+      content: () => <TranslationsTab metaComponents={metaTree()} />,
+    },
+  ].filter(Boolean));
 
   return (
-    <ElementStoreContext.Provider value={storeRef.current}>
-    <DesignerContext.Provider value={contextValue}>
-      <BaseFormContext.Provider value={{} as any}>
-        <div className="">
+    <ElementStoreContext value={store}>
+      <DesignerContext value={context}>
+        <BaseFormContext value={{} as any}>
+          <div>
             <Prompt
-              defaultPrompt={currentPrompt}
-              open={sendingPrompt}
+              defaultPrompt="Generate a form that allows me to manage inventory data"
+              open={sendingPrompt()}
               onClose={() => setSendingPrompt(false)}
               onComplete={setMeta}
               getCurrentDesign={getCurrentDesign}
             />
-          <div className="flex w-full flex-row justify-between pt-2 px-2 pb-0">
-            <div>
-              <h2 className="text-3xl">{data.label}</h2>
-              {draftConflict ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-destructive">
-                  <span>{__("A local draft from an earlier version was found (the server content has changed).")}</span>
-                  <button type="button" className="underline" onClick={() => applyDraft(conflictDraftRef.current)}>{__("Restore anyway")}</button>
-                  <button type="button" className="underline" onClick={discardDraft}>{__("Discard")}</button>
-                </div>
-              ) : hasUnsavedChanges ? (
-                <div className="mt-1 flex items-center gap-1.5 text-xs text-amber-600">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  <span>{__("Unsaved changes")}</span>
-                </div>
-              ) : null}
-            </div>
-            <div className="space-x-1">
-              <Button variant="secondary" title={__("Undo (Ctrl+Z)")} disabled={!canUndo} onClick={undo}>
-                <Undo2/>
-              </Button>
-              <Button variant="secondary" title={__("Redo (Ctrl+Shift+Z)")} disabled={!canRedo} onClick={redo}>
-                <Redo2/>
-              </Button>
-              {/* <Button
-                className={dragEnabled ? 'bg-red-500' : 'bg-secondary'}
-                onClick={() => {
-                  setDragEnable && setDragEnable(!dragEnabled);
-                }}
-              >
-                <HandGrab/>
-              </Button> */}
-              <Button
-                variant="secondary"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  !designerMode && handleChangeMode();
-                }}
-              >
-                <DesignerButton/>
-              </Button>
-              <Button variant="secondary" onClick={handleSetMeta}>
-                <BracesIcon className="mr-2" />
-                {__("META")}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => setSendingPrompt(true)}
-              >
-                <SparkleIcon className="mr-2" />
-                {__("Design AI")}
-              </Button>
-            </div>
-          </div>
-          <Tabs
-            data={{ name: selfKey}}
-            key={selfKey}
-            asChild={true}
-            canCustomize={false}
-          >
-            {[
-            <Tab
-              label={<div className="flex"><BrushIcon className="h-6 w-6 pr-2" /> {__("Designer")}</div>}
-              name={`${selfKey}-designer_tab`}
-              key={`${selfKey}-designer_tab`}
-            >
-              <div
-                ref={canvasRef}
-                aria-busy={switchingPreview || undefined}
-                className={cn("rounded border shadow-sm w-full transition-opacity duration-150", switchingPreview && "opacity-60 pointer-events-none")}
-              >
-                {previewInline ? (
-                  <>
-                    <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs text-muted-foreground">
-                      <EyeIcon className="h-3.5 w-3.5"/>
-                      <span className="font-medium text-foreground">{__("Preview")}</span>
-                      <span className="hidden sm:inline">{__("Links and actions are disabled")}</span>
-                      <button
-                        type="button"
-                        className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-muted hover:text-foreground"
-                        title={__("Full screen preview with device widths")}
-                        onClick={openPreview}
-                      >
-                        <Maximize2 className="h-3.5 w-3.5"/>
-                        {__("Full screen")}
-                      </button>
-                    </div>
-                    <div ref={inlinePreviewRef}>
-                      <DesignerContext.Provider value={PREVIEW_CONTEXT}>
-                        <div className={previewHostClass(entity)}>
-                          <MetaComponent elements={localMetaComponents} parentKey={selfKey} />
-                        </div>
-                      </DesignerContext.Provider>
-                    </div>
-                    {sidebarOpen && <Sidebar/>}
-                  </>
-                ) : (
-                  <DragAndDropProvider
-                    metaComponents={localMetaComponents}
-                    data={data}
-                    node={selfKey}
-                    onDrop={setMeta}
-                  >
-                    {sidebarOpen && <Sidebar/>}
-                  </DragAndDropProvider>
-                )}
-              </div>
-              <PreviewModal
-                open={previewOpen}
-                title={name || data.label}
-                onClose={closePreview}
-                frameRef={frameRef}
-              >
-                <DesignerContext.Provider value={PREVIEW_CONTEXT}>
-                  <div className={previewHostClass(entity)}>
-                    <MetaComponent elements={localMetaComponents} parentKey={selfKey} />
-                  </div>
-                </DesignerContext.Provider>
-              </PreviewModal>
-            </Tab>,
-            <Tab
-              label={<div className="flex"><BracesIcon className="h-6 w-6 pr-2" /> {__("META")}</div>}
-              name={`${selfKey}-meta_tab`}
-              key={`${selfKey}-meta_tab`}
-            >
-              <div className="max-h-[720px] overflow-x-auto">
-                <div
-                  className="contents w-full prose dark:prose-invert"
-                >
-                  <MarkdownPreview source={`\`\`\`jsx\n${JSON.stringify(metaComponents, null, 2)}\n\`\`\``} />
-                </div>
-              </div>
-            </Tab>,
-            <Tab
-              label={<div className="flex"><BrushCleaning className="h-6 w-6 pr-2" /> {__("Clean")}</div>}
-              name={`${selfKey}-clean_tab`}
-              key={`${selfKey}-clean_tab`}
-            >
-              <div className="max-h-[720px] overflow-x-auto">
-                <div
-                  className="contents w-full prose dark:prose-invert"
-                >
-                  {!!name &&
-                    <OrphanColumnsManager
-                      document={name}
-                    />
+            <div class="flex w-full flex-row justify-between px-2 pb-0 pt-2">
+              <div>
+                <h2 class="text-3xl">{props.data.label}</h2>
+                <Show
+                  when={draftConflict()}
+                  fallback={
+                    <Show when={hasUnsavedChanges()}>
+                      <div class="mt-1 flex items-center gap-1.5 text-xs text-amber-600">
+                        <span class="h-2 w-2 rounded-full bg-amber-500" />
+                        <span>{__("Unsaved changes")}</span>
+                      </div>
+                    </Show>
                   }
-                </div>
+                >
+                  <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-destructive">
+                    <span>{__("A local draft from an earlier version was found (the server content has changed).")}</span>
+                    <button type="button" class="underline" onClick={() => applyDraft(state.conflictDraft)}>{__("Restore anyway")}</button>
+                    <button type="button" class="underline" onClick={discardDraft}>{__("Discard")}</button>
+                  </div>
+                </Show>
               </div>
-            </Tab>
-              ,
-              hasSeo && (
-                <Tab
-                  label={<div className="flex"><SearchIcon className="h-6 w-6 pr-2" /> {__("SEO")}</div>}
-                  name={`${selfKey}-seo_tab`}
-                  key={`${selfKey}-seo_tab`}
+              <div class="space-x-1">
+                <Button variant="secondary" title={__("Undo (Ctrl+Z)")} disabled={!canUndo()} onClick={undo}>
+                  <Undo2 />
+                </Button>
+                <Button variant="secondary" title={__("Redo (Ctrl+Shift+Z)")} disabled={!canRedo()} onClick={redo}>
+                  <Redo2 />
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!outer.designerMode) handleChangeMode();
+                  }}
                 >
-                  <SeoTab />
-                </Tab>
-              ),
-              hasTranslations && (
-                <Tab
-                  label={<div className="flex"><LanguagesIcon className="h-6 w-6 pr-2" /> {__("Translations")}</div>}
-                  name={`${selfKey}-translations_tab`}
-                  key={`${selfKey}-translations_tab`}
-                >
-                  <TranslationsTab metaComponents={localMetaComponents} />
-                </Tab>
-              ),
-            ].filter(Boolean)}
-          </Tabs>
-        </div>
-      </BaseFormContext.Provider>
-    </DesignerContext.Provider>
-    </ElementStoreContext.Provider>
-  )
+                  <DesignerButton />
+                </Button>
+                <Button variant="secondary" onClick={handleSetMeta}>
+                  <BracesIcon class="mr-2" />
+                  {__("META")}
+                </Button>
+                <Button variant="secondary" onClick={() => setSendingPrompt(true)}>
+                  <SparkleIcon class="mr-2" />
+                  {__("Design AI")}
+                </Button>
+              </div>
+            </div>
+            <Tabs data={{ name: selfKey }} asChild={true} canCustomize={false} tabs={tabs()} />
+          </div>
+        </BaseFormContext>
+      </DesignerContext>
+    </ElementStoreContext>
+  );
 }
 
-export const Designer = (props?) => {
-  const {designerMode, previewing} = useDesigner();
-  // In the preview a nested designer field (e.g. the Entity form's structure)
-  // shows its placeholder: a live designer there would mount its own side
-  // panel inside the preview frame.
-  if (!designerMode && !previewing) {
-    return <BaseDesigner {...props} />
-  }
-
-  const {data} = props;
-  
+/**
+ * A designer field: the live designer, or — inside another design or a
+ * preview — its placeholder (a live designer there would mount its own side
+ * panel inside the canvas or the preview frame).
+ */
+export function Designer(props: DesignerProps) {
+  const designer = useDesigner();
   return (
-    <div className="">
-      <div className="flex w-full flex-row justify-between pt-2 px-2 pb-0">
-        <div>
-          <h2 className="text-3xl">{data.label}</h2>
+    <Show
+      when={designer.designerMode || designer.previewing}
+      fallback={<BaseDesigner {...props} />}
+    >
+      <div>
+        <div class="flex w-full flex-row justify-between px-2 pb-0 pt-2">
+          <div>
+            <h2 class="text-3xl">{props.data.label}</h2>
+          </div>
+          <div class="pointer-events-none space-x-1">
+            <Button variant="secondary"><BrushIcon class="mr-2" />{__("Design")}</Button>
+            <Button variant="secondary"><BracesIcon class="mr-2" />{__("META")}</Button>
+            <Button variant="secondary"><SparkleIcon class="mr-2" />{__("Design AI")}</Button>
+          </div>
         </div>
-        <div className="space-x-1 pointer-events-none">
-          <Button variant="secondary">
-            <BrushIcon className="mr-2" />
-            {__("Design")}
-          </Button>
-          <Button variant="secondary">
-            <BracesIcon className="mr-2" />
-            {__("META")}
-          </Button>
-          <Button
-            variant="secondary"
-          >
-            <SparkleIcon className="mr-2" />
-            {__("Design AI")}
-          </Button>
-        </div>
-      </div>
-      <div className="w-full p-2">
-        <div className="flex items-center bg-slate-700/50 justify-center h-[60px]">
-          <h1 className="text-center text-2xl font-bold">{__("Design area")}</h1>
+        <div class="w-full p-2">
+          <div class="flex h-[60px] items-center justify-center bg-slate-700/50">
+            <h1 class="text-center text-2xl font-bold">{__("Design area")}</h1>
+          </div>
         </div>
       </div>
-    </div>
-  )
+    </Show>
+  );
 }

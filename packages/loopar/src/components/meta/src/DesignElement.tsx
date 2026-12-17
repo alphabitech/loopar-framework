@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
-import { __META_COMPONENTS__ } from "@loopar/components-loader";
+import { createMemo, createSignal, omit, onCleanup, onSettled, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { ElementTitle } from "@element-title";
 import { HiddenContext, useHidden } from "@context/hidden-context";
 import { useDroppable } from "../../droppable/DroppableContext.tsx";
@@ -38,237 +38,163 @@ TONES.grid = TONES.row;
 
 const toneOf = (element?) => TONES[element] || TONES.default;
 
-export const DesignElement = memo(function DesignElement(props: Record<string, any>) {
-  const { element, Comp, parentKey } = props;
-  const [hover, setHover] = useState(false);
-  const debouncedHover = useRef(null);
-
-  const {
-    designerModeType,
-    designing,
-    dragEnabled,
-    updatingElement,
-    handleEditElement
-  } = useDesigner();
-
-  const { 
-    currentDragging, 
-    setCurrentDragging, 
-    setDropZone,
-    setInitializedDragging,
-    dragging
-  } = useDragAndDrop();
-
+/**
+ * An element on the designer canvas: hover/selection outline, its title chip
+ * (edit, delete), click to select and press-and-move to drag it.
+ */
+export function DesignElement(props: { element: Record<string, any>; Comp: any; parent?: any; parentKey?: string; def?: any }) {
+  const designer = useDesigner();
+  const dnd = useDragAndDrop();
+  const droppable = useDroppable();
   const parentHidden = useHidden();
-  const { __REFS__ } = useDroppable();
-  const draggableRef = useRef(null);
-  const { node: elementNode, ...elementProps } = element;
+  const [hover, setHover] = createSignal(false, { ownedWrite: true });
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  let box!: HTMLDivElement;
 
-  const isDroppable = global.elementIsDroppable(elementProps.element);
+  const nodeKey = () => props.element.node ?? getNodeKey(props.element);
+  const elementProps = () => omit(props.element, "node");
+  const elementName = () => props.element.element;
+  const isDroppable = () => (globalThis as any).elementIsDroppable(elementName());
+  const isParentHidden = () => !!(typeof parentHidden === "function" ? parentHidden() : parentHidden);
 
-  const nodeKey = elementNode ?? getNodeKey(element);
-  useEffect(() => {
-    if (!elementProps.data) return;
-    if (nodeKey && __REFS__) {
-      __REFS__[nodeKey] = draggableRef.current;
-      return () => {
-        delete __REFS__[nodeKey];
-      };
-    }
-  }, [nodeKey]);
+  // The drop zone measures its children to place the dragged one.
+  onSettled(() => {
+    const key = nodeKey();
+    if (!props.element.data || !key || !droppable) return;
+    droppable.__REFS__[key] = box;
+    return () => { delete droppable.__REFS__[key]; };
+  });
+  onCleanup(() => clearTimeout(hoverTimer));
 
-  if (parentHidden) {
-    return <Comp {...elementProps} node={elementNode}/>;
-  }
+  const handleMouseOver = (isHover: boolean) => {
+    if (designer.designerModeType === "preview" || dnd?.currentDragging) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => setHover(isHover), 30);
+  };
 
-  const handleMouseOver = useCallback((isHover?) => {
-    if (designerModeType === "preview" || currentDragging) return;
-    
-    if (debouncedHover.current) {
-      clearTimeout(debouncedHover.current);
-    }
-    debouncedHover.current = setTimeout(() => {
-      setHover(isHover);
-    }, 30);
-  }, [currentDragging, designerModeType]);
+  const disabled = () => !!(props.element.data && (props.element.data.hidden || props.element.data.disabled));
 
-  const disabled = useMemo(() => {
-    return elementProps.data && (elementProps.data.hidden || elementProps.data.disabled);
-  }, [elementProps.data?.hidden, elementProps.data?.disabled]);
+  // True from pointerdown until pointerup (or drop): the source element gets
+  // the placeholder's dashed treatment, so the drag reads as started even
+  // before the pointer crosses the movement threshold.
+  const isBeingDragged = () => designer.designing && dnd?.currentDragging?.node === nodeKey();
 
-  // True from pointerdown until pointerup (or drop). Used to paint the source
-  // element with the same dashed-border treatment the placeholder uses, so
-  // the user gets visual confirmation that the drag started even before
-  // movement crosses MOVEMENT_THRESHOLD. Once threshold is crossed, the
-  // cleanup effect removes this element from the local list and the
-  // placeholder takes over — visual is continuous.
-  const isBeingDragged = designing && currentDragging?.node === nodeKey;
+  const className = createMemo(() => cn(
+    "rounded-sm p-1",
+    designer.designing && "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),inset_0_-1px_0_0_rgba(0,0,0,0.2)]",
+    props.element.class,
+    disabled() && "p-2",
+    isDroppable() && designer.designing && [
+      "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),inset_0_-1px_0_0_rgba(0,0,0,0.3)]",
+      [COL, PANEL].includes(elementName()) && "h-full",
+    ],
+    isBeingDragged() && "border-2 border-dashed border-primary/70 opacity-60",
+    "px-2",
+  ));
 
-  const className = useMemo(() => {
-    return cn(
-      "rounded-sm p-1",
-      designing ? [
-        //"bg-secondary",
-        "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),inset_0_-1px_0_0_rgba(0,0,0,0.2)]",
-        //elementProps.element === MARKDOWN && "max-h-[500px] overflow-y-auto"
-      ] : "",
-      elementProps.className,
-      disabled && "p-2",
-      isDroppable && designing && [
-        //"bg-input",
-        "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),inset_0_-1px_0_0_rgba(0,0,0,0.3)]",
-        [COL, PANEL].includes(elementProps.element) && "h-full"
-      ],
-      designing ? [
-        //elementProps. === MARKDOWN && "max-w-[300px] overflow-y-auto"
-      ] : "",
-      // Source-of-drag visual: matches the placeholder so the transition
-      // (source → placeholder when threshold is crossed) is seamless.
-      isBeingDragged && "border-2 border-dashed border-primary/70 opacity-60",
-      "px-2"
-    );
-  }, [designing, elementProps.className, disabled, isDroppable, isBeingDragged]);
-
-  const dragStart = useCallback((e?) => {
-    const el = {
-      node: nodeKey,
-      data: { ...elementProps.data },
-      element: elementProps.element,
-      elements: elementProps.elements,
-    };
-
-    const rect = draggableRef.current.getBoundingClientRect();
-
-    setDropZone(parentKey);
-    setCurrentDragging({
-      node: nodeKey,
-      parentKey,
-      el,
-      ref: draggableRef.current,
-      initialPosition: {
-        x: e.clientX,
-        y: e.clientY,
+  const dragStart = (point: { clientX: number; clientY: number }) => {
+    const rect = box.getBoundingClientRect();
+    dnd.setDropZone(props.parentKey);
+    dnd.setCurrentDragging({
+      node: nodeKey(),
+      parentKey: props.parentKey,
+      el: {
+        node: nodeKey(),
+        data: { ...props.element.data },
+        element: elementName(),
+        elements: props.element.elements,
       },
-      offset: {
-        x: e.clientX - rect.x,
-        y: e.clientY - rect.y,
-      },
-      size: {
-        width: rect.width,
-        height: rect.height,
-      },
-      className,
+      ref: box,
+      initialPosition: { x: point.clientX, y: point.clientY },
+      offset: { x: point.clientX - rect.x, y: point.clientY - rect.y },
+      size: { width: rect.width, height: rect.height },
+      class: className(),
     });
-  }, [
-    nodeKey,
-    elementProps.data,
-    elementProps.element,
-    elementProps.elements,
-    parentKey,
-    setDropZone,
-    setCurrentDragging,
-    className,
-  ]);
+  };
 
-  const handleDragStart = useCallback((e?) => {
-    if (!dragEnabled || e.button !== 0) return;
-
-    const interactive = e.target.closest(
-      'input, textarea, [contenteditable], .mdx-editor, .ProseMirror, .no-drag'
+  const handlePointerDown = (e: PointerEvent) => {
+    if (!designer.dragEnabled || e.button !== 0 || !dnd) return;
+    const interactive = (e.target as HTMLElement).closest(
+      "input, textarea, [contenteditable], .ProseMirror, .milkdown, .no-drag"
     );
-
     if (interactive) return;
-
     e.stopPropagation();
 
     const downX = e.clientX;
     const downY = e.clientY;
     const THRESHOLD = 6;
-    let dragStarted = false;
+    let started = false;
 
-    const onMove = (me?) => {
+    const onMove = (me: PointerEvent) => {
       if (Math.abs(me.clientX - downX) <= THRESHOLD && Math.abs(me.clientY - downY) <= THRESHOLD) return;
-      dragStarted = true;
+      started = true;
       cleanup();
-      setInitializedDragging(true);
+      dnd.setInitializedDragging(true);
       dragStart({ clientX: downX, clientY: downY });
     };
     const onUp = () => {
       cleanup();
-      if (dragStarted || !designing) return;
-
-      const alreadySelected = updatingElement && getNodeKey(updatingElement) === nodeKey;
-      handleEditElement(alreadySelected ? null : nodeKey);
+      if (started || !designer.designing) return;
+      const selected = designer.updatingElement && getNodeKey(designer.updatingElement) === nodeKey();
+      designer.handleEditElement(selected ? null : nodeKey());
     };
     const cleanup = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-  }, [dragEnabled, setInitializedDragging, dragStart, designing, handleEditElement, nodeKey, updatingElement]);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
-  // The being-dragged opacity moved into `className` (opacity-60) so it
-  // unifies with the placeholder visual. Inline style would override class
-  // opacity, which would split the source's appearance from the placeholder.
-  const isActive = hover && !dragging;
-
-  const isSelected = designing && updatingElement && getNodeKey(updatingElement) === nodeKey;
-  const tone = toneOf(elementProps.element);
-  const isLayout = elementsDict[elementProps.element]?.def?.group === "layout";
+  const isActive = () => hover() && !dnd?.dragging;
+  const isSelected = () => designer.designing && designer.updatingElement && getNodeKey(designer.updatingElement) === nodeKey();
+  const tone = () => toneOf(elementName());
+  const isLayout = () => elementsDict[elementName()]?.def?.group === "layout";
   // Inline elements (link, button) keep their own width, so a flex row of
-  // them looks in the designer the way it renders; in a block parent the
-  // wrapper still spans the line.
-  const isInline = elementsDict[elementProps.element]?.def?.inline === true;
-  // Type label: containers show it on hover and while selected; leaves only on
-  // hover (selected leaves already carry the edit chip and the label would
-  // cover their content).
-  const showTypeLabel = designing && !isBeingDragged && (isActive || (isSelected && isDroppable));
+  // them looks in the designer the way it renders.
+  const isInline = () => elementsDict[elementName()]?.def?.inline === true;
+  // Type label: containers show it on hover and while selected; leaves only on hover.
+  const showTypeLabel = () => designer.designing && !isBeingDragged() && (isActive() || (isSelected() && isDroppable()));
 
   return (
-    <HiddenContext.Provider value={disabled}>
-      <div
-        className={cn(
-          "relative h-auto",
-          isInline ? "w-auto" : "w-full",
-          className,
-          designing && isDroppable && !isActive && !isSelected && ["outline outline-1 outline-dashed outline-offset-2", tone.rest],
-          designing && isActive && !isSelected && ["outline outline-1 outline-solid outline-offset-2", tone.active],
-          isSelected && ["outline outline-2 outline-solid outline-offset-2", isLayout ? tone.active : "outline-primary"]
-        )}
-        ref={draggableRef}
-        data-node-key={nodeKey}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          handleMouseOver(true);
-        }}
-        onPointerOut={() => handleMouseOver(false)}
-        onPointerDown={handleDragStart}
-      >
-        {showTypeLabel && (
-          <span
-            className={cn(
-              "absolute top-0 left-0 z-11 pointer-events-none select-none",
-              "rounded-br-sm rounded-tl-sm px-1.5 text-[10px] font-semibold uppercase tracking-wide leading-4",
-              tone.chip
-            )}
-          >
-            {String(elementProps.element || "").replaceAll("_", " ")}
-          </span>
-        )}
-        {designerModeType !== "preview" && (
-          <ElementTitle
-            element={element}
-            active={isActive || isSelected}
-            isDroppable={isDroppable}
-            onDragStart={handleDragStart}
-          />
-        )}
-        {disabled ? (
-          <div className="absolute top-0 left-0 w-full h-full bg-stone-700/60 z-1 rounded" />
-        ) : null}
-        <Comp {...elementProps} node={elementNode}/>
-      </div>
-    </HiddenContext.Provider>
+    <Show when={!isParentHidden()} fallback={<Dynamic component={props.Comp} {...elementProps()} node={nodeKey()} />}>
+      <HiddenContext value={disabled}>
+        <div
+          class={cn(
+            "relative h-auto",
+            isInline() ? "w-auto" : "w-full",
+            className(),
+            designer.designing && isDroppable() && !isActive() && !isSelected() && ["outline outline-1 outline-dashed outline-offset-2", tone().rest],
+            designer.designing && isActive() && !isSelected() && ["outline outline-1 outline-solid outline-offset-2", tone().active],
+            isSelected() && ["outline outline-2 outline-solid outline-offset-2", isLayout() ? tone().active : "outline-primary"],
+          )}
+          ref={box}
+          data-node-key={nodeKey()}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            handleMouseOver(true);
+          }}
+          onPointerOut={() => handleMouseOver(false)}
+          onPointerDown={handlePointerDown}
+        >
+          <Show when={showTypeLabel()}>
+            <span class={cn(
+              "pointer-events-none absolute left-0 top-0 z-11 select-none",
+              "rounded-br-sm rounded-tl-sm px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide",
+              tone().chip,
+            )}>
+              {String(elementName() || "").replaceAll("_", " ")}
+            </span>
+          </Show>
+          <Show when={designer.designerModeType !== "preview"}>
+            <ElementTitle element={props.element} active={isActive() || isSelected()} isDroppable={isDroppable()} />
+          </Show>
+          <Show when={disabled()}>
+            <div class="absolute left-0 top-0 z-1 h-full w-full rounded bg-stone-700/60" />
+          </Show>
+          <Dynamic component={props.Comp} {...elementProps()} node={nodeKey()} />
+        </div>
+      </HiddenContext>
+    </Show>
   );
-});
+}

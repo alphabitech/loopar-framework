@@ -73,7 +73,6 @@ export function clientAliases(framework = process.cwd()) {
     '@services': resLoopar('services'),
     '/app': resRoot('app'),
 
-    '@uiw': resRoot('node_modules/@uiw/'),
     'file-type': resRoot('node_modules/file-type'),
   };
 }

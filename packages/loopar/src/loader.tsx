@@ -129,9 +129,7 @@ export async function AppSourceLoader(Document?) {
   // and Send button) go to the view, which renders them inside its layout.
   const Mount = (props: Record<string, any>) => (
     <Entry kind={kind} {...config} {...omit(props, "children")}>
-      <Show when={View} fallback={<Show when={props.children != null}><DefaultView>{props.children}</DefaultView></Show>}>
-        <Dynamic component={View}>{props.children}</Dynamic>
-      </Show>
+      {View ? <Dynamic component={View}>{props.children}</Dynamic> : <DefaultView>{props.children}</DefaultView>}
     </Entry>
   );
   Mount.displayName = View ? `Entry(${kind}:${View.displayName || View.name || "View"})` : `Entry(${kind})`;

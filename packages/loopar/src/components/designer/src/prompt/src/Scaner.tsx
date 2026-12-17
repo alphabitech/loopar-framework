@@ -1,134 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { createSignal, For, onSettled } from "solid-js";
 
-export const Scaner = ({ text }: Record<string, any>) => {
-  const [animKey, setAnimKey] = useState(0);
-  const [contentHeight, setContentHeight] = useState(0);
-  const [lineHeight, setLineHeight] = useState(4); // in rem
-  const [duration, setDuration] = useState(5000); // in ms
+const LINE_REM = 4;
 
-  const contentRef = useRef(null);
-  const containerRef = useRef(null);
-
-  const measureContent = useCallback(() => {
-    if (contentRef.current && containerRef.current) {
-      const contentRect = contentRef.current.getBoundingClientRect();
-      const containerRect = containerRef.current.getBoundingClientRect();
-
-      const realHeight = contentRect.height;
-      const safeHeight = Math.max(realHeight - (lineHeight * 16 * 0.5), realHeight * 0.85);
-
-      setContentHeight(safeHeight);
-
-      const container = containerRef.current;
-      container.style.setProperty('--content-height', `${safeHeight}px`);
-      container.style.setProperty('--scan-line', `${lineHeight}rem`);
-      container.style.setProperty('--scan-duration', `${duration}ms`);
-    }
-  }, [lineHeight, duration]);
-
-  useEffect(() => {
-    if (open) {
-      const timer = setTimeout(() => {
-        measureContent();
-        setAnimKey(k => k + 1);
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [open, text, measureContent]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const handleResize = () => {
-      measureContent();
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [open, measureContent]);
-
-  if (!open) return null;
-
-
-  const paragraphs = String(text || "")
-    .split(/\n\s*\n/)
-    .map(p => p.trim())
-    .filter(p => p.length > 0);
-
-  return(
-    <div
-      ref={containerRef}
-      className="scan-container relative w-full overflow-hidden rounded-xl"
-      style={{
-        minHeight: '200px',
-      }}
-    >
-      <div
-        ref={contentRef}
-        className="absolute opacity-20 pointer-events-none inset-0 p-4"
-        aria-hidden="true"
-      >
-        {paragraphs.map((p, i) => (
-          <p
-            key={`ref-${i}`}
-            className="mb-4 leading-relaxed text-base sm:text-lg last:mb-0"
-          >
-            {p}
-          </p>
-        ))}
-      </div>
-
-      <div className="filter blur-sm opacity-60 select-none pointer-events-none p-4">
-        {paragraphs.map((p, i) => (
-          <p
-            key={`blur-${i}`}
-            className="mb-4 leading-relaxed text-base sm:text-lg text-slate-700 dark:text-slate-300 last:mb-0"
-          >
-            {p}
-          </p>
-        ))}
-      </div>
-
-        <div className="absolute inset-0 pointer-events-none">
-            <div
-            key={`mask-${animKey}`}
-            className="w-full h-full scan-mask"
-            style={{
-                opacity: 1,
-            }}
-            >
-            {paragraphs.map((p, i) => (
-                <p
-                key={`clear-${i}`}
-                className="mb-4 leading-relaxed text-base sm:text-xl text-slate-900 dark:text-slate-100 last:mb-0 p-2"
-                >
-                {p}
-                </p>
-            ))}
-            </div>
-
-            <div
-            key={`band-${animKey}`}
-            className="scan-band absolute left-0 w-full pointer-events-none"
-            style={{
-                zIndex: 30,
-            }}
-            />
-
-            <div
-            key={`glow-${animKey}`}
-            className="scan-glow absolute left-0 w-full pointer-events-none"
-            style={{
-                zIndex: 40,
-            }}
-            />
-        </div>
-        
-      <style>{`
+const SCAN_CSS = `
         .scan-container {
-          --scan-duration: ${duration}ms;
-          --scan-line: ${lineHeight}rem;
-          --content-height: ${contentHeight}px;
+          --scan-duration: 5000ms;
+          --scan-line: 4rem;
+          
           --total-travel: calc(var(--content-height) + var(--scan-line));
         }
 
@@ -225,10 +103,55 @@ export const Scaner = ({ text }: Record<string, any>) => {
 
         @media (max-width: 640px) {
           .scan-container {
-            --scan-line: ${lineHeight * 0.8}rem;
+            --scan-line: 3.2rem;
           }
         }
-      `}</style>
+      `;
+
+/** The prompt being "read" by the AI: a scan band sweeping its paragraphs while it waits. */
+export function Scaner(props: { text: string }) {
+  let container!: HTMLDivElement;
+  let content!: HTMLDivElement;
+  const [contentHeight, setContentHeight] = createSignal(0, { ownedWrite: true });
+
+  const paragraphs = () => String(props.text || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+
+  const measure = () => {
+    if (!content || !container) return;
+    const real = content.getBoundingClientRect().height;
+    const safe = Math.max(real - LINE_REM * 16 * 0.5, real * 0.85);
+    setContentHeight(safe);
+  };
+
+  onSettled(() => {
+    const timer = setTimeout(measure, 50);
+    window.addEventListener("resize", measure);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", measure);
+    };
+  });
+
+  return (
+    <div
+      ref={container}
+      class="scan-container relative w-full overflow-hidden rounded-xl"
+      style={{ "min-height": "200px", "--content-height": `${contentHeight()}px` }}
+    >
+      <div ref={content} class="pointer-events-none absolute inset-0 p-4 opacity-20" aria-hidden="true">
+        <For each={paragraphs()}>{(p) => <p class="mb-4 text-base leading-relaxed last:mb-0 sm:text-lg">{p}</p>}</For>
+      </div>
+      <div class="pointer-events-none select-none p-4 opacity-60 blur-sm filter">
+        <For each={paragraphs()}>{(p) => <p class="mb-4 text-base leading-relaxed text-slate-700 last:mb-0 dark:text-slate-300 sm:text-lg">{p}</p>}</For>
+      </div>
+      <div class="pointer-events-none absolute inset-0">
+        <div class="scan-mask h-full w-full">
+          <For each={paragraphs()}>{(p) => <p class="mb-4 p-2 text-base leading-relaxed text-slate-900 last:mb-0 dark:text-slate-100 sm:text-xl">{p}</p>}</For>
+        </div>
+        <div class="scan-band pointer-events-none absolute left-0 w-full" style={{ "z-index": 30 }} />
+        <div class="scan-glow pointer-events-none absolute left-0 w-full" style={{ "z-index": 40 }} />
+      </div>
+      <style>{SCAN_CSS}</style>
     </div>
-  )
+  );
 }
