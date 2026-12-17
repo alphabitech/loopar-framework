@@ -36,7 +36,11 @@ export function useDynamicIcon(icon: Accessor<IconRef>) {
     },
   );
 
-  return () => cached() || (fetched()?.name === icon()?.value ? fetched().entry : null);
+  return () => {
+    const f = fetched();
+    // No icon asked and none fetched: both names are undefined, not a match.
+    return cached() || (f && f.name === icon()?.value ? f.entry : null);
+  };
 }
 
 export default useDynamicIcon;

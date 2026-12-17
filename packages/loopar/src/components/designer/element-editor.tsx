@@ -26,12 +26,21 @@ import { evaluateCondition } from "@global/condition";
  */
 function UnprefixedValues(props: { prefix: string; children?: JSX.Element }) {
   const ctx = useContext(BaseFormContext);
-  const scoped = ctx && Object.create(ctx, {
-    values: {
-      get: () => Object.fromEntries(Object.entries(ctx.values || {}).map(([key, v]) =>
-        [key.startsWith(props.prefix) ? key.slice(props.prefix.length) : key, v])),
+  // A view over the form's values: each read goes to the prefixed field, so a
+  // reader tracks only the field it reads (not every field of the editor).
+  const unprefixed = (key: string) => (key.startsWith(props.prefix) ? key.slice(props.prefix.length) : key);
+  const values = ctx && new Proxy({} as Record<string, any>, {
+    get: (_, key) => {
+      if (typeof key !== "string") return undefined;
+      const all = ctx.values || {};
+      const prefixed = props.prefix + key;
+      return prefixed in all ? all[prefixed] : all[key];
     },
+    has: (_, key) => typeof key === "string" && (props.prefix + key in (ctx.values || {}) || key in (ctx.values || {})),
+    ownKeys: () => [...new Set(Object.keys(ctx.values || {}).map(unprefixed))],
+    getOwnPropertyDescriptor: (_, key) => ({ enumerable: true, configurable: true, value: typeof key === "string" ? values[key] : undefined }),
   });
+  const scoped = ctx && Object.create(ctx, { values: { get: () => values } });
   return <BaseFormContext value={scoped}>{props.children}</BaseFormContext>;
 }
 

@@ -90,9 +90,10 @@ function TabFn(props: {
           underline() && "rounded-none border-b p-0",
           props.tabsClass
         )}>
-          <For each={props.elementsDict}>{(tab) => {
-            const tabKey = () => getKey(tab);
-            const editKey = () => tab.node || tab.data?.key;
+          {/* Keyed by node: the entries are rebuilt on every change of the set, the tabs are the same. */}
+          <For each={props.elementsDict} keyed={(t) => t.node}>{(tab) => {
+            const tabKey = () => getKey(tab());
+            const editKey = () => tab().node || tab().data?.key;
             return (
               <TabsTrigger
                 value={tabKey()}
@@ -110,7 +111,7 @@ function TabFn(props: {
                   if (editKey()) designer.handleEditElement(editKey());
                 }}
               >
-                <span>{tab.data?.label}</span>
+                <span>{tab().data?.label}</span>
                 <Show when={customizable()}>
                   <Trash2Icon
                     size={16}
@@ -143,9 +144,9 @@ function TabFn(props: {
         </Show>
       </div>
 
-      <For each={props.elementsDict}>{(element) => (
-        <TabsContent value={getKey(element)} class={cn("space-y-2", vertical() && "md:mt-0 md:flex-1")}>
-          <TabContent element={element} />
+      <For each={props.elementsDict} keyed={(t) => t.node}>{(element) => (
+        <TabsContent value={getKey(element())} class={cn("space-y-2", vertical() && "md:mt-0 md:flex-1")}>
+          <TabContent element={element()} />
         </TabsContent>
       )}</For>
     </BaseTabs>

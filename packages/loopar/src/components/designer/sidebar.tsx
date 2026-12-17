@@ -24,10 +24,11 @@ export function Sidebar() {
   const preferred = () => designer.sidebarView ?? (designer.designerModeType === "editor" ? "properties" : "elements");
   const view = () => (preferred() === "properties" && !designer.updatingElement ? "elements" : preferred());
 
-  const VIEWS = () => [
-    { name: "elements", label: __("Elements"), Icon: Plus },
-    { name: "navigator", label: __("Navigator"), Icon: ListTree },
-    { name: "properties", label: __("Properties"), Icon: SlidersHorizontal, disabled: !designer.updatingElement },
+  // Fixed entries (the buttons keep their DOM); what changes is read where it is shown.
+  const VIEWS = [
+    { name: "elements", label: () => __("Elements"), Icon: Plus, disabled: () => false },
+    { name: "navigator", label: () => __("Navigator"), Icon: ListTree, disabled: () => false },
+    { name: "properties", label: () => __("Properties"), Icon: SlidersHorizontal, disabled: () => !designer.updatingElement },
   ];
 
   const stop = (e: MouseEvent) => {
@@ -62,22 +63,22 @@ export function Sidebar() {
         <Separator />
         <Show when={!designer.previewInline}>
           <div role="tablist" class="grid grid-cols-3 gap-1 py-1">
-            <For each={VIEWS()}>{(v) => (
+            <For each={VIEWS}>{(v) => (
               <button
                 type="button"
                 role="tab"
                 aria-selected={view() === v.name ? "true" : "false"}
-                disabled={v.disabled}
-                title={v.label}
+                disabled={v.disabled()}
+                title={v.label()}
                 class={cn(
                   "flex min-w-0 items-center justify-center gap-1 rounded-md px-1 py-1.5 text-xs font-medium transition-colors",
                   view() === v.name ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  v.disabled && "pointer-events-none opacity-40",
+                  v.disabled() && "pointer-events-none opacity-40",
                 )}
                 onClick={() => designer.setSidebarView(v.name)}
               >
                 <Dynamic component={v.Icon} class="h-3.5 w-3.5 shrink-0" />
-                <span class="truncate">{v.label}</span>
+                <span class="truncate">{v.label()}</span>
               </button>
             )}</For>
           </div>

@@ -116,20 +116,20 @@ function Breadcrumbs(props: { items: any[]; lead?: boolean }) {
               <ChevronRightIcon class="size-3.5 opacity-60" />
             </li>
           </Show>
-          <For each={props.items}>
+          <For each={props.items} keyed={false}>
             {(item, i) => (
-              <li class={cn("flex min-w-0 items-center gap-1", i() < last() && "max-sm:hidden")}>
+              <li class={cn("flex min-w-0 items-center gap-1", i < last() && "max-sm:hidden")}>
                 <Link
                   bare
                   award={false}
-                  to={item.to}
-                  title={item.title || item.label}
-                  aria-current={i() === last() ? "location" : undefined}
-                  class={cn("max-w-56 truncate rounded-sm hover:text-foreground hover:underline", i() === last() && "font-medium text-foreground")}
+                  to={item().to}
+                  title={item().title || item().label}
+                  aria-current={i === last() ? "location" : undefined}
+                  class={cn("max-w-56 truncate rounded-sm hover:text-foreground hover:underline", i === last() && "font-medium text-foreground")}
                 >
-                  {item.label}
+                  {item().label}
                 </Link>
-                <Show when={i() < last()}><ChevronRightIcon class="size-3.5 shrink-0 opacity-60" /></Show>
+                <Show when={i < last()}><ChevronRightIcon class="size-3.5 shrink-0 opacity-60" /></Show>
               </li>
             )}
           </For>
@@ -192,11 +192,11 @@ export function TrailEyebrow(props: { items: any[] }) {
     <Show when={!doc?.nested && slot() && rest().length}>
       <nav aria-label={__("Breadcrumb")} data-print-hide class="min-w-0 lg:hidden">
         <ol class="flex min-w-0 flex-row items-center gap-0.5 text-xs leading-4 text-muted-foreground">
-          <For each={rest()}>
+          <For each={rest()} keyed={false}>
             {(item, i) => (
-              <li class={cn("flex min-w-0 items-center gap-0.5", i() === last() && "shrink-0 max-w-[75%]")}>
-                <Link bare award={false} to={item.to} title={item.title || item.label} class="truncate hover:text-foreground hover:underline">
-                  {item.label}
+              <li class={cn("flex min-w-0 items-center gap-0.5", i === last() && "shrink-0 max-w-[75%]")}>
+                <Link bare award={false} to={item().to} title={item().title || item().label} class="truncate hover:text-foreground hover:underline">
+                  {item().label}
                 </Link>
                 <ChevronRightIcon class="size-3 shrink-0 opacity-60" />
               </li>

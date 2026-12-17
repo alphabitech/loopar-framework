@@ -97,6 +97,11 @@ export function useDeskContext(apps: Accessor<Record<string, any>[]>): Accessor<
 
     const app = owner || current || list[0];
     return { app, module: owner && ownsModule(owner, activeModule) ? activeModule : null, here };
+  }, {
+    // Saving the context writes the persisted values it reads: an equal context
+    // is the same one, so the save doesn't wake its readers again.
+    equals: (a, b) => !!a && !!b && a.here === b.here && a.app === b.app && (a.module || null) === (b.module || null)
+      && !!a.carried === !!b.carried && (a.from || null) === (b.from || null),
   });
 }
 

@@ -21,14 +21,13 @@ import { __ } from "@global/i18n";
  */
 export const TableProvider = (props: Record<string, any> & { children?: JSX.Element }) => {
   const initial = () => props.initialDocument || {};
-  const [Document, setDocument] = createSignal<any>(untrack(initial));
+  // Follows the props (a new list page), and can be set locally until they change again.
+  const [Document, setDocument] = createSignal<any>(() => initial());
   const [selectedRows, setSelectedRows] = createSignal<string[]>([]);
-  const [pagination, setPagination] = createSignal<any>(untrack(() => initial().pagination) || {});
+  const [pagination, setPagination] = createSignal<any>(() => initial().pagination || {});
   const workspace = useWorkspace();
   const currentUrl = () => workspace.pathname;
 
-  createEffect(() => initial().pagination, (p) => { setPagination(p || {}); });
-  createEffect(initial, (doc) => { setDocument(doc); });
 
   /**
    * List state lives in the URL (`?status=Open&page=2`): searching or paging
