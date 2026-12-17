@@ -3,6 +3,7 @@ import path from "pathe";
 import { loopar, fileManage, tenant } from "loopar";
 import { refreshRouting } from "../../../../../../bin/tenant/tenant-ops.ts";
 import { librariesState } from "../../../../../../core/document/app-libraries.ts";
+import { DEFINITION_SUFFIX, readDefinition, writeDefinition } from "../../../../../../core/global/definition-file.ts";
 
 /**
  * Website templates.
@@ -153,12 +154,12 @@ function rewrite(value, from, to) {
   return value;
 }
 
-function jsonFiles(dir) {
+function filesEndingWith(dir, suffix) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...jsonFiles(p));
-    else if (entry.name.endsWith(".json")) out.push(p);
+    if (entry.isDirectory()) out.push(...filesEndingWith(p, suffix));
+    else if (entry.name.endsWith(suffix)) out.push(p);
   }
   return out;
 }
@@ -206,7 +207,13 @@ export async function createSiteFromTemplate(template, siteName) {
     const moduleDir = path.join(dst, "modules", template);
     if (fs.existsSync(moduleDir)) fs.renameSync(moduleDir, path.join(dst, "modules", siteName));
 
-    for (const file of jsonFiles(dst)) {
+    // Definitions (pages, entities…) name their module and paths too.
+    for (const file of filesEndingWith(dst, DEFINITION_SUFFIX)) {
+      const base = file.slice(0, -DEFINITION_SUFFIX.length);
+      writeDefinition(base, rewrite(readDefinition(base), template, siteName));
+    }
+
+    for (const file of filesEndingWith(dst, ".json")) {
       const data = rewrite(JSON.parse(fs.readFileSync(file, "utf8")), template, siteName);
       if (path.relative(dst, file) === "installer.json") {
         const { is_template, ...app } = data.App || {};
