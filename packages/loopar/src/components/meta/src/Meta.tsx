@@ -5,7 +5,7 @@ import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { useDocument } from "@loopar/document";
 import { useFieldMeta } from "@loopar/document";
-import { useFormValues } from "@form-context";
+import { useFormValuesOf } from "@form-context";
 import { extractFieldNames, evaluateCondition, useBuildMetaProps } from "./meta";
 import { MetaRender } from "./MetaRender";
 import { DesignElement } from "./DesignElement";
@@ -28,8 +28,6 @@ export const Meta = memo(function Meta(props: Record<string, any>) {
 
   const designer = useDesigner();
   const { docRef, Document } = useDocument();
-  // Live values for `display_on`: the form when inside one, the document data otherwise.
-  const formValues: Record<string, any> = useFormValues() ?? Document?.data ?? {};
   const isDesigner = designer.designerMode// && designer.designerModeType != "preview";
   const metaProps = useBuildMetaProps({ meta: liveMeta, parent, isDesigner });
   // Runtime overrides of this field (setFieldDf / on): reactive, per field.
@@ -40,6 +38,16 @@ export const Meta = memo(function Meta(props: Record<string, any>) {
   const runtimeData = fieldMeta?.data;
   const displayOn = runtimeData?.display_on ?? metaProps.data?.display_on;
   const hiddenFlag = runtimeData?.hidden ?? metaProps.data?.hidden;
+  const requiredOn = isDesigner ? "" : String(runtimeData?.required_on ?? metaProps.data?.required_on ?? "").trim();
+
+  // Live values for `display_on` / `required_on`: only the fields they read,
+  // so an element renders again when those change, not on every keystroke of
+  // the form. The form's when inside one, the document data otherwise.
+  const conditionFields = useMemo(
+    () => [...new Set([...(displayOn ? extractFieldNames(displayOn) : []), ...(requiredOn ? extractFieldNames(requiredOn) : [])])],
+    [displayOn, requiredOn]
+  );
+  const formValues: Record<string, any> = useFormValuesOf(conditionFields) ?? Document?.data ?? {};
 
   const display = useMemo(() => {
     if (displayOn) {
@@ -74,8 +82,8 @@ export const Meta = memo(function Meta(props: Record<string, any>) {
     const baseData = applyMetaDefaults(Comp, metaProps.data || {});
     let data = fieldMeta ? { ...baseData, ...(fieldMeta.data || {}) } : baseData;
     // `required_on`: required while its condition holds (validation + asterisk).
-    if (!isDesigner && String(data.required_on ?? "").trim()) {
-      data = { ...data, required: evaluateCondition(data.required_on, formValues) ? 1 : data.required };
+    if (requiredOn) {
+      data = { ...data, required: evaluateCondition(requiredOn, formValues) ? 1 : data.required };
     }
 
     const renderProps = {

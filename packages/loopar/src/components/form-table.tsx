@@ -6,7 +6,7 @@ import { cloneDeep } from "es-toolkit/object";
 
 import { useFieldArray, useWatch } from 'react-hook-form';
 import { useRowFormulas } from "@@tools/use-formulas";
-import { useFormContext, useFormValues, BaseFormContext } from "@form-context";
+import { useFormContext, useFormValues, BaseFormContext, FormValuesContext, FormValuesSourceContext, deriveFormValuesSource, viewFormContext } from "@form-context";
 import {useRef, useMemo, useCallback, useEffect, memo, useState, useContext } from "react";
 
 import { FormWrapper } from "@form-provider";
@@ -49,9 +49,18 @@ import { useDocument } from "@loopar/document";
 /** Form values seen from one row: its own cells, as a form of their own. */
 function RowValues({ index, children }: Record<string, any>) {
   const ctx = useContext(BaseFormContext);
-  const row = ctx?.values?.rows?.[index];
-  const value = useMemo(() => ctx && ({ ...ctx, values: row || {} }), [ctx, row]);
-  return <BaseFormContext.Provider value={value}>{children}</BaseFormContext.Provider>;
+  const rowOf = useCallback((values) => values?.rows?.[index] || {}, [index]);
+  const value = useMemo(() => viewFormContext(ctx, rowOf), [ctx, rowOf]);
+  const row = rowOf(useFormValues());
+  const parentSource = useContext(FormValuesSourceContext);
+  const source = useMemo(() => deriveFormValuesSource(parentSource, rowOf), [parentSource, rowOf]);
+  return (
+    <BaseFormContext.Provider value={value}>
+      <FormValuesSourceContext.Provider value={source}>
+        <FormValuesContext.Provider value={row}>{children}</FormValuesContext.Provider>
+      </FormValuesSourceContext.Provider>
+    </BaseFormContext.Provider>
+  );
 }
 
 const SortableRow = memo(function SortableRow({ index, row, columns }: Record<string, any>) {

@@ -9,9 +9,11 @@ import {
 } from "react-hook-form";
 import React, {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useCallback,
   useRef,
+  useState,
 } from "react";
 import { dataInterface } from "@global/element-definition";
 import { useFormulas } from "@@tools/use-formulas";
@@ -20,7 +22,7 @@ import { loopar } from "loopar";
 import * as z from "zod";
 
 import { Form } from "@cn/components/ui/form";
-import { BaseFormContext, type LooparFormDocRef, type LooparBaseFormContext } from "@form-context";
+import { BaseFormContext, FormValuesContext, FormValuesSourceContext, createFormValuesSource, type LooparFormDocRef, type LooparBaseFormContext } from "@form-context";
 
 /** Globals defined at runtime (e.g. `element-definition.js`). */
 declare function fieldIsWritable(field: unknown): boolean | undefined;
@@ -244,27 +246,10 @@ export const FormProvider = ({
     resolver: zodResolver(FormSchema),
   });
 
-  const watchedValues = useWatch({ control: form.control });
-
-  // Called when the values change, not when the callback does: callers pass
-  // it inline (a new function every render), and a call with unchanged values
-  // would hand back stale ones over what was set meanwhile.
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  useEffect(() => {
-    onChangeRef.current?.(watchedValues);
-  }, [watchedValues]);
-
-  // References of formulas (`link.field`) are resolved through the form's entity
-  // (or the scope given for a form that is not a document's own).
-  const formulaEntity = formulaScope?.entity
-    ?? (docRef as { Document?: { Entity?: { name?: string } } } | null | undefined)?.Document?.Entity?.name
-    ?? null;
-  useFormulas(form, STRUCTURE, watchedValues, { entity: formulaEntity, table: formulaScope?.table ?? null });
-
-  // Unsaved work survives reloads (new deploy, crash, closed tab): autosaved
-  // per user + document and offered back on the next mount.
-  useFormDraft({ form, docRef, STRUCTURE, watchedValues });
+  // The values as a store (see FormValuesSourceContext), kept by
+  // FormValuesWatcher below: the provider does not render with every
+  // keystroke, so neither does the whole form under it.
+  const [valuesSource] = useState(() => createFormValuesSource(form.getValues()));
 
   /**
    * Assigning `docRef.Form` is an intentional synchronous side-effect during render.
@@ -373,23 +358,69 @@ export const FormProvider = ({
     };
   }, [formRef, form, onSubmit, clear]);
 
-  const contextValue = useMemo<LooparBaseFormContext>(
-    () => ({
-      ...form,
-      values: watchedValues,
-      docRef: docRef ?? undefined,
-    }),
-    [form, watchedValues, docRef],
-  );
+  // Stable while the form lives: its readers (every field) do not render with
+  // the keystrokes of the others. `values` and `formState` read the current
+  // ones; a component that must render when values change uses
+  // useFormValues() / useFormValuesOf() instead.
+  const contextValue = useMemo<LooparBaseFormContext>(() => {
+    const ctx = { ...form, docRef: docRef ?? undefined } as LooparBaseFormContext;
+    Object.defineProperty(ctx, "values", { get: () => valuesSource.get(), enumerable: true });
+    Object.defineProperty(ctx, "formState", { get: () => form.formState, enumerable: true });
+    return ctx;
+  }, [form, docRef, valuesSource]);
 
   return (
     <BaseFormContext.Provider value={contextValue}>
-      <Form {...form}>
-        {children}
-      </Form>
+      <FormValuesSourceContext.Provider value={valuesSource}>
+        <Form {...form}>
+          <FormValuesWatcher
+            form={form}
+            docRef={docRef}
+            STRUCTURE={STRUCTURE}
+            formulaScope={formulaScope}
+            onChange={onChange}
+            valuesSource={valuesSource}
+          >
+            {children}
+          </FormValuesWatcher>
+        </Form>
+      </FormValuesSourceContext.Provider>
     </BaseFormContext.Provider>
   );
 };
+
+/**
+ * What follows the values: this component renders with every change, its
+ * children (the form) do not — they are the same element each time. It feeds
+ * the values store and FormValuesContext, runs the formulas and the draft
+ * autosave, and calls `onChange`.
+ */
+function FormValuesWatcher({ form, docRef, STRUCTURE, formulaScope, onChange, valuesSource, children }: Record<string, any>) {
+  const watchedValues = useWatch({ control: form.control });
+  useLayoutEffect(() => { valuesSource.set(watchedValues); }, [valuesSource, watchedValues]);
+
+  // Called when the values change, not when the callback does: callers pass
+  // it inline (a new function every render), and a call with unchanged values
+  // would hand back stale ones over what was set meanwhile.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => {
+    onChangeRef.current?.(watchedValues);
+  }, [watchedValues]);
+
+  // References of formulas (`link.field`) are resolved through the form's entity
+  // (or the scope given for a form that is not a document's own).
+  const formulaEntity = formulaScope?.entity
+    ?? (docRef as { Document?: { Entity?: { name?: string } } } | null | undefined)?.Document?.Entity?.name
+    ?? null;
+  useFormulas(form, STRUCTURE, watchedValues, { entity: formulaEntity, table: formulaScope?.table ?? null });
+
+  // Unsaved work survives reloads (new deploy, crash, closed tab): autosaved
+  // per user + document and offered back on the next mount.
+  useFormDraft({ form, docRef, STRUCTURE, watchedValues });
+
+  return <FormValuesContext.Provider value={watchedValues}>{children}</FormValuesContext.Provider>;
+}
 
 
 export type FormWrapperProps = {

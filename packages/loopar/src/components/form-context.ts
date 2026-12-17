@@ -4,7 +4,7 @@
  * the form, and must not pull react-hook-form + zod into chunks that never
  * mount a FormProvider. Only type imports from react-hook-form here.
  */
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
 import type { UseFormReturn, FieldValues } from "react-hook-form";
 
 /** Reference to the document / screen context that receives submit. */
@@ -27,8 +27,90 @@ export const BaseFormContext = createContext<LooparBaseFormContext | undefined>(
 );
 
 /** Live form values, or `undefined` outside a form (safe anywhere). */
+/**
+ * The form's live values, by context: its readers render with every change.
+ * A view of the form (a child-table row, the element editor) provides its
+ * own. Prefer useFormValuesOf() when a few fields are enough.
+ */
+export const FormValuesContext = createContext<FieldValues | undefined>(undefined);
+
 export function useFormValues(): FieldValues | undefined {
-  return useContext(BaseFormContext)?.values;
+  return useContext(FormValuesContext);
+}
+
+/* ------------------------------------------------------------------------ *
+ * The form's values as a store, for readers that need a few fields.
+ * BaseFormContext carries every value, so each of its readers renders on
+ * every keystroke; a reader of this source renders only when the fields it
+ * asked for change (Meta: the fields of its `display_on` / `required_on`).
+ * A view of the form (a child-table row, the element editor's unprefixed
+ * names) gives its children a source derived from its parent's.
+ * ------------------------------------------------------------------------ */
+export type FormValuesSource = {
+  get: () => FieldValues | undefined;
+  subscribe: (listener: () => void) => () => void;
+};
+
+export const FormValuesSourceContext = createContext<FormValuesSource | undefined>(undefined);
+
+/** A source whose values the owner replaces with `set` (FormProvider). */
+export function createFormValuesSource(initial?: FieldValues) {
+  let values = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => values,
+    set(next?: FieldValues) {
+      if (next === values) return;
+      values = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}
+
+/**
+ * The form context seen through `view` (a child-table row, unprefixed names):
+ * `values` maps the form's current values, the rest is the form's own.
+ */
+export function viewFormContext(ctx: LooparBaseFormContext | undefined, view: (values: FieldValues) => FieldValues | undefined): LooparBaseFormContext | undefined {
+  if (!ctx) return ctx;
+  const out = Object.create(ctx) as LooparBaseFormContext;
+  Object.defineProperty(out, "values", { get: () => view(ctx.values || {}), enumerable: true });
+  return out;
+}
+
+/** A view of `parent`: the same changes, its values mapped by `view`. */
+export function deriveFormValuesSource(parent: FormValuesSource | undefined, view: (values: FieldValues) => FieldValues | undefined): FormValuesSource | undefined {
+  return parent && { get: () => view(parent.get() || {}), subscribe: parent.subscribe };
+}
+
+const NO_SUBSCRIPTION = () => () => {};
+const NO_FIELDS: Record<string, any> = Object.freeze({});
+
+/**
+ * The values of `names` in the enclosing form, or `undefined` outside one.
+ * Renders again only when one of them changes.
+ */
+export function useFormValuesOf(names: readonly string[]): Record<string, any> | undefined {
+  const source = useContext(FormValuesSourceContext);
+  const last = useRef<Record<string, any> | null>(null);
+  const key = names.join("\u0000");
+  const getSnapshot = useCallback(() => {
+    if (!source) return undefined;
+    if (!names.length) return NO_FIELDS;
+    const values = source.get() || {};
+    const prev = last.current;
+    if (prev && names.every((name) => Object.is(prev[name], values[name]))) return prev;
+    const next: Record<string, any> = {};
+    for (const name of names) next[name] = values[name];
+    last.current = next;
+    return next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, key]);
+  return useSyncExternalStore(source && names.length ? source.subscribe : NO_SUBSCRIPTION, getSnapshot, getSnapshot);
 }
 
 export function useFormContext(): LooparBaseFormContext {

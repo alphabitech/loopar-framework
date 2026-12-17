@@ -3,7 +3,7 @@ import loopar from "loopar";
 import { Modal } from "@dialog";
 import { Button } from "@cn/components/ui/button";
 import { FolderIcon, FolderOpenIcon, FolderPlusIcon, HardDriveIcon, PackageIcon, CheckIcon, Loader2Icon } from "lucide-react";
-import { BaseFormContext } from "@form-context";
+import { BaseFormContext, useFormValues } from "@form-context";
 import { useElementEditor } from "@context/element-editor-context";
 import { useDocument } from "@loopar/document";
 import { award } from "@context/permissions";
@@ -96,12 +96,13 @@ export function FolderPickerDialog({ library, current = "", onPick, onClose }: R
  */
 export function FolderPickerField({ field = "folder", libraryField = "library", when = null }: Record<string, any>) {
   const form = useContext(BaseFormContext);
+  const liveValues = useFormValues();
   const editor = useElementEditor();
   const { Document }: Record<string, any> = useDocument() || {};
   const [open, setOpen] = useState(false);
   if (!form || !editor) return null;
 
-  const values: Record<string, any> = form.values || {};
+  const values: Record<string, any> = liveValues || {};
   if (when && !when(values)) return null;
 
   const folder = values[field] || "";

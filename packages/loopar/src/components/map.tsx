@@ -4,7 +4,7 @@ import { CrosshairIcon, Loader2, LocateFixedIcon, MapPinIcon, MapPinOffIcon, Nav
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";
-import { BaseFormContext } from "./form-context";
+import { BaseFormContext, useFormValuesOf } from "./form-context";
 import { useComponentDefaults } from "./base/ComponentDefaults";
 import { rootProps } from "./base/root-props.ts";
 import { MapView, useMapsConfig } from "./maps";
@@ -81,7 +81,9 @@ export default function MapElement(props?) {
     () => (inDesigner || !Entity?.doc_structure ? null : geoFields(Entity.doc_structure)),
     [inDesigner, Entity?.doc_structure]
   );
-  const values: Record<string, any> = form?.values || {};
+  // The record's place and address fields: the map renders with those only.
+  const placeFields = useMemo(() => (geo ? [geo.latitude, geo.longitude, ...geo.address] : []), [geo]);
+  const values: Record<string, any> = useFormValuesOf(placeFields) || {};
 
   const zoom = Number(data.zoom) > 0 ? Number(data.zoom) : DEFAULT_ZOOM;
   const frame = (children?, toolbar = null) => (

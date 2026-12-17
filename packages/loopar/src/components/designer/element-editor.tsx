@@ -1,4 +1,4 @@
-import { useRef, useMemo, useState, useContext } from 'react';
+import { useCallback, useRef, useMemo, useState, useContext } from 'react';
 import { __META_COMPONENTS__ } from "@loopar/components-loader";
 import loopar from "loopar";
 import { elementsDict } from "@global/element-definition";
@@ -14,7 +14,7 @@ import { __ } from "@global/i18n";
 import { ElementLanguages } from "./element-languages";
 import { useDocument } from "@loopar/document";
 import { getNodeKey } from "@global/prune-doc-structure";
-import { BaseFormContext } from "@form-context";
+import { BaseFormContext, FormValuesContext, FormValuesSourceContext, deriveFormValuesSource, useFormValues, viewFormContext } from "@form-context";
 import { ElementEditorContext } from "@context/element-editor-context";
 import { evaluateCondition } from "@global/condition";
 
@@ -25,18 +25,25 @@ import { evaluateCondition } from "@global/condition";
  */
 function UnprefixedValues({ prefix, children }: Record<string, any>) {
   const ctx = useContext(BaseFormContext);
-  const value = useMemo(() => {
-    if (!ctx) return ctx;
-    const values = Object.fromEntries(Object.entries(ctx.values || {}).map(([key, v]) =>
-      [key.startsWith(prefix) ? key.slice(prefix.length) : key, v]));
-    return { ...ctx, values };
-  }, [ctx, prefix]);
-  return <BaseFormContext.Provider value={value}>{children}</BaseFormContext.Provider>;
+  const unprefix = useCallback((values) => Object.fromEntries(Object.entries(values || {}).map(([key, v]) =>
+    [key.startsWith(prefix) ? key.slice(prefix.length) : key, v])), [prefix]);
+  const value = useMemo(() => viewFormContext(ctx, unprefix), [ctx, unprefix]);
+  const formValues = useFormValues();
+  const values = useMemo(() => formValues && unprefix(formValues), [formValues, unprefix]);
+  const parentSource = useContext(FormValuesSourceContext);
+  const source = useMemo(() => deriveFormValuesSource(parentSource, unprefix), [parentSource, unprefix]);
+  return (
+    <BaseFormContext.Provider value={value}>
+      <FormValuesSourceContext.Provider value={source}>
+        <FormValuesContext.Provider value={values}>{children}</FormValuesContext.Provider>
+      </FormValuesSourceContext.Provider>
+    </BaseFormContext.Provider>
+  );
 }
 
 /** Hidden (never unmounted, its value is kept) while `displayOn` is false. */
 function EditorField({ displayOn, className = "", children }: Record<string, any>) {
-  const values: Record<string, any> = useContext(BaseFormContext)?.values || {};
+  const values: Record<string, any> = useFormValues() || {};
   const visible = !displayOn || evaluateCondition(displayOn, values);
   return <div className={visible ? className : "hidden"}>{children}</div>;
 }
