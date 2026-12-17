@@ -1,14 +1,16 @@
-'use strict';
-
 /**
- * Readable code for the Debugger: SQL highlighted with the Prism renderer
- * the framework already ships (prism-react-renderer, as in example-viewer),
- * plus a console-style block for output, stacks and assertion diffs.
+ * Readable code for the Debugger: SQL highlighted with Prism grammars
+ * (refractor, the same tokenizer the markdown renderer uses), plus a
+ * console-style block for output, stacks and assertion diffs.
  */
 
-import { useState } from "react";
-import { Highlight, themes } from "prism-react-renderer";
+import { createSignal, For, Show } from "solid-js";
+import { refractor } from "refractor/core";
+import sql from "refractor/sql";
+import { toHtml } from "hast-util-to-html";
 import { cn } from "@cn/lib/utils";
+
+refractor.register(sql);
 
 // Clauses that start a new line when a statement is shown in full.
 const CLAUSE = /(select|from|where|and|or|order by|group by|having|limit|offset|values|set|returning|union(?: all)?|(?:left |right |inner |full |cross )?(?:outer )?join|on conflict|insert into|update|delete from)\b/iy;
@@ -46,37 +48,45 @@ export function formatSql(sql?) {
   return out;
 }
 
+// VS Dark token colors, applied to Prism's token classes.
+const TOKEN_COLORS = [
+  "[&_.token.keyword]:text-[#569cd6]",
+  "[&_.token.function]:text-[#dcdcaa]",
+  "[&_.token.string]:text-[#ce9178]",
+  "[&_.token.number]:text-[#b5cea8]",
+  "[&_.token.boolean]:text-[#569cd6]",
+  "[&_.token.operator]:text-[#d4d4d4]",
+  "[&_.token.punctuation]:text-[#d4d4d4]",
+  "[&_.token.comment]:text-[#6a9955]",
+  "[&_.token.variable]:text-[#9cdcfe]",
+  "[&_.token.identifier]:text-[#9cdcfe]",
+].join(" ");
+
+const highlight = (code: string) => toHtml(refractor.highlight(code, "sql"));
+
 /** Highlighted SQL. `full` lays it out clause per line; otherwise one clamped line. */
-export function SqlCode({ sql, full = false, className }: Record<string, any>) {
-  const code = full ? formatSql(sql) : String(sql ?? "").replace(/\s+/g, " ").trim();
+export function SqlCode(props: { sql?: string; full?: boolean; class?: string }) {
+  const code = () => (props.full ? formatSql(props.sql) : String(props.sql ?? "").replace(/\s+/g, " ").trim());
   return (
-    <Highlight theme={themes.vsDark} code={code} language="sql">
-      {({ tokens, getLineProps, getTokenProps }: Record<string, any>) => (
-        <pre
-          className={cn(
-            "m-0 block w-full min-w-0 max-w-full rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs leading-relaxed",
-            full ? "max-h-80 overflow-auto whitespace-pre-wrap break-words" : "overflow-hidden text-ellipsis whitespace-nowrap",
-            className,
-          )}
-        >
-          {tokens.map((line, i) => (
-            <div key={i} {...getLineProps({ line })} className={full ? undefined : "inline"}>
-              {line.map((token, k) => <span key={k} {...getTokenProps({ token })} />)}
-            </div>
-          ))}
-        </pre>
+    <pre
+      class={cn(
+        "m-0 block w-full min-w-0 max-w-full rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs leading-relaxed text-[#d4d4d4]",
+        props.full ? "max-h-80 overflow-auto whitespace-pre-wrap break-words" : "overflow-hidden text-ellipsis whitespace-nowrap",
+        TOKEN_COLORS,
+        props.class,
       )}
-    </Highlight>
+      innerHTML={highlight(code())}
+    />
   );
 }
 
 /** SQL that shows one line and opens to the full, laid-out statement on click. */
-export function SqlToggle({ sql, className }: Record<string, any>) {
-  const [open, setOpen] = useState(false);
+export function SqlToggle(props: { sql?: string; class?: string }) {
+  const [open, setOpen] = createSignal(false, { ownedWrite: true });
   return (
-    <div role="button" tabIndex={0} title={open ? "Collapse" : "Show the full statement"} className={cn("min-w-0 max-w-full cursor-pointer overflow-hidden", className)}
+    <div role="button" tabindex={0} title={open() ? "Collapse" : "Show the full statement"} class={cn("min-w-0 max-w-full cursor-pointer overflow-hidden", props.class)}
       onClick={() => setOpen((o) => !o)} onKeyDown={(e) => { if (e.key === "Enter") setOpen((o) => !o); }}>
-      <SqlCode sql={sql} full={open} />
+      <SqlCode sql={props.sql} full={open()} />
     </div>
   );
 }
@@ -94,19 +104,16 @@ const lineTone = (line?) => {
  * Terminal-looking block: dark, monospaced, stack frames dimmed (ours
  * highlighted), `+`/`-` diff lines colored. `lines` may be a string.
  */
-export function Console({ children, lines, className, maxHeight = "max-h-80" }: Record<string, any>) {
-  const list = lines ?? String(children ?? "").split("\n");
+export function Console(props: { children?: any; lines?: any[]; class?: string; maxHeight?: string }) {
+  const list = () => (props.lines ?? String(props.children ?? "").split("\n")).map((l) => (typeof l === "string" ? { text: l } : l));
   return (
-    <pre className={cn("m-0 min-w-0 max-w-full overflow-auto rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs leading-relaxed text-zinc-200", maxHeight, className)}>
-      {list.map((l, i) => {
-        const line = typeof l === "string" ? { text: l } : l;
-        return (
-          <div key={i} className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", line.className ?? lineTone(line.text))}>
-            {line.prefix && <span className="mr-2 select-none text-zinc-500">{line.prefix}</span>}
-            {line.text || " "}
-          </div>
-        );
-      })}
+    <pre class={cn("m-0 min-w-0 max-w-full overflow-auto rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs leading-relaxed text-zinc-200", props.maxHeight ?? "max-h-80", props.class)}>
+      <For each={list()}>{(line: any) => (
+        <div class={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", line.className ?? lineTone(line.text))}>
+          <Show when={line.prefix}><span class="mr-2 select-none text-zinc-500">{line.prefix}</span></Show>
+          {line.text || " "}
+        </div>
+      )}</For>
     </pre>
   );
 }

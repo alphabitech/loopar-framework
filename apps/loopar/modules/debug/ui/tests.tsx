@@ -1,6 +1,4 @@
-'use strict';
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Button } from "@cn/components/ui/button";
 import {
@@ -12,12 +10,16 @@ import { __ } from "loopar";
 
 const RUN_TONE = { running: "info", passed: "success", failed: "danger", cancelled: "muted", timeout: "warning", error: "danger" };
 
-function StatusIcon({ status, className = "h-4 w-4" }: Record<string, any>) {
-  if (status === "running") return <LoaderCircleIcon className={cn(className, "shrink-0 animate-spin text-sky-500")} />;
-  if (status === "passed" || status === "pass") return <CheckCircle2Icon className={cn(className, "shrink-0 text-emerald-500")} />;
-  if (status === "failed" || status === "fail") return <XCircleIcon className={cn(className, "shrink-0 text-red-500")} />;
-  if (status === "cancelled") return <MinusCircleIcon className={cn(className, "shrink-0 text-amber-500")} />;
-  return <MinusCircleIcon className={cn(className, "shrink-0 text-muted-foreground/50")} />;
+function StatusIcon(props: { status?: string | null; class?: string }) {
+  const size = () => props.class ?? "h-4 w-4";
+  return (
+    <Switch fallback={<MinusCircleIcon class={cn(size(), "shrink-0 text-muted-foreground/50")} />}>
+      <Match when={props.status === "running"}><LoaderCircleIcon class={cn(size(), "shrink-0 animate-spin text-sky-500")} /></Match>
+      <Match when={props.status === "passed" || props.status === "pass"}><CheckCircle2Icon class={cn(size(), "shrink-0 text-emerald-500")} /></Match>
+      <Match when={props.status === "failed" || props.status === "fail"}><XCircleIcon class={cn(size(), "shrink-0 text-red-500")} /></Match>
+      <Match when={props.status === "cancelled"}><MinusCircleIcon class={cn(size(), "shrink-0 text-amber-500")} /></Match>
+    </Switch>
+  );
 }
 
 const testKey = (t?) => `${t.file}|${t.line}|${(t.path || []).join(">")}|${t.name}`;
@@ -35,103 +37,111 @@ function failureLines(error: Record<string, any> = {}) {
 }
 
 /** One test inside an open file: a row; a failure opens to its console. */
-function TestRow({ t, error }: Record<string, any>) {
-  const failed = t.status === "fail";
-  const [open, setOpen] = useState(failed);
+function TestRow(props: { t: any; error?: any }) {
+  const failed = () => props.t.status === "fail";
+  const [open, setOpen] = createSignal(props.t.status === "fail", { ownedWrite: true });
   return (
     <li>
       <button
         type="button"
-        disabled={!failed}
+        disabled={!failed()}
         onClick={() => setOpen((o) => !o)}
-        className={cn("flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs", failed && "hover:bg-red-500/10")}
+        class={cn("flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs", failed() && "hover:bg-red-500/10")}
       >
-        <StatusIcon status={t.status} className="h-3.5 w-3.5" />
-        <span className={cn("flex-1 truncate", failed && "font-medium text-red-600 dark:text-red-400")}>
-          {t.path?.length ? <span className="text-muted-foreground">{t.path.join(" › ")} › </span> : null}
-          {t.name}
+        <StatusIcon status={props.t.status} class="h-3.5 w-3.5" />
+        <span class={cn("flex-1 truncate", failed() && "font-medium text-red-600 dark:text-red-400")}>
+          <Show when={props.t.path?.length}><span class="text-muted-foreground">{props.t.path.join(" › ")} › </span></Show>
+          {props.t.name}
         </span>
-        <span className="font-mono text-[11px] text-muted-foreground">{fmtMs(t.durationMs)}</span>
+        <span class="font-mono text-[11px] text-muted-foreground">{fmtMs(props.t.durationMs)}</span>
       </button>
-      {failed && open && <Console className="mb-2 ml-7 mt-1" lines={failureLines(error)} />}
+      <Show when={failed() && open()}><Console class="mb-2 ml-7 mt-1" lines={failureLines(props.error)} /></Show>
     </li>
   );
 }
 
 /** A test file as an accordion row: summary when closed, its tests (and their failures) when open. */
-function FileItem({ file, run, tests, errors, output, picked, onPick, open, onToggle, running, onRun, disabled, depth = 0 }: Record<string, any>) {
-  const f = run?.files?.find?.((x) => x.file === file);
-  const isCurrent = running && run?.current?.file === file;
-  const status = isCurrent ? "running" : f ? (running ? (f.fail ? "failed" : "running") : f.status) : null;
+function FileItem(props: { file: string; run: any; tests: any[]; errors: Map<string, any>; output: any[]; picked: boolean; onPick: () => void; open: boolean; onToggle: () => void; running: boolean; onRun: () => void; disabled: boolean; depth?: number }) {
+  const depth = () => props.depth ?? 0;
+  const f = () => props.run?.files?.find?.((x) => x.file === props.file);
+  const isCurrent = () => props.running && props.run?.current?.file === props.file;
+  const status = () => (isCurrent() ? "running" : f() ? (props.running ? (f().fail ? "failed" : "running") : f().status) : null);
   // The tree already says the owner and the segment: the file name is enough.
-  const short = file.split("/").pop();
+  const short = () => props.file.split("/").pop();
 
   return (
-    <li className={cn("rounded-md", open && "bg-muted/30")}>
-      <div className="flex items-center gap-2 py-1 pl-1 pr-1" style={{ paddingLeft: `${depth * 1.25 + 0.25}rem` }}>
-        <input type="checkbox" checked={picked} onChange={onPick} onClick={(e) => e.stopPropagation()} />
-        <button type="button" onClick={onToggle} className="flex flex-1 items-center gap-2 rounded px-1 py-0.5 text-left text-xs hover:bg-accent">
-          <ChevronRightIcon className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
-          <span className="flex-1 truncate font-mono" title={file}>{short}</span>
-          {f && (
-            <span className="flex items-center gap-1.5 font-mono text-[11px]">
-              <span className="text-emerald-600 dark:text-emerald-400">{f.pass}✓</span>
-              {f.fail > 0 && <span className="text-red-600 dark:text-red-400">{f.fail}✗</span>}
-              {f.skip > 0 && <span className="text-muted-foreground">{f.skip}○</span>}
-              <span className="w-14 text-right text-muted-foreground">{fmtMs(f.durationMs)}</span>
+    <li class={cn("rounded-md", props.open && "bg-muted/30")}>
+      <div class="flex items-center gap-2 py-1 pr-1" style={{ "padding-left": `${depth() * 1.25 + 0.25}rem` }}>
+        <input type="checkbox" checked={props.picked} onChange={() => props.onPick()} onClick={(e) => e.stopPropagation()} />
+        <button type="button" onClick={() => props.onToggle()} class="flex flex-1 items-center gap-2 rounded px-1 py-0.5 text-left text-xs hover:bg-accent">
+          <ChevronRightIcon class={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", props.open && "rotate-90")} />
+          <span class="flex-1 truncate font-mono" title={props.file}>{short()}</span>
+          <Show when={f()}>
+            <span class="flex items-center gap-1.5 font-mono text-[11px]">
+              <span class="text-emerald-600 dark:text-emerald-400">{f().pass}✓</span>
+              <Show when={f().fail > 0}><span class="text-red-600 dark:text-red-400">{f().fail}✗</span></Show>
+              <Show when={f().skip > 0}><span class="text-muted-foreground">{f().skip}○</span></Show>
+              <span class="w-14 text-right text-muted-foreground">{fmtMs(f().durationMs)}</span>
             </span>
-          )}
-          <StatusIcon status={status} />
+          </Show>
+          <StatusIcon status={status()} />
         </button>
-        <RunButton disabled={disabled} onClick={onRun} title={__("Run this file")} />
+        <RunButton disabled={props.disabled} onClick={props.onRun} title={__("Run this file")} />
       </div>
-      {open && (
-        <div className="pb-2 pr-2" style={{ paddingLeft: `${depth * 1.25 + 2}rem` }}>
-          {!tests.length && !isCurrent ? (
-            <div className="px-2 py-1 text-xs text-muted-foreground">{f || running ? "No results yet." : "Not run in this session — run it to see its tests."}</div>
-          ) : (
+      <Show when={props.open}>
+        <div class="pb-2 pr-2" style={{ "padding-left": `${depth() * 1.25 + 2}rem` }}>
+          <Show
+            when={props.tests.length || isCurrent()}
+            fallback={<div class="px-2 py-1 text-xs text-muted-foreground">{f() || props.running ? "No results yet." : "Not run in this session — run it to see its tests."}</div>}
+          >
             <ul>
-              {tests.map((t, i) => <TestRow key={i} t={t} error={errors.get(testKey(t))} />)}
-              {isCurrent && run.current && (
-                <li className="flex items-center gap-2 px-2 py-1 text-xs text-sky-600 dark:text-sky-400">
-                  <LoaderCircleIcon className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                  <span className="flex-1 truncate">{run.current.name}</span>
+              <For each={props.tests}>{(t: any) => <TestRow t={t} error={props.errors.get(testKey(t))} />}</For>
+              <Show when={isCurrent() && props.run.current}>
+                <li class="flex items-center gap-2 px-2 py-1 text-xs text-sky-600 dark:text-sky-400">
+                  <LoaderCircleIcon class="h-3.5 w-3.5 shrink-0 animate-spin" />
+                  <span class="flex-1 truncate">{props.run.current.name}</span>
                 </li>
-              )}
+              </Show>
             </ul>
-          )}
-          {output.length > 0 && (
-            <div className="mt-1">
-              <div className="mb-1 px-2 text-[11px] font-semibold text-muted-foreground">{__("output")}</div>
-              <Console maxHeight="max-h-48" lines={output.map((o) => ({ text: o.text, className: o.stream === "stderr" ? "text-amber-300" : undefined }))} />
+          </Show>
+          <Show when={props.output.length > 0}>
+            <div class="mt-1">
+              <div class="mb-1 px-2 text-[11px] font-semibold text-muted-foreground">{__("output")}</div>
+              <Console maxHeight="max-h-48" lines={props.output.map((o) => ({ text: o.text, className: o.stream === "stderr" ? "text-amber-300" : undefined }))} />
             </div>
-          )}
+          </Show>
         </div>
-      )}
+      </Show>
     </li>
   );
 }
 
 /** The ▶ at the right of every row: runs that file, segment or app. */
-function RunButton({ disabled, onClick, title }: Record<string, any>) {
+function RunButton(props: { disabled?: boolean; onClick?: () => void; title?: string }) {
   return (
     <button
       type="button"
-      title={title}
-      disabled={disabled}
-      onClick={(e) => { e.stopPropagation(); onClick?.(); }}
-      className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+      title={props.title}
+      disabled={props.disabled}
+      onClick={(e) => { e.stopPropagation(); props.onClick?.(); }}
+      class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
     >
-      <PlayIcon className="h-3.5 w-3.5" />
+      <PlayIcon class="h-3.5 w-3.5" />
     </button>
   );
 }
 
 /** A checkbox that shows "some picked" (indeterminate) as well as all / none. */
-function TriCheckbox({ state, onChange }: Record<string, any>) {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (ref.current) ref.current.indeterminate = state === "some"; }, [state]);
-  return <input ref={ref} type="checkbox" checked={state === "all"} onChange={onChange} onClick={(e) => e.stopPropagation()} />;
+function TriCheckbox(props: { state: string; onChange: () => void }) {
+  return (
+    <input
+      type="checkbox"
+      checked={props.state === "all"}
+      prop:indeterminate={props.state === "some"}
+      onChange={() => props.onChange()}
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
 }
 
 /** Status and counts of a group, from the files of the current run that belong to it. */
@@ -146,102 +156,110 @@ function groupSummary(files: string[], run, running) {
 }
 
 /** An app (or the framework) or one of its segments: a collapsible row with its check and its ▶. */
-function GroupRow({ label, count, depth, open, onToggle, pick, onPick, summary, onRun, disabled, runTitle }: Record<string, any>) {
+function GroupRow(props: { label: string; count: number; depth: number; open: boolean; onToggle: () => void; pick: string; onPick: () => void; summary: any; onRun: () => void; disabled: boolean; runTitle: string }) {
   return (
-    <div className="flex items-center gap-2 py-1 pr-1" style={{ paddingLeft: `${depth * 1.25 + 0.25}rem` }}>
-      <TriCheckbox state={pick} onChange={onPick} />
-      <button type="button" onClick={onToggle} className="flex flex-1 items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-accent">
-        <ChevronRightIcon className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
-        <span className={cn("flex-1 truncate", depth === 0 ? "text-xs font-semibold uppercase tracking-widest" : "text-xs font-medium")}>
-          {label} <span className="font-normal normal-case tracking-normal text-muted-foreground">({count})</span>
+    <div class="flex items-center gap-2 py-1 pr-1" style={{ "padding-left": `${props.depth * 1.25 + 0.25}rem` }}>
+      <TriCheckbox state={props.pick} onChange={props.onPick} />
+      <button type="button" onClick={() => props.onToggle()} class="flex flex-1 items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-accent">
+        <ChevronRightIcon class={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", props.open && "rotate-90")} />
+        <span class={cn("flex-1 truncate", props.depth === 0 ? "text-xs font-semibold uppercase tracking-widest" : "text-xs font-medium")}>
+          {props.label} <span class="font-normal normal-case tracking-normal text-muted-foreground">({props.count})</span>
         </span>
-        {summary.status && (
-          <span className="flex items-center gap-1.5 font-mono text-[11px]">
-            <span className="text-emerald-600 dark:text-emerald-400">{summary.pass}✓</span>
-            {summary.fail > 0 && <span className="text-red-600 dark:text-red-400">{summary.fail}✗</span>}
+        <Show when={props.summary.status}>
+          <span class="flex items-center gap-1.5 font-mono text-[11px]">
+            <span class="text-emerald-600 dark:text-emerald-400">{props.summary.pass}✓</span>
+            <Show when={props.summary.fail > 0}><span class="text-red-600 dark:text-red-400">{props.summary.fail}✗</span></Show>
           </span>
-        )}
-        <StatusIcon status={summary.status} />
+        </Show>
+        <StatusIcon status={props.summary.status} />
       </button>
-      <RunButton disabled={disabled} onClick={onRun} title={runTitle} />
+      <RunButton disabled={props.disabled} onClick={props.onRun} title={props.runTitle} />
     </div>
   );
 }
 
 const OWNER_LABEL = (owner: string) => (owner === "core" ? "Framework" : owner);
 
-/** Run the repo's node:test suite in a child process and follow it live (realtime socket). */
+/** Run the repo's test suite in a child process and follow it live (realtime socket). */
 export function TestsPanel() {
   const files = useDebugData("testFiles", {});
-  const [picked, setPicked] = useState(new Set<any>());
-  const [openFiles, setOpenFiles] = useState(new Set<any>());
-  const [pattern, setPattern] = useState("");
-  const [run, setRun] = useState(null);
-  const [tests, setTests] = useState([]);
-  const [starting, setStarting] = useState(false);
-  const lastPush = useRef(0);
-  const runId = useRef(null);
-  const allowed = files.data?.allowed;
-  const running = run?.status === "running";
+  const [picked, setPicked] = createSignal(new Set<string>(), { ownedWrite: true });
+  const [openFiles, setOpenFiles] = createSignal(new Set<string>(), { ownedWrite: true });
+  const [pattern, setPattern] = createSignal("", { ownedWrite: true });
+  const [run, setRun] = createSignal<any>(null, { ownedWrite: true });
+  const [tests, setTests] = createSignal<any[]>([], { ownedWrite: true });
+  const [starting, setStarting] = createSignal(false, { ownedWrite: true });
+  let lastPush = 0;
+  let runId: string | null = null;
+  let currentTests: any[] = [];
+  const allowed = () => files.data?.allowed;
+  const running = () => run()?.status === "running";
 
-  useEffect(() => { runId.current = run?.id ?? null; }, [run?.id]);
+  const apply = (r: any, list: any[]) => {
+    runId = r?.id ?? null;
+    currentTests = list;
+    setRun(() => r);
+    setTests(list);
+  };
 
-  const loadRun = useCallback(async (id?) => {
+  const loadRun = async (id?: string) => {
     try {
       const r = await debugCall("testRun", id ? { id } : {}, { notifyError: false });
-      setRun(r.run);
-      setTests(r.run?.tests || []);
+      apply(r.run, r.run?.tests || []);
     } catch { /* no run yet */ }
-  }, []);
+  };
 
-  useEffect(() => { loadRun(); }, [loadRun]);
+  onSettled(() => { loadRun(); });
 
   // Progress is pushed over the socket: the snapshot + the tests finished since the last push.
   useDebugStream("test", (msg: Record<string, any> = {}) => {
     if (!msg.run) return;
-    lastPush.current = Date.now();
-    const isNew = runId.current !== msg.run.id;
-    runId.current = msg.run.id;
-    setRun(msg.run);
-    setTests((t) => (isNew ? msg.tests || [] : [...t, ...(msg.tests || [])]));
+    lastPush = Date.now();
+    const isNew = runId !== msg.run.id;
+    apply(msg.run, isNew ? msg.tests || [] : [...currentTests, ...(msg.tests || [])]);
     if (msg.final) loadRun(msg.run.id); // the complete result (every test, full output)
   });
 
   // Safety net when the socket is down: re-read every 5 s while nothing arrives.
-  useEffect(() => {
-    if (!running) return undefined;
-    const t = setInterval(() => { if (Date.now() - lastPush.current > 5000) loadRun(run.id); }, 5000);
-    return () => clearInterval(t);
-  }, [running, run?.id, loadRun]);
+  createEffect(
+    () => (running() ? run().id : null),
+    (id) => {
+      if (!id) return;
+      const t = setInterval(() => { if (Date.now() - lastPush > 5000) loadRun(id); }, 5000);
+      return () => clearInterval(t);
+    },
+  );
 
   // Everything starts collapsed; a finished run opens the way to the files that failed.
-  useEffect(() => {
-    if (!run || running) return;
-    const failed = (run.files || []).filter((f) => f.fail > 0).map((f) => f.file);
-    if (!failed.length) return;
-    const entry = new Map((files.data?.files || []).map((f) => [f.file, f]));
-    const keys = failed.flatMap((file) => {
-      const f: any = entry.get(file);
-      const owner = !f?.app ? "core" : f.app;
-      return [`g:${owner}`, `g:${owner}|${f?.suite}`, file];
-    });
-    setOpenFiles((s) => new Set([...s, ...keys]));
-  }, [run?.id, running]); // eslint-disable-line react-hooks/exhaustive-deps
+  createEffect(
+    () => (run() && !running() ? run().id : null),
+    (id) => {
+      if (!id) return;
+      const failed = (run().files || []).filter((f) => f.fail > 0).map((f) => f.file);
+      if (!failed.length) return;
+      const entry = new Map((files.data?.files || []).map((f) => [f.file, f]));
+      const keys = failed.flatMap((file) => {
+        const f: any = entry.get(file);
+        const owner = !f?.app ? "core" : f.app;
+        return [`g:${owner}`, `g:${owner}|${f?.suite}`, file];
+      });
+      setOpenFiles((s) => new Set([...s, ...keys]));
+    },
+  );
 
-  const start = async (query?) => {
+  const start = async (query: Record<string, any>) => {
     setStarting(true);
     try {
-      const r = await debugCall("runTests", { ...query, ...(pattern ? { namePattern: pattern } : {}) });
-      lastPush.current = Date.now();
-      setRun(r.run);
-      setTests(r.run?.tests || []);
+      const r = await debugCall("runTests", { ...query, ...(pattern() ? { namePattern: pattern() } : {}) });
+      lastPush = Date.now();
+      apply(r.run, r.run?.tests || []);
     } catch { /* toast already shown */ }
     setStarting(false);
   };
 
   // The tree: the framework first, then each app; inside, its segments (unit,
   // integration…) when it has more than one; then its files.
-  const tree = useMemo(() => {
+  const tree = createMemo(() => {
     const owners = new Map<string, Map<string, string[]>>();
     for (const f of files.data?.files || []) {
       const owner = !f.app ? "core" : f.app;
@@ -257,10 +275,10 @@ export function TestsPanel() {
         files: [...suites.values()].flat(),
         suites: [...suites.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([suite, list]) => ({ suite, files: list })),
       }));
-  }, [files.data]);
+  });
 
   const pickState = (list: string[]) => {
-    const n = list.filter((f) => picked.has(f)).length;
+    const n = list.filter((f) => picked().has(f)).length;
     return n === 0 ? "none" : n === list.length ? "all" : "some";
   };
   const pickAll = (list: string[]) => setPicked((s) => {
@@ -270,141 +288,146 @@ export function TestsPanel() {
     return n;
   });
 
-  const testsByFile = useMemo(() => {
-    const m = new Map<any, any>();
-    for (const t of tests) { if (!m.has(t.file)) m.set(t.file, []); m.get(t.file).push(t); }
+  const testsByFile = createMemo(() => {
+    const m = new Map<string, any[]>();
+    for (const t of tests()) { if (!m.has(t.file)) m.set(t.file, []); m.get(t.file).push(t); }
     return m;
-  }, [tests]);
-  const errors = useMemo(() => new Map((run?.failures || []).map((f) => [testKey(f), f.error])), [run?.failures]);
-  const outputByFile = useMemo(() => {
-    const m = new Map<any, any>();
-    for (const o of run?.output || []) { if (!o.file) continue; if (!m.has(o.file)) m.set(o.file, []); m.get(o.file).push(o); }
+  });
+  const errors = createMemo(() => new Map<string, any>((run()?.failures || []).map((f) => [testKey(f), f.error])));
+  const outputByFile = createMemo(() => {
+    const m = new Map<string, any[]>();
+    for (const o of run()?.output || []) { if (!o.file) continue; if (!m.has(o.file)) m.set(o.file, []); m.get(o.file).push(o); }
     return m;
-  }, [run?.output]);
-  const runnerOutput = (run?.output || []).filter((o) => !o.file);
+  });
+  const runnerOutput = () => (run()?.output || []).filter((o) => !o.file);
 
-  const toggleSet = (setter?, key?) => setter((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
-  const c = run?.counts;
-  const disabled = !allowed || running || starting;
+  const toggleSet = (setter: (fn: (s: Set<string>) => Set<string>) => void, key: string) => setter((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
+  const c = () => run()?.counts || {};
+  const disabled = () => !allowed() || running() || starting();
+
+  const fileRows = (list: string[], depth: number) => (
+    <For each={list}>{(file) => (
+      <FileItem
+        file={file}
+        run={run()}
+        tests={testsByFile().get(file) || []}
+        errors={errors()}
+        output={outputByFile().get(file) || []}
+        picked={picked().has(file)}
+        onPick={() => toggleSet(setPicked, file)}
+        open={openFiles().has(file)}
+        onToggle={() => toggleSet(setOpenFiles, file)}
+        running={running()}
+        disabled={disabled()}
+        onRun={() => start({ files: file })}
+        depth={depth}
+      />
+    )}</For>
+  );
 
   return (
-    <div className="space-y-4">
+    <div class="space-y-4">
       <Panel>
-        {!allowed && files.data && (
-          <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">{__("Test runs are only available while the core runs in development mode. From a terminal:")} <code>bun run test</code> {__("or the TUI (")}<code>bun run tui</code> {__("→ Tests).")}</div>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={disabled} onClick={() => start({ suite: "all" })}><PlayIcon className="mr-1 h-3.5 w-3.5" />{__("All")}</Button>
-          <Button size="sm" variant="outline" disabled={disabled} onClick={() => start({ suite: "unit" })}>{__("Unit")}</Button>
-          <Button size="sm" variant="outline" disabled={disabled} onClick={() => start({ suite: "integration" })}>{__("Integration")}</Button>
-          <Button size="sm" variant="outline" disabled={disabled || !picked.size} onClick={() => start({ files: [...picked].join(",") })}>{__("Selected (")}{picked.size})</Button>
-          {running && <Button size="sm" variant="destructive" onClick={() => debugCall("cancelTests", { id: run.id }).then(() => loadRun(run.id))}><SquareIcon className="mr-1 h-3.5 w-3.5" />{__("Stop")}</Button>}
-          <input className={cn(fieldClass, "min-w-[14rem] flex-1")} placeholder={__("Only tests whose name matches (regex)…")} value={pattern} onChange={(e) => setPattern(e.target.value)} />
+        <Show when={!allowed() && files.data}>
+          <div class="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">{__("Test runs are only available while the core runs in development mode. From a terminal:")} <code>bun run test</code> {__("or the TUI (")}<code>bun run tui</code> {__("→ Tests).")}</div>
+        </Show>
+        <div class="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={disabled()} onClick={() => start({ suite: "all" })}><PlayIcon class="mr-1 h-3.5 w-3.5" />{__("All")}</Button>
+          <Button size="sm" variant="outline" disabled={disabled()} onClick={() => start({ suite: "unit" })}>{__("Unit")}</Button>
+          <Button size="sm" variant="outline" disabled={disabled()} onClick={() => start({ suite: "integration" })}>{__("Integration")}</Button>
+          <Button size="sm" variant="outline" disabled={disabled() || !picked().size} onClick={() => start({ files: [...picked()].join(",") })}>{__("Selected (")}{picked().size})</Button>
+          <Show when={running()}>
+            <Button size="sm" variant="destructive" onClick={() => debugCall("cancelTests", { id: run().id }).then(() => loadRun(run().id))}><SquareIcon class="mr-1 h-3.5 w-3.5" />{__("Stop")}</Button>
+          </Show>
+          <input class={cn(fieldClass, "min-w-[14rem] flex-1")} placeholder={__("Only tests whose name matches (regex)…")} value={pattern()} onInput={(e) => setPattern(e.currentTarget.value)} />
         </div>
-        {run && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <StatusIcon status={run.status} />
-            <Pill tone={RUN_TONE[run.status]}>{run.status}</Pill>
-            <Pill tone="success">{c.pass} {__("passed")}</Pill>
-            <Pill tone={c.fail ? "danger" : "muted"}>{c.fail} {__("failed")}</Pill>
-            {c.skip > 0 && <Pill>{c.skip} {__("skipped")}</Pill>}
-            {c.cancelled > 0 && <Pill tone="warning">{c.cancelled} {__("cancelled")}</Pill>}
-            <Pill>{fmtMs(run.durationMs)}</Pill>
-            <span className="truncate text-xs text-muted-foreground">
-              {run.args?.files?.length ? `${run.args.files.length} file(s)` : `suite: ${run.args?.suite}`}
-              {run.args?.namePattern ? ` · /${run.args.namePattern}/` : ""} · {fmtDateTime(run.startedAt)}
-              {run.meta?.requestedBy ? ` · ${run.meta.requestedBy}` : ""}
+        <Show when={run()}>
+          <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            <StatusIcon status={run().status} />
+            <Pill tone={RUN_TONE[run().status]}>{run().status}</Pill>
+            <Pill tone="success">{c().pass} {__("passed")}</Pill>
+            <Pill tone={c().fail ? "danger" : "muted"}>{c().fail} {__("failed")}</Pill>
+            <Show when={c().skip > 0}><Pill>{c().skip} {__("skipped")}</Pill></Show>
+            <Show when={c().cancelled > 0}><Pill tone="warning">{c().cancelled} {__("cancelled")}</Pill></Show>
+            <Pill>{fmtMs(run().durationMs)}</Pill>
+            <span class="truncate text-xs text-muted-foreground">
+              {run().args?.files?.length ? `${run().args.files.length} file(s)` : `suite: ${run().args?.suite}`}
+              {run().args?.namePattern ? ` · /${run().args.namePattern}/` : ""} · {fmtDateTime(run().startedAt)}
+              {run().meta?.requestedBy ? ` · ${run().meta.requestedBy}` : ""}
             </span>
           </div>
-        )}
+        </Show>
       </Panel>
 
       <Panel
         title={__("Test files")}
         actions={(
           <>
-            <button type="button" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setOpenFiles(new Set(tree.flatMap((o) => [`g:${o.owner}`, ...o.suites.map((x) => `g:${o.owner}|${x.suite}`)])))}>{__("expand all")}</button>
-            <button type="button" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setOpenFiles(new Set<any>())}>{__("collapse all")}</button>
+            <button type="button" class="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setOpenFiles(new Set(tree().flatMap((o) => [`g:${o.owner}`, ...o.suites.map((x) => `g:${o.owner}|${x.suite}`)])))}>{__("expand all")}</button>
+            <button type="button" class="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setOpenFiles(new Set<string>())}>{__("collapse all")}</button>
           </>
         )}
       >
-        {!tree.length ? <Empty>{__("No test files under test/ or apps/<app>/test/.")}</Empty> : (
-          <ul className="space-y-0.5">
-            {tree.map((o) => {
+        <Show when={tree().length} fallback={<Empty>{__("No test files under test/ or apps/<app>/test/.")}</Empty>}>
+          <ul class="space-y-0.5">
+            <For each={tree()}>{(o) => {
               const ownerKey = `g:${o.owner}`;
-              const ownerOpen = openFiles.has(ownerKey);
-              const segmented = o.suites.length > 1;
-              const fileRows = (list: string[], depth: number) => list.map((file) => (
-                <FileItem
-                  key={file}
-                  file={file}
-                  run={run}
-                  tests={testsByFile.get(file) || []}
-                  errors={errors}
-                  output={outputByFile.get(file) || []}
-                  picked={picked.has(file)}
-                  onPick={() => toggleSet(setPicked, file)}
-                  open={openFiles.has(file)}
-                  onToggle={() => toggleSet(setOpenFiles, file)}
-                  running={running}
-                  disabled={disabled}
-                  onRun={() => start({ files: file })}
-                  depth={depth}
-                />
-              ));
+              const ownerOpen = () => openFiles().has(ownerKey);
               return (
-                <li key={o.owner}>
+                <li>
                   <GroupRow
                     label={OWNER_LABEL(o.owner)}
                     count={o.files.length}
                     depth={0}
-                    open={ownerOpen}
+                    open={ownerOpen()}
                     onToggle={() => toggleSet(setOpenFiles, ownerKey)}
                     pick={pickState(o.files)}
                     onPick={() => pickAll(o.files)}
-                    summary={groupSummary(o.files, run, running)}
-                    disabled={disabled}
+                    summary={groupSummary(o.files, run(), running())}
+                    disabled={disabled()}
                     onRun={() => start({ app: o.owner, suite: "all" })}
                     runTitle={__("Run every test of {0}", [OWNER_LABEL(o.owner)])}
                   />
-                  {ownerOpen && (
-                    <ul className="space-y-0.5">
-                      {!segmented ? fileRows(o.files, 1) : o.suites.map((x) => {
-                        const key = `g:${o.owner}|${x.suite}`;
-                        const open = openFiles.has(key);
-                        return (
-                          <li key={key}>
-                            <GroupRow
-                              label={x.suite}
-                              count={x.files.length}
-                              depth={1}
-                              open={open}
-                              onToggle={() => toggleSet(setOpenFiles, key)}
-                              pick={pickState(x.files)}
-                              onPick={() => pickAll(x.files)}
-                              summary={groupSummary(x.files, run, running)}
-                              disabled={disabled}
-                              onRun={() => start({ app: o.owner, suite: x.suite })}
-                              runTitle={__("Run the {0} tests of {1}", [x.suite, OWNER_LABEL(o.owner)])}
-                            />
-                            {open && <ul className="space-y-0.5">{fileRows(x.files, 2)}</ul>}
-                          </li>
-                        );
-                      })}
+                  <Show when={ownerOpen()}>
+                    <ul class="space-y-0.5">
+                      <Show when={o.suites.length > 1} fallback={fileRows(o.files, 1)}>
+                        <For each={o.suites}>{(x) => {
+                          const key = `g:${o.owner}|${x.suite}`;
+                          const open = () => openFiles().has(key);
+                          return (
+                            <li>
+                              <GroupRow
+                                label={x.suite}
+                                count={x.files.length}
+                                depth={1}
+                                open={open()}
+                                onToggle={() => toggleSet(setOpenFiles, key)}
+                                pick={pickState(x.files)}
+                                onPick={() => pickAll(x.files)}
+                                summary={groupSummary(x.files, run(), running())}
+                                disabled={disabled()}
+                                onRun={() => start({ app: o.owner, suite: x.suite })}
+                                runTitle={__("Run the {0} tests of {1}", [x.suite, OWNER_LABEL(o.owner)])}
+                              />
+                              <Show when={open()}><ul class="space-y-0.5">{fileRows(x.files, 2)}</ul></Show>
+                            </li>
+                          );
+                        }}</For>
+                      </Show>
                     </ul>
-                  )}
+                  </Show>
                 </li>
               );
-            })}
+            }}</For>
           </ul>
-        )}
+        </Show>
       </Panel>
 
-      {runnerOutput.length > 0 && (
+      <Show when={runnerOutput().length > 0}>
         <Panel title={__("Runner output")}>
-          <Console lines={runnerOutput.map((o) => o.text)} />
+          <Console lines={runnerOutput().map((o) => o.text)} />
         </Panel>
-      )}
+      </Show>
     </div>
   );
 }

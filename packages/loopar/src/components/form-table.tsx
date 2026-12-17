@@ -289,7 +289,7 @@ function FormTable(props: { ops: RowOps; form: any; structure: any[]; formulaSco
         if (newCol.data.name === "name") {
           // No title, but a header cell all the same: the columns stay aligned.
           newCol.data = { ...newCol.data, label: () => null };
-          newCol.cellProps = { className: "min-w-40 p-2" };
+          newCol.cellProps = { class: "min-w-40 p-2" };
         }
         newCol.render = (_row, index: number) => {
           const cellName = `rows.${index}.${newCol.data.name}`;

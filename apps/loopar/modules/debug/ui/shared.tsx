@@ -1,5 +1,3 @@
-'use strict';
-
 /**
  * Small building blocks shared by the Debugger panels: the API helper,
  * formatting, and a few presentational pieces (panel, pill, empty state,
@@ -7,8 +5,12 @@
  */
 
 import { loopar, useRealtime } from "loopar";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createEffect, createSignal, For, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { cn } from "@cn/lib/utils";
+
+type MaybeAccessor<T> = T | (() => T);
+const read = <T,>(v: MaybeAccessor<T>): T => (typeof v === "function" ? (v as () => T)() : v);
 
 /** loopar.call("Debugger", action) as a promise, without the freeze overlay. */
 export function debugCall(action?, query: Record<string, any> = {}, { notifyError = true }: Record<string, any> = {}) {
@@ -16,43 +18,56 @@ export function debugCall(action?, query: Record<string, any> = {}, { notifyErro
 }
 
 /**
- * Load `action` now and whenever `deps` change (filters, Refresh). Live
- * updates don't poll: they arrive on the realtime socket (useDebugStream).
- * Returns { data, loading, error, reload, setData }. `notifyError: false` when
- * the caller shows the error itself (no global error notice).
+ * Load `action` now and whenever `query` (an accessor) or `deps` change
+ * (filters, Refresh). Live updates don't poll: they arrive on the realtime
+ * socket (useDebugStream). Returns an object whose `data`, `loading`, `error`
+ * read reactively, plus `reload` and `setData`. `notifyError: false` when the
+ * caller shows the error itself (no global error notice).
  */
-export function useDebugData(action?, query?, { enabled = true, deps = [], notifyError = true }: Record<string, any> = {}) {
-  const [state, setState] = useState({ data: null, loading: !!enabled, error: null });
-  const queryRef = useRef(query);
-  queryRef.current = query;
-  const seq = useRef(0);
+export function useDebugData(action: string, query?: MaybeAccessor<Record<string, any>>, opts: { enabled?: MaybeAccessor<boolean>; deps?: () => any; notifyError?: boolean } = {}) {
+  const { notifyError = true } = opts;
+  const enabled = () => (opts.enabled === undefined ? true : read(opts.enabled));
+  const [data, setDataSignal] = createSignal<any>(null, { ownedWrite: true });
+  const [loading, setLoading] = createSignal<boolean>(untrack(enabled), { ownedWrite: true });
+  const [error, setError] = createSignal<any>(null, { ownedWrite: true });
+  let seq = 0;
+  let current: any = null;
 
-  const reload = useCallback(async ({ quiet = false }: Record<string, any> = {}) => {
-    if (!enabled) return;
-    const my = ++seq.current;
-    if (!quiet) setState((s) => ({ ...s, loading: true }));
+  const reload = async ({ quiet = false }: Record<string, any> = {}) => {
+    if (!untrack(enabled)) return;
+    const my = ++seq;
+    if (!quiet) setLoading(true);
     try {
-      const data = await debugCall(action, queryRef.current, { notifyError: notifyError && !quiet });
-      if (my === seq.current) setState({ data, loading: false, error: null });
-    } catch (error) {
-      if (my === seq.current) setState((s) => ({ ...s, loading: false, error }));
+      const result = await debugCall(action, untrack(() => read(query)) || {}, { notifyError: notifyError && !quiet });
+      if (my === seq) { current = result; setDataSignal(() => result); setLoading(false); setError(null); }
+    } catch (e) {
+      if (my === seq) { setLoading(false); setError(() => e); }
     }
-  }, [action, enabled, notifyError]);
+  };
 
-  useEffect(() => { reload(); }, [reload, ...deps]);
+  createEffect(
+    () => [enabled(), JSON.stringify(read(query) || {}), opts.deps?.()],
+    ([on]) => { if (on) reload(); },
+  );
 
-  const setData = useCallback((fn?) => setState((s) => ({ ...s, data: fn(s.data) })), []);
-  return { ...state, reload, setData };
+  const setData = (fn: (prev: any) => any) => { current = fn(current); setDataSignal(() => current); };
+  return {
+    get data() { return data(); },
+    get loading() { return loading(); },
+    get error() { return error(); },
+    reload,
+    setData,
+  };
 }
 
 /**
  * Subscribe to the Debugger's live channel (`debug:<kind>`): the core pushes
  * new requests, logs, errors and test progress over the realtime socket,
  * only to users allowed to open the Debugger. `kind`: requests | logs |
- * errors | test. Pass `active=false` to pause.
+ * errors | test. `active` (an accessor) pauses it.
  */
-export function useDebugStream(kind?, handler?, active = true) {
-  useRealtime(active && kind ? `debug:${kind}` : null, active ? handler : null);
+export function useDebugStream(kind: string, handler: (payload?: any) => void, active: MaybeAccessor<boolean> = true) {
+  useRealtime(() => (read(active) && kind ? `debug:${kind}` : null), handler);
 }
 
 /** Prepend streamed rows to a `{ total, rows }` result, keeping at most `max`. */
@@ -121,81 +136,80 @@ const TONES = {
   muted: "bg-muted text-muted-foreground border-border",
 };
 
-export function Pill({ tone = "muted", className, children, title }: Record<string, any>) {
+export function Pill(props: { tone?: string; class?: string; title?: string; children?: JSX.Element }) {
   return (
-    <span title={title} className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none whitespace-nowrap", TONES[tone] || TONES.muted, className)}>
-      {children}
+    <span title={props.title} class={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none", TONES[props.tone || "muted"] || TONES.muted, props.class)}>
+      {props.children}
     </span>
   );
 }
 
-export function Panel({ title, actions, className, children, bodyClassName }: Record<string, any>) {
+export function Panel(props: { title?: JSX.Element; actions?: JSX.Element; class?: string; bodyClass?: string; children?: JSX.Element }) {
   return (
-    <section className={cn("min-w-0 rounded-xl border border-border bg-card", className)}>
-      {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-          {title && <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{title}</h3>}
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    <section class={cn("min-w-0 rounded-xl border border-border bg-card", props.class)}>
+      <Show when={props.title || props.actions}>
+        <header class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <Show when={props.title}><h3 class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{props.title}</h3></Show>
+          <Show when={props.actions}><div class="flex flex-wrap items-center gap-2">{props.actions}</div></Show>
         </header>
-      )}
-      <div className={cn("min-w-0 p-4", bodyClassName)}>{children}</div>
+      </Show>
+      <div class={cn("min-w-0 p-4", props.bodyClass)}>{props.children}</div>
     </section>
   );
 }
 
-export function Empty({ children = "Nothing recorded yet." }: Record<string, any>) {
-  return <div className="py-8 text-center text-sm text-muted-foreground">{children}</div>;
+export function Empty(props: { children?: JSX.Element }) {
+  return <div class="py-8 text-center text-sm text-muted-foreground">{props.children ?? "Nothing recorded yet."}</div>;
 }
 
-export function Code({ children, className }: Record<string, any>) {
+export function Code(props: { class?: string; children?: JSX.Element }) {
   return (
-    <pre className={cn("max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground", className)}>
-      {children}
+    <pre class={cn("max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground", props.class)}>
+      {props.children}
     </pre>
   );
 }
 
-export function KeyValues({ data }: Record<string, any>) {
-  const entries = Object.entries(data || {});
-  if (!entries.length) return <span className="text-xs text-muted-foreground">—</span>;
+export function KeyValues(props: { data?: Record<string, any> }) {
+  const entries = () => Object.entries(props.data || {});
   return (
-    <dl className="grid grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-      {entries.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="truncate text-muted-foreground">{k}</dt>
-          <dd className="break-all font-mono text-foreground">
-            {v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v)}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <Show when={entries().length} fallback={<span class="text-xs text-muted-foreground">—</span>}>
+      <dl class="grid grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+        <For each={entries()}>{([k, v]) => (
+          <div class="contents">
+            <dt class="truncate text-muted-foreground">{k}</dt>
+            <dd class="break-all font-mono text-foreground">
+              {v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v)}
+            </dd>
+          </div>
+        )}</For>
+      </dl>
+    </Show>
   );
 }
 
 export const fieldClass = "h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
-export function Select({ value, onChange, options, className }: Record<string, any>) {
+export function Select(props: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; class?: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={cn(fieldClass, className)}>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>{o.label}</option>
-      ))}
+    <select value={props.value} onChange={(e) => props.onChange(e.currentTarget.value)} class={cn(fieldClass, props.class)}>
+      <For each={props.options}>{(o) => <option value={o.value} selected={o.value === props.value}>{o.label}</option>}</For>
     </select>
   );
 }
 
 /** Plain-text copy to clipboard with a short confirmation. */
-export function CopyButton({ text, label = "Copy", className }: Record<string, any>) {
-  const [done, setDone] = useState(false);
+export function CopyButton(props: { text: string; label?: string; class?: string }) {
+  const [done, setDone] = createSignal(false, { ownedWrite: true });
   return (
     <button
       type="button"
-      className={cn("rounded-md border border-border px-2 py-1 text-xs hover:bg-accent", className)}
+      class={cn("rounded-md border border-border px-2 py-1 text-xs hover:bg-accent", props.class)}
       onClick={async () => {
-        try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* clipboard blocked */ }
+        try { await navigator.clipboard.writeText(props.text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* clipboard blocked */ }
       }}
     >
-      {done ? "Copied" : label}
+      {done() ? "Copied" : props.label || "Copy"}
     </button>
   );
 }
