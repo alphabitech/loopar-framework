@@ -22,11 +22,25 @@ export function DroppableContainer(props: { node: string; elements?: any[]; clas
   /** Index the dragged element would take among the zone's other children. */
   const indexAt = (movement: { x: number; y: number }) => {
     const cd = dnd.currentDragging;
-    const boxes = Object.entries(droppable.__REFS__)
-      .filter(([key, el]) => el && el.isConnected && key !== cd.node)
-      .map(([, el]) => el.getBoundingClientRect())
-      .sort((a, b) => a.y - b.y || a.x - b.x);
+    // In the zone's order (the index goes into that list), without the dragged one.
+    const boxes = (props.elements || [])
+      .map((el) => getNodeKey(el))
+      .filter((key) => key !== cd.node)
+      .map((key) => droppable.__REFS__[key])
+      .filter((el) => el && el.isConnected)
+      .map((el) => el.getBoundingClientRect());
     if (!boxes.length) return 0;
+
+    // Children side by side (cols of a row, inline elements): on the line
+    // under the pointer, place by the pointer's x against each box's middle.
+    // A row's cols are side by side even when only one is left beside the dragged one.
+    const onLine = boxes.filter((r) => movement.y >= r.top && movement.y <= r.bottom);
+    const line = onLine.length ? onLine : props.element === ROW ? boxes : [];
+    const sideBySide = props.element === ROW || line.some((r) => boxes.some((o) => o !== r && o.top < r.bottom && o.bottom > r.top));
+    if (line.length && sideBySide) {
+      const after = line.filter((r) => movement.x >= r.left + r.width / 2);
+      return after.length ? boxes.indexOf(after[after.length - 1]) + 1 : boxes.indexOf(line[0]);
+    }
 
     const top = movement.y - cd.offset.y;
     const bottom = top + cd.size.height;
