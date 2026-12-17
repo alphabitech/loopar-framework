@@ -2,7 +2,7 @@
 
 **Design your app in the browser, ship the full stack.** Loopar is a multi-tenant, drag-and-drop web framework: you model entities, pages and forms visually and it scaffolds the database model, the controller and the rendered views for you.
 
-`v8.0.0` · MIT · Bun 1.4+ · React (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant, built-in HTTPS.
+`v8.0.0` · MIT · Bun 1.4+ · Solid 2 (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant, built-in HTTPS.
 
 > 📖 **Full documentation:** the `loopar-webpage` app and **[loopar.build/Doc](https://loopar.build/Doc)**.
 

@@ -9,7 +9,6 @@
     "@typescript-eslint/parser": "8.71.2",
     "eslint": "10.13.0",
     "eslint-config-prettier": "10.1.8",
-    "eslint-plugin-react": "^7.37.5",
     "prettier": "3.9.10",
     "typescript": "^7.0.2"
   }

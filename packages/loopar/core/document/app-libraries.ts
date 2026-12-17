@@ -16,9 +16,9 @@
  * folder upwards, so the app sees its own libraries first and the framework's
  * after. Removing the app's folder takes its libraries with it.
  *
- * Libraries the framework already provides (react, react-dom, …) go in the
- * app's peerDependencies, never in dependencies: a second copy of React
- * breaks the page.
+ * Libraries the framework already provides (solid-js, @solidjs/web, …) go in
+ * the app's peerDependencies, never in dependencies: a second copy of Solid
+ * breaks the page (two reactive runtimes, two hydration registries).
  */
 
 import fs from 'fs';
@@ -27,7 +27,7 @@ import path from 'path';
 import { loopar } from '../loopar.ts';
 
 /** Never installed per app: one copy for the whole page. */
-const FRAMEWORK_SINGLETONS = ['react', 'react-dom', 'loopar'];
+const FRAMEWORK_SINGLETONS = ['solid-js', '@solidjs/web', '@solidjs/router', 'loopar'];
 
 const readJson = (file) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }

@@ -149,7 +149,7 @@ controllers, installers and migrations as `.ts`.
   `tsconfig.aliases.json` (generated, extended by the client project);
   `bun run typecheck` regenerates it first.
 - Ambient types: `packages/loopar/src/client.d.ts` (browser only: Window
-  props, React CSS custom properties, `vite/client`),
+  props, JSX extras like CSS custom properties in `style`, `vite/client`),
   `packages/loopar/types/loose.d.ts` (both: `Object.values/entries` of loose
   data yield `any`) and `packages/loopar/types/globals.d.ts` (runtime globals
   like `INPUT`, `fieldHasColumn`…; regenerate it with `bun run types:globals`
@@ -160,3 +160,44 @@ controllers, installers and migrations as `.ts`.
 - Shared server types (LooparRequest, EntityRef, TenantConfig, SessionUser,
   TenantEntry, RequestStore, DocumentProps…) live in
   `packages/loopar/core/types.ts`.
+
+## Client: Solid 2
+
+The client is Solid 2 (`solid-js`, `@solidjs/web`), rendered on the server
+and hydrated. There is no React: no hooks, no `className`, no virtual DOM.
+
+- A component runs once. Read `props.x` where it is used (in JSX or inside a
+  function); never destructure props, or the value freezes. Defaults and
+  splits go through `merge` / `omit` from `solid-js`.
+- State is signals: `createSignal(v, { ownedWrite: true })` when the component
+  writes it. A write is not visible to a read in the same tick: keep a plain
+  mirror variable when a handler needs the value it just wrote.
+- `createEffect(compute, apply)`: `compute` tracks, `apply` acts and may
+  return its cleanup. Never call `onCleanup` inside `apply` or `onSettled`
+  (return the cleanup instead), and never create primitives (memo, effect,
+  onSettled) inside a ref callback or an event handler: make a component.
+- Browser-only work (fetching on mount, `window`, `localStorage`, timers)
+  goes in `onSettled`, which runs after hydration and only on the client.
+  The first render must be the same on the server and the client: read the
+  URL or `localStorage` after mount, not in the initial state.
+- Lists: `<For each>` (keyed by item; `keyed={false}` for an index list,
+  `keyed={(item) => item.id}` when a reload brings fresh objects for the same
+  records). Conditions: `<Show>`, `<Switch>/<Match>`; `<Dynamic component>`
+  for a component held in a variable; `<Portal>` from `@solidjs/web`.
+- JSX is HTML: `class`, `for`, lowercase attributes (`tabindex`, `readonly`,
+  `colspan`, `maxlength`, `autocomplete`), kebab-case `style` keys
+  (`{ "background-color": c }`), `innerHTML`, `onInput` for live text. Context
+  providers are the context itself: `<MyContext value={…}>`.
+- Never test a JSX prop to decide whether to render it (`<Show when={props.actions}>`
+  builds its elements twice and breaks hydration): test `"actions" in props`
+  or a plain flag.
+- The UI kit (`packages/shadcn`) is Kobalte: polymorphism with `as`
+  (`<DropdownMenuTrigger as={Button}>`), placement on the root
+  (`<DropdownMenu placement="bottom-end">`), items take `onSelect`, checkboxes
+  and switches `onChange` / `onCheckedChange`.
+- `loopar.dialog` / `loopar.confirm` take `content` as a string (HTML) or a
+  function returning JSX (`content: () => <Form …/>`), so the dialog builds it.
+- Drag and drop is pointer events (designer, kanban, tree, form table): no
+  drag library. Charts are `components/charts/svg-chart` (SVG, server
+  rendered); calendars use the vanilla `fullcalendar` package; maps MapLibre;
+  markdown editing Milkdown.

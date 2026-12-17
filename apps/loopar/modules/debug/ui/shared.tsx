@@ -147,10 +147,11 @@ export function Pill(props: { tone?: string; class?: string; title?: string; chi
 export function Panel(props: { title?: JSX.Element; actions?: JSX.Element; class?: string; bodyClass?: string; children?: JSX.Element }) {
   return (
     <section class={cn("min-w-0 rounded-xl border border-border bg-card", props.class)}>
-      <Show when={props.title || props.actions}>
+      {/* `"actions" in props`: reading props.actions to test it would build its elements twice. */}
+      <Show when={props.title || "actions" in props}>
         <header class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
           <Show when={props.title}><h3 class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{props.title}</h3></Show>
-          <Show when={props.actions}><div class="flex flex-wrap items-center gap-2">{props.actions}</div></Show>
+          <Show when={"actions" in props}><div class="flex flex-wrap items-center gap-2">{props.actions}</div></Show>
         </header>
       </Show>
       <div class={cn("min-w-0 p-4", props.bodyClass)}>{props.children}</div>

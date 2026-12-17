@@ -94,7 +94,7 @@ they can be called unconditionally at the top of a view.
 ### `@loopar/form` — form, view, report, installer, auth
 
 `useForm()` → `{ getValue, setValue, setError, getFormValues, getField, save, send,
-validate, hasChanges, checkChanges, onFormEvent, ctrl, form }` (`form` = react-hook-form).
+validate, hasChanges, checkChanges, onFormEvent, ctrl, form }` (`form` = Loopar's own form store, `tools/form/create-form.ts`).
 
 `useFormEvents({ … })` — the form lifecycle. Every `send()` (a `save()` or a custom
 action from a handler) runs, in order:
@@ -185,7 +185,7 @@ controller. Prefer events; override only when the built-in behaviour must be rep
 
 ## Options vocabulary (`controller/view-options.js`)
 
-**View options** (React state, read by chrome/layouts): `slots` `actions` `rowActions` `handlers`
+**View options** (signals, read by chrome/layouts): `slots` `actions` `rowActions` `handlers`
 `columns` `gridTemplate` `summary` `status` `headerTabs` `canUpdate` `readOnly`
 `hasSidebar` `hasHeader` `hasBreadcrumb` `hasHistory` `hasSearchForm` `hasSelectAll`
 `hasSelectRow` `disabledSearchFields` `onlyList` `onlyGrid`.

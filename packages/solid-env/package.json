@@ -10,12 +10,18 @@
     "@solidjs/web": "2.0.5",
     "@tsparticles/engine": "4.4.0",
     "@tsparticles/slim": "4.4.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
     "fullcalendar": "7.1.5",
     "hast-util-to-html": "9.0.7",
     "lucide": "1.59.0",
+    "lucide-static": "1.59.0",
+    "maplibre-gl": "6.19.0",
     "refractor": "5.0.0",
+    "sanitize-filename": "1.6.4",
     "simple-icons": "16.35.0",
     "solid-js": "2.0.5",
-    "solid-sonner": "1.0.0"
+    "solid-sonner": "1.0.0",
+    "zod": "4.6.7"
   }
 }

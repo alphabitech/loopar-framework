@@ -90,7 +90,8 @@ export function RequestsPanel(props: { initial?: any; live: boolean; selectedId?
               </tr>
             </thead>
             <tbody>
-              <For each={result().rows}>{(r: any) => (
+              {/* Keyed by id: a reload brings fresh objects for the same requests (recorded requests don't change). */}
+              <For each={result().rows} keyed={(r: any) => r.id}>{(row) => { const r = row(); return (
                 <tr
                   onClick={() => props.onSelect(r.id)}
                   class={cn("cursor-pointer border-b border-border/60 hover:bg-accent/50", props.selectedId === r.id && "bg-accent")}
@@ -118,7 +119,7 @@ export function RequestsPanel(props: { initial?: any; live: boolean; selectedId?
                   </td>
                   <td class="truncate px-3 py-1.5 text-muted-foreground" title={r.user || "guest"}>{r.user || "guest"}</td>
                 </tr>
-              )}</For>
+              ); }}</For>
             </tbody>
           </table>
         </div>

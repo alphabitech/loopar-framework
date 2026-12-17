@@ -2,10 +2,6 @@
   "$schema": "https://json.schemastore.org/eslintrc",
   "root": true,
   "extends": ["prettier"],
-  "plugins": ["react"],
-  "rules": {
-    "react/jsx-key": "off"
-  },
   "overrides": [
     {
       "files": ["*.ts", "*.tsx"],
