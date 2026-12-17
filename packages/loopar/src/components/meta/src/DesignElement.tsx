@@ -55,7 +55,7 @@ export function DesignElement(props: { element: Record<string, any>; Comp: any; 
   const elementProps = () => omit(props.element, "node");
   const elementName = () => props.element.element;
   const isDroppable = () => (globalThis as any).elementIsDroppable(elementName());
-  const isParentHidden = () => !!(typeof parentHidden === "function" ? parentHidden() : parentHidden);
+  const isParentHidden = parentHidden;
 
   // The drop zone measures its children to place the dragged one.
   onSettled(() => {

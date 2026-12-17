@@ -45,7 +45,7 @@ export const useBaseInput = (props?): any => {
 
   const hiddenContext = useHidden();
   // The context holds a flag, or an accessor of one.
-  const parentHidden = () => !!(typeof hiddenContext === "function" ? hiddenContext() : hiddenContext);
+  const parentHidden = hiddenContext;
   const document = useDocument();
   const designer = useDesigner();
   const viewOptions = useViewOptions();

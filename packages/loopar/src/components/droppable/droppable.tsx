@@ -19,9 +19,9 @@ export function Droppable(props: Record<string, any>) {
   const hidden = useHidden();
 
   const designing = () =>
-    designer.designerMode && (designer.designerModeType != "preview" || designer.dragEnabled) && !hidden && !fieldIsWritable(props);
+    designer.designerMode && (designer.designerModeType != "preview" || designer.dragEnabled) && !hidden() && !fieldIsWritable(props);
 
-  const tag = () => (designer.designerMode && hidden ? "div" : props.Component || "div");
+  const tag = () => (designer.designerMode && hidden() ? "div" : props.Component || "div");
   const attrs = () => ({ ...domProps(props), class: props.class });
 
   const content = (): JSX.Element => (
