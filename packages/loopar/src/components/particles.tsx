@@ -1,5 +1,6 @@
 import { Droppable } from "@droppable";
-import {useMemo} from "react";
+import { createMemo } from "solid-js";
+import { omit } from "solid-js";
 import {ParticlesMaster} from "./particles/particles.tsx";
 import { structure, singleStructure } from "./particles/particles-structure.ts";
 import {utils} from "@global";
@@ -52,21 +53,18 @@ const applyDataToPlainStructure = (plainStructure?, data?, configStructure?) => 
   return updatedStructure;
 };
 
-export default function MetaParticles({ fullScreen, ...props }: Record<string, any>) {
-  const data: Record<string, any> = props.data || {};
-  const particlesData = useMemo(() => utils.JSONparse(data.particles_settings, {}), [data.particles_settings]);
-  const options = useMemo(() => applyDataToPlainStructure(singleStructure, particlesData, structure), [particlesData]);
+export default function MetaParticles(props: Record<string, any>) {
+  const data = () => props.data || {};
+  const options = createMemo(() => applyDataToPlainStructure(singleStructure, utils.JSONparse(data().particles_settings, {}), structure));
 
   return (
-    <Droppable
-      {...props}
-    >
-      <div className="absolute inset-0 z-0">
-        <ParticlesMaster options={options} id={data.key} fullScreen={fullScreen}/>
+    <Droppable {...omit(props, "fullScreen", "children")}>
+      <div class="absolute inset-0 z-0">
+        <ParticlesMaster options={options()} id={data().key} fullScreen={props.fullScreen} />
         {props.children}
       </div>
     </Droppable>
-  )
+  );
 }
 
 MetaParticles.metaFields =()=>{

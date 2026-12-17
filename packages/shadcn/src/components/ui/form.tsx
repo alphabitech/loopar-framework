@@ -138,7 +138,7 @@ const FormControl = (props: { children?: JSX.Element }) => {
   const field = useFormField()
   const resolved = resolveChildren(() => props.children)
   createEffect(
-    () => ({ el: resolved.toArray().find((n) => n instanceof Element) as Element | undefined, error: !!field.error }),
+    () => ({ el: (typeof Element === "undefined" ? undefined : resolved.toArray().find((n) => n instanceof Element)) as Element | undefined, error: !!field.error }),
     ({ el, error }) => {
       if (!el) return
       if (!el.id) el.id = field.formItemId

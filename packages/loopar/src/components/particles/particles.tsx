@@ -1,32 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { onCleanup, onSettled } from "solid-js";
 
 // tsparticles (~40 kB br) is decorative and client-only: the server never renders
 // the canvas, so it is loaded on demand when the element comes near the viewport.
 // SSR and the hydration render paint the same empty container.
-//
-// @tsparticles/react v4: the engine is initialised once per app through
-// <ParticlesProvider init>, whose `init` callback MUST be a stable reference
-// (the provider throws if it changes between renders) — it lives in the cached
-// runtime below. Children render only after the engine is loaded.
-let runtime = null;
+let runtime: Promise<any> | null = null;
 const loadRuntime = () => (runtime ??= Promise.all([
-  import("@tsparticles/react"),
+  import("@tsparticles/engine"),
   import("@tsparticles/slim"),
-]).then(([react, slim]) => ({
-  Particles: react.default,
-  ParticlesProvider: react.ParticlesProvider,
-  init: (engine?) => slim.loadSlim(engine),
-})));
+]).then(async ([engine, slim]) => {
+  await slim.loadSlim(engine.tsParticles);
+  return engine.tsParticles;
+}));
 
-function useParticlesRuntime(ref?) {
-  const [rt, setRt] = useState(null);
+/** The particles canvas: the engine loads (once per page) when the container is near the viewport. */
+export function ParticlesMaster(props: { options?: Record<string, any>; id?: string; fullScreen?: boolean }) {
+  let el: HTMLDivElement | undefined;
+  let container: any = null;
 
-  useEffect(() => {
+  onSettled(() => {
     let alive = true;
-    const start = () => loadRuntime().then((r) => alive && setRt(r));
+    const start = () => loadRuntime().then(async (tsParticles) => {
+      if (!alive || !el) return;
+      container = await tsParticles.load({
+        id: props.id || `particles-${Math.random().toString(36).slice(2, 8)}`,
+        element: el,
+        options: { fullScreen: { enable: props.fullScreen ?? false }, ...(props.options || {}), detectRetina: true },
+      });
+      if (!alive) container?.destroy();
+    });
 
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
+    if (typeof IntersectionObserver === "undefined") {
       start();
       return () => { alive = false; };
     }
@@ -40,32 +43,9 @@ function useParticlesRuntime(ref?) {
     observer.observe(el);
 
     return () => { alive = false; observer.disconnect(); };
-  }, [ref]);
+  });
 
-  return rt;
-}
+  onCleanup(() => container?.destroy());
 
-export function ParticlesMaster({ options = {}, ...props }: Record<string, any>) {
-  const ref = useRef(null);
-  const rt = useParticlesRuntime(ref);
-
-  const particlesOptions = useMemo(() => ({
-    fullScreen: { enable: props.fullScreen ?? false },
-    ...options,
-    detectRetina: true,
-  }), [options, props.fullScreen]);
-
-  return (
-    <div ref={ref} className="w-full h-full absolute inset-0 z-0">
-      {rt && (
-        <rt.ParticlesProvider init={rt.init}>
-          <rt.Particles
-            id={props.id}
-            className="w-full h-full absolute inset-0 z-0"
-            options={particlesOptions}
-          />
-        </rt.ParticlesProvider>
-      )}
-    </div>
-  );
+  return <div ref={el} class="w-full h-full absolute inset-0 z-0" />;
 }

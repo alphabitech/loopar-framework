@@ -8,6 +8,8 @@
     "@solidjs/router": "2.0.1",
     "@kobalte/core": "2.1.1",
     "solid-sonner": "1.0.0",
-    "lucide": "1.59.0"
+    "lucide": "1.59.0",
+    "@tsparticles/engine": "4.4.0",
+    "@tsparticles/slim": "4.4.0"
   }
 }
