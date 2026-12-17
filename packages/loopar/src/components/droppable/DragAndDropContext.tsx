@@ -2,6 +2,7 @@ import { createEffect, createSignal } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { DragAndDropContext, DOWN, UP, type DragAndDropApi, type Dragging, type Movement } from "./drag-and-drop-context";
 import { DragGhost } from "./DragGhost.tsx";
+import { dropZoneAt } from "./drop-rules";
 import { Droppable } from "@droppable";
 import { getNodeKey } from "@global/prune-doc-structure";
 const MOVEMENT_THRESHOLD = 30;
@@ -80,7 +81,9 @@ export function DragAndDropProvider(props: { metaComponents: any[]; data: Record
   let globalPosition: number | null = null;
   let movement: Movement = null;
   let draggingEvent: { x: number; y: number } | null = null;
-  let verticalDirection = DOWN;
+  // Unknown until the pointer has moved a few pixels: no auto-scroll before that
+  // (a drag started near the bottom edge would scroll the page under it).
+  let verticalDirection: string | null = null;
   let lastY: number | undefined;
   let ghost: HTMLElement | null = null;
   let container: HTMLDivElement | null = null;
@@ -137,6 +140,8 @@ export function DragAndDropProvider(props: { metaComponents: any[]; data: Record
     const crossed = Math.abs(p.clientY - ref.y) > MOVEMENT_THRESHOLD || Math.abs(p.clientX - ref.x) > MOVEMENT_THRESHOLD;
     if (crossed) {
       if (!dragging()) setDragging(true);
+      const under = dropZoneAt(p.clientX, p.clientY, cd);
+      if (under && under !== zone) setZone(under);
       if (!movement || movement.x !== p.clientX || movement.y !== p.clientY) publishMovement({ x: p.clientX, y: p.clientY });
     }
   };
@@ -205,7 +210,7 @@ export function DragAndDropProvider(props: { metaComponents: any[]; data: Record
       frame = 0;
       pending = null;
       lastY = undefined;
-      verticalDirection = DOWN;
+      verticalDirection = null;
       document.body.style.userSelect = "auto";
       document.body.style.cursor = "auto";
       window.removeEventListener("touchstart", protectTouch);
@@ -225,7 +230,7 @@ export function DragAndDropProvider(props: { metaComponents: any[]; data: Record
     movement: () => movement,
     subscribeToMovement: (cb) => { subscribers.add(cb); return () => subscribers.delete(cb); },
     setGlobalPosition: (p) => { globalPosition = p; },
-    verticalDirection: () => verticalDirection,
+    verticalDirection: () => verticalDirection ?? DOWN,
     handleDrop,
     setGhost: (el) => { ghost = el; },
     container: () => container,

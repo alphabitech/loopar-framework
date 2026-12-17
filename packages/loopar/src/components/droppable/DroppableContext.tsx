@@ -1,7 +1,6 @@
 import { createContext, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useDragAndDrop } from "./drag-and-drop-context";
-import { elementsDict } from "@global/element-definition";
 
 /** A drop zone: its pointer handlers, whether a drag is over it, and its children's DOM nodes (by key). */
 export type DroppableApi = {
@@ -19,21 +18,10 @@ export function DroppableContextProvider(props: { node: string; element?: string
   const dnd = useDragAndDrop();
   const refs: Record<string, HTMLElement | undefined> = {};
 
-  const setDropZone = (e: PointerEvent) => {
-    const cd = dnd?.currentDragging;
-    if (!cd || cd.node === props.node) return;
-    e.preventDefault();
-    if (props.element === ROW && cd.el.element !== COL) return;
-    // Elements that only live inside one container (col → row, tab → tabs…).
-    const requiredParent = elementsDict[cd.el?.element]?.def?.parent;
-    if (requiredParent && props.element !== requiredParent) return;
-    dnd.setDropZone(props.node);
-  };
-
   const value: DroppableApi = {
+    // The zone under the pointer is found by the provider (dropZoneAt): it also
+    // works over an element's frame, where no inner container gets the events.
     droppableEvents: {
-      onPointerEnter: setDropZone,
-      onPointerOver: setDropZone,
       onPointerUp: (e) => { if (dnd?.currentDragging) dnd.handleDrop(e); },
     },
     droppable: true,

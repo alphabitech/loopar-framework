@@ -88,6 +88,8 @@ export function DroppableContainer(props: { node: string; elements?: any[]; clas
       component={props.Component && props.Component !== "fragment" ? props.Component : "div"}
       {...domProps(props)}
       {...droppable.droppableEvents}
+      data-drop-node={props.node}
+      data-drop-element={props.element || undefined}
       class={cn(
         "h-full min-h-20 w-full space-y-3 p-1 py-3 pt-4",
         droppable.dragOver && "bg-gradient-to-r from-slate-400/30 to-slate-600/60 shadow",
