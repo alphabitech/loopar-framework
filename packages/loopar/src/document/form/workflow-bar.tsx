@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import loopar from "loopar";
 import { cn } from "@cn/lib/utils";
 import { EntryModal } from "@loopar/entry-modal-host";
@@ -14,12 +15,12 @@ export const STATE_COLORS = {
   violet: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/30",
 };
 
-export function StateBadge({ state, color, className }: Record<string, any>) {
+export function StateBadge(props: { state: any; color?: string; class?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
-      STATE_COLORS[color] || STATE_COLORS.gray, className)}>
-      <span className="size-1.5 rounded-full bg-current" />
-      {state}
+    <span class={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+      STATE_COLORS[props.color] || STATE_COLORS.gray, props.class)}>
+      <span class="size-1.5 rounded-full bg-current" />
+      {props.state}
     </span>
   );
 }
@@ -38,43 +39,48 @@ function fieldsByName(docStructure?) {
 const SELECT_CLASS = "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm";
 
 /** Inputs for a transition's required fields; writes into `values` (a plain object). */
-function TransitionFields({ fields, defs, values, current }: Record<string, any>) {
+function TransitionFields(props: { fields: string[]; defs: Record<string, any>; values: Record<string, any>; current?: Record<string, any> }) {
   return (
-    <div className="space-y-3 text-left">
-      {fields.map((name) => {
-        const el = defs[name] || { element: "input", data: { name } };
-        const data: Record<string, any> = el.data || {};
-        const label = data.label || name;
-        const options = String(data.options || "").split("\n").filter(Boolean);
-        const initial = values[name] ?? current?.[name] ?? "";
-        const set = (e?) => { values[name] = e.target.value; };
-        const id = `wf_${name}`;
+    <div class="space-y-3 text-left">
+      <For each={props.fields}>
+        {(name) => {
+          const el = props.defs[name] || { element: "input", data: { name } };
+          const data: Record<string, any> = el.data || {};
+          const label = data.label || name;
+          const options = String(data.options || "").split("\n").filter(Boolean);
+          const initial = props.values[name] ?? props.current?.[name] ?? "";
+          const set = (e?) => { props.values[name] = e.currentTarget.value; };
+          const id = `wf_${name}`;
 
-        let input;
-        if (el.element === "select" && options.length > 1) {
-          input = (
-            <select id={id} className={SELECT_CLASS} defaultValue={initial} onChange={set}>
-              <option value="">{__("Select")} {label}</option>
-              {options.map((o) => {
-                const [value, text] = o.split(":");
-                return <option key={value} value={value}>{text || value}</option>;
-              })}
-            </select>
+          const input = (): JSX.Element => {
+            if (el.element === "select" && options.length > 1) {
+              return (
+                <select id={id} class={SELECT_CLASS} value={initial} onChange={set}>
+                  <option value="">{__("Select")} {label}</option>
+                  <For each={options}>
+                    {(o) => {
+                      const [value, text] = o.split(":");
+                      return <option value={value}>{text || value}</option>;
+                    }}
+                  </For>
+                </select>
+              );
+            }
+            if (el.element === "textarea" || el.element === "markdown_input") {
+              return <textarea id={id} class={cn(SELECT_CLASS, "h-24 py-2")} value={initial} onInput={set} />;
+            }
+            const type = el.element === "date" ? "date" : el.element === "date_time" ? "datetime-local" : "text";
+            return <input id={id} type={type} class={SELECT_CLASS} value={initial} onInput={set} />;
+          };
+
+          return (
+            <label for={id} class="block space-y-1.5">
+              <span class="text-sm font-medium">{label}</span>
+              {input()}
+            </label>
           );
-        } else if (el.element === "textarea" || el.element === "markdown_input") {
-          input = <textarea id={id} className={cn(SELECT_CLASS, "h-24 py-2")} defaultValue={initial} onChange={set} />;
-        } else {
-          const type = el.element === "date" ? "date" : el.element === "date_time" ? "datetime-local" : "text";
-          input = <input id={id} type={type} className={SELECT_CLASS} defaultValue={initial} onChange={set} />;
-        }
-
-        return (
-          <label key={name} htmlFor={id} className="block space-y-1.5">
-            <span className="text-sm font-medium">{label}</span>
-            {input}
-          </label>
-        );
-      })}
+        }}
+      </For>
     </div>
   );
 }
@@ -108,9 +114,9 @@ export function runTransition({ entity, name, transition, docStructure, current,
     loopar.dialog({
       type: "confirm",
       title: transition.action,
-      content: (
-        <div className="space-y-3">
-          {transition.confirm && <p className="text-sm text-muted-foreground">{transition.confirm}</p>}
+      content: () => (
+        <div class="space-y-3">
+          <Show when={transition.confirm}><p class="text-sm text-muted-foreground">{transition.confirm}</p></Show>
           <TransitionFields fields={fields} defs={fieldsByName(docStructure)} values={values} current={current} />
         </div>
       ),
@@ -127,36 +133,42 @@ export function runTransition({ entity, name, transition, docStructure, current,
  * The record's workflow in the header: its state (a badge next to the title)
  * and one action per available transition — `style: primary` is the record's
  * main action, `destructive` sits last in "Actions". `modal` hosts a document
- * a transition opens; render it once.
+ * a transition opens; render it once. Getters: read them where used.
  */
-export function useWorkflowActions(Document: Record<string, any> = {}) {
-  const [opened, setOpened] = useState(null);
-  const workflow = Document.workflow;
-  const modal = opened
-    ? <EntryModal initialPath={opened} onClose={() => { setOpened(null); loopar.refresh(); }} />
-    : null;
+export function useWorkflowActions(Document: () => Record<string, any>) {
+  const [opened, setOpened] = createSignal<string | null>(null);
+  const workflow = () => (Document()?.isNew ? null : Document()?.workflow);
 
-  if (!workflow || Document.isNew) return { state: null, actions: [], modal };
-
-  const actions = (workflow.transitions || []).map((t) => ({
-    key: `__wf_${t.action}`,
-    label: t.action,
-    primary: t.style === "primary",
-    danger: t.style === "destructive",
-    group: "workflow",
-    onClick: (e?) => {
-      e?.preventDefault?.();
-      // An extension's form runs its base record's workflow (document/entity-extensions.ts).
-      runTransition({
-        entity: workflow.entity || Document.Entity?.name,
-        name: Document.name,
-        transition: t,
-        docStructure: workflow.doc_structure || Document.Entity?.doc_structure,
-        current: workflow.data || Document.data,
-        onOpen: setOpened,
-      });
+  return {
+    get state() { return workflow() || null; },
+    get actions() {
+      const doc = Document() || {};
+      const wf = workflow();
+      if (!wf) return [];
+      return (wf.transitions || []).map((t) => ({
+        key: `__wf_${t.action}`,
+        label: t.action,
+        primary: t.style === "primary",
+        danger: t.style === "destructive",
+        group: "workflow",
+        onClick: (e?) => {
+          e?.preventDefault?.();
+          // An extension's form runs its base record's workflow (document/entity-extensions.ts).
+          runTransition({
+            entity: wf.entity || doc.Entity?.name,
+            name: doc.name,
+            transition: t,
+            docStructure: wf.doc_structure || doc.Entity?.doc_structure,
+            current: wf.data || doc.data,
+            onOpen: setOpened,
+          });
+        },
+      }));
     },
-  }));
-
-  return { state: workflow, actions, modal };
+    modal: () => (
+      <Show when={opened()}>
+        {(path) => <EntryModal initialPath={path()} onClose={() => { setOpened(null); loopar.refresh(); }} />}
+      </Show>
+    ),
+  };
 }

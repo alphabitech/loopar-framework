@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { createEffect, createSignal, onSettled, Show } from 'solid-js';
 import loopar from 'loopar';
 
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -63,148 +63,158 @@ function loadTurnstileScript() {
   return turnstileScriptPromise;
 }
 
+/**
+ * The page's anti-bot widget (ALTCHA proof of work, else Turnstile, else
+ * none). `token`, `required` and `ready` are getters: read them where used.
+ */
 export function useCaptcha() {
-  const [slotEl, setSlotEl] = useState(null);
-  const refCb = useCallback((node?) => setSlotEl(node), []);
-  const turnstileIdRef = useRef(null);
-  const altchaElRef = useRef(null);
-  const firstChallengeRef = useRef(null);
-  const [mode, setMode] = useState(null); // null (resolving) | 'none' | 'altcha' | 'turnstile'
-  const [siteKey, setSiteKey] = useState('');
-  const [token, setToken] = useState('');
+  const [slotEl, setSlotEl] = createSignal<HTMLElement | null>(null);
+  let turnstileId: any = null;
+  let altchaEl: any = null;
+  let firstChallenge: any = null;
+  const [mode, setMode] = createSignal<string | null>(null); // null (resolving) | 'none' | 'altcha' | 'turnstile'
+  const [siteKey, setSiteKey] = createSignal('');
+  const [token, setToken] = createSignal('');
 
-  useEffect(() => {
+  onSettled(() => {
     let cancelled = false;
     resolveProvider().then((p) => {
       if (cancelled) return;
-      if (p.mode === 'altcha') firstChallengeRef.current = p.firstChallenge;
+      if (p.mode === 'altcha') firstChallenge = p.firstChallenge;
       if (p.mode === 'turnstile') setSiteKey(p.siteKey);
       setMode(p.mode);
     });
     return () => { cancelled = true; };
-  }, []);
+  });
 
-  useEffect(() => {
-    if (mode !== 'altcha' || !slotEl) return;
+  createEffect(
+    () => ({ mode: mode(), slot: slotEl() }),
+    ({ mode, slot }) => {
+      if (mode !== 'altcha' || !slot) return;
 
-    let cancelled = false;
-    let el = null;
-    let onState = null;
+      let cancelled = false;
+      let el = null;
+      let onState = null;
+      setToken('');
 
-    setToken('');
+      (async () => {
+        try {
+          await loadAltcha();
 
-    (async () => {
-      try {
-        await loadAltcha();
-
-        let challenge = firstChallengeRef.current;
-        firstChallengeRef.current = null;
-        if (!challenge) {
-          const r = await loopar.call('Altcha', 'challenge');
-          challenge = r?.challenge;
-        }
-        if (cancelled || !challenge || !slotEl.isConnected) return;
-
-        el = document.createElement('altcha-widget');
-        el.setAttribute('name', 'altcha');
-        el.setAttribute('auto', 'onload');
-        el.setAttribute('challenge', JSON.stringify(challenge));
-        el.setAttribute('configuration', JSON.stringify({ debug: true }));
-        onState = (ev) => {
-          const state = ev?.detail?.state;
-          if (state === 'verified') {
-            const payload = ev?.detail?.payload || el.querySelector('input[name="altcha"]')?.value || '';
-            setToken(payload);
-          } else if (state === 'error' || state === 'expired' || state === 'unverified') {
-            setToken('');
+          let challenge = firstChallenge;
+          firstChallenge = null;
+          if (!challenge) {
+            const r = await loopar.call('Altcha', 'challenge');
+            challenge = r?.challenge;
           }
-        };
-        el.addEventListener('statechange', onState);
-        el.addEventListener('verified', onState);
-        slotEl.appendChild(el);
-        altchaElRef.current = el;
+          if (cancelled || !challenge || !slot.isConnected) return;
 
-        if (!window.isSecureContext) {
-          console.warn('[captcha-widget] NOT a secure context — ALTCHA requires HTTPS or localhost; verification will always fail here.');
+          el = document.createElement('altcha-widget');
+          el.setAttribute('name', 'altcha');
+          el.setAttribute('auto', 'onload');
+          el.setAttribute('challenge', JSON.stringify(challenge));
+          el.setAttribute('configuration', JSON.stringify({ debug: true }));
+          onState = (ev) => {
+            const state = ev?.detail?.state;
+            if (state === 'verified') {
+              const payload = ev?.detail?.payload || el.querySelector('input[name="altcha"]')?.value || '';
+              setToken(payload);
+            } else if (state === 'error' || state === 'expired' || state === 'unverified') {
+              setToken('');
+            }
+          };
+          el.addEventListener('statechange', onState);
+          el.addEventListener('verified', onState);
+          slot.appendChild(el);
+          altchaEl = el;
+
+          if (!window.isSecureContext) {
+            console.warn('[captcha-widget] NOT a secure context — ALTCHA requires HTTPS or localhost; verification will always fail here.');
+          }
+        } catch (err) {
+          console.warn('[captcha-widget] altcha init failed:', err.message);
         }
-      } catch (err) {
-        console.warn('[captcha-widget] altcha init failed:', err.message);
-      }
-    })();
+      })();
 
-    return () => {
-      cancelled = true;
-      if (el) {
-        if (onState) {
-          el.removeEventListener('statechange', onState);
-          el.removeEventListener('verified', onState);
+      return () => {
+        cancelled = true;
+        if (el) {
+          if (onState) {
+            el.removeEventListener('statechange', onState);
+            el.removeEventListener('verified', onState);
+          }
+          el.remove();
         }
-        el.remove();
-      }
-      altchaElRef.current = null;
-    };
-  }, [mode, slotEl]);
+        altchaEl = null;
+      };
+    },
+  );
 
-  useEffect(() => {
-    if (mode !== 'turnstile' || !siteKey || !slotEl) return;
+  createEffect(
+    () => ({ mode: mode(), key: siteKey(), slot: slotEl() }),
+    ({ mode, key, slot }) => {
+      if (mode !== 'turnstile' || !key || !slot) return;
 
-    let cancelled = false;
+      let cancelled = false;
+      setToken('');
+      loadTurnstileScript()
+        .then((turnstile: any) => {
+          if (cancelled || turnstileId !== null || !slot.isConnected) return;
+          turnstileId = turnstile.render(slot, {
+            sitekey: key,
+            callback: (t?) => setToken(t),
+            'expired-callback': () => setToken(''),
+            'error-callback': () => setToken(''),
+          });
+        })
+        .catch((err) => console.warn('[captcha-widget]', err.message));
+
+      return () => {
+        cancelled = true;
+        if (turnstileId !== null && window.turnstile) {
+          try { window.turnstile.remove(turnstileId); } catch (e) { /* noop */ }
+          turnstileId = null;
+        }
+      };
+    },
+  );
+
+  const reset = () => {
     setToken('');
-    loadTurnstileScript()
-      .then((turnstile) => {
-        if (cancelled || turnstileIdRef.current !== null || !slotEl.isConnected) return;
-        turnstileIdRef.current = turnstile.render(slotEl, {
-          sitekey: siteKey,
-          callback: (t?) => setToken(t),
-          'expired-callback': () => setToken(''),
-          'error-callback': () => setToken('')
-        });
-      })
-      .catch((err) => console.warn('[captcha-widget]', err.message));
 
-    return () => {
-      cancelled = true;
-      if (turnstileIdRef.current !== null && window.turnstile) {
-        try { window.turnstile.remove(turnstileIdRef.current); } catch (e) { /* noop */ }
-        turnstileIdRef.current = null;
-      }
-    };
-  }, [mode, siteKey, slotEl]);
-
-  const reset = useCallback(() => {
-    setToken('');
-
-    if (turnstileIdRef.current !== null && window.turnstile) {
-      try { window.turnstile.reset(turnstileIdRef.current); } catch (e) { /* noop */ }
+    if (turnstileId !== null && window.turnstile) {
+      try { window.turnstile.reset(turnstileId); } catch (e) { /* noop */ }
       return;
     }
 
-    const el = altchaElRef.current;
-    if (el) {
+    if (altchaEl) {
       loopar.call('Altcha', 'challenge')
         .then((r) => {
-          if (!r?.challenge || !altchaElRef.current) return;
+          if (!r?.challenge || !altchaEl) return;
           try {
-            altchaElRef.current.setAttribute('challenge', JSON.stringify(r.challenge));
-            altchaElRef.current.reset?.();
+            altchaEl.setAttribute('challenge', JSON.stringify(r.challenge));
+            altchaEl.reset?.();
           } catch (e) {}
         })
         .catch(() => {});
     }
-  }, []);
+  };
 
-  const required = mode === 'altcha' || mode === 'turnstile';
+  const required = () => mode() === 'altcha' || mode() === 'turnstile';
 
   return {
-    ref: refCb,
-    token,
-    required,
-    ready: !required || !!token,
-    reset
+    ref: (node: HTMLElement) => setSlotEl(node),
+    get token() { return token(); },
+    get required() { return required(); },
+    get ready() { return !required() || !!token(); },
+    reset,
   };
 }
 
-export function CaptchaSlot({ captcha, className = '' }: Record<string, any>) {
-  if (!captcha?.required) return null;
-  return <div ref={captcha.ref} className={`captcha-slot ${className}`.trim()} />;
+export function CaptchaSlot(props: { captcha: ReturnType<typeof useCaptcha>; class?: string }) {
+  return (
+    <Show when={props.captcha?.required}>
+      <div ref={props.captcha.ref} class={`captcha-slot ${props.class || ''}`.trim()} />
+    </Show>
+  );
 }

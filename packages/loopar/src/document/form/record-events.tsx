@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import loopar from "loopar";
 import { Link } from "@link";
 import { CalendarPlusIcon, Loader2, MapPinIcon } from "@@tools/icons";
@@ -30,23 +30,23 @@ export function eventTarget(Document?) {
 }
 
 /** "Schedule" action of a record's form: a new Event related to it, in a modal. */
-export function ScheduleAction({ Document }: Record<string, any>) {
-  const target = eventTarget(Document);
-  if (!target || !award(EVENT, "create")) return null;
-
-  const params = new URLSearchParams({ document: target.document, document_name: target.documentName, title: target.title.slice(0, 200) });
+export function ScheduleAction(props: { Document: any }) {
+  const target = () => eventTarget(props.Document);
+  const params = () => new URLSearchParams({ document: target().document, document_name: target().documentName, title: target().title.slice(0, 200) });
   return (
-    <Link
-      to={`/desk/${EVENT}/create?${params.toString()}`}
-      inModal
-      variant="secondary"
-      className="px-2"
-      title={__("Schedule")}
-      onSaved={() => window.dispatchEvent(new CustomEvent(CHANGED))}
-    >
-      <CalendarPlusIcon />
-      <span className="lp-menu-label pl-1">{__("Schedule")}</span>
-    </Link>
+    <Show when={target() && award(EVENT, "create")}>
+      <Link
+        to={`/desk/${EVENT}/create?${params().toString()}`}
+        inModal
+        variant="secondary"
+        class="px-2"
+        title={__("Schedule")}
+        onSaved={() => window.dispatchEvent(new CustomEvent(CHANGED))}
+      >
+        <CalendarPlusIcon />
+        <span class="lp-menu-label pl-1">{__("Schedule")}</span>
+      </Link>
+    </Show>
   );
 }
 
@@ -59,64 +59,68 @@ const when = (event?) => {
 };
 
 /** The events of the open record, soonest first. Draws nothing while it has none. */
-export function RecordEvents({ ctrl }: Record<string, any>) {
-  const Document = ctrl.Document;
-  const target = eventTarget(Document);
-  const document = target?.document;
-  const documentName = target?.documentName;
-  const [state, setState] = useState({ loading: false, events: [] });
-  const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+export function RecordEvents(props: { ctrl: any }) {
+  const target = () => eventTarget(props.ctrl.Document);
+  const [state, setState] = createSignal({ loading: false, events: [] as any[] });
+  const [version, setVersion] = createSignal(0);
+  const reload = () => setVersion((v) => v + 1);
 
-  useEffect(() => {
+  onSettled(() => {
     window.addEventListener(CHANGED, reload);
     return () => window.removeEventListener(CHANGED, reload);
-  }, [reload]);
+  });
 
-  useEffect(() => {
-    if (!document || !documentName || !award(EVENT, "of")) return;
-    let alive = true;
-    loopar.call(EVENT, "of", {
-      query: { document, document_name: documentName },
-      freeze: false,
-      notifyError: false,
-      success: (r?) => alive && setState({ loading: false, events: Array.isArray(r?.events) ? r.events : [] }),
-      error: () => alive && setState({ loading: false, events: [] }),
-    });
-    return () => { alive = false; };
-  }, [document, documentName, version]);
-
-  if (!target || state.events.length === 0) return null;
+  createEffect(
+    () => ({ document: target()?.document, documentName: target()?.documentName, version: version() }),
+    ({ document, documentName }) => {
+      if (!document || !documentName || !award(EVENT, "of")) return;
+      let alive = true;
+      loopar.call(EVENT, "of", {
+        query: { document, document_name: documentName },
+        freeze: false,
+        notifyError: false,
+        success: (r?) => alive && setState({ loading: false, events: Array.isArray(r?.events) ? r.events : [] }),
+        error: () => alive && setState({ loading: false, events: [] }),
+      });
+      return () => { alive = false; };
+    },
+  );
 
   return (
-    <div className="mb-4 w-full rounded-xl border bg-card">
-      <div className="flex items-center gap-2 border-b px-4 py-3">
-        <span className="font-semibold">{__("Events")}</span>
-        <span className="text-xs text-muted-foreground">{state.events.length}</span>
-        {state.loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-      </div>
-      <ul className="divide-y">
-        {state.events.map((event) => (
-          <li key={event.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-            <Link
-              to={`/desk/${EVENT}/update?name=${encodeURIComponent(event.name)}`}
-              inModal
-              bare
-              onSaved={reload}
-              className="font-medium text-foreground hover:underline"
-            >
-              {event.title}
-            </Link>
-            <span className="text-muted-foreground">{when(event)}</span>
-            {event.location && (
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <MapPinIcon className="size-3.5" /> {event.location}
-              </span>
+    <Show when={target() && state().events.length > 0}>
+      <div class="mb-4 w-full rounded-xl border bg-card">
+        <div class="flex items-center gap-2 border-b px-4 py-3">
+          <span class="font-semibold">{__("Events")}</span>
+          <span class="text-xs text-muted-foreground">{state().events.length}</span>
+          <Show when={state().loading}><Loader2 class="size-4 animate-spin text-muted-foreground" /></Show>
+        </div>
+        <ul class="divide-y">
+          <For each={state().events}>
+            {(event) => (
+              <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                <Link
+                  to={`/desk/${EVENT}/update?name=${encodeURIComponent(event.name)}`}
+                  inModal
+                  bare
+                  onSaved={reload}
+                  class="font-medium text-foreground hover:underline"
+                >
+                  {event.title}
+                </Link>
+                <span class="text-muted-foreground">{when(event)}</span>
+                <Show when={event.location}>
+                  <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <MapPinIcon class="size-3.5" /> {event.location}
+                  </span>
+                </Show>
+                <Show when={event.calendar}>
+                  <span class="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{event.calendar}</span>
+                </Show>
+              </li>
             )}
-            {event.calendar && <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{event.calendar}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
+          </For>
+        </ul>
+      </div>
+    </Show>
   );
 }

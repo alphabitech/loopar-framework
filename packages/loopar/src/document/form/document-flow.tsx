@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { For, Show } from "solid-js";
 import { CheckIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
@@ -29,92 +29,96 @@ const TONES = {
   danger: "border-red-500/40 bg-red-500/10",
 };
 
-function StepDot({ state, index }: Record<string, any>) {
+function StepDot(props: { state: string; index: number }) {
   return (
     <span
-      className={cn(
+      class={cn(
         "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium",
-        state === "done" && "border-primary bg-primary text-primary-foreground",
-        state === "current" && "border-primary bg-background text-primary ring-4 ring-primary/15",
-        state === "todo" && "border-border bg-background text-muted-foreground",
-        state === "skipped" && "border-dashed border-border bg-background text-muted-foreground"
+        props.state === "done" && "border-primary bg-primary text-primary-foreground",
+        props.state === "current" && "border-primary bg-background text-primary ring-4 ring-primary/15",
+        props.state === "todo" && "border-border bg-background text-muted-foreground",
+        props.state === "skipped" && "border-dashed border-border bg-background text-muted-foreground"
       )}
     >
-      {state === "done" ? <CheckIcon className="size-3.5" /> : index + 1}
+      <Show when={props.state === "done"} fallback={props.index + 1}><CheckIcon class="size-3.5" /></Show>
     </span>
   );
 }
 
-function Steps({ steps }: Record<string, any>) {
+function Steps(props: { steps: any[] }) {
   return (
-    <ol className="flex min-w-0 items-start gap-2 overflow-x-auto pb-1" aria-label="Progress">
-      {steps.map((step, i) => (
-        <Fragment key={step.key || step.label}>
-          {i > 0 && (
-            <li aria-hidden="true" className={cn(
-              "mt-3 h-px min-w-6 flex-1",
-              ["done", "current"].includes(step.state) ? "bg-primary" : "bg-border",
-              step.state === "skipped" && "border-t border-dashed border-border bg-transparent"
-            )} />
-          )}
-          <li className="flex shrink-0 items-start gap-2" aria-current={step.state === "current" ? "step" : undefined}>
-            <StepDot state={step.state} index={i} />
-            <span className="flex flex-col leading-tight">
-              <span className={cn(
-                "text-sm",
-                step.state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
-                step.state === "done" && "text-foreground",
-                step.state === "skipped" && "line-through decoration-muted-foreground/50"
-              )}>
-                {step.label}
+    <ol class="flex min-w-0 items-start gap-2 overflow-x-auto pb-1" aria-label="Progress">
+      <For each={props.steps}>
+        {(step, i) => (
+          <>
+            <Show when={i() > 0}>
+              <li aria-hidden="true" class={cn(
+                "mt-3 h-px min-w-6 flex-1",
+                ["done", "current"].includes(step.state) ? "bg-primary" : "bg-border",
+                step.state === "skipped" && "border-t border-dashed border-border bg-transparent"
+              )} />
+            </Show>
+            <li class="flex shrink-0 items-start gap-2" aria-current={step.state === "current" ? "step" : undefined}>
+              <StepDot state={step.state} index={i()} />
+              <span class="flex flex-col leading-tight">
+                <span class={cn(
+                  "text-sm",
+                  step.state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
+                  step.state === "done" && "text-foreground",
+                  step.state === "skipped" && "line-through decoration-muted-foreground/50"
+                )}>
+                  {step.label}
+                </span>
+                <Show when={step.hint}><span class="text-xs text-muted-foreground">{step.hint}</span></Show>
               </span>
-              {step.hint && <span className="text-xs text-muted-foreground">{step.hint}</span>}
-            </span>
-          </li>
-        </Fragment>
-      ))}
+            </li>
+          </>
+        )}
+      </For>
     </ol>
   );
 }
 
-function Next({ next }: Record<string, any>) {
-  const actions = normalizeActions(next.actions);
-  const primary = actions.find((a) => a.primary);
-  const links = (next.links || []).filter((l) => l?.to && l?.label);
+function Next(props: { next: any }) {
+  const actions = () => normalizeActions(props.next.actions);
+  const primary = () => actions().find((a) => a.primary);
+  const links = () => (props.next.links || []).filter((l) => l?.to && l?.label);
 
   return (
-    <div className={cn("flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center", TONES[next.tone] || TONES.default)}>
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-sm font-semibold text-foreground">{next.title}</p>
-        {next.description && <p className="text-sm text-muted-foreground">{next.description}</p>}
-        {links.length > 0 && (
-          <p className="flex flex-wrap gap-x-3 text-sm">
-            {links.map((l) => (
-              <Link key={l.to} to={l.to} variant="link" className="h-auto p-0">{l.label}</Link>
-            ))}
+    <div class={cn("flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center", TONES[props.next.tone] || TONES.default)}>
+      <div class="min-w-0 flex-1 space-y-1">
+        <p class="text-sm font-semibold text-foreground">{props.next.title}</p>
+        <Show when={props.next.description}><p class="text-sm text-muted-foreground">{props.next.description}</p></Show>
+        <Show when={links().length > 0}>
+          <p class="flex flex-wrap gap-x-3 text-sm">
+            <For each={links()}>{(l) => <Link to={l.to} variant="link" class="h-auto p-0">{l.label}</Link>}</For>
           </p>
-        )}
+        </Show>
       </div>
-      {actions.length > 0 && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 [&_:is(a,button)]:h-9">
+      <Show when={actions().length > 0}>
+        <div class="flex shrink-0 flex-wrap items-center gap-2 [&_:is(a,button)]:h-9">
           {/* The step's main action last, where the eye ends (like a dialog's OK). */}
-          {actions.filter((a) => a !== primary).map((a) => <ActionButton key={a.key} action={a} variant="outline" />)}
-          {primary && <ActionButton action={primary} variant="default" />}
+          <For each={actions().filter((a) => a !== primary())}>{(a) => <ActionButton action={a} variant="outline" />}</For>
+          <Show when={primary()}><ActionButton action={primary()} variant="default" /></Show>
         </div>
-      )}
+      </Show>
     </div>
   );
 }
 
 export function DocumentFlow() {
-  const { flow } = useViewOptions();
-  const value = typeof flow === "function" ? flow() : flow;
-  if (!value || (!value.steps?.length && !value.next)) return null;
+  const options = useViewOptions();
+  const value = () => {
+    const flow = options.flow;
+    return typeof flow === "function" ? flow() : flow;
+  };
 
   return (
-    <section data-print-hide className="flex flex-col gap-3 rounded-xl border bg-card p-3">
-      {value.steps?.length > 0 && <Steps steps={value.steps} />}
-      {value.next && <Next next={value.next} />}
-    </section>
+    <Show when={value() && (value().steps?.length || value().next)}>
+      <section data-print-hide class="flex flex-col gap-3 rounded-xl border bg-card p-3">
+        <Show when={value().steps?.length > 0}><Steps steps={value().steps} /></Show>
+        <Show when={value().next}><Next next={value().next} /></Show>
+      </section>
+    </Show>
   );
 }

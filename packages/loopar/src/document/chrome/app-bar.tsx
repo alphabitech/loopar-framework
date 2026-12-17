@@ -1,18 +1,18 @@
-import { Toolbar, ActionButton, normalizeActions, planActions } from "./toolbar";
+import { createMemo, For, Show, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Toolbar, ActionButton, normalizeActions, planActions, type ToolbarNode } from "./toolbar";
 import { Trail, TrailEyebrow, moduleCrumbs, homeCrumbs, contextCrumbs } from "./trail";
 import { useDeskContext } from "@workspace/desk/src/desk-context";
-import { useLocation } from "react-router";
+import { useLocation } from "@@tools/router/location";
 import { StateBadge, useWorkflowActions } from "../form/workflow-bar";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
 import { Button } from "@cn/components/ui/button";
 import { PlusIcon, SaveIcon, ArrowBigRight, MenuIcon, GridIcon, KanbanIcon, ListTreeIcon, CalendarIcon, MapIcon, ChartColumnIcon, CheckIcon, PrinterIcon, PanelRightIcon, PencilIcon, FileTextIcon, TextCursorInputIcon } from "@@tools/icons";
-import {Link} from "@link";
+import { Link } from "@link";
 import { useDocument, useViewOptions } from "@loopar/document";
 import { canOn } from "@context/permissions";
 import { useWorkspace } from "@workspace/workspace-context";
-import { useContext } from "react";
-import { useFormState } from "react-hook-form";
 import { BaseFormContext } from "@form-context";
 import { listViews, nextListView } from "../list/views";
 import { SavedViewsMenu } from "../list/saved-views";
@@ -24,25 +24,27 @@ import { __ } from "@global/i18n";
 import { RecordTranslationsButton, useRecordTranslations } from "../../components/translation/record-translations";
 
 /** Save. Filled (`default`) in the header — the one primary action; callers may pass another variant. */
-export const SaveButton = ({ variant = "default" }: Record<string, any>) => {
-  const {docRef} = useDocument();
-  const { canUpdate } = useViewOptions();
+export const SaveButton = (props: { variant?: string }) => {
+  const document = useDocument();
+  const options = useViewOptions();
+  const docRef = () => document?.docRef;
 
-  if (!docRef || !canUpdate || !docRef.save) return null;
   return (
-    <Button
-      variant={variant}
-      tabIndex={0}
-      onClick={(e) => {
-        e.preventDefault();
-        docRef.save();
-      }}
-    >
-      <SaveIcon className="pr-1" />
-      {__("Save")}
-    </Button>
-  )
-}
+    <Show when={docRef() && options.canUpdate && docRef().save}>
+      <Button
+        variant={(props.variant || "default") as any}
+        tabindex={0}
+        onClick={(e) => {
+          e.preventDefault();
+          docRef().save();
+        }}
+      >
+        <SaveIcon class="pr-1" />
+        {__("Save")}
+      </Button>
+    </Show>
+  );
+};
 
 /** Where "Go to <record>" leads on builders and entities (what the record builds), or null. */
 function goToTarget(Document?) {
@@ -62,8 +64,8 @@ function goToTarget(Document?) {
  * Rename a meta record (an entity, page, form…): asks the new name, shows what
  * the rename touches (dry run) and applies it. Server: BaseController.actionRename.
  */
-const RenameAction = ({ Document }: Record<string, any>) => {
-  const { Entity = {}, name } = Document;
+const RenameAction = (props: { Document: any }) => {
+  const { Entity = {}, name } = props.Document;
 
   const describe = (plan?) => [
     `Folder: ${plan.folder[0]} → ${plan.folder[1]}`,
@@ -86,7 +88,7 @@ const RenameAction = ({ Document }: Record<string, any>) => {
       const { rename: plan } = await loopar.call(Entity.name, "rename", { body: { name, new_name: newName.trim(), dry_run: 1 } });
       loopar.confirm({
         title: __("Rename \"{0}\" → \"{1}\"?", [plan.from, plan.to]),
-        content: <pre className="max-h-80 overflow-auto whitespace-pre-wrap text-xs">{describe(plan)}</pre>,
+        content: () => <pre class="max-h-80 overflow-auto whitespace-pre-wrap text-xs">{describe(plan)}</pre>,
       }, async () => {
         const { rename: done } = await loopar.call(Entity.name, "rename", { body: { name, new_name: plan.to } });
         loopar.navigate(`/desk/${Entity.name}/update?name=${encodeURIComponent(done.to)}`);
@@ -95,8 +97,8 @@ const RenameAction = ({ Document }: Record<string, any>) => {
   });
 
   return (
-    <Button variant="ghost" className="w-full justify-start" onClick={run}>
-      <TextCursorInputIcon className="pr-1" />
+    <Button variant="ghost" class="w-full justify-start" onClick={run}>
+      <TextCursorInputIcon class="pr-1" />
       {__("Rename")}
     </Button>
   );
@@ -135,102 +137,112 @@ function recordUrl(Document?) {
   return `/desk/${Entity.name}/${action}?name=${encodeURIComponent(name)}`;
 }
 
-function PrintToggle({ Document }: Record<string, any>) {
-  const { meta = {}, Entity = {}, name } = Document;
+function PrintToggle(props: { Document: any }) {
   // The portal shows records only as their print format: nothing to toggle to.
-  const portal = useWorkspace().workspace === "portal";
-  if (portal) return null;
+  const workspace = useWorkspace();
+  const Document = () => props.Document;
 
-  if (meta.action === "print" && name) {
-    return (
-      <Link variant="secondary" className="px-2" to={recordUrl(Document)} aria-label={__("Back to the document")} title={__("Back to the document")}>
-        <FileTextIcon />
-      </Link>
-    );
-  }
-  if (!canPrint(Document)) return null;
   return (
-    <Link variant="secondary" className="px-2" to={`/desk/${Entity.name}/print?name=${encodeURIComponent(name)}`} aria-label={__("Print")} title={__("Print")}>
-      <PrinterIcon />
-    </Link>
+    <Show when={workspace?.workspace !== "portal"}>
+      <Show
+        when={Document().meta?.action === "print" && Document().name}
+        fallback={
+          <Show when={canPrint(Document())}>
+            <Link variant="secondary" class="px-2" to={`/desk/${Document().Entity?.name}/print?name=${encodeURIComponent(Document().name)}`} aria-label={__("Print")} title={__("Print")}>
+              <PrinterIcon />
+            </Link>
+          </Show>
+        }
+      >
+        <Link variant="secondary" class="px-2" to={recordUrl(Document())} aria-label={__("Back to the document")} title={__("Back to the document")}>
+          <FileTextIcon />
+        </Link>
+      </Show>
+    </Show>
   );
 }
 
-const Pill = ({ children }: Record<string, any>) => (
-  <span className="shrink-0 whitespace-nowrap rounded-md bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-    {children}
+const Pill = (props: { children?: JSX.Element }) => (
+  <span class="shrink-0 whitespace-nowrap rounded-md bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+    {props.children}
   </span>
 );
 
-/** Live dirty state of the desk form — the same signal as "No changes to save". */
-const DirtyPill = ({ control }: Record<string, any>) => {
-  const { dirtyFields } = useFormState({ control });
-  return dirtyFields && Object.keys(dirtyFields).length > 0 ? <Pill>{__("Unsaved")}</Pill> : null;
-};
-
 /**
  * Save state next to the title, only on editable forms: "Not saved" for a new
- * record, "Unsaved" while the form has changes (cleared when a save resets it).
+ * record, "Unsaved" while the form has changes (cleared when a save resets it)
+ * — the same signal as "No changes to save".
  */
-const SaveState = ({ Document }: Record<string, any>) => {
+const SaveState = (props: { Document: any }) => {
   const form = useContext(BaseFormContext);
-  const { canUpdate } = useViewOptions();
-  if (!form || !canUpdate || !["create", "update"].includes(Document?.meta?.action)) return null;
-  if (Document.isNew) return <Pill>{__("Not saved")}</Pill>;
-  return <DirtyPill control={form.control} />;
+  const options = useViewOptions();
+  const editable = () => form && options.canUpdate && ["create", "update"].includes(props.Document?.meta?.action);
+  const dirty = () => Object.keys(form?.formState.dirtyFields || {}).length > 0;
+  return (
+    <Show when={editable()}>
+      <Show when={!props.Document.isNew} fallback={<Pill>{__("Not saved")}</Pill>}>
+        <Show when={dirty()}><Pill>{__("Unsaved")}</Pill></Show>
+      </Show>
+    </Show>
+  );
 };
 
 /** Toggle button: shows the view it switches to. */
 // Labels are functions: translated on render, in the request's language
 // (a module-level __() would freeze the server's language at import time).
 const VIEW_BUTTON = {
-  List: { icon: <MenuIcon />, label: () => __("List view") },
-  Grid: { icon: <GridIcon />, label: () => __("Grid view") },
-  Tree: { icon: <ListTreeIcon />, label: () => __("Tree view") },
-  Kanban: { icon: <KanbanIcon />, label: () => __("Board view") },
-  Calendar: { icon: <CalendarIcon />, label: () => __("Calendar view") },
-  Map: { icon: <MapIcon />, label: () => __("Map view") },
-  Report: { icon: <ChartColumnIcon />, label: () => __("Report view") },
+  List: { icon: () => <MenuIcon />, label: () => __("List view") },
+  Grid: { icon: () => <GridIcon />, label: () => __("Grid view") },
+  Tree: { icon: () => <ListTreeIcon />, label: () => __("Tree view") },
+  Kanban: { icon: () => <KanbanIcon />, label: () => __("Board view") },
+  Calendar: { icon: () => <CalendarIcon />, label: () => __("Calendar view") },
+  Map: { icon: () => <MapIcon />, label: () => __("Map view") },
+  Report: { icon: () => <ChartColumnIcon />, label: () => __("Report view") },
 };
+
+/** A view's icon: a render function, a component or an element (custom views). */
+const viewIcon = (button: any) => (typeof button.icon === "function" ? button.icon({}) : button.icon);
 
 /**
  * View switch of a list: the button shows the current view and opens a menu
  * to pick another (two views would just toggle).
  */
-function ViewSwitch({ Document, viewType, viewTypeToggle, setViewType }: Record<string, any>) {
-  const { customViews } = useViewOptions();
-  const views = listViews(Document, customViews);
+function ViewSwitch(props: { Document: any; viewType: any; viewTypeToggle?: () => void; setViewType?: (v: string) => void }) {
+  const options = useViewOptions();
+  const views = () => listViews(props.Document, options.customViews);
   // Built-in views, then the ones the list declares itself (`customViews`).
-  const button = (view?) => VIEW_BUTTON[view] || customViews?.[view] || VIEW_BUTTON.List;
-  if (views.length <= 2 || !setViewType) {
-    const next = button(nextListView(Document, viewType, customViews));
-    return (
-      <Button className="px-2" variant="secondary" onClick={viewTypeToggle} title={__("Toggle view")}>
-        {next.icon}
-        <span className="lp-menu-label pl-1">{next.label()}</span>
-      </Button>
-    );
-  }
+  const button = (view?) => VIEW_BUTTON[view] || options.customViews?.[view] || VIEW_BUTTON.List;
+  const next = () => button(nextListView(props.Document, props.viewType, options.customViews));
+  const current = () => button(props.viewType);
 
-  const current = button(viewType);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button className="px-2" variant="secondary" title={__("Change view")}>
-          {current.icon}
-          <span className="lp-menu-label pl-1">{current.label()}</span>
+    <Show
+      when={views().length > 2 && props.setViewType}
+      fallback={
+        <Button class="px-2" variant="secondary" onClick={props.viewTypeToggle} title={__("Toggle view")}>
+          {viewIcon(next())}
+          <span class="lp-menu-label pl-1">{next().label()}</span>
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {views.map((view) => (
-          <DropdownMenuItem key={view} onSelect={() => setViewType(view)} className="gap-2 [&_svg]:size-4">
-            {button(view).icon}
-            <span className="flex-1">{button(view).label()}</span>
-            {view === viewType && <CheckIcon className="text-muted-foreground" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      <DropdownMenu placement="bottom-end">
+        <DropdownMenuTrigger as={Button} class="px-2" variant="secondary" title={__("Change view")}>
+          {viewIcon(current())}
+          <span class="lp-menu-label pl-1">{current().label()}</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <For each={views()}>
+            {(view) => (
+              <DropdownMenuItem onSelect={() => props.setViewType(view)} class="gap-2 [&_svg]:size-4">
+                {viewIcon(button(view))}
+                <span class="flex-1">{button(view).label()}</span>
+                <Show when={view === props.viewType}><CheckIcon class="text-muted-foreground" /></Show>
+              </DropdownMenuItem>
+            )}
+          </For>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Show>
   );
 }
 
@@ -269,22 +281,28 @@ function headerTitle(Document?, contextName?) {
 }
 
 /** Record state next to the title: the view's `status` option, else the workflow state. */
-function StatusBadge({ status, workflow }: Record<string, any>) {
-  const value = typeof status === "function" ? status() : status;
-  if (value) {
-    const { label, color } = typeof value === "string" ? { label: value } : value;
-    return label ? <StateBadge state={__(label)} color={color} className="shrink-0" /> : null;
-  }
-  return workflow ? <StateBadge state={workflow.state} color={workflow.color} className="shrink-0" /> : null;
+function StatusBadge(props: { status: any; workflow: any }) {
+  const value = () => {
+    const v = typeof props.status === "function" ? props.status() : props.status;
+    return v ? (typeof v === "string" ? { label: v } : v) : null;
+  };
+  return (
+    <Show
+      when={value()}
+      fallback={<Show when={props.workflow}><StateBadge state={props.workflow.state} color={props.workflow.color} class="shrink-0" /></Show>}
+    >
+      <Show when={value().label}><StateBadge state={__(value().label)} color={value().color} class="shrink-0" /></Show>
+    </Show>
+  );
 }
 
-const PanelToggle = ({ panel }: Record<string, any>) => (
+const PanelToggle = (props: { panel: any }) => (
   <Button
     variant="secondary"
     // Pressed look without a second filled button next to the primary.
-    className={cn("px-2", panel.open && "bg-accent text-accent-foreground ring-1 ring-border")}
-    onClick={(e) => { e.preventDefault(); panel.toggle(); }}
-    aria-pressed={panel.open}
+    class={cn("px-2", props.panel.open && "bg-accent text-accent-foreground ring-1 ring-border")}
+    onClick={(e) => { e.preventDefault(); props.panel.toggle(); }}
+    aria-pressed={props.panel.open ? "true" : "false"}
     aria-label={__("Details")}
     title={__("Details")}
   >
@@ -299,109 +317,115 @@ const PanelToggle = ({ panel }: Record<string, any>) => (
  *   2. title + status · toolbar — sticky under the top bar; the toolbar drops below the title when both don't fit
  *   3. `headerTabs` (view option) — always visible, scrolls sideways on narrow screens
  */
-export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyView, panel, hasBreadcrumb }: Record<string, any>) {
-  const {
-    actions = {}, status, headerTabs, onlyGrid, onlyList, canUpdate, hasListSettings,
-  } = useViewOptions();
-  const { inModal, docRef } = useDocument();
-  const { __META__ } = useWorkspace();
-  const { search } = useLocation();
-  const apps = Array.isArray(__META__?.menu_data) ? __META__.menu_data : [];
-  const deskContext = useDeskContext(apps.filter(app => app.modules?.length));
-  const { meta = {}, Entity = {} } = Document;
+export function AppBar(props: Record<string, any>) {
+  const options = useViewOptions();
+  const document = useDocument();
+  const workspace = useWorkspace();
+  const location = useLocation();
+  const inModal = () => !!document?.inModal;
+  const docRef = () => document?.docRef;
+  const apps = () => (Array.isArray(workspace?.__META__?.menu_data) ? workspace.__META__.menu_data : []);
+  const deskContext = useDeskContext(() => apps().filter((app) => app.modules?.length));
+  const Document = () => props.Document || {};
+  const meta = () => Document().meta || {};
+  const Entity = () => Document().Entity || {};
 
-  const contextName = ["create", "update"].includes(meta.action) ? "form" : meta.action;
-  const isList = contextName === "list";
-  const title = headerTitle(Document, contextName);
-  const crumbs = !inModal && hasBreadcrumb !== false ? trailOf(Document, contextName, apps, search, deskContext) : [];
+  const contextName = () => (["create", "update"].includes(meta().action) ? "form" : meta().action);
+  const isList = () => contextName() === "list";
+  const title = () => headerTitle(Document(), contextName());
+  const crumbs = createMemo(() => (!inModal() && props.hasBreadcrumb !== false
+    ? trailOf(Document(), contextName(), apps(), location().search, deskContext())
+    : []));
 
   const workflow = useWorkflowActions(Document);
 
   // Also on read-only views: a builder locked in production still leads to what it builds.
-  const goTo = (canUpdate || meta.action === "view") ? goToTarget(Document) : null;
-  const edit = editTarget(Document);
+  const goTo = () => ((options.canUpdate || meta().action === "view") ? goToTarget(Document()) : null);
+  const edit = () => editTarget(Document());
   const recordTranslations = useRecordTranslations();
 
-  const list = [
+  const list = () => [
     ...workflow.actions,
-    ...normalizeActions(actions),
-    ...(goTo ? [{
-      key: "__goto", pin: true, icon: ArrowBigRight, to: goTo,
-      label: __("Go to {0}", [__(loopar.utils.Capitalize(Document.data?.name))]),
+    ...normalizeActions(options.actions || {}),
+    ...(goTo() ? [{
+      key: "__goto", pin: true, icon: ArrowBigRight, to: goTo(),
+      label: __("Go to {0}", [__(loopar.utils.Capitalize(Document().data?.name))]),
     }] : []),
     // Read-only view: Edit is the primary unless the view names another one.
-    ...(edit ? [{ key: "__edit", primary: true, icon: PencilIcon, label: __("Edit"), to: edit }] : []),
+    ...(edit() ? [{ key: "__edit", primary: true, icon: PencilIcon, label: __("Edit"), to: edit() }] : []),
     // Read-only entities: records come from the app's flows — no New.
-    ...(isList && !Entity.read_only ? [{
-      key: "__new", primary: true, fallback: true, icon: PlusIcon, label: __("New"), to: `/desk/${Entity.name}/create`,
+    ...(isList() && !Entity().read_only ? [{
+      key: "__new", primary: true, fallback: true, icon: PlusIcon, label: __("New"), to: `/desk/${Entity().name}/create`,
     }] : []),
-    ...(isList && applyView && hasListSettings !== false && onlyGrid !== true && onlyList !== true ? [{
+    ...(isList() && props.applyView && options.hasListSettings !== false && options.onlyGrid !== true && options.onlyList !== true ? [{
       key: "__savedviews",
-      render: <SavedViewsMenu key="__savedviews" Document={Document} viewType={viewType} applyView={applyView} />,
+      render: () => <SavedViewsMenu Document={Document()} viewType={props.viewType} applyView={props.applyView} />,
     }] : []),
-    ...(isList && onlyGrid !== true && onlyList !== true ? [{
+    ...(isList() && options.onlyGrid !== true && options.onlyList !== true ? [{
       key: "__viewtype",
-      render: <ViewSwitch key="__viewtype" Document={Document} viewType={viewType} viewTypeToggle={viewTypeToggle} setViewType={setViewType} />,
+      render: () => <ViewSwitch Document={Document()} viewType={props.viewType} viewTypeToggle={props.viewTypeToggle} setViewType={props.setViewType} />,
     }] : []),
   ];
 
   // An editable form keeps Save as its primary; the view's primaries lead the row.
-  const hasSave = !!(canUpdate && docRef?.save && !isList && ["form", "view"].includes(contextName) && !edit);
-  const planned = planActions(list, { keepPrimary: hasSave });
+  const hasSave = () => !!(options.canUpdate && docRef()?.save && !isList() && ["form", "view"].includes(contextName()) && !edit());
+  const planned = createMemo(() => planActions(list(), { keepPrimary: hasSave() }));
 
-  const utilities = [
-    ...(!inModal && eventTarget(Document) ? [["__schedule", <ScheduleAction key="__schedule" Document={Document} />]] : []),
-    ...(recordTranslations && canUpdate ? [["__translations", <RecordTranslationsButton key="__translations" />]] : []),
-  ];
-  const toggles = [
-    ["__print", <PrintToggle key="__print" Document={Document} />],
-    ...(panel?.available ? [["__panel", <PanelToggle key="__panel" panel={panel} />]] : []),
-  ];
-  const menu = canRename(Document, canUpdate) ? [["__rename", <RenameAction key="__rename" Document={Document} />]] : [];
+  const utilities = createMemo((): [string, ToolbarNode][] => [
+    ...(!inModal() && eventTarget(Document()) ? [["__schedule", () => <ScheduleAction Document={Document()} />] as [string, ToolbarNode]] : []),
+    ...(recordTranslations && options.canUpdate ? [["__translations", () => <RecordTranslationsButton />] as [string, ToolbarNode]] : []),
+  ]);
+  const toggles = createMemo((): [string, ToolbarNode][] => [
+    ["__print", () => <PrintToggle Document={Document()} />],
+    ...(props.panel?.available ? [["__panel", () => <PanelToggle panel={props.panel} />] as [string, ToolbarNode]] : []),
+  ]);
+  const menu = (): [string, ToolbarNode][] => (canRename(Document(), options.canUpdate) ? [["__rename", () => <RenameAction Document={Document()} />]] : []);
 
-  const primary = hasSave ? <SaveButton /> : planned.primary ? <ActionButton action={planned.primary} variant="default" /> : null;
-  const tabs = typeof headerTabs === "function" ? headerTabs() : headerTabs;
+  const primary = (): ToolbarNode => (hasSave()
+    ? () => <SaveButton />
+    : planned().primary ? () => <ActionButton action={planned().primary} variant="default" /> : null);
+  const tabs = createMemo(() => (typeof options.headerTabs === "function" ? options.headerTabs() : options.headerTabs));
 
   // A fragment: the title row must be a direct child of the document column to
   // stay sticky through the whole document (inside a <header> it would leave with it).
   return (
     <>
-      <Trail items={crumbs} />
+      <Trail items={crumbs()} />
       <div
         data-print-hide
         // Sticky under the top bar: Save, the actions and the panel toggle stay at hand on long documents.
-        className={cn(
+        class={cn(
           // top: below the top bar and its 1px border. py-2 keeps the same room above and
           // below while stuck; unstuck, -mt-2 cancels the desk content's pt-2 so the
           // buttons stay centered between the top bar and this row's border.
           "sticky z-30 -mx-2 flex flex-row flex-wrap items-center gap-x-3 gap-y-2 bg-background/95 px-2 py-2 backdrop-blur-sm",
           // A modal scrolls its own box (no desk top bar above): stick to its top edge.
-          inModal ? "top-0" : "top-[calc(var(--spacing-header-height)+1px)] sm:-mt-2",
-          !tabs && "border-b"
+          inModal() ? "top-0" : "top-[calc(var(--spacing-header-height)+1px)] sm:-mt-2",
+          !tabs() && "border-b"
         )}
       >
         {/* The title keeps at least 8rem on phones (the toolbar shares its row), 16rem from sm: past that, the toolbar wraps below it. */}
-        <div className="flex min-w-0 flex-[1_1_8rem] flex-col sm:flex-[1_1_16rem]">
+        <div class="flex min-w-0 flex-[1_1_8rem] flex-col sm:flex-[1_1_16rem]">
           {/* Below lg: where the page sits, over the title (from lg it is in the top bar). */}
-          {crumbs.length > 0 && <TrailEyebrow items={crumbs} />}
-          <div className="flex min-w-0 flex-row items-center gap-2">
-            <h1 className="truncate text-xl font-semibold" title={typeof title === "string" ? title : undefined}>{title}</h1>
-            <StatusBadge status={status} workflow={workflow.state} />
-            <span className="flex shrink-0 empty:hidden"><SaveState Document={Document} /></span>
+          <Show when={crumbs().length > 0}><TrailEyebrow items={crumbs()} /></Show>
+          <div class="flex min-w-0 flex-row items-center gap-2">
+            <h1 class="truncate text-xl font-semibold" title={typeof title() === "string" ? title() : undefined}>{title()}</h1>
+            <StatusBadge status={options.status} workflow={workflow.state} />
+            <span class="flex shrink-0 empty:hidden"><SaveState Document={Document()} /></span>
           </div>
         </div>
         <Toolbar
           // Compact row: every action (buttons and links from any view) at h-9; icons keep their size.
-          className="ml-auto [&_:is(a,button)]:h-9"
-          actions={planned}
-          utilities={utilities}
-          toggles={toggles}
-          menu={menu}
-          primary={primary}
+          class="ml-auto [&_:is(a,button)]:h-9"
+          actions={planned()}
+          utilities={utilities()}
+          toggles={toggles()}
+          menu={menu()}
+          primary={primary()}
         />
       </div>
-      {tabs && <div className="-mt-3 min-w-0 overflow-x-auto border-b" data-print-hide>{tabs}</div>}
-      {workflow.modal}
+      <Show when={tabs()}><div class="-mt-3 min-w-0 overflow-x-auto border-b" data-print-hide>{tabs()}</div></Show>
+      {workflow.modal()}
     </>
   );
 }

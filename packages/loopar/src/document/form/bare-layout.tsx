@@ -2,9 +2,9 @@ import MetaComponent from "@meta-component";
 import { defineLayout } from "../base/define-layout";
 
 /** Bare structure without desk chrome (installer, auth forms). */
-export const BareLayout = defineLayout("BareLayout", ({ ctrl, children }: Record<string, any>) => (
+export const BareLayout = defineLayout("BareLayout", (props) => (
   <>
-    <MetaComponent elements={ctrl.__STRUCTURE__} parent={ctrl} />
-    {children}
+    <MetaComponent elements={props.ctrl.__STRUCTURE__} parent={props.ctrl} />
+    {props.children}
   </>
 ));

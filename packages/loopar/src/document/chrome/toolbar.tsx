@@ -1,4 +1,6 @@
-import React, { Suspense, useState } from "react";
+import { createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
 import { EntryModal } from "@loopar/entry-modal-host";
 import loopar from "loopar";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
@@ -17,46 +19,52 @@ export { MAX_VISIBLE, normalizeActions, planActions };
 
 const STUB_EVENT = { preventDefault() {}, stopPropagation() {} };
 
-const ActionContent = ({ action }: Record<string, any>) => {
-  const Icon = action.icon;
-  return (
-    <>
-      {Icon && <Icon className="size-4 shrink-0" />}
-      <span className="truncate">{action.label}</span>
-    </>
-  );
-};
+/**
+ * A toolbar entry's content: a render function (called where it is placed —
+ * the same entry can show in the row and in "⋯") or an element.
+ */
+export type ToolbarNode = JSX.Element | (() => JSX.Element);
+const draw = (node: ToolbarNode) => (typeof node === "function" ? (node as () => JSX.Element)() : node);
+
+const ActionContent = (props: { action: any }) => (
+  <>
+    <Show when={props.action.icon}><Dynamic component={props.action.icon} class="size-4 shrink-0" /></Show>
+    <span class="truncate">{props.action.label}</span>
+  </>
+);
 
 /** An action as a toolbar button (`variant="default"` = the primary). */
-export function ActionButton({ action, variant = "secondary" }: Record<string, any>) {
-  const filled = variant === "default";
-  const className = cn(
+export function ActionButton(props: { action: any; variant?: string }) {
+  const variant = () => props.variant || "secondary";
+  const filled = () => variant() === "default";
+  const className = () => cn(
     "gap-1.5",
-    filled && "text-primary-foreground hover:text-primary-foreground",
-    action.danger && !filled && "text-destructive hover:text-destructive"
+    filled() && "text-primary-foreground hover:text-primary-foreground",
+    props.action.danger && !filled() && "text-destructive hover:text-destructive"
   );
 
-  if (action.to) {
-    return (
-      <Link variant={variant} to={action.to} inModal={action.inModal} onSaved={action.onSaved} className={className} title={action.title}>
-        <ActionContent action={action} />
-      </Link>
-    );
-  }
   return (
-    <Button
-      type="button"
-      variant={variant}
-      className={className}
-      disabled={action.disabled}
-      title={action.title}
-      onClick={(e) => action.onClick?.(e)}
+    <Show
+      when={props.action.to}
+      fallback={
+        <Button
+          type="button"
+          variant={variant() as any}
+          class={className()}
+          disabled={props.action.disabled}
+          title={props.action.title}
+          onClick={(e) => props.action.onClick?.(e)}
+        >
+          <ActionContent action={props.action} />
+        </Button>
+      }
     >
-      <ActionContent action={action} />
-    </Button>
+      <Link variant={variant()} to={props.action.to} inModal={props.action.inModal} onSaved={props.action.onSaved} class={className()} title={props.action.title}>
+        <ActionContent action={props.action} />
+      </Link>
+    </Show>
   );
 }
-
 
 /** A menu entry: `to` navigates — or opens in a modal with `inModal`, like the row's Link. */
 const runAction = (action?, openModal?) => {
@@ -64,13 +72,13 @@ const runAction = (action?, openModal?) => {
   return action.to ? loopar.navigate(action.to) : action.onClick?.(STUB_EVENT);
 };
 
-const MenuItem = ({ action, className, openModal }: Record<string, any>) => (
+const MenuItem = (props: { action: any; class?: string; openModal: (a: any) => void }) => (
   <DropdownMenuItem
-    disabled={action.disabled}
-    onSelect={() => runAction(action, openModal)}
-    className={cn("gap-2 [&_svg]:size-4", action.danger && "text-destructive focus:text-destructive", className)}
+    disabled={props.action.disabled}
+    onSelect={() => runAction(props.action, props.openModal)}
+    class={cn("gap-2 [&_svg]:size-4", props.action.danger && "text-destructive focus:text-destructive", props.class)}
   >
-    <ActionContent action={action} />
+    <ActionContent action={props.action} />
   </DropdownMenuItem>
 );
 
@@ -91,50 +99,53 @@ function menuSections(items?) {
  * "Actions ▾": the overflow of the record's actions. On phones it also lists
  * the row's actions (the row hides them).
  */
-function ActionsMenu({ menu, row }: Record<string, any>) {
+function ActionsMenu(props: { menu: any[]; row: any[] }) {
   // The menu closes when an entry is picked: its modal lives here, not in the menu.
-  const [modal, setModal] = useState(null);
-  if (!menu.length && !row.length) return null;
-  const sections = menuSections(menu);
+  const [modal, setModal] = createSignal<any>(null);
+  const sections = () => menuSections(props.menu);
 
   return (
-    <>
-    {modal && (
-      <Suspense fallback={null}>
-        <EntryModal
-          initialPath={modal.to}
-          onClose={() => setModal(null)}
-          onSaved={(...args) => { setModal(null); modal.onSaved?.(...args); }}
-        />
-      </Suspense>
-    )}
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="secondary" className={cn("shrink-0 gap-1 px-3", !menu.length && "sm:hidden")}>
+    <Show when={props.menu.length || props.row.length}>
+      <Show when={modal()}>
+        {(m) => (
+          <EntryModal
+            initialPath={m().to}
+            onClose={() => setModal(null)}
+            onSaved={(...args) => { setModal(null); m().onSaved?.(...args); }}
+          />
+        )}
+      </Show>
+      <DropdownMenu placement="bottom-end">
+        <DropdownMenuTrigger as={Button} variant="secondary" class={cn("shrink-0 gap-1 px-3", !props.menu.length && "sm:hidden")}>
           {__("Actions")}
-          <ChevronDownIcon className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
-        {row.map((a) => <MenuItem key={a.key} action={a} className="sm:hidden" openModal={setModal} />)}
-        {row.length > 0 && sections.length > 0 && <DropdownMenuSeparator className="sm:hidden" />}
-        {sections.map((section, i) => (
-          <div key={i}>
-            {i > 0 && <DropdownMenuSeparator />}
-            {section.map((a) => <MenuItem key={a.key} action={a} openModal={setModal} />)}
-          </div>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-    </>
+          <ChevronDownIcon class="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent class="min-w-48">
+          <For each={props.row}>{(a) => <MenuItem action={a} class="sm:hidden" openModal={setModal} />}</For>
+          <Show when={props.row.length > 0 && sections().length > 0}><DropdownMenuSeparator class="sm:hidden" /></Show>
+          <For each={sections()}>
+            {(section, i) => (
+              <div>
+                <Show when={i() > 0}><DropdownMenuSeparator /></Show>
+                <For each={section}>{(a) => <MenuItem action={a} openModal={setModal} />}</For>
+              </div>
+            )}
+          </For>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Show>
   );
 }
 
-const MenuEntries = ({ entries, className = "" }: Record<string, any>) => entries.map(([key, node]) => (
-  <div key={key} className={cn("lp-toolbar-menu-item flex empty:hidden [&>*]:w-full [&>*]:justify-start", className)}>
-    {node}
-  </div>
-));
+const MenuEntries = (props: { entries: [string, ToolbarNode][]; class?: string }) => (
+  <For each={props.entries}>
+    {([, node]) => (
+      <div class={cn("lp-toolbar-menu-item flex empty:hidden [&>*]:w-full [&>*]:justify-start", props.class)}>
+        {draw(node)}
+      </div>
+    )}
+  </For>
+);
 
 /**
  * Header toolbar, left to right:
@@ -144,60 +155,70 @@ const MenuEntries = ({ entries, className = "" }: Record<string, any>) => entrie
  * - `toggles`: `[key, node]` always in the row (print, record panel).
  * - `menu`: `[key, node]` document commands, always in "⋯" (rename…).
  * - `primary`: node, the only filled button.
+ * Nodes shown in two places (row and "⋯") must be render functions.
  */
-export function Toolbar({ actions, utilities = [], toggles = [], menu = [], primary = null, className = "" }: Record<string, any>) {
-  const [open, setOpen] = useState(false);
-  const { visible = [], menu: overflow = [], custom = [] }: Record<string, any> = actions || {};
-  const customEntries = custom.map((a) => [a.key, a.render]);
-  const phoneOnly = [...customEntries, ...utilities];
-  const hasMenu = menu.length > 0;
+export function Toolbar(props: {
+  actions?: any;
+  utilities?: [string, ToolbarNode][];
+  toggles?: [string, ToolbarNode][];
+  menu?: [string, ToolbarNode][];
+  primary?: ToolbarNode;
+  class?: string;
+}) {
+  const [open, setOpen] = createSignal(false);
+  const visible = () => props.actions?.visible || [];
+  const overflow = () => props.actions?.menu || [];
+  const custom = () => props.actions?.custom || [];
+  const phoneOnly = (): [string, ToolbarNode][] => [...custom().map((a) => [a.key, a.render] as [string, ToolbarNode]), ...(props.utilities || [])];
+  const menu = () => props.menu || [];
+  const hasMenu = () => menu().length > 0;
 
   return (
-    <div className={cn("lp-toolbar flex shrink-0 flex-row items-center gap-[6px]", className)}>
-      {visible.map((a) => (
-        <div key={a.key} className="lp-toolbar-item flex shrink-0 items-center max-sm:hidden">
-          <ActionButton action={a} />
-        </div>
-      ))}
+    <div class={cn("lp-toolbar flex shrink-0 flex-row items-center gap-[6px]", props.class)}>
+      <For each={visible()}>
+        {(a) => (
+          <div class="lp-toolbar-item flex shrink-0 items-center max-sm:hidden">
+            <ActionButton action={a} />
+          </div>
+        )}
+      </For>
 
-      <ActionsMenu menu={overflow} row={visible} />
+      <ActionsMenu menu={overflow()} row={visible()} />
 
-      {phoneOnly.map(([key, node]) => (
-        <div key={key} className="lp-toolbar-item flex shrink-0 items-center empty:hidden max-sm:hidden">
-          {node}
-        </div>
-      ))}
+      <For each={phoneOnly()}>
+        {([, node]) => <div class="lp-toolbar-item flex shrink-0 items-center empty:hidden max-sm:hidden">{draw(node)}</div>}
+      </For>
 
-      {toggles.map(([key, node]) => (
-        <div key={key} className="flex shrink-0 items-center empty:hidden">{node}</div>
-      ))}
+      <For each={props.toggles || []}>
+        {([, node]) => <div class="flex shrink-0 items-center empty:hidden">{draw(node)}</div>}
+      </For>
 
-      {(hasMenu || phoneOnly.length > 0) && (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="secondary"
-              className={cn("shrink-0 px-2", !hasMenu && "sm:hidden")}
-              aria-label={__("More")}
-              title={__("More")}
-            >
-              <MoreHorizontalIcon />
-            </Button>
+      <Show when={hasMenu() || phoneOnly().length > 0}>
+        <Popover open={open()} onOpenChange={setOpen} placement="bottom-end">
+          <PopoverTrigger
+            as={Button}
+            variant="secondary"
+            class={cn("shrink-0 px-2", !hasMenu() && "sm:hidden")}
+            aria-label={__("More")}
+            title={__("More")}
+          >
+            <MoreHorizontalIcon />
           </PopoverTrigger>
           <PopoverContent
-            align="end"
-            className="flex w-auto min-w-48 flex-col items-stretch gap-1 p-1"
+            class="flex w-auto min-w-48 flex-col items-stretch gap-1 p-1"
             onClick={(e) => { if ((e.target as HTMLElement).closest?.("button, a")) setOpen(false); }}
             onCloseAutoFocus={(e) => e.preventDefault()}
           >
-            <MenuEntries entries={phoneOnly} className="sm:hidden" />
-            {hasMenu && phoneOnly.length > 0 && <div role="separator" className="my-1 h-px bg-border sm:hidden" />}
-            <MenuEntries entries={menu} />
+            <MenuEntries entries={phoneOnly()} class="sm:hidden" />
+            <Show when={hasMenu() && phoneOnly().length > 0}><div role="separator" class="my-1 h-px bg-border sm:hidden" /></Show>
+            <MenuEntries entries={menu()} />
           </PopoverContent>
         </Popover>
-      )}
+      </Show>
 
-      {primary && <div className="flex shrink-0 flex-row items-center gap-[6px] empty:hidden">{primary}</div>}
+      <Show when={props.primary}>
+        <div class="flex shrink-0 flex-row items-center gap-[6px] empty:hidden">{draw(props.primary)}</div>
+      </Show>
     </div>
   );
 }

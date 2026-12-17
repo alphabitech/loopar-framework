@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext } from "solid-js";
 
 /**
  * Defaults a surface gives the panels inside it, below what each panel sets

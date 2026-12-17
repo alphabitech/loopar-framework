@@ -3,9 +3,9 @@ import MetaComponent from "@meta-component";
 import { defineLayout } from "../base/define-layout";
 
 /** Desk report: chrome + structure, no save. */
-export const ReportLayout = defineLayout("ReportLayout", ({ ctrl, children }: Record<string, any>) => (
-  <DeskUI docRef={ctrl}>
-    <MetaComponent elements={ctrl.__STRUCTURE__} parent={ctrl} />
-    {children}
+export const ReportLayout = defineLayout("ReportLayout", (props) => (
+  <DeskUI docRef={props.ctrl}>
+    <MetaComponent elements={props.ctrl.__STRUCTURE__} parent={props.ctrl} />
+    {props.children}
   </DeskUI>
 ));

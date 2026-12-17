@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { onCleanup } from "solid-js";
 import loopar, { useRealtime } from "loopar";
 import { __ } from "@global/i18n";
 
@@ -10,15 +10,15 @@ import { __ } from "@global/i18n";
  * user is editing (unsaved) are kept, so nothing typed is lost. A save made
  * over an older version is still refused by the record's version check.
  */
-export function LiveRecord({ ctrl }: Record<string, any>) {
+export function LiveRecord(props: { ctrl: any }) {
+  const ctrl = props.ctrl;
   const Document = ctrl.Document;
   const entity = Document?.Entity?.name;
   const name = Document?.name || Document?.data?.name;
   const live = Document?.meta?.action === "update" && !Document?.isNew && !!entity && !!name
     && !Document?.Entity?.is_single && !ctrl.props?.inModal;
-  const timer = useRef(null);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const timer: { current: any } = { current: null };
+  onCleanup(() => clearTimeout(timer.current));
 
   useRealtime(live ? `doc:${entity}/${name}:updated` : null, live ? (payload: Record<string, any> = {}) => {
     // Our own save already brought this version.

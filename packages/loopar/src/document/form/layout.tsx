@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import DeskUI from "../chrome/desk-ui";
 import { useDocument } from "../base/document-context";
 import { defineLayout } from "../base/define-layout";
@@ -14,22 +15,22 @@ import { PanelDefaultsContext, FORM_PANEL_DEFAULTS } from "../../components/pane
  * panel when there is one); follows changes made elsewhere (LiveRecord). Panels
  * inside a form have no hover/focus effects unless they set them (panel-defaults).
  */
-export const FormLayout = defineLayout("FormLayout", ({ ctrl, children }: Record<string, any>) => {
-  const { hasHistory, hasSidebar } = useViewOptions();
-  const { inModal } = useDocument();
+export const FormLayout = defineLayout("FormLayout", (props) => {
+  const options = useViewOptions();
+  const document = useDocument();
   // With the record panel (desk-ui), history lives there; otherwise at the end of the form.
-  const historyInPanel = hasSidebar !== false && !inModal;
+  const historyInPanel = () => options.hasSidebar !== false && !document.inModal;
 
   return (
-    <DeskUI docRef={ctrl}>
-      <LiveRecord ctrl={ctrl} />
+    <DeskUI docRef={props.ctrl}>
+      <LiveRecord ctrl={props.ctrl} />
       <DocumentFlow />
-      <PanelDefaultsContext.Provider value={FORM_PANEL_DEFAULTS}>
-        <StructureFields ctrl={ctrl} />
-      </PanelDefaultsContext.Provider>
-      <RecordEvents ctrl={ctrl} />
-      {hasHistory !== false && !historyInPanel && ctrl.getDocumentHistory?.()}
-      {children}
+      <PanelDefaultsContext value={FORM_PANEL_DEFAULTS}>
+        <StructureFields ctrl={props.ctrl} />
+      </PanelDefaultsContext>
+      <RecordEvents ctrl={props.ctrl} />
+      <Show when={options.hasHistory !== false && !historyInPanel()}>{props.ctrl.getDocumentHistory?.()}</Show>
+      {props.children}
     </DeskUI>
   );
 });

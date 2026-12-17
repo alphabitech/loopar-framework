@@ -1,6 +1,6 @@
 import { withRoot } from "./base/with-root.tsx";
 import { FormWrapper } from "@form-provider";
-import { useRef, useState, useEffect } from "react";
+import { createSignal, onSettled, Show } from "solid-js";
 import { Droppable } from "@droppable";
 import { loopar } from "loopar";
 import { Button } from "@cn/components/ui/button";
@@ -13,33 +13,23 @@ import { entityPicker } from "./base/entity-pickers.ts";
 import { publishFormValues } from "@form-context";
 
 function MetaForm(props?) {
-  const formRef = useRef(null);
-  const {
-    title = "",
-    document,
-    action,
-    action_text = "Submit",
-    render_response,
-    action_class,
-    success_message,
-    error_message,
-    appearance
-  } = props.data;
+  const formRef: { current: any } = { current: null };
+  const d = () => props.data || {};
   // "plain": no box, no title, full-width submit — for system pages (auth)
   // that frame the form themselves.
-  const plain = appearance === "plain";
-  const [saved, setSaved] = useState(false);
-  const [savedMessage, setSavedMessage] = useState(null);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [sending, setSending] = useState(false);
+  const plain = () => d().appearance === "plain";
+  const [saved, setSaved] = createSignal(false);
+  const [savedMessage, setSavedMessage] = createSignal<string | null>(null);
+  const [errorMessage, setErrorMessage] = createSignal<string | null>(null);
+  const [sending, setSending] = createSignal(false);
   const docCtx = useDocument();
-  const { data = {} }: Record<string, any> = docCtx?.Document || {};
+  const data = () => docCtx?.Document?.data || {};
 
   // --- Anti-bot layer (same stack as the contact form) ----------------------
   const captcha = useCaptcha();
-  const [hp, setHp] = useState("");
-  const mountTsRef = useRef(null);
-  useEffect(() => { mountTsRef.current = Date.now(); }, []);
+  const [hp, setHp] = createSignal("");
+  let mountTs: number | null = null;
+  onSettled(() => { mountTs = Date.now(); });
 
   const submit = async () => {
     const api = formRef.current;
@@ -51,6 +41,7 @@ function MetaForm(props?) {
 
     setSending(true);
     setErrorMessage(null);
+    const { document, action, success_message, error_message } = d();
 
     try {
       if (document && action) {
@@ -59,8 +50,8 @@ function MetaForm(props?) {
         // Builder, whose inherited submit expects the anti-bot fields too).
         const fd = buildFormData(submited);
         fd.append("captcha_token", captcha.token || "");
-        fd.append("_hp", hp);
-        fd.append("_elapsed", String(Date.now() - (mountTsRef.current || Date.now())));
+        fd.append("_hp", hp());
+        fd.append("_elapsed", String(Date.now() - (mountTs || Date.now())));
 
         const res = await loopar.call(document, action, { body: fd });
         setSavedMessage(res?.message || success_message || "Submitted successfully");
@@ -75,16 +66,13 @@ function MetaForm(props?) {
             node: props.node,
             form_name: props.data?.name,
             captcha_token: captcha.token,
-            _hp: hp,
-            _elapsed: Date.now() - (mountTsRef.current || Date.now())
-          }
+            _hp: hp(),
+            _elapsed: Date.now() - (mountTs || Date.now()),
+          },
         });
         setSavedMessage(res?.message || success_message || "Submitted successfully");
       }
       setSaved(true);
-      // Blank the fields so the form is ready for another submission
-      // (formRef api → react-hook-form reset with explicit empty values).
-      //formRef.current?.clear?.();
     } catch (e) {
       setErrorMessage(e?.message || error_message || "Something went wrong. Please try again.");
     } finally {
@@ -93,73 +81,69 @@ function MetaForm(props?) {
     }
   };
 
-  if (render_response && saved && savedMessage) {
-    return plain
-      ? <p className="rounded-lg border bg-muted/40 p-4 text-sm">{String(savedMessage)}</p>
-      : <p>{String(savedMessage)}</p>;
-  }
-
   return (
-    <FormWrapper
-      STRUCTURE={props.elements}
-      __DATA__={data}
-      formRef={formRef}
-      // The rest of the document reads this form's live values by its key
-      // (useNamedFormValues), e.g. a preview next to it.
-      onChange={(values) => publishFormValues(docCtx?.ctrl, action || props.data?.name, values)}
+    <Show
+      when={!(d().render_response && saved() && savedMessage())}
+      fallback={plain()
+        ? <p class="rounded-lg border bg-muted/40 p-4 text-sm">{String(savedMessage())}</p>
+        : <p>{String(savedMessage())}</p>}
     >
-      <div className={cn("w-full", !plain && "border")}>
-        <div className={cn(!plain && "p-4")}>
-          {!plain && (
-            <p className="text-md font-medium tracking-widest uppercase text-muted-foreground">
-              {title}
-            </p>
-          )}
+      <FormWrapper
+        STRUCTURE={props.elements}
+        __DATA__={data()}
+        formRef={formRef}
+        // The rest of the document reads this form's live values by its key
+        // (useNamedFormValues), e.g. a preview next to it.
+        onChange={(values) => publishFormValues(docCtx?.ctrl, d().action || props.data?.name, values)}
+      >
+        <div class={cn("w-full", !plain() && "border")}>
+          <div class={cn(!plain() && "p-4")}>
+            <Show when={!plain()}>
+              <p class="text-md font-medium tracking-widest uppercase text-muted-foreground">{d().title || ""}</p>
+            </Show>
 
-          <div className={cn(!plain && "p-2")}>
-            <Droppable {...props} />
-          </div>
+            <div class={cn(!plain() && "p-2")}>
+              <Droppable {...props} />
+            </div>
 
-          {/* Honeypot — visually removed, invisible to humans, bait for bots */}
-          <div
-            aria-hidden="true"
-            style={{ position: "absolute", left: "-9999px", top: "auto", width: "1px", height: "1px", overflow: "hidden" }}
-          >
-            <label htmlFor={`form_hp_${props.node || "x"}`}>{__("Website")}</label>
-            <input
-              id={`form_hp_${props.node || "x"}`}
-              type="text"
-              name="website"
-              tabIndex={-1}
-              autoComplete="off"
-              value={hp}
-              onChange={(e) => setHp(e.target.value)}
-            />
-          </div>
-
-          <CaptchaSlot captcha={captcha} />
-
-          {errorMessage && (
-            <p className="text-sm text-destructive pt-2">{String(errorMessage)}</p>
-          )}
-
-          <div className={cn(
-            "flex justify-end gap-2 pt-4",
-            !plain && "border-t border-border/40"
-          )}>
-            <Button
-              type="button"
-              size={plain ? "lg" : "sm"}
-              onClick={submit}
-              disabled={sending || !captcha.ready}
-              className={cn(plain && "w-full", action_class)}
+            {/* Honeypot — visually removed, invisible to humans, bait for bots */}
+            <div
+              aria-hidden="true"
+              style={{ position: "absolute", left: "-9999px", top: "auto", width: "1px", height: "1px", overflow: "hidden" }}
             >
-              {sending ? "Sending..." : action_text}
-            </Button>
+              <label for={`form_hp_${props.node || "x"}`}>{__("Website")}</label>
+              <input
+                id={`form_hp_${props.node || "x"}`}
+                type="text"
+                name="website"
+                tabindex={-1}
+                autocomplete="off"
+                value={hp()}
+                onInput={(e) => setHp(e.currentTarget.value)}
+              />
+            </div>
+
+            <CaptchaSlot captcha={captcha} />
+
+            <Show when={errorMessage()}>
+              <p class="text-sm text-destructive pt-2">{String(errorMessage())}</p>
+            </Show>
+
+            <div class={cn("flex justify-end gap-2 pt-4", !plain() && "border-t border-border/40")}>
+              <Button
+                type="button"
+                size={plain() ? "lg" : "sm"}
+                onClick={submit}
+                disabled={sending() || !captcha.ready}
+                class={cn(plain() && "w-full", d().action_class)}
+              >
+                {sending() ? "Sending..." : (d().action_text || "Submit")}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
-    </FormWrapper>
+      </FormWrapper>
+    </Show>
   );
 }
 
