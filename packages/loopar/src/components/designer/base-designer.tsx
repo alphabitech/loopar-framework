@@ -162,7 +162,12 @@ export const BaseDesigner = (props?) => {
   // Side panel view: "elements" (palette) | "navigator" | "properties".
   // null = follow the mode (editor → properties, otherwise the palette).
   const [sidebarView, setSidebarView] = useState(null);
-  const [designerModeType, setDesignerModeType] = usePersist(name + "designer-mode-type");
+  // A designer opens in design mode. The default is given here, not set by
+  // the mount effect below: the server renders with it too, so the drop
+  // zones hydrate as they were drawn (a mode set after the first commit
+  // changed them while their Suspense boundaries were still hydrating, and
+  // React threw the server HTML away and rendered the whole form again).
+  const [designerModeType, setDesignerModeType] = usePersist(name + "designer-mode-type", designerMode ? undefined : "designer");
   const [sendingPrompt, setSendingPrompt] = useState(false);
   const [currentPrompt, setCurrentPrompt] = useState("Generate a form that allows me to manage inventory data");
   const [updatingFromEditor, setUpdatingFromEditor] = useState(false);
