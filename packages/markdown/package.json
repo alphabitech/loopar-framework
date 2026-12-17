@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./remark-mdx-html": "./src/remark-mdx-html.ts"
+    "./remark-mdx-html": "./src/remark-mdx-html.ts",
+    "./prism-languages": "./src/prism-languages.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.3",
@@ -22,6 +23,7 @@
     "micromark-util-character": "2.1.1",
     "prism-react-renderer": "2.4.1",
     "property-information": "7.1.0",
+    "refractor": "5.0.0",
     "unist-util-visit-parents": "6.0.2"
   }
 }

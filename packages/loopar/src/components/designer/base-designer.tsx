@@ -3,7 +3,7 @@ import { BrushIcon, BracesIcon, EyeIcon, SparkleIcon, HandGrab, BrushCleaning, U
 import { TranslationsTab, useHasTranslations } from "./translations-tab";
 import { SeoTab, useHasSeo } from "./seo-tab";
 import { BaseFormContext } from "@form-context";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { DesignerContext, useDesigner } from "@context/designer-context";
 import MetaComponent from "@meta-component";
 import { PreviewModal, guardInteractions } from "./preview-frame";
@@ -19,7 +19,8 @@ import {useDocument} from "@loopar/document";
 import elementManage from "@@tools/element-manage";
 import {DragAndDropProvider} from "../droppable/DragAndDropContext.tsx";
 import {Prompt} from "./src/prompt/Prompt.tsx";
-import MarkdownPreview from '@uiw/react-markdown-preview';
+// The META tab's viewer: loaded when the tab opens, not with the designer.
+const MarkdownPreview = lazy(() => import('../markdown/preview.tsx'));
 import {elementsNames, documentContextName} from "@global/element-definition";
 import {OrphanColumnsManager} from "./src/OrphanColumnsManager.tsx"
 import { ElementStore, ElementStoreContext } from "./element-store.ts";
@@ -1141,7 +1142,9 @@ export const BaseDesigner = (props?) => {
                 <div
                   className="contents w-full prose dark:prose-invert"
                 >
-                  <MarkdownPreview source={`\`\`\`jsx\n${JSON.stringify(metaComponents, null, 2)}\n\`\`\``} />
+                  <Suspense fallback={null}>
+                    <MarkdownPreview source={`\`\`\`json\n${JSON.stringify(metaComponents, null, 2)}\n\`\`\``} />
+                  </Suspense>
                 </div>
               </div>
             </Tab>,

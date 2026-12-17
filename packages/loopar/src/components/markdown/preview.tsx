@@ -1,4 +1,7 @@
-import MarkdownPreview from '@uiw/react-markdown-preview';
+import 'markdown/prism-languages';
+// The common-languages build, by file: the client's `@uiw` alias points into
+// node_modules and skips the package's exports map.
+import MarkdownPreview from '@uiw/react-markdown-preview/esm/common.js';
 import remarkMdxHtml from 'markdown/remark-mdx-html';
 import { ErrorBoundary } from 'react-error-boundary';
 import { __ } from "@global/i18n";
