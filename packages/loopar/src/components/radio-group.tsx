@@ -1,3 +1,4 @@
+import { For, Show } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
 import { RadioGroup, RadioGroupItem } from "@cn/components/ui/radio-group";
@@ -31,49 +32,44 @@ export default function MetaRadioGroup(props?) {
 
   return renderInput((field) => {
     const id = (v?) => `${field.name}-${String(v).replace(/[^\w-]/g, "_")}`;
+    const selected = () => multipleValues(field.value);
 
     return (
       <>
-        {!props.dontHaveLabel && <FormLabel>{data.label}</FormLabel>}
+        <Show when={!props.dontHaveLabel}><FormLabel>{data.label}</FormLabel></Show>
         <FormControl>
-          {multiple ? (
-            <div className={listClass} role="group" aria-label={data.label}>
-              {options.map(({ value, label }: Record<string, any>) => {
-                const selected = multipleValues(field.value);
-                const checked = selected.includes(value);
-                return (
-                  <label key={value} htmlFor={id(value)} className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      id={id(value)}
-                      checked={checked}
-                      disabled={disabled}
-                      onCheckedChange={(on) => {
-                        const next = on ? [...new Set([...selected, value])] : selected.filter((v) => v !== value);
-                        field.onChange(JSON.stringify(next));
-                      }}
-                    />
-                    {__(label)}
-                  </label>
-                );
-              })}
-            </div>
-          ) : (
-            <RadioGroup
-              className={listClass}
-              value={field.value ?? ""}
-              onValueChange={(v) => field.onChange(v)}
-              disabled={disabled}
-            >
-              {options.map(({ value, label }: Record<string, any>) => (
-                <label key={value} htmlFor={id(value)} className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id={id(value)} value={value} />
-                  {__(label)}
+          <Show
+            when={multiple}
+            fallback={
+              <RadioGroup class={listClass} value={field.value ?? ""} onValueChange={(v) => field.onChange(v)} disabled={disabled}>
+                <For each={options}>{(option) => (
+                  <RadioGroupItem id={id(option.value)} value={option.value} class="text-sm">
+                    <label for={id(option.value)} class="text-sm">{__(option.label)}</label>
+                  </RadioGroupItem>
+                )}</For>
+              </RadioGroup>
+            }
+          >
+            <div class={listClass} role="group" aria-label={data.label}>
+              <For each={options}>{(option) => (
+                <label for={id(option.value)} class="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    id={id(option.value)}
+                    checked={selected().includes(option.value)}
+                    disabled={disabled}
+                    onCheckedChange={(on) => {
+                      const current = selected();
+                      const next = on ? [...new Set([...current, option.value])] : current.filter((v) => v !== option.value);
+                      field.onChange(JSON.stringify(next));
+                    }}
+                  />
+                  {__(option.label)}
                 </label>
-              ))}
-            </RadioGroup>
-          )}
+              )}</For>
+            </div>
+          </Show>
         </FormControl>
-        {data.description && <FormDescription>{data.description}</FormDescription>}
+        <Show when={data.description}><FormDescription>{data.description}</FormDescription></Show>
       </>
     );
   });

@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
 import { FormControl, FormDescription, FormLabel } from "@cn/components/ui/form";
@@ -15,28 +16,28 @@ export default function MetaRange(props?) {
   const step = num(data.step, 1);
 
   return renderInput((field) => {
-    const value = field.value === "" || field.value === null || field.value === undefined ? min : num(field.value, min);
+    const value = () => (field.value === "" || field.value === null || field.value === undefined ? min : num(field.value, min));
     return (
       <>
         <FormLabel>{data.label}</FormLabel>
         <FormControl>
-          <div className="flex items-center gap-3">
+          <div class="flex items-center gap-3">
             <input
               type="range"
               name={field.name}
               min={min}
               max={max}
               step={step}
-              value={value}
+              value={value()}
               disabled={loopar.utils.trueValue(data.disabled)}
-              onChange={(e) => field.onChange(Number(e.target.value))}
-              className="h-2 w-full cursor-pointer accent-primary"
-              aria-valuetext={`${value}${data.unit || ""}`}
+              onInput={(e) => field.onChange(Number(e.currentTarget.value))}
+              class="h-2 w-full cursor-pointer accent-primary"
+              aria-valuetext={`${value()}${data.unit || ""}`}
             />
-            <output className="min-w-12 text-right text-sm tabular-nums">{value}{data.unit || ""}</output>
+            <output class="min-w-12 text-right text-sm tabular-nums">{value()}{data.unit || ""}</output>
           </div>
         </FormControl>
-        {data.description && <FormDescription>{data.description}</FormDescription>}
+        <Show when={data.description}><FormDescription>{data.description}</FormDescription></Show>
       </>
     );
   });

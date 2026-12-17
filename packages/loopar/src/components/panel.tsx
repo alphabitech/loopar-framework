@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import {Droppable} from "@droppable";
 import { useDesigner } from "@context/designer-context";
@@ -62,93 +63,51 @@ const stored = (data?) => Object.fromEntries(
 );
 
 export default function MetaPanel(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { designing } = useDesigner();
+  const designer = useDesigner();
   // The surface's defaults (a desk form: no hover/focus effects), below the panel's own.
   const surface = usePanelDefaults();
+  const data = (): Record<string, any> => props.data || {};
+  const config = () => ({ ...DEFAULTS, ...surface, ...stored(data()) });
 
-  const config = { ...DEFAULTS, ...surface, ...stored(data) };
-
-  const buildStyle = () => {
-    const style: Record<string, any> = {};
-
-    if (config.bg_color !== "none") {
-      const colorVar = colorVars[config.bg_color];
-      const opacity = parseInt(config.bg_opacity) / 100;
-      style.backgroundColor = `hsl(${colorVar} / ${opacity})`;
-    }
-
-    if (config.border_color !== "none") {
-      const colorVar = colorVars[config.border_color];
-      const opacity = parseInt(config.border_opacity) / 100;
-      style.borderColor = `hsl(${colorVar} / ${opacity})`;
-    }
-
-    if (config.glow_color !== "none") {
-      const colorVar = colorVars[config.glow_color];
-      const opacity = parseInt(config.glow_opacity) / 100;
-      style.boxShadow = `0 0 30px -5px hsl(${colorVar} / ${opacity})`;
-    }
-
-    return style;
+  const style = () => {
+    const c = config();
+    const out: Record<string, string> = {};
+    const tint = (color: string, opacity: string) => `hsl(${colorVars[color]} / ${parseInt(opacity) / 100})`;
+    if (c.bg_color !== "none") out["background-color"] = tint(c.bg_color, c.bg_opacity);
+    if (c.border_color !== "none") out["border-color"] = tint(c.border_color, c.border_opacity);
+    if (c.glow_color !== "none") out["box-shadow"] = `0 0 30px -5px ${tint(c.glow_color, c.glow_opacity)}`;
+    return out;
   };
 
-  const variant = variants[config.variant];
-  const rounded = roundedSizes[config.rounded];
-  const padding = paddingSizes[config.padding];
-  
-  const borderWidth = {
-    "1": "border",
-    "2": "border-2",
-    "4": "border-4",
-  }[config.border_width];
-  
-  const hasBorder = config.border_color !== "none";
-  
-  const hoverable = config.hoverable 
-    ? "transition-all duration-300 hover:scale-[1.02] hover:brightness-110" 
-    : "";
-  const focusable = config.focusable 
-    ? "focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2" 
-    : "";
-  const backdrop = config.backdrop_blur ? "backdrop-blur-xl" : "";
-
-  const className = cn(
-    props.className,
-    variant,
-    rounded,
-    padding,
-    hasBorder ? borderWidth : "",
-    hoverable,
-    focusable,
-    backdrop,
-    "w-full h-full transition-colors",
-    config.class,
-    designing && "p-2"
-  );
-
-  const hasHeader = data.title || data.description;
-
-  if (!hasHeader) {
-    return (
-     <Droppable
-        {...props}
-        className={className}
-        style={buildStyle()}
-      />
+  const className = () => {
+    const c = config();
+    return cn(
+      props.class,
+      variants[c.variant],
+      roundedSizes[c.rounded],
+      paddingSizes[c.padding],
+      c.border_color !== "none" ? ({ "1": "border", "2": "border-2", "4": "border-4" }[c.border_width]) : "",
+      c.hoverable ? "transition-all duration-300 hover:scale-[1.02] hover:brightness-110" : "",
+      c.focusable ? "focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2" : "",
+      c.backdrop_blur ? "backdrop-blur-xl" : "",
+      "w-full h-full transition-colors",
+      c.class,
+      designer.designing && "p-2",
     );
-  }
+  };
 
   return (
-    <div className={cn(className, "flex flex-col gap-4")} style={buildStyle()}>
-      <div className="space-y-1.5">
-        {data.title && <h3 className="text-2xl font-semibold leading-none tracking-tight">{data.title}</h3>}
-        {data.description && <p className="text-sm text-muted-foreground">{data.description}</p>}
+    <Show when={data().title || data().description} fallback={<Droppable {...props} class={className()} style={style()} />}>
+      <div class={cn(className(), "flex flex-col gap-4")} style={style()}>
+        <div class="space-y-1.5">
+          <Show when={data().title}><h3 class="text-2xl font-semibold leading-none tracking-tight">{data().title}</h3></Show>
+          <Show when={data().description}><p class="text-sm text-muted-foreground">{data().description}</p></Show>
+        </div>
+        {/* Same stacking as a header-less panel (whose own class carries
+            space-y-4): without it, consecutive rows inside touched. */}
+        <Droppable {...props} class="flex-1 space-y-4" />
       </div>
-      {/* Same stacking as a header-less panel (whose own className carries
-          space-y-4): without it, consecutive rows inside touched. */}
-      <Droppable {...props} className="flex-1 space-y-4" />
-    </div>
+    </Show>
   );
 }
 

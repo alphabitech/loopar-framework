@@ -1,27 +1,29 @@
+import { Show } from "solid-js";
 import {Entity as EntityComponent} from "../loader.tsx"
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.ts";
 
 /** Embeds an entity's action (list, create, view…) inside a page. */
-const Entity = (props?) =>{
-  const data: Record<string, any> = props.data || {};
-
-  if(!data.name || !data.action){
-    return (
-      <div className="text-sm text-muted-foreground">
-        <p>{__("Name and Action are required")}</p>
-        <p>{__("Name:")} {data.name}</p>
-        <p>{__("Action:")} {data.action}</p>
-      </div>
-    );
-  }
+const Entity = (props?) => {
+  const data = (): Record<string, any> => props.data || {};
 
   return (
-    <EntityComponent name={data.name} action={data.action}>
-      {props.children}
-    </EntityComponent>
-  )
-}
+    <Show
+      when={data().name && data().action}
+      fallback={
+        <div class="text-sm text-muted-foreground">
+          <p>{__("Name and Action are required")}</p>
+          <p>{__("Name:")} {data().name}</p>
+          <p>{__("Action:")} {data().action}</p>
+        </div>
+      }
+    >
+      <EntityComponent name={data().name} action={data().action}>
+        {props.children}
+      </EntityComponent>
+    </Show>
+  );
+};
 
 Entity.metaFields = () => {
   return [[

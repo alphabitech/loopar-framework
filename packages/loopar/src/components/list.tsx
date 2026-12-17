@@ -1,3 +1,5 @@
+import { For, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { DynamicIcon } from "@icon";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
@@ -8,32 +10,31 @@ const COLUMNS = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3"
 
 /** Bulleted, checked or numbered list — one item per line. */
 export default function List(props?) {
-  const { designing } = useDesigner();
-  const data: Record<string, any> = props.data || {};
-  const items = parseLines(data.items || (designing ? SAMPLE : ""));
-  if (!items.length) return null;
-
-  const ordered = isOn(data.ordered);
-  const Tag = ordered ? "ol" : "ul";
-  const icon = data.icon || "Check";
+  const designer = useDesigner();
+  const data = (): Record<string, any> => props.data || {};
+  const items = () => parseLines(data().items || (designer.designing ? SAMPLE : ""));
+  const ordered = () => isOn(data().ordered);
 
   return (
-    <div {...rootProps(props)}>
-      <Tag className={cn("grid gap-x-8 gap-y-3", COLUMNS[data.columns] || "")}>
-        {items.map(([text], i) => (
-          <li key={i} className="flex items-start gap-3">
-            {ordered ? (
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                {i + 1}
-              </span>
-            ) : (
-              <DynamicIcon icon={{ value: icon }} className="mt-0.5 size-5 shrink-0 text-primary" />
-            )}
-            <span className="text-pretty">{text}</span>
-          </li>
-        ))}
-      </Tag>
-    </div>
+    <Show when={items().length}>
+      <div {...rootProps(props)}>
+        <Dynamic component={ordered() ? "ol" : "ul"} class={cn("grid gap-x-8 gap-y-3", COLUMNS[data().columns] || "")}>
+          <For each={items()} keyed={false}>{(item, i) => (
+            <li class="flex items-start gap-3">
+              <Show
+                when={ordered()}
+                fallback={<DynamicIcon icon={{ value: data().icon || "Check" }} class="mt-0.5 size-5 shrink-0 text-primary" />}
+              >
+                <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                  {i + 1}
+                </span>
+              </Show>
+              <span class="text-pretty">{item()[0]}</span>
+            </li>
+          )}</For>
+        </Dynamic>
+      </div>
+    </Show>
   );
 }
 

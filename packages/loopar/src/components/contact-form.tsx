@@ -1,5 +1,5 @@
 import { withRoot } from "./base/with-root.tsx";
-import { useState, useEffect, useRef } from 'react';
+import { createEffect, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { Button } from '@cn/components/ui/button';
 import { cn } from '@cn/lib/utils';
 import loopar from "loopar";
@@ -10,104 +10,108 @@ import { useDesigner } from "@context/designer-context";
 import { SendHorizonalIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
-export const SendButton = ({ captcha, getBotFields, onSent, onError, children }: Record<string, any>) => {
-  const { docRef } = useDocument();
-  const { designerMode } = useDesigner();
-  const [sending, setSending] = useState(false);
-
-  if (!docRef?.Form || !docRef.save || designerMode) return null;
+export const SendButton = (props: Record<string, any>) => {
+  const document = useDocument();
+  const designer = useDesigner();
+  const [sending, setSending] = createSignal(false, { ownedWrite: true });
+  const docRef = () => document?.docRef;
 
   const send = async (e?) => {
     e.preventDefault();
+    if (sending() || !props.captcha.ready) return;
 
-    if (sending || !captcha.ready) return;
-
-    const valid = await docRef.Form.trigger();
+    const valid = await docRef().Form.trigger();
     if (!valid) return;
 
     setSending(true);
-    onError?.(null);
+    props.onError?.(null);
 
     const done = () => {
       setSending(false);
-      captcha.reset();
+      props.captcha.reset();
     };
 
     try {
-      const request = docRef.save({
-        extra: getBotFields(),
+      const request = docRef().save({
+        extra: props.getBotFields(),
         success: (r?) => {
           done();
-          onSent?.(r?.message);
+          props.onSent?.(r?.message);
         },
         error: (err?) => {
           done();
-          onError?.(err?.message || "Something went wrong. Please try again.");
+          props.onError?.(err?.message || "Something went wrong. Please try again.");
         }
       });
 
       if (request === undefined) done();
-    } catch (err) {
+    } catch {
       done();
     }
   };
 
   return (
-    <Button
-      variant="secondary"
-      tabIndex={0}
-      onClick={send}
-      disabled={sending || !captcha.ready}
-      className="flex allign-items-right"
-    >
-      <SendHorizonalIcon className="pr-1" />
-      {sending ? "Sending..." : children}
-    </Button>
+    <Show when={docRef()?.Form && docRef()?.save && !designer.designerMode}>
+      <Button
+        variant="secondary"
+        tabindex={0}
+        onClick={send}
+        disabled={sending() || !props.captcha.ready}
+        class="allign-items-right flex"
+      >
+        <SendHorizonalIcon class="pr-1" />
+        {sending() ? "Sending..." : props.children}
+      </Button>
+    </Show>
   );
 };
 
+const DEFAULTS = {
+  success_message: "Message sent successfully!",
+  button_text: "Send Message",
+  show_reset_button: 1,
+  reset_button_text: "Send another message",
+  closed_message: "We are not accepting submissions right now. Please check back soon.",
+};
+
 function ContactForm(props?) {
-  const data = props.data;
-  const {
-    success_message = "Message sent successfully!",
-    button_text = "Send Message",
-    show_reset_button = 1,
-    reset_button_text = "Send another message",
-    closed_message = "We are not accepting submissions right now. Please check back soon."
-  } = data;
+  const data = (): Record<string, any> => ({ ...DEFAULTS, ...Object.fromEntries(Object.entries(props.data || {}).filter(([, v]) => v !== undefined)) });
 
-  const [sent, setSent] = useState(false);
-  const [sentMessage, setSentMessage] = useState(null);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [formKey, setFormKey] = useState(0);
+  const [sent, setSent] = createSignal(false, { ownedWrite: true });
+  const [sentMessage, setSentMessage] = createSignal<string | null>(null, { ownedWrite: true });
+  const [errorMessage, setErrorMessage] = createSignal<string | null>(null, { ownedWrite: true });
+  const [formKey, setFormKey] = createSignal(0, { ownedWrite: true });
 
-  const { designerMode } = useDesigner();
+  const designer = useDesigner();
   // The form's public state (open/closed) comes with its meta; getMeta caches
   // it, so the Entity below reuses this same request.
-  const [publicForm, setPublicForm] = useState(null);
-  useEffect(() => {
-    if (!data.entity || designerMode) return;
-    let alive = true;
-    loopar.getMeta(data.entity, "create").then((meta) => {
-      alive && setPublicForm(meta?.publicForm || { open: true });
-    });
-    return () => { alive = false; };
-  }, [data.entity, designerMode]);
+  const [publicForm, setPublicForm] = createSignal<any>(null, { ownedWrite: true });
+  createEffect(
+    () => (designer.designerMode ? null : data().entity),
+    (entity) => {
+      if (!entity) return;
+      let alive = true;
+      loopar.getMeta(entity, "create").then((meta) => {
+        alive && setPublicForm(meta?.publicForm || { open: true });
+      });
+      return () => { alive = false; };
+    },
+  );
 
   const captcha = useCaptcha();
-  const [hp, setHp] = useState("");
-  const mountTsRef = useRef(null);
-  useEffect(() => { mountTsRef.current = Date.now(); }, [formKey]);
+  let hp = "";
+  let mountedAt = 0;
+  onSettled(() => { mountedAt = Date.now(); });
 
   const getBotFields = () => ({
     captcha_token: captcha.token,
     _hp: hp,
-    _elapsed: Date.now() - (mountTsRef.current || Date.now()),
+    _elapsed: Date.now() - (mountedAt || Date.now()),
     source_page: typeof window !== "undefined" ? window.location.pathname : ""
   });
 
   const handleSent = (message?) => {
-    setSentMessage(message || success_message);
+    setSentMessage(message || data().success_message);
     setSent(true);
   };
 
@@ -115,76 +119,63 @@ function ContactForm(props?) {
     setSent(false);
     setSentMessage(null);
     setErrorMessage(null);
-    setHp("");
+    hp = "";
+    mountedAt = Date.now();
     setFormKey((k) => k + 1); // fresh, clean form
     captcha.reset();
   };
 
-  if (!data.entity) {
-    return <h1>{__("No Contact Form set")}</h1>;
-  }
-
-  // Closed (e.g. no vacancies): the editable message replaces the form.
-  if (!designerMode && publicForm?.open === false) {
-    return (
-      <div className="rounded-xl border border-dashed p-8 text-center">
-        <p className="whitespace-pre-line text-muted-foreground">{String(closed_message)}</p>
-      </div>
-    );
-  }
-
-  if (!designerMode && !publicForm) return null;
-
-  if (sent) {
-    return (
-      <div className="text-center p-8">
-        <div className="text-4xl mb-4">✉️</div>
-        <h3 className="text-2xl font-bold mb-6">{String(sentMessage || success_message)}</h3>
-        {[1, "1", true, "true"].includes(show_reset_button) && (
-          <Button variant="outline" onClick={handleWriteAnother}>
-            {reset_button_text}
-          </Button>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className="relative">
-      <Entity key={formKey} name={data.entity} action="create" hasSubmiting>
-        {/* Honeypot — invisible to humans, bait for bots */}
-        <div
-          aria-hidden="true"
-          style={{ position: "absolute", left: "-9999px", top: "auto", width: "1px", height: "1px", overflow: "hidden" }}
-        >
-          <label htmlFor={`cf_hp_${formKey}`}>{__("Website")}</label>
-          <input
-            id={`cf_hp_${formKey}`}
-            type="text"
-            name="website"
-            tabIndex={-1}
-            autoComplete="off"
-            value={hp}
-            onChange={(e) => setHp(e.target.value)}
-          />
+    <Switch>
+      <Match when={!data().entity}><h1>{__("No Contact Form set")}</h1></Match>
+      {/* Closed (e.g. no vacancies): the editable message replaces the form. */}
+      <Match when={!designer.designerMode && publicForm()?.open === false}>
+        <div class="rounded-xl border border-dashed p-8 text-center">
+          <p class="whitespace-pre-line text-muted-foreground">{String(data().closed_message)}</p>
         </div>
+      </Match>
+      <Match when={!designer.designerMode && !publicForm()}>{null}</Match>
+      <Match when={sent()}>
+        <div class="p-8 text-center">
+          <div class="mb-4 text-4xl">✉️</div>
+          <h3 class="mb-6 text-2xl font-bold">{String(sentMessage() || data().success_message)}</h3>
+          <Show when={[1, "1", true, "true"].includes(data().show_reset_button)}>
+            <Button variant="outline" onClick={handleWriteAnother}>{data().reset_button_text}</Button>
+          </Show>
+        </div>
+      </Match>
+      <Match when={true}>
+        <div class="relative">
+          {/* A new key mounts a fresh, clean form. */}
+          <For each={[formKey()]}>{(key) => (
+            <Entity name={data().entity} action="create" hasSubmiting>
+              {/* Honeypot — invisible to humans, bait for bots */}
+              <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", top: "auto", width: "1px", height: "1px", overflow: "hidden" }}>
+                <label for={`cf_hp_${key}`}>{__("Website")}</label>
+                <input
+                  id={`cf_hp_${key}`}
+                  type="text"
+                  name="website"
+                  tabindex={-1}
+                  autocomplete="off"
+                  onInput={(e) => { hp = e.currentTarget.value; }}
+                />
+              </div>
 
-        <CaptchaSlot captcha={captcha} />
+              <CaptchaSlot captcha={captcha} />
 
-        {errorMessage && (
-          <p className="text-sm text-destructive py-2">{String(errorMessage)}</p>
-        )}
+              <Show when={errorMessage()}>
+                <p class="py-2 text-sm text-destructive">{String(errorMessage())}</p>
+              </Show>
 
-        <SendButton
-          captcha={captcha}
-          getBotFields={getBotFields}
-          onSent={handleSent}
-          onError={setErrorMessage}
-        >
-          {button_text}
-        </SendButton>
-      </Entity>
-    </div>
+              <SendButton captcha={captcha} getBotFields={getBotFields} onSent={handleSent} onError={setErrorMessage}>
+                {data().button_text}
+              </SendButton>
+            </Entity>
+          )}</For>
+        </div>
+      </Match>
+    </Switch>
   );
 }
 

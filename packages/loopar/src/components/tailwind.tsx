@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { createSignal, onSettled, Show } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
 import {
   FormControl,
@@ -14,29 +14,17 @@ const TAILWIND_CDN = "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4";
 
 export default function Tailwind(props?) {
   const { renderInput, data } = useBaseInput(props);
-  const [scriptStatus, setScriptStatus] = useState("idle");
-  const loadAttempted = useRef(false);
+  const [scriptStatus, setScriptStatus] = createSignal(import.meta.env?.DEV ? "idle" : "loaded", { ownedWrite: true });
 
-  useEffect(() => {
-    if (loadAttempted.current) return;
-    loadAttempted.current = true;
-
-    const isDev = import.meta.env?.DEV;
-    if (!isDev) {
-      setScriptStatus("loaded");
-      return;
-    }
-
-    const existingScript = document.querySelector<HTMLElement>(`script[src="${TAILWIND_CDN}"]`);
-    if (existingScript) {
-      setScriptStatus("loaded");
-      return;
-    }
+  // Dev only: the browser build of Tailwind previews classes that the
+  // production CSS doesn't have yet.
+  onSettled(() => {
+    if (!import.meta.env?.DEV) return;
+    if (document.querySelector<HTMLElement>(`script[src="${TAILWIND_CDN}"]`)) return void setScriptStatus("loaded");
 
     setScriptStatus("loading");
-
-    const configStyle = document.createElement('style');
-    configStyle.setAttribute('type', 'text/tailwindcss');
+    const configStyle = document.createElement("style");
+    configStyle.setAttribute("type", "text/tailwindcss");
     configStyle.textContent = `
       @layer theme, base, components, utilities;
       @import "tailwindcss/theme.css" layer(theme);
@@ -44,61 +32,54 @@ export default function Tailwind(props?) {
     `;
     document.head.appendChild(configStyle);
 
-    loopar.scriptManager.loadScript(
-      TAILWIND_CDN,
-      null,
-      { 
-        async: true, 
-        addExtension: false,
-        position: "after",
-        target: "script[src*='@vite/client']"
-      }
-    )
+    loopar.scriptManager.loadScript(TAILWIND_CDN, null, {
+      async: true,
+      addExtension: false,
+      position: "after",
+      target: "script[src*='@vite/client']",
+    })
       .then(() => setScriptStatus("loaded"))
       .catch(() => setScriptStatus("error"));
-  }, []);
+  });
 
-  const isLoading = scriptStatus === "loading";
-  const hasError = scriptStatus === "error";
-  const isReady = scriptStatus === "loaded";
-
-
-  return renderInput(({ isInvalid, ...inputProps }: Record<string, any>) => (
+  return renderInput((field) => (
     <div>
       <FormLabel>{data.label}</FormLabel>
-      <div className="relative">
-        <FormControl className="p-2">
+      <div class="relative">
+        <FormControl>
           <Textarea
-            {...inputProps}
+            name={field.name}
+            value={field.value ?? ""}
+            onInput={field.onInput}
+            onBlur={field.onBlur}
             placeholder={data.placeholder || data.label}
-            className="bg-transparent border border-input rounded-xm disabled:opacity-50 w-full"
+            class="w-full rounded-xm border border-input bg-transparent p-2 disabled:opacity-50"
             rows={6}
-            disabled={!isReady}
+            disabled={scriptStatus() !== "loaded"}
           />
         </FormControl>
-        
-        {isLoading && (
-          <div className="absolute inset-0 bg-background/80 flex items-center justify-center rounded-xm pointer-events-none">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            <span className="ml-2 text-sm text-muted-foreground">{__("Loading Tailwind...")}</span>
+        <Show when={scriptStatus() === "loading"}>
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xm bg-background/80">
+            <Loader2 class="h-5 w-5 animate-spin text-muted-foreground" />
+            <span class="ml-2 text-sm text-muted-foreground">{__("Loading Tailwind...")}</span>
           </div>
-        )}
+        </Show>
       </div>
 
-      {hasError && (
-        <p className="text-xs text-destructive flex items-center gap-1 mt-1">
-          <AlertTriangle className="h-3 w-3" />
+      <Show when={scriptStatus() === "error"}>
+        <p class="mt-1 flex items-center gap-1 text-xs text-destructive">
+          <AlertTriangle class="h-3 w-3" />
           {__("Failed to load Tailwind. You can still type classes manually.")}
         </p>
-      )}
+      </Show>
 
-      <FormDescription className="flex flex-col border border-input rounded-xm p-2 bg-muted mt-2">
-        <span>{__("Powered by")} <a className="text-blue-600 visited:text-purple-600" href="https://tailwindcss.com/docs/installation/using-vite" target="_blank" rel="noreferrer">{__("Tailwind")}</a></span>
-        <span className="text-muted-foreground text-xs">
-          {__("Use Tailwind classes like")} <code className="bg-muted px-1 rounded">bg-red-500</code>{__(". Custom classes require your own CSS file.")}
+      <FormDescription class="mt-2 flex flex-col rounded-xm border border-input bg-muted p-2">
+        <span>{__("Powered by")} <a class="text-blue-600 visited:text-purple-600" href="https://tailwindcss.com/docs/installation/using-vite" target="_blank" rel="noreferrer">{__("Tailwind")}</a></span>
+        <span class="text-xs text-muted-foreground">
+          {__("Use Tailwind classes like")} <code class="rounded bg-muted px-1">bg-red-500</code>{__(". Custom classes require your own CSS file.")}
         </span>
-        <span className="text-xs text-amber-500 flex items-center gap-1 mt-1">
-          <AlertTriangle className="h-3 w-3" />
+        <span class="mt-1 flex items-center gap-1 text-xs text-amber-500">
+          <AlertTriangle class="h-3 w-3" />
           {__("Classes preview only works in development mode")}
         </span>
       </FormDescription>

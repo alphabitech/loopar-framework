@@ -1,7 +1,7 @@
 'use strict';
 
 import loopar, { useRealtime, __ } from "loopar";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createEffect, createSignal, For, Match, onSettled, Show, Switch, type Accessor } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { CheckCircle2Icon, CheckIcon, Loader2Icon, TriangleAlertIcon, XCircleIcon, XIcon } from "@@tools/icons";
@@ -46,42 +46,45 @@ export function useJobEvents(handler?) {
 }
 
 /** One job, kept up to date: the initial read plus the realtime events. */
-export function useJob(initial?, { entity, action = "job", realtime = true }: Record<string, any> = {}) {
-  const [job, setJob] = useState(initial || null);
+export function useJob(initial?, options: { entity?: string; action?: string; realtime?: boolean } = {}): Accessor<any> {
+  const action = options.action ?? "job";
+  const realtime = options.realtime ?? true;
+  const [job, setJob] = createSignal<any>(initial || null, { ownedWrite: true });
   const id = initial?.id;
-  const jobRef = useRef(job);
-  jobRef.current = job;
-  const lastEvent = useRef(0);
+  // Plain mirror: the poller reads the latest state between flushes.
+  let current = initial || null;
+  let lastEvent = 0;
+  const update = (fn: (prev: any) => any) => { current = fn(current); setJob(current); };
 
-  useEffect(() => {
-    if (!id || !entity) return;
+  onSettled(() => {
+    if (!id || !options.entity) return;
     let alive = true;
     // The server's copy is complete (state + whole log): it replaces ours.
     // Silent: a poll that fails (a busy server mid-install) just tries again.
-    const read = () => loopar.call(entity, action, { query: { id }, freeze: false, notifyError: false })
-      .then((r) => { if (alive && r?.job) setJob((prev) => ({ ...prev, ...r.job })); })
+    const read = () => loopar.call(options.entity, action, { query: { id }, freeze: false, notifyError: false })
+      .then((r) => { if (alive && r?.job) update((prev) => ({ ...prev, ...r.job })); })
       .catch((e) => {
         // The server no longer knows the job (the core restarted while it
         // ran): it won't report again, so stop waiting for it.
         if (!alive || (e?.code ?? e?.status) !== 404) return;
-        setJob((prev) => isActiveJob(prev)
+        update((prev) => isActiveJob(prev)
           ? { ...prev, state: "failed", error: __("The job was interrupted: the server restarted while it ran.") }
           : prev);
       });
 
     read();
     const timer = setInterval(() => {
-      if (!isActiveJob(jobRef.current)) return;
-      if (Date.now() - lastEvent.current < QUIET_MS) return;
-      if (shouldPoll(lastEvent.current, { realtime })) read();
+      if (!isActiveJob(current)) return;
+      if (Date.now() - lastEvent < QUIET_MS) return;
+      if (shouldPoll(lastEvent, { realtime })) read();
     }, POLL_MS);
     return () => { alive = false; clearInterval(timer); };
-  }, [id, entity, action, realtime]);
+  });
 
   useJobEvents((event) => {
     if (!event || event.id !== id) return;
-    lastEvent.current = Date.now();
-    setJob((prev) => {
+    lastEvent = Date.now();
+    update((prev) => {
       const { lines = [], ...state } = event;
       return { ...(prev || {}), ...state, log: [...(prev?.log || []), ...lines] };
     });
@@ -110,135 +113,136 @@ const LEVEL_CLASS = {
  * last one while the job is active) spins; finished steps and done items get
  * a check; warnings and errors their own sign.
  */
-function LineMark({ line, running, failedHere }: Record<string, any>) {
+function LineMark(props: { line: Record<string, any>; running: boolean; failedHere: boolean }) {
   const cls = "mt-[3px] h-3 w-3 flex-shrink-0";
-  if (line.level === "error" || failedHere) return <XIcon className={cn(cls, "text-red-500")} />;
-  if (line.level === "warn") return <TriangleAlertIcon className={cn(cls, "text-amber-500")} />;
-  if (running) return <Loader2Icon className={cn(cls, "animate-spin text-primary")} />;
-  return <CheckIcon className={cn(cls, line.level === "step" ? "text-emerald-500" : "text-emerald-500/70")} />;
+  return (
+    <Switch fallback={<CheckIcon class={cn(cls, props.line.level === "step" ? "text-emerald-500" : "text-emerald-500/70")} />}>
+      <Match when={props.line.level === "error" || props.failedHere}><XIcon class={cn(cls, "text-red-500")} /></Match>
+      <Match when={props.line.level === "warn"}><TriangleAlertIcon class={cn(cls, "text-amber-500")} /></Match>
+      <Match when={props.running}><Loader2Icon class={cn(cls, "animate-spin text-primary")} /></Match>
+    </Switch>
+  );
 }
 
-export function JobProgress({ job: initial, entity, action, realtime, closable = true, onEnd }: Record<string, any>) {
-  const job: Record<string, any> = useJob(initial, { entity, action, realtime }) || initial || {};
-  const logRef = useRef(null);
-  const log = job.log || [];
+export function JobProgress(props: { job?: any; entity?: string; action?: string; realtime?: boolean; closable?: boolean; onEnd?: (job: any) => void }) {
+  const live = useJob(props.job, { entity: props.entity, action: props.action, realtime: props.realtime });
+  const job = (): Record<string, any> => live() || props.job || {};
+  const log = (): any[] => job().log || [];
+  let logEl!: HTMLDivElement;
 
   // Once, when the job ends (the page decides what comes next).
-  const ended = useRef(false);
-  useEffect(() => {
-    if (ended.current || !job.state || isActiveJob(job)) return;
-    ended.current = true;
-    onEnd?.(job);
-  }, [job.state]);
+  let ended = false;
+  createEffect(
+    () => job().state,
+    (state) => {
+      if (ended || !state || isActiveJob(job())) return;
+      ended = true;
+      props.onEnd?.(job());
+    },
+  );
 
   // Follow the end of the log unless the user scrolled up to read. Whether to
   // follow is decided on scroll (before new lines grow the box), so a burst
   // of lines can't push the bottom out of reach.
-  const follow = useRef(true);
-  const onLogScroll = (e?) => {
+  let follow = true;
+  const onLogScroll = (e) => {
     const el = e.currentTarget;
-    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    follow = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   };
-  const lastLine = log[log.length - 1];
   // The step in progress (or the one that failed): the last step line.
-  const lastStepIndex = log.findLastIndex((line) => line.level === "step");
-  useLayoutEffect(() => {
-    const el = logRef.current;
-    if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [log.length, lastLine]);
+  const lastStepIndex = () => log().findLastIndex((line) => line.level === "step");
+  createEffect(
+    () => [log().length, log()[log().length - 1]],
+    () => { if (logEl && follow) logEl.scrollTop = logEl.scrollHeight; },
+  );
 
-  const { done = 0, total = 0, label }: Record<string, any> = job.progress || {};
-  const active = isActiveJob(job);
-  const failed = job.state === "failed";
-  const completed = job.state === "completed";
+  const progress = (): Record<string, any> => job().progress || {};
+  const active = () => isActiveJob(job());
+  const failed = () => job().state === "failed";
+  const completed = () => job().state === "completed";
   // Overall percent from the server (phases); a bare counter otherwise.
-  const percent = completed || failed ? 100
-    : job.percent != null ? job.percent
-    : total ? Math.min(99, Math.round((done / total) * 100))
-    // Queued / just started: an empty bar, never a guess that later goes back.
-    : 0;
-
-  const duration = formatDuration(job.startedAt, job.finishedAt);
+  const percent = () => {
+    const { done = 0, total = 0 } = progress();
+    return completed() || failed() ? 100
+      : job().percent != null ? job().percent
+      : total ? Math.min(99, Math.round((done / total) * 100))
+      // Queued / just started: an empty bar, never a guess that later goes back.
+      : 0;
+  };
+  const duration = () => formatDuration(job().startedAt, job().finishedAt);
 
   return (
-    <div className="space-y-3 text-left">
-      <div className="flex items-center gap-2 text-sm">
-        {active && <Loader2Icon className="h-4 w-4 flex-shrink-0 animate-spin text-primary" />}
-        {completed && <CheckCircle2Icon className="h-4 w-4 flex-shrink-0 text-emerald-500" />}
-        {failed && <XCircleIcon className="h-4 w-4 flex-shrink-0 text-red-500" />}
-        <span className={cn("min-w-0 flex-1 truncate", failed && "text-red-500")}>
-          {failed ? __("Failed") : completed ? __("Finished") : (job.step || __("Starting…"))}
+    <div class="space-y-3 text-left">
+      <div class="flex items-center gap-2 text-sm">
+        <Show when={active()}><Loader2Icon class="h-4 w-4 flex-shrink-0 animate-spin text-primary" /></Show>
+        <Show when={completed()}><CheckCircle2Icon class="h-4 w-4 flex-shrink-0 text-emerald-500" /></Show>
+        <Show when={failed()}><XCircleIcon class="h-4 w-4 flex-shrink-0 text-red-500" /></Show>
+        <span class={cn("min-w-0 flex-1 truncate", failed() && "text-red-500")}>
+          {failed() ? __("Failed") : completed() ? __("Finished") : (job().step || __("Starting…"))}
         </span>
-        {active && <span className="flex-shrink-0 font-mono text-xs text-muted-foreground">{percent}%</span>}
+        <Show when={active()}><span class="flex-shrink-0 font-mono text-xs text-muted-foreground">{percent()}%</span></Show>
       </div>
 
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className={cn(
+          class={cn(
             "h-full rounded-full transition-[width] duration-500",
-            failed ? "bg-red-500" : completed ? "bg-emerald-500" : "bg-primary",
+            failed() ? "bg-red-500" : completed() ? "bg-emerald-500" : "bg-primary",
             // Steps without a counter (snapshot, rebuild…) keep pulsing.
-            active && !job.progress && "animate-pulse"
+            active() && !job().progress && "animate-pulse"
           )}
-          style={{ width: `${percent}%` }}
+          style={{ width: `${percent()}%` }}
         />
       </div>
-      {active && label && (
-        <p className="truncate font-mono text-[11px] text-muted-foreground" title={label}>
-          {done}/{total} · {label}
+      <Show when={active() && progress().label}>
+        <p class="truncate font-mono text-[11px] text-muted-foreground" title={progress().label}>
+          {progress().done ?? 0}/{progress().total ?? 0} · {progress().label}
         </p>
-      )}
+      </Show>
 
       <div
-        ref={logRef}
+        ref={logEl}
         onScroll={onLogScroll}
-        className="max-h-72 min-h-24 overflow-y-auto rounded-md border bg-black/30 p-2 font-mono text-[11px] leading-relaxed"
+        class="max-h-72 min-h-24 overflow-y-auto rounded-md border bg-black/30 p-2 font-mono text-[11px] leading-relaxed"
       >
-        {log.length === 0
-          ? <span className="text-muted-foreground">{__("Waiting for the first steps…")}</span>
-          : log.map((line, i) => {
-            const isLastStep = i === lastStepIndex;
-            return (
-              <div key={i} className={cn("flex items-start gap-1.5", LEVEL_CLASS[line.level] || LEVEL_CLASS.info)}>
-                <LineMark line={line} running={active && isLastStep} failedHere={failed && isLastStep} />
-                <span className="min-w-0 whitespace-pre-wrap break-words">{line.message}</span>
-              </div>
-            );
-          })}
+        <Show when={log().length} fallback={<span class="text-muted-foreground">{__("Waiting for the first steps…")}</span>}>
+          <For each={log()}>{(line, i) => (
+            <div class={cn("flex items-start gap-1.5", LEVEL_CLASS[line.level] || LEVEL_CLASS.info)}>
+              <LineMark line={line} running={active() && i() === lastStepIndex()} failedHere={failed() && i() === lastStepIndex()} />
+              <span class="min-w-0 whitespace-pre-wrap break-words">{line.message}</span>
+            </div>
+          )}</For>
+        </Show>
       </div>
 
       {/* The outcome, impossible to miss: the log above is the detail. */}
-      {completed && (
-        <div role="status" className="flex items-center gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 animate-in fade-in-0 slide-in-from-bottom-1">
-          <CheckCircle2Icon className="h-6 w-6 flex-shrink-0 text-emerald-500" />
-          <div className="min-w-0">
-            <p className="font-medium text-emerald-600 dark:text-emerald-400">
-              {__("{0} completed", [job.title || __("Job")])}
-            </p>
-            {duration && <p className="text-xs text-muted-foreground">{__("Took {0}", [duration])}</p>}
+      <Show when={completed()}>
+        <div role="status" class="flex items-center gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 animate-in fade-in-0 slide-in-from-bottom-1">
+          <CheckCircle2Icon class="h-6 w-6 flex-shrink-0 text-emerald-500" />
+          <div class="min-w-0">
+            <p class="font-medium text-emerald-600 dark:text-emerald-400">{__("{0} completed", [job().title || __("Job")])}</p>
+            <Show when={duration()}><p class="text-xs text-muted-foreground">{__("Took {0}", [duration()])}</p></Show>
           </div>
         </div>
-      )}
-      {failed && (
-        <div role="alert" className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 animate-in fade-in-0 slide-in-from-bottom-1">
-          <XCircleIcon className="mt-0.5 h-6 w-6 flex-shrink-0 text-red-500" />
-          <div className="min-w-0">
-            <p className="font-medium text-red-600 dark:text-red-400">{__("{0} failed", [job.title || __("Job")])}</p>
-            {job.error && <p className="break-words text-xs text-muted-foreground">{job.error}</p>}
-            {job.errorLink?.to && (
-              <Link to={job.errorLink.to} variant="outline" size="sm" className="mt-2 h-7 px-2 text-xs">
-                {__(job.errorLink.label)}
-              </Link>
-            )}
+      </Show>
+      <Show when={failed()}>
+        <div role="alert" class="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 animate-in fade-in-0 slide-in-from-bottom-1">
+          <XCircleIcon class="mt-0.5 h-6 w-6 flex-shrink-0 text-red-500" />
+          <div class="min-w-0">
+            <p class="font-medium text-red-600 dark:text-red-400">{__("{0} failed", [job().title || __("Job")])}</p>
+            <Show when={job().error}><p class="break-words text-xs text-muted-foreground">{job().error}</p></Show>
+            <Show when={job().errorLink?.to}>
+              <Link to={job().errorLink.to} variant="outline" size="sm" class="mt-2 h-7 px-2 text-xs">{__(job().errorLink.label)}</Link>
+            </Show>
           </div>
         </div>
-      )}
+      </Show>
 
-      {active && closable && (
-        <p className="text-xs text-muted-foreground">
+      <Show when={active() && props.closable !== false}>
+        <p class="text-xs text-muted-foreground">
           {__("You can close this window: the job keeps running and you'll be notified when it ends.")}
         </p>
-      )}
+      </Show>
     </div>
   );
 }
@@ -250,7 +254,7 @@ export function openJobProgress(job?, { entity }: Record<string, any> = {}) {
     id: `job-${job.id}`,
     title: job.title || __("Background job"),
     size: "lg",
-    content: <JobProgress job={job} entity={entity} />,
+    content: () => <JobProgress job={job} entity={entity} />,
     buttons: [{ name: "close", text: __("Close"), variant: "secondary", dismiss: true, onClick: () => {} }],
   });
 }

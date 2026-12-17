@@ -1,5 +1,5 @@
 import { rootProps } from "./base/root-props.ts";
-import { useMemo, useState } from "react";
+import { createMemo, createSignal, Match, Show, Switch } from "solid-js";
 import { MonitorPlay, Play } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";
@@ -121,105 +121,90 @@ function aspectPadding(data?, video?) {
 }
 
 export default function VideoEmbed(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { designerMode } = useDesigner();
+  const designer = useDesigner();
+  const data = (): Record<string, any> => props.data || {};
 
-  const video = useMemo(() => parseVideo(data.video_url), [data.video_url]);
+  const video = createMemo(() => parseVideo(data().video_url));
+  const autoplay = () => truthy(data().autoplay);
+  const clickToLoad = () => (data().click_to_load == null ? true : truthy(data().click_to_load));
+  const [active, setActive] = createSignal(autoplay() && !clickToLoad(), { ownedWrite: true });
 
-  const autoplay = truthy(data.autoplay);
-  const clickToLoad = data.click_to_load == null ? true : truthy(data.click_to_load);
-  const [active, setActive] = useState(autoplay && !clickToLoad);
+  const poster = () => firstImageSrc(data().poster) || video()?.thumb || null;
+  const title = () => data().title || "Video";
+  const showFacade = () => designer.designerMode || (!active() && clickToLoad() && !autoplay());
 
-  const poster = firstImageSrc(data.poster) || video?.thumb || null;
-  const padding = aspectPadding(data, video);
-  const title = data.title || "Video";
-
-  const frame = (children?) => (
-    <div
-      {...rootProps(props)}
-      className={cn("relative w-full overflow-hidden rounded-xl bg-black", props.className)}
-      style={{ paddingTop: `${padding}%` }}
-    >
-      <div className="absolute inset-0">{children}</div>
-    </div>
-  );
-
-  if (!video) {
-    return frame(
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-        <MonitorPlay className="h-10 w-10 opacity-60" />
-        <span className="text-sm opacity-80">
-          {designerMode ? "Set the video URL in the settings panel" : "Video not available"}
-        </span>
-      </div>
-    );
-  }
-
-  if (video.type === "file") {
-    return frame(
-      <video
-        className="h-full w-full object-contain"
-        src={video.src}
-        poster={poster || undefined}
-        controls={!truthy(data.hide_controls)}
-        autoPlay={autoplay && !designerMode}
-        muted={autoplay || truthy(data.muted)}
-        loop={truthy(data.loop)}
-        playsInline
-        title={title}
-      />
-    );
-  }
-
-  const showFacade = designerMode || (!active && clickToLoad && !autoplay);
-
-  if (showFacade) {
-    return frame(
-      <button
-        type="button"
-        aria-label={`Play: ${title}`}
-        onClick={() => !designerMode && setActive(true)}
-        className="group h-full w-full cursor-pointer border-0 bg-transparent p-0"
-      >
-        {poster ? (
-          <div
-            className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url("${poster}")` }}
-          />
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-950" />
-        )}
-        <div className="absolute inset-0 bg-black/30 transition-colors group-hover:bg-black/20" />
-        <span className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm transition-transform group-hover:scale-110">
-          <Play className="ml-1 h-8 w-8 fill-white text-white" />
-        </span>
-        {designerMode && (
-          <span className="absolute bottom-2 right-2 rounded bg-black/60 px-2 py-0.5 text-xs uppercase tracking-wide text-white/80">
-            {video.type}
-          </span>
-        )}
-      </button>
-    );
-  }
-
-  const params = buildParams(video.type, {
-    // when the user clicked the facade, start playing right away
-    autoplay: autoplay || (clickToLoad && active),
-    muted: truthy(data.muted),
-    loop: truthy(data.loop),
-    hideControls: truthy(data.hide_controls),
+  const params = () => buildParams(video()?.type, {
+    // When the user clicked the facade, start playing right away.
+    autoplay: autoplay() || (clickToLoad() && active()),
+    muted: truthy(data().muted),
+    loop: truthy(data().loop),
+    hideControls: truthy(data().hide_controls),
   });
 
-  return frame(
-    <iframe
-      className="h-full w-full border-0"
-      src={video.embed(params)}
-      title={title}
-      loading="lazy"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-      allowFullScreen
-      referrerPolicy="strict-origin-when-cross-origin"
-    />
+  return (
+    <div
+      {...rootProps(props)}
+      class={cn("relative w-full overflow-hidden rounded-xl bg-black", props.class)}
+      style={{ "padding-top": `${aspectPadding(data(), video())}%` }}
+    >
+      <div class="absolute inset-0">
+        <Switch>
+          <Match when={!video()}>
+            <div class="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
+              <MonitorPlay class="h-10 w-10 opacity-60" />
+              <span class="text-sm opacity-80">
+                {designer.designerMode ? "Set the video URL in the settings panel" : "Video not available"}
+              </span>
+            </div>
+          </Match>
+          <Match when={video().type === "file"}>
+            <video
+              class="h-full w-full object-contain"
+              src={video().src}
+              poster={poster() || undefined}
+              controls={!truthy(data().hide_controls)}
+              autoplay={autoplay() && !designer.designerMode}
+              muted={autoplay() || truthy(data().muted)}
+              loop={truthy(data().loop)}
+              playsinline
+              title={title()}
+            />
+          </Match>
+          <Match when={showFacade()}>
+            <button
+              type="button"
+              aria-label={`Play: ${title()}`}
+              onClick={() => !designer.designerMode && setActive(true)}
+              class="group h-full w-full cursor-pointer border-0 bg-transparent p-0"
+            >
+              <Show when={poster()} fallback={<div class="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-950" />}>
+                <div class="absolute inset-0 bg-cover bg-center" style={{ "background-image": `url("${poster()}")` }} />
+              </Show>
+              <div class="absolute inset-0 bg-black/30 transition-colors group-hover:bg-black/20" />
+              <span class="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm transition-transform group-hover:scale-110">
+                <Play class="ml-1 h-8 w-8 fill-white text-white" />
+              </span>
+              <Show when={designer.designerMode}>
+                <span class="absolute bottom-2 right-2 rounded bg-black/60 px-2 py-0.5 text-xs uppercase tracking-wide text-white/80">
+                  {video().type}
+                </span>
+              </Show>
+            </button>
+          </Match>
+          <Match when={true}>
+            <iframe
+              class="h-full w-full border-0"
+              src={video().embed(params())}
+              title={title()}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin"
+            />
+          </Match>
+        </Switch>
+      </div>
+    </div>
   );
 }
 

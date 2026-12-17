@@ -1,115 +1,63 @@
+import { Show } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
-import loopar from "loopar";
-import { format } from 'date-fns';
-import { parseDate, isValidDate } from "@global/date-utils";
-
-import { cn } from "@cn/lib/utils"
-import { Button } from "@cn/components/ui/button"
-import { Calendar } from "@cn/components/ui/calendar"
-import {
-  FormControl,
-  FormDescription,
-  FormLabel,
-} from "@cn/components/ui/form"
-
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@cn/components/ui/popover"
-
+import { format } from "date-fns";
+import { parseDate } from "@global/date-utils";
+import { cn } from "@cn/lib/utils";
+import { buttonVariants } from "@cn/components/ui/button";
+import { Calendar } from "@cn/components/ui/calendar";
+import { FormControl, FormDescription } from "@cn/components/ui/form";
+import { Popover, PopoverContent, PopoverTrigger } from "@cn/components/ui/popover";
+import { FormLabel } from "./input/index.ts";
 import { CalendarIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
+import { disabledDays, fieldDate, dateMetaFields } from "@@date/date-bounds";
 
 export default function DatePicker(props?) {
   const { renderInput, data } = useBaseInput(props);
 
-  return renderInput(field => {
-    const parsed = field.value ? parseDate(field.value) : null;
-    const isValid = isValidDate(parsed);
-    const fieldDate = isValid ? parsed : null;
+  return renderInput((field) => {
+    const date = () => fieldDate(field.value);
 
-    const disabledDays = [];
-    if (loopar.utils.trueValue(data.disable_past_dates)) disabledDays.push({ before: new Date() });
-    if (loopar.utils.trueValue(data.disable_future_dates)) disabledDays.push({ after: new Date() });
-    const minDate = data.min_date ? parseDate(data.min_date) : null;
-    const maxDate = data.max_date ? parseDate(data.max_date) : null;
-    if (isValidDate(minDate)) disabledDays.push({ before: minDate });
-    if (isValidDate(maxDate)) disabledDays.push({ after: maxDate });
-
-    const setDateHandler = (val?) => {
+    const setDate = (val?: Date) => {
       if (!val) return;
-      const newDate = parseDate(val);
-      const date = fieldDate ? new Date(fieldDate) : new Date();
+      const picked = parseDate(val);
+      const next = date() ? new Date(date()!) : new Date();
       // One call: separate setMonth/setDate overflow (Jan 31 → Feb → Mar 3).
-      date.setFullYear(newDate.getFullYear(), newDate.getMonth(), newDate.getDate());
-
+      next.setFullYear(picked.getFullYear(), picked.getMonth(), picked.getDate());
       // A date field holds the picked calendar day ("yyyy-MM-dd"): a Date is
       // sent as a UTC instant, which is already the next day in the evening.
-      field.onChange({ target: { value: format(date, "yyyy-MM-dd") } });
-    }
+      field.onChange({ target: { value: format(next, "yyyy-MM-dd") } });
+    };
 
     return (
-      <div className="flex flex-col">
-        <FormLabel>{data.label}</FormLabel>
-        <Popover>
-          <PopoverTrigger asChild>
-            <FormControl>
-              <Button
-                variant="field"
-                className={cn(
-                  "w-full sm:w-[240px] pl-3 text-left font-normal",
-                  !isValid && "text-muted-foreground"
-                )}
-              >
-                {isValid ? (
-                  format(fieldDate, "PPP")
-                ) : (
-                  <span>{__("Pick a date")}</span>
-                )}
-                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-              </Button>
-            </FormControl>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="single"
-              selected={fieldDate ?? undefined}
-              onSelect={setDateHandler}
-              disabled={disabledDays.length ? disabledDays : undefined}
-              autoFocus
-            />
+      <div class="flex flex-col">
+        <FormLabel {...props} field={field} />
+        <Popover placement="bottom-start">
+          <FormControl>
+            <PopoverTrigger
+              as="button"
+              type="button"
+              class={cn(buttonVariants({ variant: "field" }), "w-full pl-3 text-left font-normal sm:w-[240px]", !date() && "text-muted-foreground")}
+            >
+              <Show when={date()} fallback={<span>{__("Pick a date")}</span>}>
+                {(d) => format(d(), "PPP")}
+              </Show>
+              <CalendarIcon class="ml-auto h-4 w-4 opacity-50" />
+            </PopoverTrigger>
+          </FormControl>
+          <PopoverContent class="w-auto p-0">
+            <Calendar mode="single" selected={date()} onSelect={setDate} disabled={disabledDays(data)} autoFocus />
           </PopoverContent>
         </Popover>
-        <FormDescription>
-          {data.description}
-        </FormDescription>
+        <Show when={data.description}>
+          <FormDescription>{data.description}</FormDescription>
+        </Show>
       </div>
-    )
+    );
   });
 }
 
 DatePicker.metaFields = () => [
   ...BaseInput.metaFields(),
-  {
-    group: "form",
-    elements: {
-      min_date: {
-        element: DATE,
-        data: { description: "Earliest selectable date. Leave empty for no lower limit." },
-      },
-      max_date: {
-        element: DATE,
-        data: { description: "Latest selectable date. Leave empty for no upper limit." },
-      },
-      disable_past_dates: {
-        element: SWITCH,
-        data: { description: "Disallow picking dates before today." },
-      },
-      disable_future_dates: {
-        element: SWITCH,
-        data: { description: "Disallow picking dates after today." },
-      },
-    },
-  },
+  { group: "form", elements: dateMetaFields },
 ];

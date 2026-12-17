@@ -1,154 +1,109 @@
-import React, {useState} from "react";
-import BaseInput from "@base-input";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { useBaseInput } from "@base-input";
 import { utils } from "@global";
 import { structure } from "./particles/particles-structure.ts";
-import {titleize} from "inflection";
+import { titleize } from "inflection";
 
-const InputField = ({ path, label, config, value, onChange }: Record<string, any>) => {
-  const handleChange = (e?) => {
-    let newValue;
-    if (config.type === "checkbox") {
-      newValue = e.target.checked;
-    } else if (config.type === "slide") {
-      newValue = Number(e.target.value);
-    } else {
-      newValue = e.target.value;
-    }
-    onChange(path, newValue);
+const labelClass = "text-sm font-semibold text-primary/80 gap-1";
+
+function InputField(props: { path: string; label: string; config: Record<string, any>; value: any; onChange: (path: string, value: any) => void }) {
+  const value = () => props.value ?? props.config.value;
+  const label = titleize(props.label);
+  const change = (e) => {
+    const t = e.currentTarget;
+    props.onChange(props.path, props.config.type === "checkbox" ? t.checked : props.config.type === "slide" ? Number(t.value) : t.value);
   };
 
-  label = titleize(label);
-  const labelClass = "text-sm font-semibold text-primary/80 gap-1";
-
-  value ??= config.value;
-  switch (config.type) {
-    case "input":
-      return (
-        <label className={`flex flex-col ${labelClass}`}>{label}:
-          <input className="w-full" type={config.format || config.type} value={value || ""} onChange={handleChange} />
+  return (
+    <Switch>
+      <Match when={props.config.type === "input"}>
+        <label class={`flex flex-col ${labelClass}`}>{label}:
+          <input class="w-full" type={props.config.format || "text"} value={value() || ""} onChange={change} />
         </label>
-      );
-    case "checkbox":
-      return (
-        <label className={`flex flex-row ${labelClass}`}>
+      </Match>
+      <Match when={props.config.type === "checkbox"}>
+        <label class={`flex flex-row ${labelClass}`}>
           {label}:{" "}
-          <input type="checkbox" checked={value || false} onChange={handleChange} />
+          <input type="checkbox" checked={value() || false} onChange={change} />
         </label>
-      );
-    case "slide":
-      return (
-        <label className={`flex flex-col ${labelClass}`}>
-          <span className="flex flex-row">{label}: {value}</span>
+      </Match>
+      <Match when={props.config.type === "slide"}>
+        <label class={`flex flex-col ${labelClass}`}>
+          <span class="flex flex-row">{label}: {value()}</span>
           <input
-            className="w-full"
+            class="w-full"
             type="range"
-            min={config.range[0]}
-            max={config.range[1]}
-            step={config.range[1]/(config.steps || 100)}
-            value={value}
-            onChange={handleChange}
+            min={props.config.range[0]}
+            max={props.config.range[1]}
+            step={props.config.range[1] / (props.config.steps || 100)}
+            value={value()}
+            onInput={change}
           />
         </label>
-      );
-    case "select":
-      return (
-        <label className={`flex flex-col ${labelClass}`}>
+      </Match>
+      <Match when={props.config.type === "select"}>
+        <label class={`flex flex-col ${labelClass}`}>
           {label}:{" "}
-          <select value={value} onChange={handleChange}>
-            {config.options.map((option) => (
-              <option key={option} value={option} className="bg-card">
-                {option}
-              </option>
-            ))}
+          <select value={value()} onChange={change}>
+            <For each={props.config.options}>{(option) => <option value={option} class="bg-card">{option}</option>}</For>
           </select>
         </label>
-      );
-    default:
-      return null;
-  }
-};
+      </Match>
+    </Switch>
+  );
+}
 
-const RecursiveForm = ({ structure, data = {}, parentPath = "", onChange }: Record<string, any>) => {
-  const [visibleSections, setVisibleSections] = useState<Record<string, any>>({});
-
-  const handleSetVisibility = (e?, sectionKey?) => {
+function RecursiveForm(props: { structure: Record<string, any>; data: Record<string, any>; parentPath?: string; onChange: (path: string, value: any) => void }) {
+  const [visible, setVisible] = createSignal<Record<string, boolean>>({}, { ownedWrite: true });
+  const toggle = (e, key: string) => {
     e.preventDefault();
     e.stopPropagation();
-    setVisibleSections(prev => ({
-      ...prev,
-      [sectionKey]: !prev[sectionKey]
-    }));
+    setVisible((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
-    <div 
-      className="border border-border py-2 px-4"
-      style={{ marginLeft: parentPath ? "5px" : "0px", paddingLeft: "5px" }}
-    >
-      {Object.entries(structure).map(([key, value]) => {
-        const currentPath = parentPath ? `${parentPath}.${key}` : key;
-
-        if (value && typeof value === "object" && "type" in value && typeof value.type === "string") {
-          return (
-            <InputField 
-              key={currentPath} 
-              label={key} 
-              path={currentPath} 
-              config={value} 
-              value={(data || {})[currentPath]} 
-              onChange={onChange} 
-            />
-          );
-        } else if (value && typeof value === "object") {
-          const isVisible = visibleSections[currentPath] || false;
-          
-          return (
-            <fieldset key={currentPath + "fieldset"} style={{ margin: "0", padding: "0" }}>
-              <legend className="pt-1 font-bold" onClick={(e) => handleSetVisibility(e, currentPath)}>
-                <span className={isVisible ? 'text-primary/90' : 'text-primary/50'}>
-                  {isVisible ? "▼ " : "▶ "}
-                </span>
-                <span className="text-primary/80">{titleize(key)}</span>
-              </legend>
-              {isVisible && (
-                <RecursiveForm 
-                  structure={value} 
-                  key={currentPath + "form"} 
-                  data={data} 
-                  parentPath={currentPath} 
-                  onChange={onChange} 
-                />
-              )}
-            </fieldset>
-          );
-        } else {
-          return null;
-        }
-      })}
+    <div class="border border-border px-4 py-2" style={{ "margin-left": props.parentPath ? "5px" : "0px", "padding-left": "5px" }}>
+      <For each={Object.entries(props.structure)}>{([key, value]) => {
+        const path = props.parentPath ? `${props.parentPath}.${key}` : key;
+        const isField = value && typeof value === "object" && "type" in value && typeof value.type === "string";
+        return (
+          <Show
+            when={!isField}
+            fallback={<InputField label={key} path={path} config={value} value={(props.data || {})[path]} onChange={props.onChange} />}
+          >
+            <Show when={value && typeof value === "object"}>
+              <fieldset style={{ margin: "0", padding: "0" }}>
+                <legend class="pt-1 font-bold" onClick={(e) => toggle(e, path)}>
+                  <span class={visible()[path] ? "text-primary/90" : "text-primary/50"}>{visible()[path] ? "▼ " : "▶ "}</span>
+                  <span class="text-primary/80">{titleize(key)}</span>
+                </legend>
+                <Show when={visible()[path]}>
+                  <RecursiveForm structure={value} data={props.data} parentPath={path} onChange={props.onChange} />
+                </Show>
+              </fieldset>
+            </Show>
+          </Show>
+        );
+      }}</For>
     </div>
   );
-};
+}
 
+/** The particles background's settings, as a tree of fields stored in one JSON value. */
+export default function ParticlesDynamicForm(props?) {
+  const { renderInput } = useBaseInput(props);
 
-const ParticlesDynamicForm = ({...props }: Record<string, any>) => {
-  return (
-    <BaseInput
-      {...props}
-      render={(field) => {
-        const handleFieldChange = (path?, newValue?) => {
-          const data = utils.JSONparse(field.value, {});
-          data[path] = newValue;
-          field.onChange({target: {value: JSON.stringify(data)}});
-        };
+  return renderInput((field) => {
+    const data = () => utils.JSONparse(field.value, {});
+    const change = (path: string, value: any) => {
+      const next = { ...data(), [path]: value };
+      field.onChange({ target: { value: JSON.stringify(next) } });
+    };
 
-        return (
-          <div>
-            <RecursiveForm structure={structure} data={utils.JSONparse(field.value, {})} onChange={handleFieldChange} />
-          </div>
-        )
-      }}
-    />
-  );
-};
-
-export default ParticlesDynamicForm;
+    return (
+      <div>
+        <RecursiveForm structure={structure} data={data()} onChange={change} />
+      </div>
+    );
+  });
+}

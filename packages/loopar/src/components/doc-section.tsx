@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Droppable } from "@droppable";
 
@@ -7,12 +8,10 @@ import { Droppable } from "@droppable";
  * elements (rows, doc_fields, tables…).
  */
 export default function DocSection(props?) {
-  const data: Record<string, any> = props.data || {};
-
   return (
-    <section className={cn("lp-section", props.className)}>
-      {data.label && <h3 className="lp-section-title">{data.label}</h3>}
-      <Droppable {...props} className="lp-stack" />
+    <section class={cn("lp-section", props.class)}>
+      <Show when={props.data?.label}><h3 class="lp-section-title">{props.data.label}</h3></Show>
+      <Droppable {...props} class="lp-stack" />
     </section>
   );
 }

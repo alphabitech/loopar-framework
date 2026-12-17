@@ -2,7 +2,8 @@ import { Entry, entries, loadEntry } from "./document/Entry";
 import { DefaultView } from "./document/base/provider";
 import { WorkspaceLoader } from "@loopar/workspace-loader";
 import { MetaComponentsLoader } from "@loopar/components-loader";
-import { useEffect, lazy, useState } from "react";
+import { createSignal, omit, onSettled, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { loopar } from "loopar";
 import { LoaderCircleIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
@@ -126,9 +127,11 @@ export async function AppSourceLoader(Document?) {
 
   // Children of the mount (e.g. the contact_form element's honeypot, captcha
   // and Send button) go to the view, which renders them inside its layout.
-  const Mount = ({ children, ...props }: Record<string, any>) => (
-    <Entry kind={kind} {...config} {...props}>
-      {View ? <View>{children}</View> : children != null ? <DefaultView>{children}</DefaultView> : null}
+  const Mount = (props: Record<string, any>) => (
+    <Entry kind={kind} {...config} {...omit(props, "children")}>
+      <Show when={View} fallback={<Show when={props.children != null}><DefaultView>{props.children}</DefaultView></Show>}>
+        <Dynamic component={View}>{props.children}</Dynamic>
+      </Show>
     </Entry>
   );
   Mount.displayName = View ? `Entry(${kind}:${View.displayName || View.name || "View"})` : `Entry(${kind})`;
@@ -152,70 +155,40 @@ export const Loader = async (__META__?, ENVIRONMENT?) => {
   return { Workspace: Workspace.default, View: Document.default };
 }
 
-async function __loader__(source?): Promise<any> {
-  return new Promise((resolve) => {
-    AppSourceLoader(source).then(module => {
-      resolve(module);
-    })
+/**
+ * Mounts an entity's view (its form, list…) inside a page: the contact_form
+ * and entity elements. Client-side: the view's meta is fetched after mount.
+ */
+export function Entity(props: Record<string, any>) {
+  const [model, setModel] = createSignal<{ Component: any; meta: any } | null>(null, { ownedWrite: true });
+
+  onSettled(() => {
+    loopar.getMeta(props.name, props.action).then(async (meta) => {
+      if (!meta) return;
+      const { default: Component } = await AppSourceLoader(meta);
+      setModel({ Component, meta });
+    });
   });
-}
 
-function _Import(source?) {
-  return lazy(() => __loader__(source));
-}
-
-export function Entity({ name, action, entityName, fallback, inModal, ...props }: Record<string, any>) {
-  const [model, setModel] = useState(null);
-  const [meta, setMeta] = useState(null);
-
-  useEffect(() => {
-    loopar.getMeta(name, action).then((meta) => {
-      if (meta){
-        setMeta(meta)
-        setModel({ Component: _Import(meta), meta });
-      }
-    });
-  }, []);
-
-  const updateValue = (structure?, Document?) => {
-    return structure.map((el) => {
-      if (Object.keys(Document).includes(el.data?.name)) {
-        const value = Document[el.data.name];
-
-        el.data.value = value;
-      }
-
-      el.elements = updateValue(el.elements || [], Document);
-      return el;
-    });
-  };
-
-  useEffect(() => {
-    if (model && model.Document && model.Document.data)
-      model.Document.Entity.doc_structure = JSON.stringify(updateValue(JSON.parse(model.Document.Entity.doc_structure)), model.Document.data);
-  }, [model])
-
-  if(!meta) return null;
-
-  if (model) {
-    const { Component, meta } = model;
-    return (
-      <div class="space-y-4 p-2">
-        <Component 
-          {...props} 
-          inModal={inModal} 
-          Document={meta} 
-          entityName={entityName}
-          hasHeader={props.hasHeader || false}
-          hasFooter={props.hasFooter || false}
-          hasSidebar={props.hasSidebar || false}
-          hasSubmiting={props.hasSubmiting || false}
-        >
-          {props.children}
-        </Component>
-      </div>
-    )
-  }
-
-  return fallback || <Fallback />;
+  return (
+    <Show when={model()} fallback={props.fallback || <Fallback />}>
+      {(m) => (
+        <div class="space-y-4 p-2">
+          <Dynamic
+            component={m().Component}
+            {...omit(props, "name", "action", "entityName", "fallback", "inModal", "children", "hasHeader", "hasFooter", "hasSidebar", "hasSubmiting")}
+            inModal={props.inModal}
+            Document={m().meta}
+            entityName={props.entityName}
+            hasHeader={props.hasHeader || false}
+            hasFooter={props.hasFooter || false}
+            hasSidebar={props.hasSidebar || false}
+            hasSubmiting={props.hasSubmiting || false}
+          >
+            {props.children}
+          </Dynamic>
+        </div>
+      )}
+    </Show>
+  );
 }

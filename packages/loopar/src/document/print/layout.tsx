@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { createMemo, For, Show } from "solid-js";
 import { useWorkspace } from "@workspace/workspace-context";
 import loopar from "loopar";
 import MetaComponent from "@meta-component";
@@ -29,23 +29,24 @@ const selectClass =
 
 const lower = (v?) => (v ? String(v).toLowerCase() : null);
 
-function DesignedFormat({ format }: Record<string, any>) {
-  const structure = useMemo(() => loopar.utils.JSONparse(format.doc_structure, []) || [], [format.doc_structure]);
-  return <MetaComponent elements={structure} />;
+function DesignedFormat(props: { format: Record<string, any> }) {
+  const structure = createMemo(() => loopar.utils.JSONparse(props.format.doc_structure, []) || []);
+  return <MetaComponent elements={structure()} />;
 }
 
-function AutomaticFormat({ ctrl }: Record<string, any>) {
+function AutomaticFormat(props: { ctrl: any }) {
   return (
     <>
       <LetterheadBlock />
       <PrintHeader />
-      <PrintStructure ctrl={ctrl} />
+      <PrintStructure ctrl={props.ctrl} />
       <LetterheadFooter />
     </>
   );
 }
 
-export const PrintLayout = defineLayout("PrintLayout", ({ ctrl, children }: Record<string, any>) => {
+export const PrintLayout = defineLayout("PrintLayout", (props) => {
+  const ctrl = props.ctrl;
   const Document: Record<string, any> = ctrl.Document || {};
   const entity = Document.Entity?.name;
   const print: Record<string, any> = Document.print || {};
@@ -56,71 +57,77 @@ export const PrintLayout = defineLayout("PrintLayout", ({ ctrl, children }: Reco
   const [userOrientation, setOrientation] = usePersist("print:orientation", "portrait", { scope: "workspace" });
 
   // A format that fixes paper/orientation wins over the user's pick.
-  const paper = lower(format?.paper_size) || userPaper;
-  const orientation = lower(format?.orientation) || userOrientation;
+  const paper = () => lower(format?.paper_size) || userPaper();
+  const orientation = () => lower(format?.orientation) || userOrientation();
 
-  const size = PAPER_SIZES[paper] || PAPER_SIZES.letter;
-  const landscape = orientation === "landscape";
-  const sheetWidth = landscape && !size.roll ? size.height : size.width;
-  const margin = size.margin || MARGIN;
+  const size = () => PAPER_SIZES[paper()] || PAPER_SIZES.letter;
+  const landscape = () => orientation() === "landscape";
+  const sheetWidth = () => (landscape() && !size().roll ? size().height : size().width);
   // A roll has no landscape.
-  const pageCss = `@page { size: ${size.css}${size.roll ? "" : ` ${landscape ? "landscape" : "portrait"}`}; margin: ${margin}; }`;
+  const pageCss = () => `@page { size: ${size().css}${size().roll ? "" : ` ${landscape() ? "landscape" : "portrait"}`}; margin: ${size().margin || MARGIN}; }`;
 
-  const record = useMemo(() => ({
+  const record = {
     Document,
     data: Document.data || {},
     fields: indexFields(ctrl.__STRUCTURE__),
     letterhead: print.letterhead ?? null,
-  }), [Document, ctrl, print.letterhead]);
+  };
 
   // Stay in the workspace the sheet is shown in (the portal serves prints too).
-  const { workspace } = useWorkspace();
-  const portal = workspace === "portal";
+  const workspace = useWorkspace();
+  const portal = () => workspace.workspace === "portal";
   // A print made for another record keeps that record's URL (core/document/linked-records.ts).
   const owner = Document.printedFor?.entity ? Document.printedFor : { entity, name: Document.name };
-  const printUrl = (formatName?) =>
-    `/${portal ? "portal" : "desk"}/${encodeURIComponent(owner.entity)}/print?name=${encodeURIComponent(owner.name)}&format=${encodeURIComponent(formatName)}`;
+  const printUrl = (formatName: string) =>
+    `/${portal() ? "portal" : "desk"}/${encodeURIComponent(owner.entity)}/print?name=${encodeURIComponent(owner.name)}&format=${encodeURIComponent(formatName)}`;
 
-  const toolbar = useMemo(() => ({
+  const toolbar = createMemo(() => ({
     // The sheet's Print is the page's primary action (the only filled button).
     printNow: { label: __("Print"), icon: PrinterIcon, primary: true, onClick: () => window.print() },
-    printFormat: formats.length > (portal ? 1 : 0) && Document.name ? { render: (
-      <select
-        key="printFormat"
-        aria-label={__("Print format")}
-        className={selectClass}
-        value={format?.name || STANDARD}
-        onChange={(e) => loopar.navigate(printUrl(e.target.value))}
-      >
-        {/* The portal offers the designed (customer-facing) formats only. */}
-        {!portal && <option value={STANDARD}>{__("Standard")}</option>}
-        {formats.map((f) => <option key={f.name} value={f.name}>{f.name}{f.is_default ? " (default)" : ""}</option>)}
-      </select>
-    ) } : null,
-    printPaper: { render: (
-      <select key="printPaper" aria-label={__("Paper size")} className={selectClass} value={paper}
-        disabled={!!format?.paper_size} onChange={(e) => setPaper(e.target.value)}>
-        {Object.entries(PAPER_SIZES).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}
-      </select>
-    ) },
-    printOrientation: { render: (
-      <select key="printOrientation" aria-label={__("Orientation")} className={selectClass} value={orientation}
-        disabled={!!format?.orientation} onChange={(e) => setOrientation(e.target.value)}>
-        <option value="portrait">{__("Portrait")}</option>
-        <option value="landscape">{__("Landscape")}</option>
-      </select>
-    ) },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [Document.name, entity, formats, format, paper, orientation, setPaper, setOrientation, portal]);
+    printFormat: formats.length > (portal() ? 1 : 0) && Document.name ? {
+      render: () => (
+        <select aria-label={__("Print format")} class={selectClass} value={format?.name || STANDARD}
+          onChange={(e) => loopar.navigate(printUrl(e.currentTarget.value))}>
+          {/* The portal offers the designed (customer-facing) formats only. */}
+          <Show when={!portal()}><option value={STANDARD}>{__("Standard")}</option></Show>
+          <For each={formats}>{(f) => <option value={f.name}>{f.name}{f.is_default ? " (default)" : ""}</option>}</For>
+        </select>
+      ),
+    } : null,
+    printPaper: {
+      render: () => (
+        <select aria-label={__("Paper size")} class={selectClass} value={paper()}
+          disabled={!!format?.paper_size} onChange={(e) => setPaper(e.currentTarget.value)}>
+          <For each={Object.entries(PAPER_SIZES)}>{([key, p]) => <option value={key}>{p.label}</option>}</For>
+        </select>
+      ),
+    },
+    printOrientation: {
+      render: () => (
+        <select aria-label={__("Orientation")} class={selectClass} value={orientation()}
+          disabled={!!format?.orientation} onChange={(e) => setOrientation(e.currentTarget.value)}>
+          <option value="portrait">{__("Portrait")}</option>
+          <option value="landscape">{__("Landscape")}</option>
+        </select>
+      ),
+    },
+  }));
 
   return (
-    <ViewOptionsScope defaults={{ actions: toolbar }}>
+    <ViewOptionsScope defaults={{ actions: toolbar() }}>
       <DeskUI docRef={ctrl}>
-        <style>{pageCss}</style>
-        <div className="lp-print-stage">
-          <article className="lp-print-sheet" data-print-sheet data-roll={size.roll ? "" : undefined} style={{ "--lp-sheet-width": sheetWidth, "--lp-page-margin": size.margin || MARGIN }}>
+        <style>{pageCss()}</style>
+        <div class="lp-print-stage">
+          <article
+            class="lp-print-sheet"
+            data-print-sheet
+            data-roll={size().roll ? "" : undefined}
+            style={{ "--lp-sheet-width": sheetWidth(), "--lp-page-margin": size().margin || MARGIN }}
+          >
             <PrintRecordProvider value={record}>
-              {format ? <DesignedFormat format={format} /> : (children ?? <AutomaticFormat ctrl={ctrl} />)}
+              <Show when={format} fallback={props.children ?? <AutomaticFormat ctrl={ctrl} />}>
+                <DesignedFormat format={format} />
+              </Show>
             </PrintRecordProvider>
           </article>
         </div>

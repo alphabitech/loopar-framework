@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { createMemo, createSignal, Show } from "solid-js";
 import { ChevronsLeftRight } from "@@tools/icons";
 import fileManager from "@@file/file-manager";
 import { cn } from "@cn/lib/utils";
@@ -14,41 +14,40 @@ const srcOf = (value?) => fileManager.getMappedFiles(value)[0]?.src || null;
  * touch and keyboard without any library.
  */
 export default function BeforeAfter(props?) {
-  const data: Record<string, any> = props.data || {};
-  const [position, setPosition] = useState(() => {
-    const p = parseInt(data.position, 10);
+  const data = (): Record<string, any> => props.data || {};
+  const [position, setPosition] = createSignal((() => {
+    const p = parseInt(props.data?.position, 10);
     return Number.isNaN(p) ? 50 : Math.min(100, Math.max(0, p));
-  });
+  })(), { ownedWrite: true });
 
-  const before = useMemo(() => srcOf(data.before_image), [data.before_image]);
-  const after = useMemo(() => srcOf(data.after_image), [data.after_image]);
-  const [w, h] = (RATIOS.includes(data.aspect_ratio) ? data.aspect_ratio : "16:9").split(":").map(Number);
+  const before = createMemo(() => srcOf(data().before_image));
+  const after = createMemo(() => srcOf(data().after_image));
+  const ratio = () => (RATIOS.includes(data().aspect_ratio) ? data().aspect_ratio : "16:9").replace(":", " / ");
 
   const label = "pointer-events-none absolute top-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium uppercase tracking-wide text-white";
 
   return (
     <div {...rootProps(props)}>
-      <div
-        className="relative w-full select-none overflow-hidden rounded-xl bg-muted"
-        style={{ aspectRatio: `${w} / ${h}` }}
-      >
-        {after && <img src={after} alt={data.after_label || __("After")} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
-        {before && (
+      <div class="relative w-full select-none overflow-hidden rounded-xl bg-muted" style={{ "aspect-ratio": ratio() }}>
+        <Show when={after()}>
+          <img src={after()} alt={data().after_label || __("After")} loading="lazy" class="absolute inset-0 h-full w-full object-cover" />
+        </Show>
+        <Show when={before()}>
           <img
-            src={before}
-            alt={data.before_label || __("Before")}
+            src={before()}
+            alt={data().before_label || __("Before")}
             loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover"
-            style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}
+            class="absolute inset-0 h-full w-full object-cover"
+            style={{ "clip-path": `inset(0 ${100 - position()}% 0 0)` }}
           />
-        )}
+        </Show>
 
-        <span className={cn(label, "left-3")}>{data.before_label || __("Before")}</span>
-        <span className={cn(label, "right-3")}>{data.after_label || __("After")}</span>
+        <span class={cn(label, "left-3")}>{data().before_label || __("Before")}</span>
+        <span class={cn(label, "right-3")}>{data().after_label || __("After")}</span>
 
-        <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow" style={{ left: `${position}%` }}>
-          <span className="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-lg">
-            <ChevronsLeftRight className="size-5" />
+        <div class="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow" style={{ left: `${position()}%` }}>
+          <span class="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-lg">
+            <ChevronsLeftRight class="size-5" />
           </span>
         </div>
 
@@ -56,10 +55,10 @@ export default function BeforeAfter(props?) {
           type="range"
           min="0"
           max="100"
-          value={position}
-          onChange={(e) => setPosition(Number(e.target.value))}
+          value={position()}
+          onInput={(e) => setPosition(Number(e.currentTarget.value))}
           aria-label={__("Drag to compare before and after")}
-          className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+          class="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
         />
       </div>
     </div>

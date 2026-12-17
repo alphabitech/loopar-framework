@@ -1,35 +1,25 @@
-import MarkdownPreview from '@uiw/react-markdown-preview';
-import remarkMdxHtml from 'markdown/remark-mdx-html';
-import { ErrorBoundary } from 'react-error-boundary';
-import { __ } from "@global/i18n";
+import { createMemo } from "solid-js";
+import { renderMarkdown } from "markdown/html";
+import "markdown/markdown.css";
+
+/** Click on a code block's copy button: copies its code, shows the check for 2 s. */
+const onCopy = (e: MouseEvent) => {
+  const button = (e.target as HTMLElement)?.closest<HTMLElement>(".copied[data-code]");
+  if (!button) return;
+  navigator.clipboard?.writeText(button.dataset.code || "").then(() => {
+    button.classList.add("active");
+    setTimeout(() => button.classList.remove("active"), 2000);
+  });
+};
 
 /**
- * Read-only markdown rendering. Kept apart from markdown.jsx on purpose:
- * that module pulls in the whole MDX editor (+ CodeMirror, Lexical, CSS),
- * which must never ride along with code that only needs to DISPLAY markdown
- * (read-only fields, print, collection detail pages).
- *
+ * Read-only markdown, rendered to HTML by the same pipeline as the server.
+ * Kept apart from markdown.tsx on purpose: the editor (Milkdown, ProseMirror,
+ * CodeMirror) must never ride along with code that only DISPLAYS markdown.
  */
-const remarkPlugins = [remarkMdxHtml];
-
-const ParseError = ({ error, source }: Record<string, any>) => (
-  <div className="wmde-markdown wmde-markdown-color">
-    <p className="text-destructive text-sm">{__("Markdown error:")} {error.message}</p>
-    <pre style={{ whiteSpace: 'pre-wrap' }}>{source}</pre>
-  </div>
-);
-
-export function Preview({ source }: Record<string, any>) {
-  return (
-    <div className="lp-markdown p-2">
-      <ErrorBoundary
-        resetKeys={[source]}
-        fallbackRender={({ error }: Record<string, any>) => <ParseError error={error} source={source} />}
-      >
-        <MarkdownPreview source={source} remarkPlugins={remarkPlugins} />
-      </ErrorBoundary>
-    </div>
-  );
+export function Preview(props: { source?: string | null; class?: string }) {
+  const html = createMemo(() => renderMarkdown(props.source));
+  return <div class={props.class ?? "lp-markdown p-2"} onClick={onCopy} innerHTML={html()} />;
 }
 
 export default Preview;

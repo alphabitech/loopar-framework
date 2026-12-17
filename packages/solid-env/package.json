@@ -3,13 +3,16 @@
   "version": "1.0.0",
   "type": "module",
   "dependencies": {
-    "solid-js": "2.0.5",
-    "@solidjs/web": "2.0.5",
-    "@solidjs/router": "2.0.1",
     "@kobalte/core": "2.1.1",
-    "solid-sonner": "1.0.0",
-    "lucide": "1.59.0",
+    "@milkdown/crepe": "^7.25.0",
+    "@milkdown/kit": "^7.25.0",
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.5",
     "@tsparticles/engine": "4.4.0",
-    "@tsparticles/slim": "4.4.0"
+    "@tsparticles/slim": "4.4.0",
+    "lucide": "1.59.0",
+    "simple-icons": "16.35.0",
+    "solid-js": "2.0.5",
+    "solid-sonner": "1.0.0"
   }
 }

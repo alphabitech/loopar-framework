@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { usePrintRecord, usePrintDesign } from "@loopar/print/record";
 import { PrintStructure } from "@loopar/print/structure";
@@ -12,18 +13,19 @@ export default function DocBody(props?) {
   const record = usePrintRecord();
   const design = usePrintDesign();
 
-  if (!record) {
-    return (
-      <div className={cn("lp-placeholder", props.className)}>
-        {__("All fields of")} {design.entity || "the entity"} {__("(automatic layout)")}
-      </div>
-    );
-  }
-
   return (
-    <div className={props.className}>
-      <PrintStructure />
-    </div>
+    <Show
+      when={record}
+      fallback={
+        <div class={cn("lp-placeholder", props.class)}>
+          {__("All fields of")} {design().entity || "the entity"} {__("(automatic layout)")}
+        </div>
+      }
+    >
+      <div class={props.class}>
+        <PrintStructure />
+      </div>
+    </Show>
   );
 }
 

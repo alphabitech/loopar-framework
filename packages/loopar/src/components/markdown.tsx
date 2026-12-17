@@ -1,324 +1,145 @@
-import { 
-  MDXEditor,
-  headingsPlugin,
-  listsPlugin,
-  quotePlugin,
-  thematicBreakPlugin,
-  markdownShortcutPlugin,
-  linkPlugin,
-  linkDialogPlugin,
-  imagePlugin,
-  tablePlugin,
-  codeBlockPlugin,
-  codeMirrorPlugin,
-  diffSourcePlugin,
-  frontmatterPlugin,
-  directivesPlugin,
-  toolbarPlugin,
-  UndoRedo,
-  BoldItalicUnderlineToggles,
-  CodeToggle,
-  BlockTypeSelect,
-  CreateLink,
-  InsertImage,
-  InsertTable,
-  InsertThematicBreak,
-  ListsToggle,
-  Separator,
-  InsertCodeBlock,
-  ChangeCodeMirrorLanguage,
-  ConditionalContents,
-  AdmonitionDirectiveDescriptor,
-  viewMode$,
-  usePublisher,
-} from '@mdxeditor/editor';
-
+import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { useComponentDefaults } from "./base/ComponentDefaults";
-import '@mdxeditor/editor/style.css';
-import './markdown/mdx-theme.css';
-import { useCallback, useState, useEffect } from 'react';
-import { Preview } from './markdown/preview.tsx';
-import { rawHtmlPlugin } from './markdown/raw-html-plugin.tsx';
+import { Preview } from "./markdown/preview.tsx";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
-
-const directiveLabel = (node?) =>
-  (node.children || [])
-    .map((child) => child.value ?? directiveLabel(child))
-    .join('');
-
-const LiteralTextDirectiveDescriptor: any = {
-  name: 'literal-text-directive',
-  type: 'textDirective',
-  testNode: (node?) => node.type === 'textDirective',
-  attributes: [],
-  hasChildren: false,
-  Editor: ({ mdastNode }: Record<string, any>) => {
-    const label = directiveLabel(mdastNode);
-    return <span>:{mdastNode.name}{label ? `[${label}]` : ''}</span>;
-  },
-};
-
-const codeBlockLanguages = {
-  js: 'JavaScript',
-  jsx: 'JavaScript (React)',
-  ts: 'TypeScript',
-  tsx: 'TypeScript (React)',
-  css: 'CSS',
-  html: 'HTML',
-  json: 'JSON',
-  md: 'Markdown',
-  sql: 'SQL',
-  bash: 'Bash',
-  python: 'Python',
-  '': 'Plain Text',
-};
-
-const VIEW_MODES = {
-  EDITOR_SOURCE: [
-    { id: 'rich-text', label: 'Editor', icon: '✏️' },
-    { id: 'source', label: 'Markdown', icon: '📝' },
-  ],
-  EDITOR_SOURCE_DIFF: [
-    { id: 'rich-text', label: 'Editor', icon: '✏️' },
-    { id: 'source', label: 'Markdown', icon: '📝' },
-    { id: 'diff', label: 'Diff', icon: '🔄' },
-  ],
-  EDITOR_ONLY: [
-    { id: 'rich-text', label: 'Editor', icon: '✏️' },
-  ],
-};
+import { __ } from "@global/i18n";
 
 export { Preview };
 
-function EditorTabs({ 
-  currentMode, 
-  onModeChange, 
-  modes = VIEW_MODES.EDITOR_SOURCE,
-  showIcons = true,
-  showLabels = true,
-  className = '',
-}: Record<string, any>) {
+type ViewMode = "rich-text" | "source";
+
+const VIEW_MODES: { id: ViewMode; label: string; icon: string }[] = [
+  { id: "rich-text", label: "Editor", icon: "✏️" },
+  { id: "source", label: "Markdown", icon: "📝" },
+];
+
+function EditorTabs(props: { current: ViewMode; onChange: (mode: ViewMode) => void; showIcons?: boolean; showLabels?: boolean }) {
   return (
-    <div className={`
-      flex gap-0 border-b border-border bg-card 
-      rounded-t-md px-2
-      ${className}
-    `}>
-      {modes.map(({ id, label, icon }: Record<string, any>) => {
-        const isActive = currentMode === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onModeChange(id)}
-            className={`
-              relative flex items-center gap-1.5 
-              px-4 py-3 text-sm font-medium
-              border-none bg-transparent cursor-pointer
-              transition-all duration-150
-              ${isActive 
-                ? 'text-primary' 
-                : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-              }
-            `}
-          >
-            {showIcons && <span className="text-sm">{icon}</span>}
-            {showLabels && <span className="text-[13px] hidden sm:inline">{label}</span>}
-            
-            {/* Active indicator */}
-            {isActive && (
-              <span className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-primary rounded-t-sm" />
-            )}
-          </button>
-        );
-      })}
+    <div class="flex gap-0 rounded-t-md border-b border-border bg-card px-2">
+      <For each={VIEW_MODES}>{(mode) => (
+        <button
+          type="button"
+          onClick={() => props.onChange(mode.id)}
+          class={cn(
+            "relative flex cursor-pointer items-center gap-1.5 border-none bg-transparent px-4 py-3 text-sm font-medium transition-all duration-150",
+            props.current === mode.id ? "text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+          )}
+        >
+          <Show when={props.showIcons !== false}><span class="text-sm">{mode.icon}</span></Show>
+          <Show when={props.showLabels !== false}><span class="hidden text-[13px] sm:inline">{__(mode.label)}</span></Show>
+          <Show when={props.current === mode.id}>
+            <span class="absolute bottom-[-1px] left-0 right-0 h-0.5 rounded-t-sm bg-primary" />
+          </Show>
+        </button>
+      )}</For>
     </div>
   );
 }
 
-function ToolbarContents() {
-  return (
-    <>
-      <UndoRedo />
-      <Separator />
-      
-      <BoldItalicUnderlineToggles />
-      <CodeToggle />
-      <Separator />
-      
-      <BlockTypeSelect />
-      <Separator />
-      
-      <ListsToggle />
-      <Separator />
-      
-      <CreateLink />
-      <InsertImage />
-      <Separator />
-      
-      <InsertTable />
-      <InsertThematicBreak />
-      <Separator />
-      
-      <ConditionalContents
-        options={[
-          {
-            when: (editor?) => editor?.editorType === 'codeblock',
-            contents: () => <ChangeCodeMirrorLanguage />,
-          },
-          {
-            fallback: () => <InsertCodeBlock />,
-          },
-        ]}
-      />
-    </>
-  );
+/**
+ * Milkdown (Crepe) rich-text editor on a host element. Loaded on demand: the
+ * editor, ProseMirror and CodeMirror stay out of pages that only show markdown.
+ */
+function RichText(props: { value: string; readOnly?: boolean; placeholder?: string; onChange: (value: string) => void }) {
+  let host!: HTMLDivElement;
+  let crepe: any = null;
+  let disposed = false;
+
+  onSettled(() => {
+    (async () => {
+      const [{ Crepe }] = await Promise.all([
+        import("@milkdown/crepe"),
+        import("@milkdown/crepe/theme/common/style.css"),
+        import("@milkdown/crepe/theme/frame.css"),
+      ]);
+      if (disposed) return;
+      crepe = new Crepe({
+        root: host,
+        defaultValue: props.value || "",
+        features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false },
+        featureConfigs: {
+          [Crepe.Feature.Placeholder]: { text: props.placeholder || __("Start writing...") },
+          [Crepe.Feature.ImageBlock]: { onUpload: async (file: File) => URL.createObjectURL(file) },
+        },
+      });
+      crepe.on((listener) => {
+        // Milkdown rewrites the text it was given (whitespace, list markers…)
+        // when it loads: that is not an edit, so it never reaches the form.
+        listener.markdownUpdated((_ctx, markdown: string, prev: string) => {
+          if (prev != null && markdown !== prev) props.onChange(markdown);
+        });
+      });
+      await crepe.create();
+      if (disposed) return void crepe.destroy();
+      crepe.setReadonly(!!props.readOnly);
+    })();
+  });
+
+  onCleanup(() => {
+    disposed = true;
+    crepe?.destroy();
+  });
+
+  return <div ref={host} class="lp-milkdown min-h-[200px]" />;
 }
 
-function ViewModeSync({ externalMode }: Record<string, any>) {
-  const setInternalMode = usePublisher(viewMode$);
+/**
+ * Markdown editor: rich text (Milkdown) or the raw source. The mode is kept
+ * per element in localStorage. Out of the editing surface (a page shown in
+ * the designer, the server render) it shows the rendered markdown.
+ */
+export default function MarkdownEditor(props?) {
+  const defaults = useComponentDefaults(props);
+  const designer = useDesigner();
+  const storageKey = `markdown_viewmode_${props.node}`;
+  const [mounted, setMounted] = createSignal(false, { ownedWrite: true });
+  const [mode, setMode] = createSignal<ViewMode>("rich-text", { ownedWrite: true });
+  // The text as last written here: switching modes starts from it.
+  let current = defaults.data.value || "";
 
-  useEffect(() => {
-    setInternalMode(externalMode);
-  }, [externalMode, setInternalMode]);
+  onSettled(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === "source" || saved === "rich-text") setMode(saved);
+    } catch {}
+    setMounted(true);
+  });
 
-  return null;
-}
-
-export default function MDXEditorWithTabs(props?) {
-  const { set, data } = useComponentDefaults(props);
-  const { designing, designerMode } = useDesigner();
-  const [isMounted, setIsMounted] = useState(false);
-  
-  const {
-    placeholder = 'Start writing...',
-    className="dark-theme dark-editor" ,
-    readOnly = false,
-    showDiff = false,
-    tabPosition = 'top',
-    showTabIcons = true,
-    showTabLabels = true,
-  } = props;
-
-  const initialMarkdown = data.value || '';
-  const key = `mdx_viewmode_${props.node}`;
-  
-  const [currentMode, setCurrentMode] = useState<any>('rich-text');
-
-  useEffect(() => {
-    setCurrentMode(localStorage.getItem(key) || 'rich-text')
-    setIsMounted(true);
-  }, [])
-
-  // `initialMarkdownNormalize`: the editor rewriting the text it was given
-  // (whitespace, list markers…), on mount or on a mode switch. Not an edit,
-  // so it never reaches the form (it would mark the record as unsaved).
-  const handleChange = useCallback((value?, initialMarkdownNormalize?) => {
-    if (initialMarkdownNormalize) return;
-    set("value", value);
-    setTimeout(() => {
-      props.onChange && props.onChange(value);
-    })
-  }, [set]);
-
-  const handleModeChange = (mode?) => {
-    (isMounted && typeof localStorage != undefined) && localStorage.setItem(key, mode)
-    setCurrentMode(mode);
+  const write = (value: string) => {
+    current = value;
+    defaults.set("value", value);
+    setTimeout(() => props.onChange?.(value));
   };
 
-  const availableModes = showDiff 
-    ? VIEW_MODES.EDITOR_SOURCE_DIFF 
-    : VIEW_MODES.EDITOR_SOURCE;
-
-  const TabsComponent = (
-    <EditorTabs
-      currentMode={currentMode}
-      onModeChange={handleModeChange}
-      modes={availableModes}
-      showIcons={showTabIcons}
-      showLabels={showTabLabels}
-    />
-  );
-
-  if(!isMounted || (designerMode && !designing)) return (
-    <Preview source={initialMarkdown}/>
-  )
+  const changeMode = (next: ViewMode) => {
+    try { localStorage.setItem(storageKey, next); } catch {}
+    setMode(next);
+  };
 
   return (
-    <div className={cn(
-      'no-drag',
-      designerMode && 'overflow-x-auto'
-    )}>
-      <div className={cn(
-        "mdx-editor-container",
-        designerMode && "min-w-[400px]"
-      )}>
-        {TabsComponent}
-        <div className="mdx-editor-wrapper">
-          <MDXEditor
-            key={`${key}_${currentMode}`}
-            markdown={initialMarkdown}
-            onChange={handleChange}
-            readOnly={readOnly}
-            placeholder={placeholder}
-            className={className}
-            plugins={[
-              headingsPlugin(),
-              listsPlugin(),
-              quotePlugin(),
-              thematicBreakPlugin(),
-              linkPlugin(),
-              linkDialogPlugin(),
-              tablePlugin(),
-              
-              imagePlugin({
-                imageUploadHandler: async (file?) => {
-                  return URL.createObjectURL(file);
-                },
-              }),
-              
-              codeBlockPlugin({ defaultCodeBlockLanguage: 'js' }),
-              codeMirrorPlugin({ 
-                codeBlockLanguages,
-                autoLoadLanguageSupport: true,
-              }),
-              
-              diffSourcePlugin({ 
-                viewMode: currentMode,
-              }),
-              
-              frontmatterPlugin(),
-
-              rawHtmlPlugin(),
-              
-              directivesPlugin({
-                directiveDescriptors: [AdmonitionDirectiveDescriptor, LiteralTextDirectiveDescriptor],
-              }),
-              
-              markdownShortcutPlugin(),
-              
-              toolbarPlugin({
-                toolbarContents: () => (
-                  <>
-                    <ToolbarContents />
-                    <ViewModeSync externalMode={currentMode} />
-                  </>
-                ),
-              }),
-            ]}
-          />
+    <Show when={mounted() && !(designer.designerMode && !designer.designing)} fallback={<Preview source={defaults.data.value || ""} />}>
+      <div class={cn("no-drag", designer.designerMode && "overflow-x-auto")}>
+        <div class={cn("overflow-hidden rounded-md border border-border", designer.designerMode && "min-w-[400px]")}>
+          <EditorTabs current={mode()} onChange={changeMode} showIcons={props.showTabIcons} showLabels={props.showTabLabels} />
+          <Show
+            when={mode() === "rich-text"}
+            fallback={
+              <textarea
+                class="block min-h-[260px] w-full resize-y bg-background p-3 font-mono text-sm outline-none"
+                value={current}
+                readonly={props.readOnly}
+                spellcheck={false}
+                onInput={(e) => write(e.currentTarget.value)}
+              />
+            }
+          >
+            <RichText value={current} readonly={props.readOnly} placeholder={props.placeholder} onChange={write} />
+          </Show>
         </div>
       </div>
-    </div>
+    </Show>
   );
 }
 
-
-export { 
-  EditorTabs,
-  ToolbarContents,
-  VIEW_MODES,
-  viewMode$, 
-  usePublisher,
-};
+export { EditorTabs, VIEW_MODES };

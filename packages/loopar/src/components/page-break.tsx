@@ -1,11 +1,15 @@
+import { Show } from "solid-js";
 import { usePrintRecord } from "@loopar/print/record";
 import { __ } from "@global/i18n";
 
 /** Print element: forces the next content onto a new page. */
 export default function PageBreak() {
   const record = usePrintRecord();
-  if (!record) return <div className="lp-page-break-design">{__("Page break")}</div>;
-  return <div className="lp-page-break" />;
+  return (
+    <Show when={record} fallback={<div class="lp-page-break-design">{__("Page break")}</div>}>
+      <div class="lp-page-break" />
+    </Show>
+  );
 }
 
 PageBreak.dontHaveMetaElements = ["name", "text", "label"];

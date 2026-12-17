@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { usePrintRecord } from "@loopar/print/record";
 import { LetterheadBlock, LetterheadFooter } from "@loopar/print/letterhead";
@@ -7,22 +8,22 @@ import { LetterheadBlock, LetterheadFooter } from "@loopar/print/letterhead";
  * one) — company block, or its footer line with `part: footer`.
  */
 export default function Letterhead(props?) {
-  const data: Record<string, any> = props.data || {};
   const record = usePrintRecord();
-  const footer = data.part === "footer";
-
-  if (!record) {
-    return (
-      <div className={cn("lp-placeholder", props.className)}>
-        {footer ? "Letterhead footer" : "Letterhead: logo, company, contact"}
-      </div>
-    );
-  }
+  const footer = () => props.data?.part === "footer";
 
   return (
-    <div className={props.className}>
-      {footer ? <LetterheadFooter /> : <LetterheadBlock />}
-    </div>
+    <Show
+      when={record}
+      fallback={
+        <div class={cn("lp-placeholder", props.class)}>
+          {footer() ? "Letterhead footer" : "Letterhead: logo, company, contact"}
+        </div>
+      }
+    >
+      <div class={props.class}>
+        <Show when={footer()} fallback={<LetterheadBlock />}><LetterheadFooter /></Show>
+      </div>
+    </Show>
   );
 }
 

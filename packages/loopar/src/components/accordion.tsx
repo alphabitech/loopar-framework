@@ -1,9 +1,9 @@
-import { createContext, useContext, useId, useMemo } from "react";
+import { createContext, createMemo, createUniqueId, Show, useContext } from "solid-js";
 import { Droppable } from "@droppable";
 import { cn } from "@cn/lib/utils";
 import { isOn } from "./base/content-lines.ts";
 
-const AccordionContext = createContext<any>({ group: null });
+const AccordionContext = createContext<{ readonly group: string | null }>({ group: null });
 export const useAccordion = () => useContext(AccordionContext);
 
 /** FAQPage structured data from the items' question (title) and answer (text). */
@@ -24,18 +24,18 @@ function faqSchema(elements = []) {
  * a time (shared `name` on the <details>).
  */
 export default function Accordion(props?) {
-  const data: Record<string, any> = props.data || {};
-  const id = useId();
-  const group = isOn(data.single) ? `accordion-${(props.node || id).replace(/[^a-zA-Z0-9_-]/g, "")}` : null;
-  const schema = useMemo(() => (isOn(data.faq_schema) ? faqSchema(props.elements) : null), [data.faq_schema, props.elements]);
+  const data = (): Record<string, any> => props.data || {};
+  const id = createUniqueId();
+  const group = () => (isOn(data().single) ? `accordion-${String(props.node || id).replace(/[^a-zA-Z0-9_-]/g, "")}` : null);
+  const schema = createMemo(() => (isOn(data().faq_schema) ? faqSchema(props.elements) : null));
 
   return (
-    <AccordionContext.Provider value={{ group }}>
-      <Droppable {...props} className={cn("divide-y divide-border rounded-xl border", props.className, "space-y-0 gap-0")} />
-      {schema && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
-      )}
-    </AccordionContext.Provider>
+    <AccordionContext value={{ get group() { return group(); } }}>
+      <Droppable {...props} class={cn("divide-y divide-border rounded-xl border", props.class, "space-y-0 gap-0")} />
+      <Show when={schema()}>
+        {(s) => <script type="application/ld+json" innerHTML={JSON.stringify(s()).replace(/</g, "\\u003c")} />}
+      </Show>
+    </AccordionContext>
   );
 }
 

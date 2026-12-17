@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { usePrintRecord, usePrintDesign, printDesignFieldOptions } from "@loopar/print/record";
 import { PrintHeader } from "@loopar/print/structure";
@@ -8,27 +9,28 @@ import { PrintHeader } from "@loopar/print/structure";
  * value there (e.g. a document whose kind changes its title), else "Title".
  */
 export default function DocHeader(props?) {
-  const data: Record<string, any> = props.data || {};
   const record = usePrintRecord();
   const design = usePrintDesign();
+  const data = (): Record<string, any> => props.data || {};
+  const fromField = () => (data().title_field ? record?.data?.[data().title_field] : null);
 
-  if (!record) {
-    return (
-      <header className={cn("lp-header", props.className)}>
-        <div>
-          <div className="lp-title">{data.label || design.entity || "Document"}</div>
-          <div className="lp-subtitle lp-placeholder-muted">{"{name}"}</div>
-        </div>
-        <div className="lp-header-aside lp-placeholder-muted">{"{date}"}</div>
-      </header>
-    );
-  }
-
-  const fromField = data.title_field ? record.data?.[data.title_field] : null;
   return (
-    <div className={props.className}>
-      <PrintHeader title={(fromField && String(fromField)) || data.label || undefined} />
-    </div>
+    <Show
+      when={record}
+      fallback={
+        <header class={cn("lp-header", props.class)}>
+          <div>
+            <div class="lp-title">{data().label || design().entity || "Document"}</div>
+            <div class="lp-subtitle lp-placeholder-muted">{"{name}"}</div>
+          </div>
+          <div class="lp-header-aside lp-placeholder-muted">{"{date}"}</div>
+        </header>
+      }
+    >
+      <div class={props.class}>
+        <PrintHeader title={(fromField() && String(fromField())) || data().label || undefined} />
+      </div>
+    </Show>
   );
 }
 

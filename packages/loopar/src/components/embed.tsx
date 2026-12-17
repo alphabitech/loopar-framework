@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
@@ -23,34 +24,39 @@ const safeUrl = (url?) => {
  * With `address` it renders a Google Map of that place instead of `url`.
  */
 export default function Embed(props?) {
-  const { designing } = useDesigner();
-  const data: Record<string, any> = props.data || {};
-  const src = data.address ? mapUrl(data.address) : safeUrl(data.url);
-  const height = parseInt(data.height, 10);
-  const sizeStyle = height > 0 ? { height: `${height}px` } : { aspectRatio: RATIOS[data.aspect_ratio] || RATIOS["16:9"] };
-
-  if (!src) {
-    return designing ? (
-      <div {...rootProps(props)}>
-        <div className="flex items-center justify-center rounded-xl border border-dashed p-8 text-sm text-muted-foreground" style={sizeStyle}>
-          {__("Set a URL or an address to embed")}
-        </div>
-      </div>
-    ) : null;
-  }
+  const designer = useDesigner();
+  const data = (): Record<string, any> => props.data || {};
+  const src = () => (data().address ? mapUrl(data().address) : safeUrl(data().url));
+  const sizeStyle = () => {
+    const height = parseInt(data().height, 10);
+    return height > 0 ? { height: `${height}px` } : { "aspect-ratio": RATIOS[data().aspect_ratio] || RATIOS["16:9"] };
+  };
 
   return (
-    <div {...rootProps(props)}>
-      <iframe
-        src={src}
-        title={data.title || (data.address ? __("Map") : __("Embedded content"))}
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-        allowFullScreen
-        className={cn("w-full rounded-xl border-0", designing && "pointer-events-none")}
-        style={sizeStyle}
-      />
-    </div>
+    <Show
+      when={src()}
+      fallback={
+        <Show when={designer.designing}>
+          <div {...rootProps(props)}>
+            <div class="flex items-center justify-center rounded-xl border border-dashed p-8 text-sm text-muted-foreground" style={sizeStyle()}>
+              {__("Set a URL or an address to embed")}
+            </div>
+          </div>
+        </Show>
+      }
+    >
+      <div {...rootProps(props)}>
+        <iframe
+          src={src()!}
+          title={data().title || (data().address ? __("Map") : __("Embedded content"))}
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen
+          class={cn("w-full rounded-xl border-0", designer.designing && "pointer-events-none")}
+          style={sizeStyle()}
+        />
+      </div>
+    </Show>
   );
 }
 

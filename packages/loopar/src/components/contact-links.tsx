@@ -1,10 +1,7 @@
+import { For, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { Phone, Mail, MapPin, Globe } from "@@tools/icons";
-import SiWhatsapp from "@icons-pack/react-simple-icons/icons/SiWhatsapp.mjs";
-import SiFacebook from "@icons-pack/react-simple-icons/icons/SiFacebook.mjs";
-import SiInstagram from "@icons-pack/react-simple-icons/icons/SiInstagram.mjs";
-import SiTiktok from "@icons-pack/react-simple-icons/icons/SiTiktok.mjs";
-import SiYoutube from "@icons-pack/react-simple-icons/icons/SiYoutube.mjs";
-import SiX from "@icons-pack/react-simple-icons/icons/SiX.mjs";
+import { SiWhatsapp, SiFacebook, SiInstagram, SiTiktok, SiYoutube, SiX } from "@@tools/icons/brand-icons";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
@@ -31,56 +28,57 @@ const CHANNELS = [
  * icons (round icon buttons).
  */
 export default function ContactLinks(props?) {
-  const { designing } = useDesigner();
-  const data: Record<string, any> = props.data || {};
-  const layout = ["inline", "icons"].includes(data.layout) ? data.layout : "list";
-
-  const links = CHANNELS.map((c) => ({ ...c, url: c.href(data) })).filter((c) => c.url);
-
-  if (!links.length) {
-    return designing ? (
-      <div {...rootProps(props)}>
-        <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{__("Add a phone, email or social profile")}</p>
-      </div>
-    ) : null;
-  }
-
-  const outside = (c?) => c.external || c.kind === "social" || c.key === "whatsapp";
+  const designer = useDesigner();
+  const data = (): Record<string, any> => props.data || {};
+  const layout = () => (["inline", "icons"].includes(data().layout) ? data().layout : "list");
+  const links = () => CHANNELS.map((c) => ({ ...c, url: c.href(data()) })).filter((c) => c.url);
+  const outside = (c: Record<string, any>) => c.external || c.kind === "social" || c.key === "whatsapp";
 
   return (
-    <div {...rootProps(props)}>
-      <ul
-        className={cn(
-          layout === "list" && "space-y-3",
-          layout === "inline" && "flex flex-wrap items-center gap-x-6 gap-y-3",
-          layout === "icons" && "flex flex-wrap items-center gap-3"
-        )}
-      >
-        {links.map(({ key, Icon, url, text }: Record<string, any>) => {
-          const c = CHANNELS.find((x) => x.key === key);
-          const label = text(data);
-          return (
-            <li key={key}>
-              <a
-                href={url}
-                {...(outside(c) ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                aria-label={label}
-                title={layout === "icons" ? label : undefined}
-                className={cn(
-                  "transition-colors",
-                  layout === "icons"
-                    ? "flex size-10 items-center justify-center rounded-full bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
-                    : "inline-flex items-center gap-3 hover:text-primary"
-                )}
-              >
-                <Icon className={cn("shrink-0", layout === "icons" ? "size-5" : "size-5 text-primary")} />
-                {layout !== "icons" && <span className="break-words">{label}</span>}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <Show
+      when={links().length}
+      fallback={
+        <Show when={designer.designing}>
+          <div {...rootProps(props)}>
+            <p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{__("Add a phone, email or social profile")}</p>
+          </div>
+        </Show>
+      }
+    >
+      <div {...rootProps(props)}>
+        <ul
+          class={cn(
+            layout() === "list" && "space-y-3",
+            layout() === "inline" && "flex flex-wrap items-center gap-x-6 gap-y-3",
+            layout() === "icons" && "flex flex-wrap items-center gap-3"
+          )}
+        >
+          <For each={links()}>{(c: Record<string, any>) => {
+            const label = () => c.text(data());
+            return (
+              <li>
+                <a
+                  href={c.url}
+                  target={outside(c) ? "_blank" : undefined}
+                  rel={outside(c) ? "noopener noreferrer" : undefined}
+                  aria-label={label()}
+                  title={layout() === "icons" ? label() : undefined}
+                  class={cn(
+                    "transition-colors",
+                    layout() === "icons"
+                      ? "flex size-10 items-center justify-center rounded-full bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
+                      : "inline-flex items-center gap-3 hover:text-primary"
+                  )}
+                >
+                  <Dynamic component={c.Icon} class={cn("shrink-0", layout() === "icons" ? "size-5" : "size-5 text-primary")} />
+                  <Show when={layout() !== "icons"}><span class="break-words">{label()}</span></Show>
+                </a>
+              </li>
+            );
+          }}</For>
+        </ul>
+      </div>
+    </Show>
   );
 }
 
