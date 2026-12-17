@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, lazy, Loading, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Dynamic } from "@solidjs/web";
 import loopar, { useRealtime } from "loopar";
@@ -27,7 +27,8 @@ import { parseFilterKey, filterKey, RANGE_SEPARATOR } from "@global/list-filters
 import { toCsv, csvFileName } from "@global/csv";
 import { formatNumber, formatCurrency, regional, safeLocale } from "@global/format";
 import { __ } from "@global/i18n";
-import ReportChart from "./report-chart";
+// The chart (SVG) loads with the first report that draws one.
+const ReportChart = lazy(() => import("./report-chart"));
 
 /**
  * Report view of a list: its records grouped by one or two fields, counted,
@@ -413,7 +414,7 @@ export function ReportView(props: { ctrl: any }) {
                     {metricLabel()}
                     {rows().length > CHART_POINTS ? ` · ${__("first {0} groups", [CHART_POINTS])}` : ""}
                   </div>
-                  <ReportChart type={c().type} labels={c().labels} values={c().values} />
+                  <Loading fallback={null}><ReportChart type={c().type} labels={c().labels} values={c().values} /></Loading>
                 </div>
               )}
             </Show>

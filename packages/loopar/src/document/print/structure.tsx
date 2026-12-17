@@ -1,9 +1,9 @@
-import { createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
 import loopar from "loopar";
 import fileManager from "@@file/file-manager";
 // Lazy: this module sits under base-input (read-only fields), so it is on
 // every form; the markdown renderer loads only when a value needs it.
-import MarkdownPreview from "../../components/markdown/preview.tsx";
+const MarkdownPreview = lazy(() => import("../../components/markdown/preview.tsx"));
 import { elementsDict } from "@global/element-definition";
 import { useDocument } from "../base/document-context";
 import { printKind, formatPrintValue, isEmptyValue, isNumericKind } from "./format-value";
