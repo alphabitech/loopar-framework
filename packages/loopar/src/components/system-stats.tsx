@@ -1,3 +1,4 @@
+import { For, Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { useDeskElement, formatNumber, timeAgo } from "@loopar/components/desk/use-desk-element";
@@ -16,35 +17,39 @@ const SAMPLE = [
  * installed and the viewer may see it (core/document/desk-home.ts).
  */
 export default function SystemStats(props?) {
-  const { designing, loading, data: result } = useDeskElement(props.node);
-  if (result?.denied) return null;
-
-  const items = designing ? SAMPLE : result?.items || [];
-  if (!designing && !loading && !items.length) return null;
+  const el = useDeskElement(props.node);
+  const items = () => (el.designing ? SAMPLE : el.data?.items || []);
+  const visible = () => !el.data?.denied && (el.designing || el.loading || items().length);
 
   const display = (item?) => {
     if (item.kind === "time") return item.value ? timeAgo(item.value) : __("Never");
     return formatNumber(item.value);
   };
+  const cls = "block rounded-xl border bg-card p-4";
 
   return (
-    <div className={cn("grid w-full grid-cols-2 gap-4 lg:grid-cols-4", props.className, "space-y-0")}>
-      {(loading && !designing ? [1, 2, 3, 4].map(k => ({ key: k })) : items).map(item => {
-        const body = (
-          <>
-            <div className="text-sm text-muted-foreground">{item.label ? __(item.label) : " "}</div>
-            <div className={cn("mt-1 text-2xl font-semibold tabular-nums", item.tone === "warning" && "text-amber-600 dark:text-amber-400")}>
-              {item.label ? display(item) : "…"}
-            </div>
-            {item.hint && <div className="mt-0.5 text-xs text-muted-foreground">{__(item.hint)}</div>}
-          </>
-        );
-        const cls = "block rounded-xl border bg-card p-4";
-        return designing || !item.to
-          ? <div key={item.key} className={cls}>{body}</div>
-          : <Link key={item.key} bare to={item.to} className={cn(cls, "text-foreground transition-colors hover:border-primary/50 hover:text-foreground")}>{body}</Link>;
-      })}
-    </div>
+    <Show when={visible()}>
+      <div class={cn("grid w-full grid-cols-2 gap-4 lg:grid-cols-4", props.class, "space-y-0")}>
+        <For each={el.loading && !el.designing ? [1, 2, 3, 4].map((k) => ({ key: k })) : items()}>
+          {(item: any) => {
+            const body = () => (
+              <>
+                <div class="text-sm text-muted-foreground">{item.label ? __(item.label) : " "}</div>
+                <div class={cn("mt-1 text-2xl font-semibold tabular-nums", item.tone === "warning" && "text-amber-600 dark:text-amber-400")}>
+                  {item.label ? display(item) : "…"}
+                </div>
+                <Show when={item.hint}><div class="mt-0.5 text-xs text-muted-foreground">{__(item.hint)}</div></Show>
+              </>
+            );
+            return (
+              <Show when={!el.designing && item.to} fallback={<div class={cls}>{body()}</div>}>
+                <Link bare to={item.to} class={cn(cls, "text-foreground transition-colors hover:border-primary/50 hover:text-foreground")}>{body()}</Link>
+              </Show>
+            );
+          }}
+        </For>
+      </div>
+    </Show>
   );
 }
 

@@ -2,7 +2,7 @@
   "name": "loopar-framework",
   "version": "8.0.0",
   "private": true,
-  "description": "Loopar \u2014 multi-tenant low-code framework. Single-core model: one tenant-less process (the generator) serves every tenant in-process.",
+  "description": "Loopar — multi-tenant low-code framework. Single-core model: one tenant-less process (the generator) serves every tenant in-process.",
   "license": "MIT",
   "repository": "github:alphabitech/loopar-framework",
   "type": "module",
@@ -52,5 +52,9 @@
   },
   "overrides": {
     "mdast-util-to-markdown": "2.2.0"
+  },
+  "patchedDependencies": {
+    "@solid-primitives/interaction@1.2.2": "patches/@solid-primitives%2Finteraction@1.2.2.patch",
+    "@solid-primitives/event-listener@3.0.0": "patches/@solid-primitives%2Fevent-listener@3.0.0.patch"
   }
 }

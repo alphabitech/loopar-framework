@@ -1,0 +1,15 @@
+diff --git a/dist/eventListener.js b/dist/eventListener.js
+index 31b2b5bdbc6e270c25701d8a2aac0597782ec533..7c5f30a5eebb0cef99dd03126c691227bccf0c3e 100644
+--- a/dist/eventListener.js
++++ b/dist/eventListener.js
+@@ -42,8 +42,9 @@ function eventListener(a, b) {
+ 		});
+ 		return;
+ 	}
+-	if (isServer) return () => {};
++	// The signal is created on both sides so hydration ids stay aligned.
+ 	const [target, setTarget] = createSignal(void 0, { ownedWrite: true });
++	if (isServer) return () => {};
+ 	createEffect(() => [target(), access(a)], ([el, [type, handler, options]]) => {
+ 		if (!el) return;
+ 		el.addEventListener(type, handler, options);

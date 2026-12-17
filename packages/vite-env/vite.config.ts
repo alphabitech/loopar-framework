@@ -107,12 +107,19 @@ export default defineConfig(({ command }) => {
         "solid-js",
         "@solidjs/web",
       ],
+      // Solid component libraries ship JSX source (the `solid` condition): they
+      // go through the Solid compiler like our own code, so their templates
+      // hydrate. Pre-bundled, they would be plain DOM code (no hydration keys).
+      exclude: ["@kobalte/core", "solid-sonner"],
     },
     
     ssr: {
       external: true,
       // Solid's packages resolve their `solid`/server export conditions only when bundled.
-      noExternal: ['solid-js', '@solidjs/web', '@kobalte/core', 'solid-sonner', ...appLibraries()],
+      // Every library that imports solid-js is bundled too: loaded by Bun from
+      // node_modules it would get a second copy of the runtime, whose owners
+      // don't take hydration ids — the client then numbers its nodes differently.
+      noExternal: ['solid-js', '@solidjs/web', /^@kobalte\//, /^@solid-primitives\//, 'solid-sonner', ...appLibraries()],
     },
 
     build: {

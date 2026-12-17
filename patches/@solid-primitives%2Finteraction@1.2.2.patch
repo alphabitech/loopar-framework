@@ -1,0 +1,22 @@
+diff --git a/dist/inert.js b/dist/inert.js
+index b9e585746e56ec9417a4ad9bde68f7b6ced1a7fb..a92c4b59e8acc9078c503588628de932d0b6692a 100644
+--- a/dist/inert.js
++++ b/dist/inert.js
+@@ -305,6 +305,8 @@ function openLayer(initialTargets, initialIgnore, options) {
+ * ```
+ */
+ function createInertOthers(targets, enabled = true, options = {}) {
++	// Transparent, like the other primitives here: the server returns before
++	// creating it, so an owned effect would shift the client's hydration ids.
+ 	if (isServer) return;
+ 	let handle;
+ 	createEffect(() => {
+@@ -321,7 +323,7 @@ function createInertOthers(targets, enabled = true, options = {}) {
+ 			handle = void 0;
+ 		} else if (handle) handle.update(state.list, state.ignore);
+ 		else handle = openLayer(state.list, state.ignore, options);
+-	});
++	}, { transparent: true });
+ 	onCleanup(() => {
+ 		handle?.close();
+ 		handle = void 0;

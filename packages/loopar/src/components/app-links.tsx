@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import loopar from "loopar";
-import { useLocation } from "react-router";
+import { useLocation } from "@@tools/router/location";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import Icon from "@icon";
@@ -38,102 +39,109 @@ const PLACEHOLDER = {
  * App Home every app without a home of its own opens), else the app whose
  * home is this page.
  */
-function useApp(data?) {
-  const { __META__ } = useWorkspace();
-  const { Document }: Record<string, any> = useDocument() || {};
-  const { search } = useLocation();
-  const apps = Array.isArray(__META__?.menu_data) ? __META__.menu_data : [];
-  const page = Document?.Entity?.name;
-  const fromQuery = new URLSearchParams(search).get("app");
+function useApp(data: () => Record<string, any>) {
+  const workspace = useWorkspace();
+  const document = useDocument();
+  const location = useLocation();
 
-  return (data.app && apps.find(a => a.name === data.app))
-    || (fromQuery && apps.find(a => a.name === fromQuery))
-    || (!data.app && !fromQuery && apps.find(a => a.home === page))
-    || null;
+  return () => {
+    const apps = Array.isArray(workspace.__META__?.menu_data) ? workspace.__META__.menu_data : [];
+    const page = document?.Document?.Entity?.name;
+    const fromQuery = new URLSearchParams(location().search).get("app");
+    const d = data();
+    return (d.app && apps.find((a) => a.name === d.app))
+      || (fromQuery && apps.find((a) => a.name === fromQuery))
+      || (!d.app && !fromQuery && apps.find((a) => a.home === page))
+      || null;
+  };
 }
 
-function DocLink({ doc, designing }: Record<string, any>) {
-  const KindIcon = KIND_ICON[doc.kind] || ListIcon;
-  const body = (
+function DocLink(props: { doc: any; designing: boolean }) {
+  const doc = props.doc;
+  const body = () => (
     <>
-      <KindIcon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
-      <span className={cn("min-w-0 flex-1 truncate", doc.edit && !designing && "pr-7")}>{__(doc.name)}</span>
+      <Dynamic component={KIND_ICON[doc.kind] || ListIcon} class="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+      <span class={cn("min-w-0 flex-1 truncate", doc.edit && !props.designing && "pr-7")}>{__(doc.name)}</span>
     </>
   );
   const cls = "group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground";
+  const open = () => <Link award={false} bare to={doc.link} class={cn(cls, "transition-colors hover:bg-secondary/60 hover:text-foreground")}>{body()}</Link>;
 
-  if (designing) return <div className={cls}>{body}</div>;
-
-  const open = <Link award={false} bare to={doc.link} className={cn(cls, "transition-colors hover:bg-secondary/60 hover:text-foreground")}>{body}</Link>;
-  if (!doc.edit) return open;
-
-  // Its definition, for whoever may edit it (the server sends `edit` only then).
   return (
-    <div className="group/doc relative">
-      {open}
-      <Link
-        award={false}
-        bare
-        to={doc.edit}
-        title={__("Edit definition")}
-        aria-label={__("Edit definition")}
-        className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/doc:opacity-100 focus-visible:opacity-100"
-      >
-        <BrushIcon className="h-4 w-4" />
-      </Link>
-    </div>
+    <Show when={!props.designing} fallback={<div class={cls}>{body()}</div>}>
+      <Show when={doc.edit} fallback={open()}>
+        {/* Its definition, for whoever may edit it (the server sends `edit` only then). */}
+        <div class="group/doc relative">
+          {open()}
+          <Link
+            award={false}
+            bare
+            to={doc.edit}
+            title={__("Edit definition")}
+            aria-label={__("Edit definition")}
+            class="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/doc:opacity-100 focus-visible:opacity-100"
+          >
+            <BrushIcon class="h-4 w-4" />
+          </Link>
+        </div>
+      </Show>
+    </Show>
   );
 }
 
-function ModuleCard({ module, designing, limit }: Record<string, any>) {
-  const title = (
+function ModuleCard(props: { module: any; designing: boolean; limit: number }) {
+  const module = props.module;
+  const title = () => (
     <>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Icon data={{ icon: module.icon || "LayoutGrid" }} className="h-4 w-4" />
+      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <Icon data={{ icon: module.icon || "LayoutGrid" }} class="h-4 w-4" />
       </span>
-      <span className="min-w-0 flex-1 truncate font-semibold">{__(module.description)}</span>
+      <span class="min-w-0 flex-1 truncate font-semibold">{__(module.description)}</span>
     </>
   );
   const titleCls = "flex items-center gap-2 px-2 pb-2 text-foreground";
 
   // The first `limit` documents (the module's own, then its submodules'); the rest behind "See all".
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = createSignal(false);
   const total = (module.docs || []).length + (module.sections || []).reduce((n, s) => n + s.docs.length, 0);
-  let budget = expanded ? Infinity : limit;
-  const take = (docs?) => {
-    const shown = docs.slice(0, Math.max(budget, 0));
-    budget -= shown.length;
-    return shown;
-  };
-  const docs = take(module.docs || []);
-  const sections = (module.sections || []).map(s => ({ ...s, docs: take(s.docs) })).filter(s => s.docs.length);
+  const shown = createMemo(() => {
+    let budget = expanded() ? Infinity : props.limit;
+    const take = (docs?) => {
+      const list = docs.slice(0, Math.max(budget, 0));
+      budget -= list.length;
+      return list;
+    };
+    const docs = take(module.docs || []);
+    const sections = (module.sections || []).map((s) => ({ ...s, docs: take(s.docs) })).filter((s) => s.docs.length);
+    return { docs, sections };
+  });
 
   return (
-    <section className="mb-4 break-inside-avoid rounded-xl border bg-card p-2">
-      {designing || !module.link
-        ? <div className={titleCls}>{title}</div>
-        : <Link award={false} bare to={`/desk/${module.link}`} title={__("Open module")} className={cn(titleCls, "hover:text-primary")}>{title}</Link>}
-      <div className="flex flex-col">
-        {docs.map(doc => <DocLink key={doc.link || doc.name} doc={doc} designing={designing} />)}
-        {sections.map(section => (
-          <div key={section.name} className="mt-2">
-            <h4 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {__(humanize(section.name))}
-            </h4>
-            {section.docs.map(doc => <DocLink key={doc.link || doc.name} doc={doc} designing={designing} />)}
-          </div>
-        ))}
-        {total > limit && (
+    <section class="mb-4 break-inside-avoid rounded-xl border bg-card p-2">
+      <Show when={!props.designing && module.link} fallback={<div class={titleCls}>{title()}</div>}>
+        <Link award={false} bare to={`/desk/${module.link}`} title={__("Open module")} class={cn(titleCls, "hover:text-primary")}>{title()}</Link>
+      </Show>
+      <div class="flex flex-col">
+        <For each={shown().docs}>{(doc) => <DocLink doc={doc} designing={props.designing} />}</For>
+        <For each={shown().sections}>
+          {(section) => (
+            <div class="mt-2">
+              <h4 class="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{__(humanize(section.name))}</h4>
+              <For each={section.docs}>{(doc) => <DocLink doc={doc} designing={props.designing} />}</For>
+            </div>
+          )}
+        </For>
+        <Show when={total > props.limit}>
           <button
             type="button"
-            onClick={() => setExpanded(e => !e)}
-            aria-expanded={expanded}
-            className="mt-1 flex items-center gap-1 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
+            onClick={() => setExpanded((e) => !e)}
+            aria-expanded={expanded() ? "true" : "false"}
+            class="mt-1 flex items-center gap-1 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
           >
-            {expanded ? <ChevronUpIcon className="h-4 w-4" /> : <ChevronDownIcon className="h-4 w-4" />}
-            {expanded ? __("Show less") : __("See all ({0})", [total])}
+            <Show when={expanded()} fallback={<ChevronDownIcon class="h-4 w-4" />}><ChevronUpIcon class="h-4 w-4" /></Show>
+            {expanded() ? __("Show less") : __("See all ({0})", [total])}
           </button>
-        )}
+        </Show>
       </div>
     </section>
   );
@@ -146,41 +154,39 @@ function ModuleCard({ module, designing, limit }: Record<string, any>) {
  * viewer's permissions.
  */
 export default function AppLinks(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { designerMode } = useDesigner();
+  const data = () => props.data || {};
+  const designer = useDesigner();
   const found = useApp(data);
-  const app = found || (designerMode ? PLACEHOLDER : null);
-  const showHeader = loopar.utils.trueValue(data.show_header);
-  const limit = Math.max(parseInt(data.limit, 10) || DEFAULT_LIMIT, 1);
-
-  if (!app) return null;
-  const modules = (app.modules || []).filter(m => (m.docs || []).length || (m.sections || []).length);
+  const app = () => found() || (designer?.designerMode ? PLACEHOLDER : null);
+  const showHeader = () => loopar.utils.trueValue(data().show_header);
+  const limit = () => Math.max(parseInt(data().limit, 10) || DEFAULT_LIMIT, 1);
+  const modules = () => (app()?.modules || []).filter((m) => (m.docs || []).length || (m.sections || []).length);
 
   return (
-    <div className={cn("w-full", props.className)}>
-      {showHeader && (
-        <header className="mb-6 flex items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            {app.icon ? <Icon data={{ icon: app.icon }} className="h-6 w-6" /> : <LayoutGridIcon className="h-6 w-6" />}
-          </span>
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{__(humanize(app.name))}</h1>
-            <p className="truncate text-sm text-muted-foreground">
-              {app.description && app.description.toLowerCase() !== humanize(app.name).toLowerCase() && <>{__(app.description)} · </>}
-              {modules.length} {__(modules.length === 1 ? "module" : "modules")}
-            </p>
+    <Show when={app()}>
+      <div class={cn("w-full", props.class)}>
+        <Show when={showHeader()}>
+          <header class="mb-6 flex items-center gap-3">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <Show when={app().icon} fallback={<LayoutGridIcon class="h-6 w-6" />}><Icon data={{ icon: app().icon }} class="h-6 w-6" /></Show>
+            </span>
+            <div class="min-w-0">
+              <h1 class="truncate text-2xl font-semibold tracking-tight">{__(humanize(app().name))}</h1>
+              <p class="truncate text-sm text-muted-foreground">
+                <Show when={app().description && app().description.toLowerCase() !== humanize(app().name).toLowerCase()}>{__(app().description)} · </Show>
+                {modules().length} {__(modules().length === 1 ? "module" : "modules")}
+              </p>
+            </div>
+          </header>
+        </Show>
+        <Show when={data().label}><h3 class="mb-3 font-semibold">{__(data().label)}</h3></Show>
+        <Show when={modules().length} fallback={<p class="text-sm text-muted-foreground">{__("Nothing to open here yet.")}</p>}>
+          <div class="gap-4 [column-width:16rem]">
+            <For each={modules()}>{(m) => <ModuleCard module={m} designing={!!designer?.designerMode} limit={limit()} />}</For>
           </div>
-        </header>
-      )}
-      {data.label && <h3 className="mb-3 font-semibold">{__(data.label)}</h3>}
-      {modules.length
-        ? (
-          <div className="gap-4 [column-width:16rem]">
-            {modules.map((m, i) => <ModuleCard key={m.link || i} module={m} designing={!!designerMode} limit={limit} />)}
-          </div>
-        )
-        : <p className="text-sm text-muted-foreground">{__("Nothing to open here yet.")}</p>}
-    </div>
+        </Show>
+      </div>
+    </Show>
   );
 }
 

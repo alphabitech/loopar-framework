@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import loopar from "loopar";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
@@ -12,48 +13,49 @@ import { entityPicker } from "./base/entity-pickers.ts";
  * on the target.
  */
 export default function Shortcut(props?) {
-  const data: Record<string, any> = props.data || {};
-  const showCount = loopar.utils.trueValue(data.show_count);
-  const { designing, loading, data: result } = useDeskElement(props.node, showCount);
-  const to = deskLink(data.url || data.target, data.action);
-  const featured = loopar.utils.trueValue(data.featured);
+  const data = () => props.data || {};
+  const showCount = () => loopar.utils.trueValue(data().show_count);
+  const el = useDeskElement(props.node, loopar.utils.trueValue(props.data?.show_count));
+  const to = () => deskLink(data().url || data().target, data().action);
+  const featured = () => loopar.utils.trueValue(data().featured);
 
-  const body = (
+  const body = () => (
     <>
-      <span className={cn(
+      <span class={cn(
         "flex shrink-0 items-center justify-center rounded-lg",
-        featured ? "h-12 w-12 bg-primary-foreground/15" : "h-10 w-10 bg-primary/10 text-primary"
+        featured() ? "h-12 w-12 bg-primary-foreground/15" : "h-10 w-10 bg-primary/10 text-primary"
       )}>
-        {data.icon
-          ? <Icon data={{ icon: data.icon }} className={featured ? "h-6 w-6" : "h-5 w-5"} />
-          : <SquareArrowOutUpRightIcon className="h-5 w-5" />}
+        <Show when={data().icon} fallback={<SquareArrowOutUpRightIcon class="h-5 w-5" />}>
+          <Icon data={{ icon: data().icon }} class={featured() ? "h-6 w-6" : "h-5 w-5"} />
+        </Show>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn("block truncate font-semibold", featured && "text-lg")}>{data.label || data.target || "Shortcut"}</span>
-        {data.description && <span className={cn("block truncate text-sm", featured ? "opacity-80" : "text-muted-foreground")}>{data.description}</span>}
+      <span class="min-w-0 flex-1">
+        <span class={cn("block truncate font-semibold", featured() && "text-lg")}>{data().label || data().target || "Shortcut"}</span>
+        <Show when={data().description}>
+          <span class={cn("block truncate text-sm", featured() ? "opacity-80" : "text-muted-foreground")}>{data().description}</span>
+        </Show>
       </span>
-      {showCount && !result?.denied && (
-        <span className={cn(
-          "rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums",
-          featured ? "bg-primary-foreground/20" : "bg-secondary"
-        )}>
-          {designing ? "#" : loading ? "…" : formatNumber(result?.value)}
+      <Show when={showCount() && !el.data?.denied}>
+        <span class={cn("rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums", featured() ? "bg-primary-foreground/20" : "bg-secondary")}>
+          {el.designing ? "#" : el.loading ? "…" : formatNumber(el.data?.value)}
         </span>
-      )}
+      </Show>
     </>
   );
 
-  const className = cn(
+  const className = () => cn(
     "flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-colors",
-    featured
+    featured()
       ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
       : "bg-card text-foreground hover:border-primary/50 hover:bg-secondary/40 hover:text-foreground",
-    props.className
+    props.class
   );
 
-  if (designing || !to) return <div className={className}>{body}</div>;
-
-  return <Link bare to={to} className={className}>{body}</Link>;
+  return (
+    <Show when={!el.designing && to()} fallback={<div class={className()}>{body()}</div>}>
+      <Link bare to={to()} class={className()}>{body()}</Link>
+    </Show>
+  );
 }
 
 Shortcut.dontHaveMetaElements = ["name", "text"];

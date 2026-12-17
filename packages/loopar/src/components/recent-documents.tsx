@@ -1,3 +1,4 @@
+import { For, Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { FileTextIcon } from "@@tools/icons";
@@ -16,52 +17,57 @@ const SAMPLE = [
  * left off.
  */
 export default function RecentDocuments(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { designing, loading, data: result } = useDeskElement(props.node);
-
-  if (result?.denied) return null;
-  const rows = designing ? SAMPLE : result?.rows || [];
+  const data = () => props.data || {};
+  const el = useDeskElement(props.node);
+  const rows = () => (el.designing ? SAMPLE : el.data?.rows || []);
 
   const link = (row?) => row.single
     ? `/desk/${row.entity}/update`
     : `/desk/${row.entity}/update?name=${encodeURIComponent(row.name)}`;
+  const cls = "flex items-center gap-3 px-4 py-2.5";
 
   return (
-    <section className={cn("w-full rounded-xl border bg-card", props.className, "space-y-0")}>
-      <header className="border-b px-4 py-3">
-        <span className="font-semibold">{__(data.label || "Continue where you left off")}</span>
-      </header>
-      {loading && !designing ? (
-        <div className="px-4 py-6 text-sm text-muted-foreground">…</div>
-      ) : rows.length === 0 ? (
-        <div className="px-4 py-6 text-sm text-muted-foreground">
-          {__(data.empty_message || "The records you create or edit will show up here.")}
-        </div>
-      ) : (
-        <ul className="divide-y">
-          {rows.map(row => {
-            const content = (
-              <>
-                <FileTextIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{row.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{__(row.entity)}</span>
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground" title={String(row.at || "")}>{timeAgo(row.at)}</span>
-              </>
-            );
-            const cls = "flex items-center gap-3 px-4 py-2.5";
-            return (
-              <li key={`${row.entity}:${row.name}`}>
-                {designing
-                  ? <div className={cls}>{content}</div>
-                  : <Link bare to={link(row)} className={cn(cls, "text-foreground hover:bg-secondary/40 hover:text-foreground")}>{content}</Link>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    <Show when={!el.data?.denied}>
+      <section class={cn("w-full rounded-xl border bg-card", props.class, "space-y-0")}>
+        <header class="border-b px-4 py-3">
+          <span class="font-semibold">{__(data().label || "Continue where you left off")}</span>
+        </header>
+        <Show when={!(el.loading && !el.designing)} fallback={<div class="px-4 py-6 text-sm text-muted-foreground">…</div>}>
+          <Show
+            when={rows().length > 0}
+            fallback={
+              <div class="px-4 py-6 text-sm text-muted-foreground">
+                {__(data().empty_message || "The records you create or edit will show up here.")}
+              </div>
+            }
+          >
+            <ul class="divide-y">
+              <For each={rows()}>
+                {(row) => {
+                  const content = () => (
+                    <>
+                      <FileTextIcon class="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-medium">{row.title}</span>
+                        <span class="block truncate text-xs text-muted-foreground">{__(row.entity)}</span>
+                      </span>
+                      <span class="shrink-0 text-xs text-muted-foreground" title={String(row.at || "")}>{timeAgo(row.at)}</span>
+                    </>
+                  );
+                  return (
+                    <li>
+                      <Show when={!el.designing} fallback={<div class={cls}>{content()}</div>}>
+                        <Link bare to={link(row)} class={cn(cls, "text-foreground hover:bg-secondary/40 hover:text-foreground")}>{content()}</Link>
+                      </Show>
+                    </li>
+                  );
+                }}
+              </For>
+            </ul>
+          </Show>
+        </Show>
+      </section>
+    </Show>
   );
 }
 

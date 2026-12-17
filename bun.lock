@@ -177,6 +177,8 @@
         "@kobalte/core": "2.1.1",
         "@solidjs/router": "2.0.1",
         "@solidjs/web": "2.0.5",
+        "@tsparticles/engine": "4.4.0",
+        "@tsparticles/slim": "4.4.0",
         "lucide": "1.59.0",
         "solid-js": "2.0.5",
         "solid-sonner": "1.0.0",
@@ -224,6 +226,10 @@
         "vite-plugin-compression2": "2.5.3",
       },
     },
+  },
+  "patchedDependencies": {
+    "@solid-primitives/event-listener@3.0.0": "patches/@solid-primitives%2Fevent-listener@3.0.0.patch",
+    "@solid-primitives/interaction@1.2.2": "patches/@solid-primitives%2Finteraction@1.2.2.patch",
   },
   "overrides": {
     "mdast-util-to-markdown": "2.2.0",

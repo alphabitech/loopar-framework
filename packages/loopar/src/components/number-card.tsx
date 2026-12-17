@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import Icon from "@icon";
@@ -6,31 +7,35 @@ import { entityPicker, entityFieldPicker } from "./base/entity-pickers.ts";
 
 /** Desk page element: one figure (count / sum / avg…) of an entity. */
 export default function NumberCard(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { designing, loading, data: result } = useDeskElement(props.node);
+  const data = () => props.data || {};
+  const el = useDeskElement(props.node);
+  const result = () => el.data;
 
-  if (result?.denied) return null;
+  const value = () => (el.designing ? "123" : el.loading ? "…" : result()?.issue ? "—" : formatNumber(result()?.value, data().format));
+  const to = () => deskLink(data().url || data().entity, "list");
 
-  const value = designing ? "123" : loading ? "…" : result?.issue ? "—" : formatNumber(result?.value, data.format);
-  const to = deskLink(data.url || data.entity, "list");
-
-  const body = (
+  const body = () => (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-medium text-muted-foreground">{data.label || data.entity || "Number"}</span>
-        {data.icon && <Icon data={{ icon: data.icon }} className="h-5 w-5 text-muted-foreground" />}
+      <div class="flex items-start justify-between gap-2">
+        <span class="text-sm font-medium text-muted-foreground">{data().label || data().entity || "Number"}</span>
+        <Show when={data().icon}><Icon data={{ icon: data().icon }} class="h-5 w-5 text-muted-foreground" /></Show>
       </div>
-      <div className="mt-2 text-3xl font-semibold tabular-nums" title={result?.issue || undefined}>
-        {data.prefix}{value}{data.suffix}
+      <div class="mt-2 text-3xl font-semibold tabular-nums" title={result()?.issue || undefined}>
+        {data().prefix}{value()}{data().suffix}
       </div>
-      {data.description && <div className="mt-1 text-xs text-muted-foreground">{data.description}</div>}
+      <Show when={data().description}><div class="mt-1 text-xs text-muted-foreground">{data().description}</div></Show>
     </>
   );
 
-  const className = cn("block w-full rounded-xl border bg-card p-4", to && !designing && "text-foreground transition-colors hover:border-primary/50 hover:text-foreground", props.className);
+  const className = () => cn("block w-full rounded-xl border bg-card p-4", to() && !el.designing && "text-foreground transition-colors hover:border-primary/50 hover:text-foreground", props.class);
 
-  if (designing || !to) return <div className={className}>{body}</div>;
-  return <Link bare to={to} className={className}>{body}</Link>;
+  return (
+    <Show when={!result()?.denied}>
+      <Show when={!el.designing && to()} fallback={<div class={className()}>{body()}</div>}>
+        <Link bare to={to()} class={className()}>{body()}</Link>
+      </Show>
+    </Show>
+  );
 }
 
 NumberCard.dontHaveMetaElements = ["name", "text"];

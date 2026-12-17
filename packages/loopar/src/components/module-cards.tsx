@@ -1,3 +1,4 @@
+import { For, Show } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import Icon from "@icon";
@@ -12,47 +13,57 @@ import { __ } from "@global/i18n";
  * can reach (taken from the desk menu, already filtered by permissions).
  */
 export default function ModuleCards(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { __META__ } = useWorkspace();
-  const menuData = __META__?.menu_data;
-  const { Document }: Record<string, any> = useDocument() || {};
-  const { designerMode } = useDesigner();
+  const data = () => props.data || {};
+  const workspace = useWorkspace();
+  const document = useDocument();
+  const designer = useDesigner();
 
-  const page = Document?.Entity?.name;
-  const app = (Array.isArray(menuData) ? menuData : []).find(a =>
-    (data.app && a.name === data.app) || (!data.app && a.home === page)
-  );
+  const app = () => {
+    const menuData = workspace.__META__?.menu_data;
+    const page = document?.Document?.Entity?.name;
+    return (Array.isArray(menuData) ? menuData : []).find((a) =>
+      (data().app && a.name === data().app) || (!data().app && a.home === page)
+    );
+  };
 
-  const modules = designerMode && !app
+  const modules = () => (designer?.designerMode && !app()
     ? [{ link: "", description: "Module", icon: "LayoutGrid" }, { link: "", description: "Module", icon: "LayoutGrid" }]
-    : app?.modules || [];
+    : app()?.modules || []);
 
-  if (!modules.length) return null;
+  const cls = "flex items-center gap-3 rounded-xl border bg-card p-3";
 
   return (
-    <div className={cn("w-full", props.className)}>
-      {data.label && <h3 className="mb-3 font-semibold">{data.label}</h3>}
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))]">
-        {modules.map((m, i) => {
-          const body = (
-            <>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                <Icon data={{ icon: m.icon || "LayoutGrid" }} className="h-5 w-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{m.description}</span>
-                <span className="block text-xs text-muted-foreground">{(m.routes || []).length} {__("documents")}</span>
-              </span>
-              <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
-            </>
-          );
-          const cls = "flex items-center gap-3 rounded-xl border bg-card p-3";
-          return designerMode
-            ? <div key={i} className={cls}>{body}</div>
-            : <Link key={m.link} bare to={`/desk/${m.link}`} className={cn(cls, "text-foreground transition-colors hover:border-primary/50 hover:text-foreground")}>{body}</Link>;
-        })}
+    <Show when={modules().length}>
+      <div class={cn("w-full", props.class)}>
+        <Show when={data().label}><h3 class="mb-3 font-semibold">{data().label}</h3></Show>
+        <div class="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))]">
+          <For each={modules()}>
+            {(m) => {
+              const body = () => (
+                <>
+                  <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
+                    <Icon data={{ icon: m.icon || "LayoutGrid" }} class="h-5 w-5" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-medium">{m.description}</span>
+                    <span class="block text-xs text-muted-foreground">{(m.routes || []).length} {__("documents")}</span>
+                  </span>
+                  <ChevronRightIcon class="h-4 w-4 text-muted-foreground" />
+                </>
+              );
+              return (
+                <Show
+                  when={!designer?.designerMode}
+                  fallback={<div class={cls}>{body()}</div>}
+                >
+                  <Link bare to={`/desk/${m.link}`} class={cn(cls, "text-foreground transition-colors hover:border-primary/50 hover:text-foreground")}>{body()}</Link>
+                </Show>
+              );
+            }}
+          </For>
+        </div>
       </div>
-    </div>
+    </Show>
   );
 }
 

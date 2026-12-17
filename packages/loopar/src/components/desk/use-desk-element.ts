@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createEffect, createSignal } from "solid-js";
 import loopar from "loopar";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
@@ -14,26 +14,33 @@ import { currentLanguage } from "@global/i18n";
  *   | { denied: true } | { issue }
  */
 export function useDeskElement(node?, enabled = true) {
-  const { Document }: Record<string, any> = useDocument() || {};
-  const { designerMode } = useDesigner();
-  const page = Document?.Entity?.name;
-  const active = enabled && !designerMode && !!page && !!node;
+  const document = useDocument();
+  const designer = useDesigner();
+  const page = () => document?.Document?.Entity?.name;
+  const active = () => enabled && !designer?.designerMode && !!page() && !!node;
 
-  const [state, setState] = useState({ loading: active, data: null });
+  const [state, setState] = createSignal<{ loading: boolean; data: any }>({ loading: !!document?.Document?.Entity?.name && enabled && !!node, data: null });
 
-  useEffect(() => {
-    if (!active) return;
-    let alive = true;
-    setState(s => ({ ...s, loading: true }));
+  createEffect(
+    () => (active() ? page() : null),
+    (entity) => {
+      if (!entity) return;
+      let alive = true;
+      setState((s) => ({ ...s, loading: true }));
 
-    loopar.call(page, "view", { query: { element: node }, freeze: false })
-      .then(data => alive && setState({ loading: false, data: data || {} }))
-      .catch(e => alive && setState({ loading: false, data: { issue: e?.message || "Could not load" } }));
+      loopar.call(entity, "view", { query: { element: node }, freeze: false })
+        .then((data) => alive && setState({ loading: false, data: data || {} }))
+        .catch((e) => alive && setState({ loading: false, data: { issue: e?.message || "Could not load" } }));
 
-    return () => { alive = false; };
-  }, [active, page, node]);
+      return () => { alive = false; };
+    },
+  );
 
-  return { designing: !!designerMode, ...state };
+  return {
+    get designing() { return !!designer?.designerMode; },
+    get loading() { return state().loading; },
+    get data() { return state().data; },
+  };
 }
 
 export const deskLink = (target?, action?) => {
