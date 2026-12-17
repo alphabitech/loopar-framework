@@ -1,3 +1,5 @@
+import { Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import {loopar} from "loopar";
 import { Checkbox} from "@cn/components/ui/checkbox";
 import BaseInput from "@base-input";
@@ -24,7 +26,7 @@ function withLinks(text?) {
     const [, label, href] = match;
     const external = /^https?:/.test(href);
     parts.push(
-      <a key={match.index} href={href} className="underline underline-offset-2 text-primary"
+      <a href={href} class="underline underline-offset-2 text-primary"
         {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{label}</a>
     );
     last = match.index + match[0].length;
@@ -39,28 +41,24 @@ export default function DefaultCheckbox(props?) {
   return (
     <BaseInput
       {...props}
-      render={(field, data) => {
-        const handleCheckedChange = (checked?) => {
-          field.onChange(loopar.utils.trueToBinary(checked));
-        };
-        return (
-          <div className="gap-2">
-            <div className="flex items-center">
-              <FormControl>
-                <Comp
-                  onCheckedChange={handleCheckedChange}
-                  checked={loopar.utils.trueToBinary(field.value) === 1}
-                  className="-switch- hover:border-slate-500/70"
-                />
-              </FormControl>
-              <FormLabel className="pl-2">{withLinks(data.label)}</FormLabel>
-            </div>
-            {data.description && (
-              <FormDescription>{withLinks(data.description)}</FormDescription>
-            )}
+      render={(field, data) => (
+        <div class="gap-2">
+          <div class="flex items-center">
+            <FormControl>
+              <Dynamic
+                component={Comp}
+                onCheckedChange={(checked?) => field.onChange(loopar.utils.trueToBinary(checked))}
+                checked={loopar.utils.trueToBinary(field.value) === 1}
+                class="-switch- hover:border-slate-500/70"
+              />
+            </FormControl>
+            <FormLabel class="pl-2">{withLinks(data.label)}</FormLabel>
           </div>
-        );
-      }}
+          <Show when={data.description}>
+            <FormDescription>{withLinks(data.description)}</FormDescription>
+          </Show>
+        </div>
+      )}
     />
   );
 }

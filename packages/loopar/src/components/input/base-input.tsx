@@ -1,4 +1,5 @@
-import { useState, useRef, useCallback, useMemo, useEffect, useReducer } from 'react';
+import { createSignal, onCleanup, onSettled, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { dataInterface } from "@global/element-definition";
 import { isComputedField } from "@global/formula";
 import { FormItem, FormMessage } from "@cn/components/ui/form";
@@ -11,317 +12,187 @@ import { useDesigner } from "@context/designer-context";
 import { isEqual } from 'es-toolkit/predicate';
 import { debounce } from 'es-toolkit/function';
 import { useDocument, useViewOptions } from "@loopar/document";
+import { eventValue } from "@@tools/form/create-form";
 import { ReadField, readsAsValue } from "./read-field";
 import { ProtectedField } from "./protected-change";
 
-const inputReducer = (state?, action?) => {
-  switch (action.type) {
-    case 'SET_DATA':
-      return { ...state, data: action.payload };
-    case 'SET_INVALID':
-      return { ...state, isInvalid: action.payload };
-    case 'SET_FIELD_VALUE':
-      return { ...state, fieldValue: action.payload };
-    case 'SET_IS_UPDATING':
-      return { ...state, isUpdating: action.payload };
-    case 'RESET':
-      return { ...state, ...action.payload };
-    default:
-      return state;
-  }
+const truthy = (v: unknown) => [1, "1", true, "true"].includes(v as never);
+
+/**
+ * What an input's render gets: the field's live value (a getter), its change
+ * handlers (`onChange` and `onInput` are the same: text inputs report on
+ * input, the rest on change), `isInvalid` (UI state for styling) and `ref`.
+ */
+export type InputField = {
+  readonly name: string;
+  readonly value: any;
+  readonly isInvalid: boolean;
+  readonly error?: { message?: string };
+  onChange: (event: any) => void;
+  onInput: (event: any) => void;
+  onBlur: () => void;
+  ref: (el: any) => void;
 };
 
-// Hook: every component that builds on a form field calls it (its name must
-// start with `use` so the React Compiler and the hooks linter treat it as one —
-// a plain name let the compiler memoize the call and skip its hooks on re-render).
+/**
+ * Every input builds on this: its metadata (`data`, read once — the designer
+ * remounts an element when its metadata changes), validation, read-only mode,
+ * and `renderInput(render)`, which binds the input to its form field.
+ */
 export const useBaseInput = (props?): any => {
-  const { 
-    element, 
-    data: propData, 
-    onChange, 
-    onChanged, 
-    readOnly: propReadOnly, 
-    withoutLabel, 
-    render: propRender 
-  } = props;
-  
-  const names: Record<string, any> = useMemo(
-    () => element ? elementManage.elementName(element) : {}, 
-    [element]
-  );
-  
-  const parentHidden = useHidden();
-  const { docRef, Document: ownerDocument } = useDocument();
-  const { designerMode } = useDesigner();
+  const element = props.element;
+  const names: Record<string, any> = element ? elementManage.elementName(element) : {};
+
+  const hiddenContext = useHidden();
+  // The context holds a flag, or an accessor of one.
+  const parentHidden = () => !!(typeof hiddenContext === "function" ? hiddenContext() : hiddenContext);
+  const document = useDocument();
+  const designer = useDesigner();
+  const viewOptions = useViewOptions();
+  const docRef = () => document?.docRef;
+  const ownerDocument = () => document?.Document;
+  const designerMode = () => !!designer?.designerMode;
+
+  const data: Record<string, any> = untrack(() => {
+    const d: Record<string, any> = props.data || {};
+    if (element) {
+      d.name ??= names.name || d.id;
+      d.label ??= loopar.utils.Capitalize(d.name?.replaceAll("_", " ") || "");
+    }
+    return d;
+  });
+
   // Read-only record (server `actionView` sets Document.readOnly; a view's
   // `readOnly` option overrides it): fields show their value, nothing is editable.
   // A field flagged `readonly` (metadata, or set by the server for one record)
-  // reads the same way inside an editable form.
-  const { readOnly: readOnlyOption } = useViewOptions();
-  // Computed fields (`formula`, `virtual`) are read-only too: their value is computed.
-  const fieldReadOnly = [1, "1", true, "true"].includes(propData?.readonly)
-    || propData?.write_policy === "display_only"
-    || isComputedField(propData);
-  const readMode = !designerMode && ((readOnlyOption ?? ownerDocument?.readOnly) === true || fieldReadOnly);
-  
-  const getInitialData = useCallback(() => {
-    if (element) {
-      const data: Record<string, any> = propData || {};
-      //data.id ??= names.id || names.key;
-      data.name ??= names.name || data.id;
-      data.label ??= loopar.utils.Capitalize(
-        data.name?.replaceAll("_", " ") || ""
-      );
-      return data;
-    }
-    return propData || {};
-  }, [element, propData, names.id, names.key, names.name]);
+  // reads the same way inside an editable form. Computed fields (`formula`,
+  // `virtual`) too: their value is computed.
+  const fieldReadOnly = () => truthy(props.data?.readonly)
+    || props.data?.write_policy === "display_only"
+    || isComputedField(props.data);
+  const readMode = () => !designerMode() && ((viewOptions.readOnly ?? ownerDocument()?.readOnly) === true || fieldReadOnly());
+  const required = () => truthy(props.data?.required ?? data.required);
 
-  const initialState = {
-    data: getInitialData(),
-    isInvalid: false,
-    fieldValue: undefined,
-    isUpdating: false
-  };
+  const [isInvalid, setInvalid] = createSignal(false);
+  let field: { value: any } | null = null;
+  let prevValue: unknown = undefined;
 
-  const [state, dispatch] = useReducer(inputReducer, initialState);
-  
-  const fieldRef = useRef(null);
-  const prevData = useRef(null);
-  const prevFieldValue = useRef(state.fieldValue);
-  const debouncedOnChangeRef = useRef(null);
+  onSettled(() => {
+    const fieldName = data.name;
+    const ref = docRef();
+    if (!ref || !fieldName) return;
+    ref.fields?.registerRef(fieldName, data);
+    return () => ref.fields?.unregisterRef(fieldName);
+  });
 
-  useEffect(() => {
-    if (!designerMode) return;
-
-    const newData = getInitialData();
-    if (!isEqual(prevData.current, newData)) {
-      prevData.current = newData;
-      dispatch({ type: 'SET_DATA', payload: newData });
-    }
-  }, [propData, designerMode, getInitialData]);
-
-  useEffect(() => {
-    if (!docRef) return;
-    
-    const fieldName = state.data.name;
-    if (fieldName) {
-      docRef.fields?.registerRef(fieldName, state.data);
-      return () => {
-        docRef.fields?.unregisterRef(fieldName);
-      };
-    }
-  }, [docRef, state.data]);
-
-  const extractValue = useCallback((event?) => {
-    if (event && typeof event === "object") {
-      return event.target.files || event.target.value;
-    }
-    return event;
-  }, []);
-
-  const validate = useCallback(() => {
-    if (state.data.hidden || parentHidden) {
-      return { valid: true };
-    }
-    
-    if (!fieldRef.current) {
-      return { valid: true };
-    }
-    
+  const validate = () => {
+    if (data.hidden || parentHidden()) return { valid: true };
+    if (!field) return { valid: true };
     try {
       // `required` may change at runtime (required_on, setFieldDf): read it live.
       const validation = dataInterface(
-        { element, data: { ...state.data, required: propData?.required ?? state.data.required } },
-        fieldRef.current.value
+        { element, data: { ...data, required: props.data?.required ?? data.required } },
+        field.value,
       ).validate();
-      
-      if (validation.valid !== !state.isInvalid) {
-        dispatch({ 
-          type: 'SET_INVALID', 
-          payload: !validation.valid 
-        });
-      }
-      
+      setInvalid(!validation.valid);
       return validation;
     } catch (error) {
       console.error("Validation error:", error);
       return { valid: true };
     }
-  }, [element, state.data, state.isInvalid, parentHidden, propData?.required]);
+  };
 
-  useEffect(() => {
-    debouncedOnChangeRef.current = debounce((event) => {
-      onChange?.(event);
-      onChanged?.(event);
-    }, 10);
+  // The element's own listeners (a form's onChange, events), after the value landed.
+  const notify = debounce((event) => {
+    props.onChange?.(event);
+    props.onChanged?.(event);
+  }, 10);
+  onCleanup(() => notify.cancel());
 
-    return () => {
-      if (debouncedOnChangeRef.current) {
-        debouncedOnChangeRef.current.cancel();
-      }
-    };
-  }, [onChange, onChanged]);
+  const renderInput = (input: (field: InputField, data: Record<string, any>) => JSX.Element, className = "") => {
+    const fieldName = data.name || data.id || "";
+    const elementName = typeof element === "string" ? element : element?.element;
 
-  useEffect(() => {
-    if (designerMode || state.fieldValue === undefined || state.isUpdating) {
-      if (!onChange) return;
-    }
-    
-    const event = { target: { value: state.fieldValue } };
-    
-    if (!state.data.hidden && !parentHidden) {
-      validate();
-    }
-
-    queueMicrotask(() => {
-      debouncedOnChangeRef.current?.(event);
-    });
-  }, [
-    state.fieldValue, 
-    designerMode, 
-    state.isUpdating,
-    state.data.hidden, 
-    parentHidden, 
-    validate,
-    onChange
-  ]);
-
-  const handleInputChange = useCallback((event?) => {
-    if (designerMode || state.isUpdating) return;
-
-    if (!onChange) {
-      dispatch({ type: 'SET_IS_UPDATING', payload: true });
-    }
-
-    const newValue = extractValue(event);
-
-    if (!isEqual(prevFieldValue.current, newValue)) {
-      dispatch({ type: 'SET_FIELD_VALUE', payload: newValue });
-      prevFieldValue.current = newValue;
-    }
-    
-    requestAnimationFrame(() => {
-      dispatch({ type: 'SET_IS_UPDATING', payload: false });
-    });
-  }, [designerMode, state.isUpdating, extractValue, onChange]);
-
-  const readOnly = propReadOnly || state.data.readOnly;
-  const hasLabel = () => withoutLabel !== true;
-
-  const renderInput = useCallback((input?, className = "") => {
-    const fieldName = state.data.name || state.node || state.data.id || "";
-    const isDisabled = !!state.data.disabled;
-    
-    const fieldProps = {
-      name: fieldName,
-      disabled: props.disabled,
-      control: props.control,
-      defaultValue: props.defaultValue,
-      rules: props.rules
-    };
-    
     return (
       <FormField
-        {...fieldProps}
-        render={({ field }: Record<string, any>) => {
-          if (fieldRef.current !== field) {
-            fieldRef.current = field;
-          }
-          // A plain function, not a hook: this render callback runs inline in
-          // FormField under the designer and inside the form's Controller
-          // otherwise — a hook here changes FormField's hook count when the
-          // mode flips ("Rendered fewer hooks than expected").
-          const combinedOnChange = (e?) => {
-            if (isDisabled || state.isUpdating) return;
-            
-            const newValue = extractValue(e);
-            
-            if (isEqual(prevFieldValue.current, newValue)) return;
-            
-            if (field.onChange) {
-              field.onChange(e);
-            }
-            
-            handleInputChange(e);
+        name={fieldName}
+        dontHaveForm={props.dontHaveForm}
+        value={props.value}
+        render={({ field: bound, fieldState }) => {
+          field = bound;
+
+          const onChange = (event?) => {
+            if (data.disabled || designerMode()) return;
+            const value = eventValue(event);
+            if (isEqual(prevValue, value)) return;
+            prevValue = value;
+            bound.onChange(value);
+            if (!data.hidden && !parentHidden()) validate();
+            notify({ target: { value } });
           };
 
-          const elementName = typeof element === "string" ? element : element?.element;
+          const api: InputField = {
+            get name() { return fieldName; },
+            get value() { return bound.value; },
+            get isInvalid() { return isInvalid() || !!fieldState?.invalid; },
+            get error() { return fieldState?.error; },
+            onChange,
+            onInput: onChange,
+            onBlur: bound.onBlur,
+            ref: () => {},
+          };
+
           // write_policy "protected": shown read-only, changed only through the
           // verified dialog (the server pins `protected_change` on the field).
-          const withChange = (node?) => (!designerMode && [1, "1", true].includes(state.data.protected_change))
+          const withChange = (node: () => JSX.Element) => (!designerMode() && truthy(data.protected_change))
             ? (
               <ProtectedField
-                entity={ownerDocument?.Entity?.name}
-                name={ownerDocument?.name}
-                field={state.data.name}
-                label={state.data.label}
+                entity={ownerDocument()?.Entity?.name}
+                name={ownerDocument()?.name}
+                field={data.name}
+                label={data.label}
                 element={elementName}
               >
-                {node}
+                {node()}
               </ProtectedField>
             )
-            : node;
+            : node();
 
-          if (readMode && readsAsValue(elementName, state.data)) {
-            return withChange(
-              <ReadField
-                element={elementName}
-                data={state.data}
-                value={field.value}
-                el={props}
-                withoutLabel={withoutLabel === true || props.dontHaveLabel === true}
-              />
-            );
-          }
-
-          return withChange(
-            <FormItem
-              required={!readMode && [1, "1", true, "true"].includes(propData?.required ?? state.data.required)}
-              className={cn("flex flex-col rounded shadow-sm", readMode && "pointer-events-none", className)}
-              aria-readonly={readMode || undefined}
-            >
-              {input({ 
-                ...field, 
-                onChange: combinedOnChange, 
-                isInvalid: state.isInvalid,
-                ref: fieldRef 
-              }, state.data)}
-              <FormMessage>
-                {field.message || (state.isInvalid && field.invalidMessage)}
-              </FormMessage>
-            </FormItem>
+          return (
+            <>{readMode() && readsAsValue(elementName, data)
+              ? withChange(() => (
+                <ReadField
+                  element={elementName}
+                  data={data}
+                  value={bound.value}
+                  el={props}
+                  withoutLabel={props.withoutLabel === true || props.dontHaveLabel === true}
+                />
+              ))
+              : withChange(() => (
+                <FormItem
+                  required={!readMode() && required()}
+                  class={cn("flex flex-col rounded shadow-sm", readMode() && "pointer-events-none", className)}
+                  aria-readonly={readMode() ? "true" : undefined}
+                >
+                  {input(api, data)}
+                  <FormMessage>{api.error?.message || (isInvalid() ? (bound as any).invalidMessage : undefined)}</FormMessage>
+                </FormItem>
+              ))}</>
           );
         }}
       />
     );
-  }, [
-    props.control, 
-    props.disabled, 
-    props.defaultValue, 
-    props.rules, 
-    state.data,
-    state.isInvalid,
-    state.isUpdating,
-    handleInputChange, 
-    extractValue,
-    readMode,
-    element,
-    withoutLabel,
-    designerMode,
-    ownerDocument,
-  ]);
+  };
 
-  if (propRender) {
-    return renderInput(propRender);
-  }
+  if (props.render) return renderInput(props.render);
 
-  return { 
-    renderInput, 
-    validate, 
-    readOnly, 
-    hasLabel, 
-    data: state.data 
+  return {
+    renderInput,
+    validate,
+    get readOnly() { return props.readOnly || data.readOnly; },
+    hasLabel: () => props.withoutLabel !== true,
+    data,
   };
 };
 

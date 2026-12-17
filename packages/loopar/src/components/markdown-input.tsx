@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
 import Markdown from "@markdown";
 import {
@@ -9,21 +10,20 @@ import {
 export default function MarkdownInput(props?){
   const {renderInput, data} = useBaseInput(props);
 
-  return renderInput((field) => {
-    return (
+  return renderInput((field) => (
     <>
-      {!props.dontHaveLabel && <FormLabel>{data.label}</FormLabel>}
+      <Show when={!props.dontHaveLabel}><FormLabel>{data.label}</FormLabel></Show>
       <FormControl>
         <Markdown
-          data={{value: field.value}}
+          data={{ get value() { return field.value; } }}
           onChange={field.onChange}
         />
       </FormControl>
-      {data.description && <FormDescription>
-        {data.description}
-      </FormDescription>}
+      <Show when={data.description}>
+        <FormDescription>{data.description}</FormDescription>
+      </Show>
     </>
-  )});
+  ));
 }
 
 MarkdownInput.metaFields = () => BaseInput.metaFields();

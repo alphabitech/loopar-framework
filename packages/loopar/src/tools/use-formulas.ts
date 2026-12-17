@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, type Accessor } from "solid-js";
 import loopar from "loopar";
 import { compileFormula, computeFormulas, fetchIfEmptyFields, formulaFields, formulaRefs, formulasToApply, refKey, sameComputedValue, tableRows } from "@global/formula";
 
@@ -6,7 +6,7 @@ import { compileFormula, computeFormulas, fetchIfEmptyFields, formulaFields, for
  * Live computed fields (`data.formula`). The server recomputes them on save
  * (and virtual ones on every read); these hooks only mirror the result while
  * the user types. A field is written only when its value actually changes,
- * so the watch → set loop settles.
+ * so the watch → set loop settles. Inputs are accessors.
  *
  * References to linked records (`link.field`) are asked to the server
  * (`{Entity}/formulaRefs`, only the fields the entity's formulas name) when
@@ -48,30 +48,33 @@ function linksByFormula(formulas?) {
  * Values of the links in `scopes` (one per row, or the form alone):
  * `{ "link|value": { "link.field": v } }`, filled as the answers arrive.
  */
-function useLinkedValues(entity?, table?, links?, scopes?) {
-  const [known, setKnown] = useState<Record<string, any>>({});
-  const wanted = useMemo(() => {
+function useLinkedValues(entity: Accessor<any>, table: Accessor<any>, links: Accessor<string[]>, scopes: Accessor<any[]>) {
+  const [known, setKnown] = createSignal<Record<string, any>>({});
+  const wanted = createMemo(() => {
     const out = new Map<any, any>();
-    for (const scope of scopes) {
-      for (const link of links) {
+    for (const scope of scopes()) {
+      for (const link of links()) {
         const value = scope?.[link];
         if (filled(value)) out.set(`${link}|${value}`, [link, value]);
       }
     }
     return out;
-  }, [links, scopes]);
+  });
 
-  useEffect(() => {
-    if (!entity || !wanted.size) return;
-    let alive = true;
-    for (const [key, [link, value]] of wanted) {
-      if (key in known) continue;
-      fetchRefs(entity, table, link, value).then((values) => {
-        if (alive && values) setKnown((k) => (key in k ? k : { ...k, [key]: values }));
-      });
-    }
-    return () => { alive = false; };
-  }, [entity, table, wanted, known]);
+  createEffect(
+    () => ({ entity: entity(), table: table(), wanted: wanted(), known: known() }),
+    ({ entity, table, wanted, known }) => {
+      if (!entity || !wanted.size) return;
+      let alive = true;
+      for (const [key, [link, value]] of wanted) {
+        if (key in known) continue;
+        fetchRefs(entity, table, link, value).then((values) => {
+          if (alive && values) setKnown((k) => (key in k ? k : { ...k, [key]: values }));
+        });
+      }
+      return () => { alive = false; };
+    },
+  );
 
   return known;
 }
@@ -127,28 +130,41 @@ function writeComputed(form, computed, current, { formulas, ifEmpty, scope, fill
   }
 }
 
-/**
- * Formula fields of a flat form, computed over its live `values`. `entity`:
- * the form's entity — for one row of a child table edited on its own (the
- * row form), the parent entity and `table`, its child table field.
- */
-export function useFormulas(form?, structure?, values?, { entity = null, table = null }: Record<string, any> = {}) {
-  const formulas = useMemo(() => formulaFields(structure), [structure]);
-  const refs = useMemo(() => formulaRefs(formulas), [formulas]);
-  const needs = useMemo(() => linksByFormula(formulas), [formulas]);
-  const links = useMemo(() => Object.keys(refs), [refs]);
-  const ifEmptyList = useMemo(() => fetchIfEmptyFields(structure), [structure]);
-  const ifEmpty = useMemo(() => new Set(ifEmptyList), [ifEmptyList]);
-  const filledFor = useRef<Record<string, any>>({});
-  const scopes = useMemo(() => [values || {}], [values]);
-  const known = useLinkedValues(entity, table, links, scopes);
+/** The formulas of a structure and what they read. */
+function useFormulaPlan(structure: Accessor<any>) {
+  const formulas = createMemo(() => formulaFields(structure()));
+  const refs = createMemo(() => formulaRefs(formulas()));
+  const needs = createMemo(() => linksByFormula(formulas()));
+  const links = createMemo(() => Object.keys(refs()));
+  const ifEmptyList = createMemo(() => fetchIfEmptyFields(structure()));
+  const ifEmpty = createMemo(() => new Set(ifEmptyList()));
+  return { formulas, refs, needs, links, ifEmptyList, ifEmpty };
+}
 
-  useEffect(() => {
-    if (!form || !values || !Object.keys(formulas).length) return;
-    const applying = formulasToApply(formulas, ifEmptyList, values);
-    const { ready, scope } = readyScope(applying, needs, refs, known, values);
-    writeComputed(form, computeFormulas(ready, scope), values, { formulas, ifEmpty, scope, filledFor });
-  }, [form, formulas, refs, needs, known, values, ifEmpty, ifEmptyList]);
+type Scope = { entity?: Accessor<any>; table?: Accessor<any> };
+const none = () => null;
+
+/**
+ * Formula fields of a flat form, computed over its live values (`values`: an
+ * accessor). `entity`: the form's entity — for one row of a child table
+ * edited on its own (the row form), the parent entity and `table`, its child
+ * table field.
+ */
+export function useFormulas(form: any, structure: Accessor<any>, values: Accessor<any>, { entity = none, table = none }: Scope = {}) {
+  const plan = useFormulaPlan(structure);
+  const filledFor = { current: {} as Record<string, any> };
+  const scopes = createMemo(() => [values() || {}]);
+  const known = useLinkedValues(entity, table, plan.links, scopes);
+
+  createEffect(
+    () => ({ values: values(), formulas: plan.formulas(), known: known() }),
+    ({ values, formulas, known }) => {
+      if (!form || !values || !Object.keys(formulas).length) return;
+      const applying = formulasToApply(formulas, plan.ifEmptyList(), values);
+      const { ready, scope } = readyScope(applying, plan.needs(), plan.refs(), known, values);
+      writeComputed(form, computeFormulas(ready, scope), values, { formulas, ifEmpty: plan.ifEmpty(), scope, filledFor });
+    },
+  );
 }
 
 /**
@@ -156,27 +172,25 @@ export function useFormulas(form?, structure?, values?, { entity = null, table =
  * `entity` / `table`: the parent entity and its child table field, to resolve
  * references of the rows.
  */
-export function useRowFormulas(form?, structure?, rows?, path = "rows", { entity = null, table = null }: Record<string, any> = {}) {
-  const formulas = useMemo(() => formulaFields(structure), [structure]);
-  const refs = useMemo(() => formulaRefs(formulas), [formulas]);
-  const needs = useMemo(() => linksByFormula(formulas), [formulas]);
-  const links = useMemo(() => Object.keys(refs), [refs]);
-  const ifEmptyList = useMemo(() => fetchIfEmptyFields(structure), [structure]);
-  const ifEmpty = useMemo(() => new Set(ifEmptyList), [ifEmptyList]);
-  const filledFor = useRef<Record<string, any>>({});
-  const scopes = useMemo(() => tableRows(rows), [rows]);
-  const known = useLinkedValues(table ? entity : null, table, links, scopes);
+export function useRowFormulas(form: any, structure: Accessor<any>, rows: Accessor<any>, path = "rows", { entity = none, table = none }: Scope = {}) {
+  const plan = useFormulaPlan(structure);
+  const filledFor = { current: {} as Record<string, any> };
+  const scopes = createMemo(() => tableRows(rows()));
+  const known = useLinkedValues(() => (table() ? entity() : null), table, plan.links, scopes);
 
-  useEffect(() => {
-    if (!form || !Object.keys(formulas).length) return;
-    scopes.forEach((row, index) => {
-      if (!row) return;
-      const applying = formulasToApply(formulas, ifEmptyList, row);
-      const { ready, scope } = readyScope(applying, needs, refs, known, row);
-      // A row is tracked by its id when it has one: rows can move.
-      const prefix = `${path}.${index}.`;
-      const track = row.id ? `${path}#${row.id}.` : prefix;
-      writeComputed(form, computeFormulas(ready, scope), row, { formulas, ifEmpty, scope, filledFor, prefix, track });
-    });
-  }, [form, formulas, refs, needs, known, scopes, path, ifEmpty, ifEmptyList]);
+  createEffect(
+    () => ({ scopes: scopes(), formulas: plan.formulas(), known: known() }),
+    ({ scopes, formulas, known }) => {
+      if (!form || !Object.keys(formulas).length) return;
+      scopes.forEach((row, index) => {
+        if (!row) return;
+        const applying = formulasToApply(formulas, plan.ifEmptyList(), row);
+        const { ready, scope } = readyScope(applying, plan.needs(), plan.refs(), known, row);
+        // A row is tracked by its id when it has one: rows can move.
+        const prefix = `${path}.${index}.`;
+        const track = row.id ? `${path}#${row.id}.` : prefix;
+        writeComputed(form, computeFormulas(ready, scope), row, { formulas, ifEmpty: plan.ifEmpty(), scope, filledFor, prefix, track });
+      });
+    },
+  );
 }

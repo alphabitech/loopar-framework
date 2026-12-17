@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { createMemo, createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
 import loopar from "loopar";
 import fileManager from "@@file/file-manager";
 // Lazy: this module sits under base-input (read-only fields), so it is on
@@ -16,8 +16,8 @@ import { usePrintRecord } from "./record";
  */
 function usePrintedDocument() {
   const record = usePrintRecord();
-  const { Document } = useDocument();
-  return record?.Document || Document || {};
+  const document = useDocument();
+  return () => record?.Document || document?.Document || {};
 }
 
 const SECTION_ELEMENTS = new Set(["tab", "section", "panel"]);
@@ -31,67 +31,83 @@ const parseJSON = (value?, fallback?) => {
   return loopar.utils.JSONparse(value, fallback);
 };
 
-function PrintImages({ value }: Record<string, any>) {
-  const files = (fileManager.getMappedFiles(value) || []).filter((f) => f?.src);
-  if (!files.length) return null;
+function PrintImages(props: { value: any }) {
+  const files = () => (fileManager.getMappedFiles(props.value) || []).filter((f) => f?.src);
   return (
-    <div className="lp-images">
-      {files.map((f, i) => <img key={f.src + i} src={f.src} alt={f.name || ""} />)}
-    </div>
+    <Show when={files().length}>
+      <div class="lp-images">
+        <For each={files()}>{(f) => <img src={f.src} alt={f.name || ""} />}</For>
+      </div>
+    </Show>
   );
 }
 
-function PrintFiles({ value }: Record<string, any>) {
-  const files = (fileManager.getMappedFiles(value) || []).filter(Boolean);
-  if (!files.length) return null;
+function PrintFiles(props: { value: any }) {
+  const files = () => (fileManager.getMappedFiles(props.value) || []).filter(Boolean);
   // Linked: on screen the file opens (private files check access on the server).
   return (
-    <span>
-      {files.map((f, i) => (
-        <span key={(f.src || f.name) + i}>
-          {i > 0 && ", "}
-          {f.src ? <a href={f.src} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{f.name || f.src}</a> : f.name}
-        </span>
-      ))}
-    </span>
+    <Show when={files().length}>
+      <span>
+        <For each={files()}>
+          {(f, i) => (
+            <span>
+              {i() > 0 && ", "}
+              <Show when={f.src} fallback={f.name}>
+                <a href={f.src} target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">{f.name || f.src}</a>
+              </Show>
+            </span>
+          )}
+        </For>
+      </span>
+    </Show>
   );
 }
 
-function PrintKeyValue({ value }: Record<string, any>) {
-  const rows = (parseJSON(value, []) || []).filter((r) => r && (r.name ?? r.label) != null);
-  if (!rows.length) return null;
+function PrintKeyValue(props: { value: any }) {
+  const rows = () => (parseJSON(props.value, []) || []).filter((r) => r && (r.name ?? r.label) != null);
   return (
-    <dl className="lp-keyvalue">
-      {rows.map((r, i) => (
-        <div key={i}>
-          <dt>{String(r.name ?? r.label)}</dt>
-          <dd>{r.value != null ? String(r.value) : ""}</dd>
-        </div>
-      ))}
-    </dl>
+    <Show when={rows().length}>
+      <dl class="lp-keyvalue">
+        <For each={rows()}>
+          {(r) => (
+            <div>
+              <dt>{String(r.name ?? r.label)}</dt>
+              <dd>{r.value != null ? String(r.value) : ""}</dd>
+            </div>
+          )}
+        </For>
+      </dl>
+    </Show>
   );
 }
 
-export function PrintValue({ element, data = {}, value }: Record<string, any>) {
+export function PrintValue(props: { element?: string; data?: Record<string, any>; value?: any }) {
   const Document = usePrintedDocument();
-  const kind = printKind(element, data);
-  if (kind === "skip") return null;
-  if (kind === "images") return isEmptyValue(value) ? null : <PrintImages value={value} />;
-  if (kind === "files") return isEmptyValue(value) ? null : <PrintFiles value={value} />;
-  if (kind === "keyvalue") return isEmptyValue(value) ? null : <PrintKeyValue value={value} />;
-  if (kind === "markdown") {
-    return isEmptyValue(value) ? null : (
-      <div className="lp-markdown">
-        <Suspense fallback={<div className="whitespace-pre-wrap">{String(value)}</div>}>
-          <MarkdownPreview source={String(value)} />
-        </Suspense>
-      </div>
-    );
-  }
+  const data = () => props.data || {};
+  const kind = () => printKind(props.element, data());
+  const empty = () => isEmptyValue(props.value);
+  const text = () => formatPrintValue(kind(), props.value, { data: data(), titles: Document()?.linkTitles, currency: Document()?.data?.currency });
 
-  const text = formatPrintValue(kind, value, { data, titles: Document?.linkTitles, currency: Document?.data?.currency });
-  if (text == null) return null;
-  return <span className={isNumericKind(kind) ? "lp-num" : undefined}>{text}</span>;
+  return (
+    <>{(() => {
+      switch (kind()) {
+        case "skip": return null;
+        case "images": return empty() ? null : <PrintImages value={props.value} />;
+        case "files": return empty() ? null : <PrintFiles value={props.value} />;
+        case "keyvalue": return empty() ? null : <PrintKeyValue value={props.value} />;
+        case "markdown":
+          return empty() ? null : (
+            <div class="lp-markdown">
+              <Loading fallback={<div class="whitespace-pre-wrap">{String(props.value)}</div>}>
+                <MarkdownPreview source={String(props.value)} />
+              </Loading>
+            </div>
+          );
+        default:
+          return text() == null ? null : <span class={isNumericKind(kind()) ? "lp-num" : undefined}>{text()}</span>;
+      }
+    })()}</>
+  );
 }
 
 function childColumns(el?, names = null) {
@@ -119,38 +135,38 @@ function childColumns(el?, names = null) {
   return listed.length ? listed : fields;
 }
 
-export function PrintTable({ el, value, columns: names = null }: Record<string, any>) {
+export function PrintTable(props: { el: any; value: any; columns?: string[] | null }) {
   const Document = usePrintedDocument();
-  const titles = Document?.linkTitles;
-  const rows = parseJSON(value, []) || [];
-  const namesKey = names ? names.join(",") : "";
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const columns = useMemo(() => childColumns(el, names), [el, namesKey]);
-  if (!rows.length || !columns.length) return null;
+  const rows = () => parseJSON(props.value, []) || [];
+  const columns = createMemo(() => childColumns(props.el, props.columns ?? null));
 
   return (
-    <table className="lp-table">
-      <thead>
-        <tr>
-          {columns.map((c) => (
-            <th key={c.data.name} className={isNumericKind(c.kind) ? "lp-num" : undefined}>
-              {c.data.label || loopar.utils.Capitalize(c.data.name)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr key={row.name ?? row.id ?? i}>
-            {columns.map((c) => (
-              <td key={c.data.name} className={isNumericKind(c.kind) ? "lp-num" : undefined}>
-                {formatPrintValue(c.kind, row[c.data.name], { data: c.data, titles, currency: Document?.data?.currency }) ?? ""}
-              </td>
-            ))}
+    <Show when={rows().length && columns().length}>
+      <table class="lp-table">
+        <thead>
+          <tr>
+            <For each={columns()}>
+              {(c) => <th class={isNumericKind(c.kind) ? "lp-num" : undefined}>{c.data.label || loopar.utils.Capitalize(c.data.name)}</th>}
+            </For>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <For each={rows()}>
+            {(row) => (
+              <tr>
+                <For each={columns()}>
+                  {(c) => (
+                    <td class={isNumericKind(c.kind) ? "lp-num" : undefined}>
+                      {formatPrintValue(c.kind, row[c.data.name], { data: c.data, titles: Document()?.linkTitles, currency: Document()?.data?.currency }) ?? ""}
+                    </td>
+                  )}
+                </For>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </Show>
   );
 }
 
@@ -167,90 +183,93 @@ function hasContent(el?, values?) {
   return (el.elements || []).some((child) => hasContent(child, values));
 }
 
-function Field({ el, value }: Record<string, any>) {
-  const { element, data = {} } = el;
-
-  if (element === "form_table") {
-    return (
-      <div className="lp-block">
-        {data.label && <div className="lp-label">{data.label}</div>}
-        <PrintTable el={el} value={value} />
-      </div>
-    );
-  }
-
-  const rendered = <PrintValue element={element} data={data} value={value} />;
-  const wide = ["textarea", "markdown_input", "metadata", "image_input"].includes(element);
+function Field(props: { el: any; value: any }) {
+  const data = () => props.el.data || {};
+  const element = () => props.el.element;
+  const wide = () => ["textarea", "markdown_input", "metadata", "image_input"].includes(element());
 
   return (
-    <div className={wide ? "lp-field lp-wide" : "lp-field"}>
-      <div className="lp-label">{data.label || loopar.utils.Capitalize(data.name || "")}</div>
-      <div className={element === "textarea" ? "lp-value lp-multiline" : "lp-value"}>{rendered}</div>
+    <Show
+      when={element() !== "form_table"}
+      fallback={
+        <div class="lp-block">
+          <Show when={data().label}><div class="lp-label">{data().label}</div></Show>
+          <PrintTable el={props.el} value={props.value} />
+        </div>
+      }
+    >
+      <div class={wide() ? "lp-field lp-wide" : "lp-field"}>
+        <div class="lp-label">{data().label || loopar.utils.Capitalize(data().name || "")}</div>
+        <div class={element() === "textarea" ? "lp-value lp-multiline" : "lp-value"}>
+          <PrintValue element={element()} data={data()} value={props.value} />
+        </div>
+      </div>
+    </Show>
+  );
+}
+
+function Node(props: { el: any; values: Record<string, any> }) {
+  const data = () => props.el.data || {};
+  const element = () => props.el.element;
+  const children = () => (props.el.elements || []).filter((child) => hasContent(child, props.values));
+  const body = () => <For each={children()}>{(child) => <Node el={child} values={props.values} />}</For>;
+  const sectionTitle = () => data().title || data().label;
+
+  return (
+    <Show when={hasContent(props.el, props.values)}>
+      {(() => {
+        if (isWritable(element())) return <Field el={props.el} value={props.values[data().name]} />;
+        if (element() === "row") {
+          return <div class="lp-row" style={{ "--lp-cols": String(Math.max(children().length, 1)) }}>{body()}</div>;
+        }
+        if (SECTION_ELEMENTS.has(element()) && sectionTitle()) {
+          return (
+            <section class="lp-section">
+              <h3 class="lp-section-title">{sectionTitle()}</h3>
+              <div class="lp-stack">{body()}</div>
+            </section>
+          );
+        }
+        return <div class="lp-stack">{body()}</div>;
+      })()}
+    </Show>
+  );
+}
+
+export function PrintStructure(props: { ctrl?: any }) {
+  const document = useDocument();
+  const ctrl = () => props.ctrl || document?.ctrl;
+  const values = () => ctrl()?.Document?.data || {};
+  const structure = () => ctrl()?.__STRUCTURE__ || [];
+
+  return (
+    <div class="lp-stack">
+      <For each={structure()}>{(el) => <Node el={el} values={values()} />}</For>
     </div>
   );
 }
 
-function Node({ el, values }: Record<string, any>) {
-  if (!hasContent(el, values)) return null;
-  const { element, data = {} } = el;
-
-  if (isWritable(element)) return <Field el={el} value={values[data.name]} />;
-
-  const children = (el.elements || []).filter((child) => hasContent(child, values));
-  const body = children.map((child, i) => <Node key={child.data?.key ?? child.data?.name ?? i} el={child} values={values} />);
-
-  if (element === "row") {
-    return (
-      <div className="lp-row" style={{ "--lp-cols": Math.max(children.length, 1) }}>
-        {body}
-      </div>
-    );
-  }
-
-  const sectionTitle = data.title || data.label;
-  if (SECTION_ELEMENTS.has(element) && sectionTitle) {
-    return (
-      <section className="lp-section">
-        <h3 className="lp-section-title">{sectionTitle}</h3>
-        <div className="lp-stack">{body}</div>
-      </section>
-    );
-  }
-
-  return <div className="lp-stack">{body}</div>;
-}
-
-export function PrintStructure({ ctrl: ctrlProp }: Record<string, any>) {
-  const { ctrl: ctx } = useDocument();
-  const ctrl = ctrlProp || ctx;
-  const values: Record<string, any> = ctrl?.Document?.data || {};
-  const structure = ctrl?.__STRUCTURE__ || [];
-
-  return (
-    <div className="lp-stack">
-      {structure.map((el, i) => <Node key={el.data?.key ?? el.data?.name ?? i} el={el} values={values} />)}
-    </div>
-  );
-}
-
-export function PrintHeader({ title, subtitle, children }: Record<string, any>) {
+export function PrintHeader(props: { title?: any; subtitle?: any; children?: any }) {
   const Document = usePrintedDocument();
-  const entity = Document.Entity?.name;
+  const entity = () => Document().Entity?.name;
   // Client-only: "today" on the server may not be today in the browser (hydration).
   // A frozen copy (Document.printedAt) keeps the day it was made.
-  const [date, setDate] = useState("");
-  useEffect(() => {
-    setDate(formatDate(Document.printedAt ? new Date(Document.printedAt) : new Date(), "medium"));
-  }, [Document.printedAt]);
+  const [date, setDate] = createSignal("");
+  onSettled(() => {
+    const at = Document().printedAt;
+    setDate(formatDate(at ? new Date(at) : new Date(), "medium"));
+  });
 
   return (
-    <header className="lp-header">
+    <header class="lp-header">
       <div>
-        <div className="lp-title">{title ?? entity}</div>
-        {(subtitle ?? Document.name) && <div className="lp-subtitle">{subtitle ?? Document.name}</div>}
+        <div class="lp-title">{props.title ?? entity()}</div>
+        <Show when={props.subtitle ?? Document().name}>
+          <div class="lp-subtitle">{props.subtitle ?? Document().name}</div>
+        </Show>
       </div>
-      <div className="lp-header-aside">
-        {children ?? <span>{date}</span>}
+      <div class="lp-header-aside">
+        {props.children ?? <span>{date()}</span>}
       </div>
     </header>
   );

@@ -1,182 +1,178 @@
-import * as React from "react"
-import * as LabelPrimitive from "@radix-ui/react-label"
-import { Slot } from "@radix-ui/react-slot"
-import {
-  Controller,
-  type ControllerProps,
-  type FieldPath,
-  type FieldValues,
-  FormProvider,
-  useFormContext,
-} from "react-hook-form"
-
+import { children as resolveChildren, createContext, createEffect, createUniqueId, omit, Show, useContext } from "solid-js"
+import type { JSX, ComponentProps } from "@solidjs/web"
 import { cn } from "@cn/lib/utils"
 import { Label } from "@cn/components/ui/label"
 // @ts-ignore — shared JS module (core/global/i18n.ts)
 import { __ } from "@global/i18n"
+import { eventValue, type FieldError, type LooparForm } from "@@tools/form/create-form"
 
 /** String children render in the page language; anything else as is. */
-const t = (children: React.ReactNode) => (typeof children === "string" ? __(children) : children)
+const t = (children: unknown) => (typeof children === "string" ? __(children) : children) as JSX.Element
 
-const Form = FormProvider
+/** The form engine the fields below bind to (FormProvider sets it). */
+const FormEngineContext = createContext<LooparForm | null>(null)
 
-type FormFieldContextValue<
-  TFieldValues extends FieldValues = FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
-> = {
-  name: TName
-}
-
-const FormFieldContext = React.createContext<FormFieldContextValue>(
-  {} as FormFieldContextValue
+/** Gives the fields below a form engine. */
+const Form = (props: { form: LooparForm; children?: JSX.Element }) => (
+  <FormEngineContext value={props.form}>{props.children}</FormEngineContext>
 )
 
-const FormField = <
-  TFieldValues extends FieldValues = FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
->({
-  ...props
-}: ControllerProps<TFieldValues, TName>) => {
-  return (
-    <FormFieldContext.Provider value={{ name: props.name }}>
-      <Controller {...props} />
-    </FormFieldContext.Provider>
-  )
+const useFormEngine = () => useContext(FormEngineContext)
+
+type FormFieldContextValue = { name: string; form: LooparForm | null }
+const FormFieldContext = createContext<FormFieldContextValue | null>(null)
+
+/** What a field's render gets: its value (live: a getter) and its handlers. */
+export type FieldRenderApi = {
+  readonly name: string
+  readonly value: any
+  onChange: (event: any) => void
+  onBlur: () => void
 }
 
-const useFormField = () => {
-  const fieldContext = React.useContext(FormFieldContext)
-  const itemContext = React.useContext(FormItemContext)
-  const { getFieldState, formState } = useFormContext()
+export type FieldRenderState = {
+  readonly error?: FieldError
+  readonly invalid: boolean
+  readonly isDirty: boolean
+}
 
-  const fieldState = getFieldState(fieldContext.name, formState)
+export type FormFieldProps = {
+  name: string
+  /** The form engine (default: the one of the enclosing <Form>). */
+  control?: LooparForm
+  render: (api: { field: FieldRenderApi; fieldState: FieldRenderState }) => JSX.Element
+}
 
-  if (!fieldContext) {
-    throw new Error("useFormField should be used within <FormField>")
+/** Binds a field of the form to what `render` draws. `render` runs once: read `field.value` where it is used. */
+const FormField = (props: FormFieldProps) => {
+  const engine = useFormEngine()
+  const form = () => props.control ?? engine
+  const field: FieldRenderApi = {
+    get name() { return props.name },
+    get value() { return form()?.watch(props.name)() },
+    onChange: (event) => form()?.setValue(props.name, eventValue(event), { shouldDirty: true }),
+    onBlur: () => {},
   }
-
-  const { id } = itemContext
-
-  return {
-    id,
-    name: fieldContext.name,
-    formItemId: `${id}-form-item`,
-    formDescriptionId: `${id}-form-item-description`,
-    formMessageId: `${id}-form-item-message`,
-    ...fieldState,
+  const fieldState: FieldRenderState = {
+    get error() { return form()?.errors[props.name] },
+    get invalid() { return !!form()?.errors[props.name] },
+    get isDirty() { return !!form()?.getFieldState(props.name).isDirty },
   }
+  return (
+    <FormFieldContext value={{ get name() { return props.name }, get form() { return form() } }}>
+      {props.render({ field, fieldState })}
+    </FormFieldContext>
+  )
 }
 
 type FormItemContextValue = {
   id: string
   /** Shows the required mark on the item's label. */
-  required?: boolean
+  readonly required?: boolean
 }
 
-const FormItemContext = React.createContext<FormItemContextValue>(
-  {} as FormItemContextValue
-)
+const FormItemContext = createContext<FormItemContextValue | null>(null)
 
-const FormItem = ({ className, required, ...props }: React.HTMLAttributes<HTMLDivElement> & { required?: boolean }) => {
-  const id = React.useId()
+/** Ids and the error of the field around the caller (getters: live). */
+const useFormField = () => {
+  const fieldContext = useContext(FormFieldContext)
+  const itemContext = useContext(FormItemContext)
+  const id = itemContext?.id ?? ""
+  return {
+    id,
+    get name() { return fieldContext?.name },
+    formItemId: `${id}-form-item`,
+    formDescriptionId: `${id}-form-item-description`,
+    formMessageId: `${id}-form-item-message`,
+    get error(): FieldError | undefined {
+      const name = fieldContext?.name
+      return name ? fieldContext?.form?.errors[name] : undefined
+    },
+  }
+}
 
+const FormItem = (props: ComponentProps<"div"> & { required?: boolean }) => {
+  const id = createUniqueId()
   return (
-    <FormItemContext.Provider value={{ id, required }}>
-      <div  className={cn("space-y-2", className)} {...props} />
-    </FormItemContext.Provider>
+    <FormItemContext value={{ id, get required() { return props.required } }}>
+      <div class={cn("space-y-2", props.class)} {...omit(props, "class", "required")} />
+    </FormItemContext>
   )
 }
-FormItem.displayName = "FormItem"
 
 /**
  * Optional adornment rendered at the end of a field's label row, by field
  * name (e.g. a "translate" button on translatable fields). Provided by the
  * app around a form; null by default.
  */
-type FormLabelAddon = (name: string) => React.ReactNode
-const FormLabelAddonContext = React.createContext<FormLabelAddon | null>(null)
+type FormLabelAddon = (name: string) => JSX.Element
+const FormLabelAddonContext = createContext<FormLabelAddon | null>(null)
 
-const FormLabel = ({ className, children, ...props }: React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root>) => {
-  const { error, formItemId, name } = useFormField()
-  const { required } = React.useContext(FormItemContext)
-  const addonFor = React.useContext(FormLabelAddonContext)
-  const addon = name && addonFor ? addonFor(name) : null
+const FormLabel = (props: ComponentProps<"label">) => {
+  const field = useFormField()
+  const item = useContext(FormItemContext)
+  const addonFor = useContext(FormLabelAddonContext)
+  const addon = () => (field.name && addonFor ? addonFor(field.name) : null)
 
-  const label = (
-    <Label
-      className={cn(error && "text-destructive", className)}
-      htmlFor={formItemId}
-      {...props}
-    >
-      {t(children)}
-      {required && <span className="text-destructive" aria-hidden="true"> *</span>}
+  const label = () => (
+    <Label class={cn(field.error && "text-destructive", props.class)} for={field.formItemId} {...omit(props, "class", "children")}>
+      {t(props.children)}
+      <Show when={item?.required}>
+        <span class="text-destructive" aria-hidden="true"> *</span>
+      </Show>
     </Label>
   )
 
-  return addon ? (
-    <div className="flex items-center justify-between gap-2">
-      {label}
-      {addon}
-    </div>
-  ) : label
-}
-FormLabel.displayName = "FormLabel";
-
-const FormControl = ({ ...props }: React.ComponentPropsWithoutRef<typeof Slot>) => {
-  const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
-
   return (
-    <Slot
-      id={formItemId}
-      aria-describedby={
-        !error
-          ? `${formDescriptionId}`
-          : `${formDescriptionId} ${formMessageId}`
-      }
-      aria-invalid={!!error}
-      {...props}
-    />
+    <Show when={addon()} fallback={label()}>
+      <div class="flex items-center justify-between gap-2">
+        {label()}
+        {addon()}
+      </div>
+    </Show>
   )
 }
-FormControl.displayName = "FormControl"
 
-const FormDescription = ({ className, children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) => {
-  const { formDescriptionId } = useFormField()
+/** Puts the field's id and aria attributes on its only child element. */
+const FormControl = (props: { children?: JSX.Element }) => {
+  const field = useFormField()
+  const resolved = resolveChildren(() => props.children)
+  createEffect(
+    () => ({ el: resolved.toArray().find((n) => n instanceof Element) as Element | undefined, error: !!field.error }),
+    ({ el, error }) => {
+      if (!el) return
+      if (!el.id) el.id = field.formItemId
+      el.setAttribute("aria-describedby", error ? `${field.formDescriptionId} ${field.formMessageId}` : field.formDescriptionId)
+      el.setAttribute("aria-invalid", String(error))
+    },
+  )
+  return <>{resolved()}</>
+}
 
+const FormDescription = (props: ComponentProps<"p">) => {
+  const field = useFormField()
   return (
-    <p
-      id={formDescriptionId}
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    >
-      {t(children)}
+    <p id={field.formDescriptionId} class={cn("text-sm text-muted-foreground", props.class)} {...omit(props, "class", "children")}>
+      {t(props.children)}
     </p>
   )
 }
-FormDescription.displayName = "FormDescription"
 
-const FormMessage = ({ className, children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) => {
-  const { error, formMessageId } = useFormField()
-  const body = t(error ? String(error?.message) : children)
-
-  if (!body) {
-    return null
-  }
-
+const FormMessage = (props: ComponentProps<"p">) => {
+  const field = useFormField()
+  const body = () => t(field.error ? String(field.error?.message ?? "") : props.children)
   return (
-    <p
-      id={formMessageId}
-      className={cn("text-sm font-medium text-destructive", className)}
-      {...props}
-    >
-      {body}
-    </p>
+    <Show when={body()}>
+      <p id={field.formMessageId} class={cn("text-sm font-medium text-destructive", props.class)} {...omit(props, "class", "children")}>
+        {body()}
+      </p>
+    </Show>
   )
 }
-FormMessage.displayName = "FormMessage"
 
 export {
   useFormField,
+  useFormEngine,
   FormLabelAddonContext,
   Form,
   FormItem,

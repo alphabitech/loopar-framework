@@ -1,46 +1,41 @@
-import { useFormContext } from "@form-context";
+import { createSignal, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useDesigner } from "@context/designer-context";
-import React from "react";
+import { BaseFormContext } from "@form-context";
+import { eventValue } from "@@tools/form/create-form";
+import { FormField as BaseFormField, type FieldRenderApi, type FieldRenderState } from "@cn/components/ui/form";
 
-import {
-  FormField as BaseFormField,
-} from "@cn/components/ui/form"
+type Props = {
+  name: string;
+  /** Not bound to a form: the field keeps its own value (seeded with `value`). */
+  dontHaveForm?: boolean;
+  value?: any;
+  onChange?: (event: any) => void;
+  render: (api: { field: FieldRenderApi; fieldState?: FieldRenderState }) => JSX.Element;
+};
 
-export const FormField = ({ render, onChange, ...props }: Record<string, any>) => {
-  const { designerMode } = useDesigner();
-  const {control, register} = useFormContext();
+/**
+ * A field of the enclosing form — or, in the designer, outside any form or
+ * with `dontHaveForm`, a field that keeps its own value.
+ */
+export const FormField = (props: Props) => {
+  const designer = useDesigner();
+  const form = useContext(BaseFormContext);
 
-  /**If fields is not controller by Form */
-  const dontHaveForm = props.dontHaveForm;
-  const [value, setValue] = React.useState(props.value || "");
-
-  const handleChange = (e?) => {
-    setValue(e && e.target ? (e.target.files || e.target.value) : e);
-    onChange && onChange(e);
+  if (designer?.designerMode || props.dontHaveForm || !form) {
+    // eslint-disable-next-line solid/reactivity -- seeds the local value once
+    const [value, setValue] = createSignal<any>(props.value ?? "");
+    const field: FieldRenderApi = {
+      get name() { return props.name; },
+      get value() { return value(); },
+      onChange: (event) => {
+        setValue(() => eventValue(event));
+        props.onChange?.(event);
+      },
+      onBlur: () => {},
+    };
+    return <>{props.render({ field })}</>;
   }
 
-  /**
-   * If field is not controller by Form
-   */
-  const field = {
-    name: props.name,
-    value,
-    required: 0,
-    onChange: handleChange,
-  }
-
-  return (
-    designerMode || dontHaveForm  || !register ? (
-      render({
-        field: field
-      })
-    ) : (
-      <BaseFormField
-        {...register(props.name)}
-        name={props.name}
-        control={control}
-        render={render}
-      />
-    )
-  )
-}
+  return <BaseFormField name={props.name} control={form} render={props.render} />;
+};

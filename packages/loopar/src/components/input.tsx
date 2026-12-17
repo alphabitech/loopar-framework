@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
 import {FormLabel, invalidClass} from "./input/index.ts";
 import { Input as FormInput } from "@cn/components/ui/input";
@@ -20,49 +21,41 @@ const inputAttributes = (props?) => Object.fromEntries(
 export default function Input(props?) {
   const { renderInput, data } = useBaseInput(props);
   const type = props.type || inputType[(data?.format || "data").toLowerCase()] || "text";
-  const _type = type == "number" ? {
-    type: type,
+  const typeProps = type == "number" ? {
+    type,
     min: typeof data.min != "undefined" ? data.min : -Infinity,
     max: typeof data.max != "undefined" ? data.max : Infinity,
   } : { type };
-  const parsedData = JSON.parse(JSON.stringify(data));
 
-  const attributtes = ["readonly", "hidden", "disabled"];
-  const _props = Object.entries(parsedData).reduce<Record<string, any>>((acc, [key, value]) => {
-    if (attributtes.includes(key)) {
-      // React spells the DOM attribute `readOnly`; the metadata key is `readonly`.
-      loopar.utils.trueValue(value) && loopar.utils.binaryValue(value) && (acc[key === "readonly" ? "readOnly" : key] = true);
-    }
-
+  // readonly / hidden / disabled from the metadata, as DOM attributes.
+  const flags = ["readonly", "hidden", "disabled"].reduce<Record<string, any>>((acc, key) => {
+    if (loopar.utils.trueValue(data[key]) && loopar.utils.binaryValue(data[key])) acc[key] = true;
     return acc;
   }, {});
 
-  delete _props.key;
-
-  return renderInput((field) => {
-    // isInvalid is UI state for styling, not a DOM attribute.
-    const { isInvalid, ...inputProps } = field;
-
-    return (
-      <>
-        <FormLabel {...props} field={field} />
-        <FormControl>
-          <FormInput
-            {...inputAttributes(props)}
-            {..._props}
-            {...(data.max_length ? { maxLength: parseInt(data.max_length, 10) || undefined } : {})}
-            placeholder={data.placeholder || data.label}
-            {...inputProps}
-            {..._type}
-            className={isInvalid ? invalidClass.border : ""}
-          />
-        </FormControl>
-        {(data.description) && <FormDescription>
-          {data.description}
-        </FormDescription>}
-      </>
-    )
-  });
+  return renderInput((field) => (
+    <>
+      <FormLabel {...props} field={field} />
+      <FormControl>
+        <FormInput
+          {...inputAttributes(props)}
+          {...flags}
+          {...(data.max_length ? { maxlength: parseInt(data.max_length, 10) || undefined } : {})}
+          placeholder={data.placeholder || data.label}
+          name={field.name}
+          value={field.value ?? ""}
+          onInput={field.onInput}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          {...typeProps}
+          class={field.isInvalid ? invalidClass.border : ""}
+        />
+      </FormControl>
+      <Show when={data.description}>
+        <FormDescription>{data.description}</FormDescription>
+      </Show>
+    </>
+  ));
 }
 Input.metaFields = () => {
   return [

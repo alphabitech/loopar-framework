@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import loopar from "loopar";
 import { __ } from "@global/i18n";
 import { Button } from "@cn/components/ui/button";
@@ -20,20 +20,21 @@ import { useWorkspace } from "@workspace/workspace-context";
  * The server checks everything again (permission, write_roles, a fresh
  * re-authentication); this is only the UI.
  */
-function ProtectedChangeForm({ dialogId, entity, name, field, label, element, onDone }: Record<string, any>) {
+function ProtectedChangeForm(props: Record<string, any>) {
+  const { dialogId, entity, name, field, label, element, onDone } = props;
   const isPassword = element === "password";
-  const [value, setValue] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [needCode, setNeedCode] = useState(false);
+  const [value, setValue] = createSignal<any>("");
+  const [confirm, setConfirm] = createSignal<any>("");
+  const [password, setPassword] = createSignal<any>("");
+  const [code, setCode] = createSignal<any>("");
+  const [needCode, setNeedCode] = createSignal<any>(false);
   // "password" | "oauth": how the first factor was given.
-  const [via, setVia] = useState("password");
-  const [options, setOptions] = useState({ password: true, oauth: [] });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const popupWatch = useRef(null);
-  const messageHandler = useRef(null);
+  const [via, setVia] = createSignal<any>("password");
+  const [options, setOptions] = createSignal<{ password: boolean; oauth: any[] }>({ password: true, oauth: [] });
+  const [busy, setBusy] = createSignal<any>(false);
+  const [error, setError] = createSignal<string | null>(null);
+  const popupWatch: { current: any } = { current: null };
+  const messageHandler: { current: any } = { current: null };
   // The password asked is always the signed-in user's (a step-up of whoever
   // makes the change), also when an admin changes another person's account:
   // say so, or it reads as that person's password.
@@ -44,50 +45,50 @@ function ProtectedChangeForm({ dialogId, entity, name, field, label, element, on
 
   // Password always; the linked OAuth provider too (accounts created with
   // Google/GitHub never had a password of their own).
-  useEffect(() => {
+  onSettled(() => {
     let alive = true;
     loopar.call("Auth", "stepUpOptions", { freeze: false })
       .then((o) => { if (alive && o) setOptions({ password: o.password !== false, oauth: o.oauth || [] }); })
       .catch(() => {});
-    return () => {
-      alive = false;
-      clearInterval(popupWatch.current);
-      if (messageHandler.current) window.removeEventListener("message", messageHandler.current);
-    };
-  }, []);
+    return () => { alive = false; };
+  });
+  onCleanup(() => {
+    clearInterval(popupWatch.current);
+    if (messageHandler.current) window.removeEventListener("message", messageHandler.current);
+  });
 
   const validateValue = () => {
-    if (!String(value).trim()) return __("Enter the new value.");
-    if (isPassword && value !== confirm) return __("The new values do not match.");
+    if (!String(value()).trim()) return __("Enter the new value().");
+    if (isPassword && value() !== confirm()) return __("The new values do not match.");
     return null;
   };
 
   const applyChange = async () => {
     const result = await loopar.call(entity, "changeProtected", {
       query: name ? { name } : {},
-      body: { field, value, ...(isPassword ? { confirm } : {}) },
+      body: { field, value: value(), ...(isPassword ? { confirm: confirm() } : {}) },
     });
     loopar.closeDialog(dialogId);
     onDone?.(result);
   };
 
-  const factor = () => (code.includes("-") ? { recovery_code: code.trim() } : { code: code.trim() });
+  const factor = () => (code().includes("-") ? { recovery_code: code().trim() } : { code: code().trim() });
 
   const submit = async (e?) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy()) return;
     setError(null);
 
     const invalid = validateValue();
     if (invalid) return setError(invalid);
-    if (via === "password" && !password) return setError(__("Enter your current password."));
-    if (needCode && !code.trim()) return setError(__("Enter the code from your authenticator app."));
+    if (via() === "password" && !password()) return setError(__("Enter your current password()."));
+    if (needCode() && !code().trim()) return setError(__("Enter the code() from your authenticator app."));
 
     setBusy(true);
     try {
-      const body = via === "oauth"
+      const body = via() === "oauth"
         ? { via: "oauth", ...factor() }
-        : { password, ...(needCode ? factor() : {}) };
+        : { password: password(), ...(needCode() ? factor() : {}) };
       const auth = await loopar.call("Auth", "reauthenticate", { body });
       if (auth?.mfa_required) {
         setNeedCode(true);
@@ -164,63 +165,65 @@ function ProtectedChangeForm({ dialogId, entity, name, field, label, element, on
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 pt-2" autoComplete="off">
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">{__("New")} {label}</span>
+    <form onSubmit={submit} class="flex flex-col gap-3 pt-2" autocomplete="off">
+      <label class="flex flex-col gap-1 text-sm">
+        <span class="font-medium">{__("New")} {label}</span>
         <Input
           type={isPassword ? "password" : (field === "email" ? "email" : "text")}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          autoComplete={isPassword ? "new-password" : "off"}
-          autoFocus
-          disabled={needCode}
+          value={value()}
+          onInput={(e) => setValue(e.currentTarget.value)}
+          autocomplete={isPassword ? "new-password" : "off"}
+          autofocus
+          disabled={needCode()}
         />
       </label>
 
       {isPassword && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">{__("Confirm")} {label}</span>
-          <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" disabled={needCode} />
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="font-medium">{__("Confirm")} {label}</span>
+          <Input type="password" value={confirm()} onInput={(e) => setConfirm(e.currentTarget.value)} autocomplete="new-password" disabled={needCode()} />
         </label>
       )}
 
-      {via === "password" && !needCode && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">{ownAccount ? __("Your current password") : __("Your own password (the one you sign in with)")}</span>
-          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+      <Show when={via() === "password" && !needCode()}>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="font-medium">{ownAccount ? __("Your current password") : __("Your own password (the one you sign in with)")}</span>
+          <Input type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} autocomplete="current-password" />
         </label>
-      )}
+      </Show>
 
-      {needCode && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">{__("Authenticator code (or a recovery code)")}</span>
+      <Show when={needCode()}>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="font-medium">{__("Authenticator code (or a recovery code)")}</span>
           <Input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            className="font-mono"
-            autoFocus
+            value={code()}
+            onInput={(e) => setCode(e.currentTarget.value)}
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            class="font-mono"
+            autofocus
           />
         </label>
-      )}
+      </Show>
 
-      {!needCode && options.oauth.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />{__("or")}<span className="h-px flex-1 bg-border" />
+      <Show when={!needCode() && options().oauth.length > 0}>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center gap-3 text-xs text-muted-foreground">
+            <span class="h-px flex-1 bg-border" />{__("or")}<span class="h-px flex-1 bg-border" />
           </div>
-          {options.oauth.map((p) => (
-            <Button key={p.provider} type="button" variant="outline" disabled={busy} onClick={() => viaProvider(p.provider)}>
-              {__("Verify with")} {p.label}
-            </Button>
-          ))}
+          <For each={options().oauth}>
+            {(p) => (
+              <Button type="button" variant="outline" disabled={busy()} onClick={() => viaProvider(p.provider)}>
+                {__("Verify with")} {p.label}
+              </Button>
+            )}
+          </For>
         </div>
-      )}
+      </Show>
 
-      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+      <Show when={error()}><p role="alert" class="text-sm text-red-500">{error()}</p></Show>
 
-      <p className="text-xs text-muted-foreground">
+      <p class="text-xs text-muted-foreground">
         {field === "email"
           ? (ownAccount
             ? __("A confirmation link is sent to the new address; the email changes when you open it.")
@@ -230,12 +233,12 @@ function ProtectedChangeForm({ dialogId, entity, name, field, label, element, on
             : __("You are changing another person's account: confirm it is you with your own password."))}
       </p>
 
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={() => loopar.closeDialog(dialogId)} disabled={busy}>
+      <div class="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={() => loopar.closeDialog(dialogId)} disabled={busy()}>
           {__("Cancel")}
         </Button>
-        <Button type="submit" disabled={busy}>
-          {busy ? __("Verifying…") : __("Change")}
+        <Button type="submit" disabled={busy()}>
+          {busy() ? __("Verifying…") : __("Change")}
         </Button>
       </div>
     </form>
@@ -250,9 +253,8 @@ export function openProtectedChange({ entity, name, field, label, element, onDon
     hasFooter: false,
     size: "md",
     // A fresh key per opening: no state left from a previous attempt.
-    content: (
+    content: () => (
       <ProtectedChangeForm
-        key={Date.now()}
         dialogId={id}
         entity={entity}
         name={name}
@@ -266,15 +268,15 @@ export function openProtectedChange({ entity, name, field, label, element, onDon
 }
 
 /** The field (rendered read-only) with its "Change" button. */
-export function ProtectedField({ children, entity, name, field, label, element }: Record<string, any>) {
+export function ProtectedField(props: Record<string, any>) {
   return (
-    <div className="flex items-end gap-2">
-      <div className="min-w-0 flex-1">{children}</div>
+    <div class="flex items-end gap-2">
+      <div class="min-w-0 flex-1">{props.children}</div>
       <Button
         type="button"
         variant="outline"
-        className="h-10 shrink-0"
-        onClick={() => openProtectedChange({ entity, name, field, label, element })}
+        class="h-10 shrink-0"
+        onClick={() => openProtectedChange({ entity: props.entity, name: props.name, field: props.field, label: props.label, element: props.element })}
       >
         {__("Change")}
       </Button>

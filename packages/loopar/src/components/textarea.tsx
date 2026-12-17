@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
 import {
   FormControl,
@@ -9,32 +10,28 @@ import { Textarea } from "@cn/components/ui/textarea"
 export default function TextArea(props?) {
   const { renderInput, data } = useBaseInput(props);
 
-  return renderInput((field) => {
-    const { isInvalid, ...inputProps } = field;
-
-    return (
-      <>
-        <FormLabel>{data.label}</FormLabel>
-        <FormControl className="p-2">
-          <Textarea
-            {...inputProps}
-            placeholder={data.placeholder || data.label}
-            className="border border-input rounded-md bg-transparent"
-            rows={parseInt(data.rows, 10) || 6}
-            {...(data.max_length ? { maxLength: parseInt(data.max_length, 10) || undefined } : {})}
-            disabled={[1, "1", true, "true"].includes(data.disabled) || undefined}
-          />
-        </FormControl>
-        {data.description && (
-          <FormDescription>
-            {data.description}
-          </FormDescription>
-        )}
-      </>
-    );
-  });
+  return renderInput((field) => (
+    <>
+      <FormLabel>{data.label}</FormLabel>
+      <FormControl>
+        <Textarea
+          name={field.name}
+          value={field.value ?? ""}
+          onInput={field.onInput}
+          onBlur={field.onBlur}
+          placeholder={data.placeholder || data.label}
+          class="border border-input rounded-md bg-transparent"
+          rows={parseInt(data.rows, 10) || 6}
+          {...(data.max_length ? { maxlength: parseInt(data.max_length, 10) || undefined } : {})}
+          disabled={[1, "1", true, "true"].includes(data.disabled) || undefined}
+        />
+      </FormControl>
+      <Show when={data.description}>
+        <FormDescription>{data.description}</FormDescription>
+      </Show>
+    </>
+  ));
 }
-
 
  TextArea.metaFields = () => {
   return [

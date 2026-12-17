@@ -1,6 +1,6 @@
 import BaseInput, { useBaseInput } from "@base-input";
 import { FormLabel } from "./input/index.ts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, Show, untrack, type Accessor } from "solid-js";
 import loopar from "loopar";
 import { Select } from "./select/base-select.tsx";
 import { FormDescription } from "@cn/components/ui/form";
@@ -27,127 +27,128 @@ import { formFieldPicker } from "./base/entity-pickers.ts";
  * Options of a select whose choices come from the record chosen in another
  * field: `[{ value, label }]` (with `.parent`, the value they belong to).
  */
-function useRecordOptions(enabled?, field?, parentValue?) {
-  const { Document }: Record<string, any> = useDocument() || {};
-  const entity = Document?.Entity?.name;
-  const [options, setOptions] = useState(() => Object.assign([], { parent: undefined }));
-  useEffect(() => {
-    if (!enabled) return undefined;
-    if (!parentValue || !entity) {
-      setOptions(Object.assign([], { parent: parentValue }));
-      return undefined;
-    }
-    let live = true;
-    loopar.call(entity, "fieldOptions", { query: { field, value: parentValue }, freeze: false })
-      .then((r) => { if (live) setOptions(Object.assign([...(r?.options || [])], { parent: parentValue })); })
-      .catch(() => { if (live) setOptions(Object.assign([], { parent: parentValue })); });
-    return () => { live = false; };
-  }, [enabled, entity, field, parentValue]);
+function useRecordOptions(enabled: boolean, field: string, parentValue: Accessor<any>) {
+  const document = useDocument();
+  const entity = () => document?.Document?.Entity?.name;
+  const [options, setOptions] = createSignal<any[] & { parent?: any }>(Object.assign([], { parent: undefined }));
+  createEffect(
+    () => ({ parent: parentValue(), entity: entity() }),
+    ({ parent, entity }) => {
+      if (!enabled) return;
+      if (!parent || !entity) {
+        setOptions(Object.assign([], { parent }));
+        return;
+      }
+      let live = true;
+      loopar.call(entity, "fieldOptions", { query: { field, value: parent }, freeze: false })
+        .then((r) => { if (live) setOptions(Object.assign([...(r?.options || [])], { parent })); })
+        .catch(() => { if (live) setOptions(Object.assign([], { parent })); });
+      return () => { live = false; };
+    },
+  );
   return options;
 }
 
 export default function MetaSelect(props?) {
   const { renderInput, data } = useBaseInput(props);
-  const formValues: Record<string, any> = useFormValues() ?? {};
+  const formValues = useFormValues();
   const multiple = loopar.utils.trueValue(data.multiple);
   const max = parseInt(data.max_items, 10) || 0;
   const fromRecord = !!data.options_from;
   const parentField = fromRecord ? data.options_from : data.parent;
-  const parentValue = parentField ? formValues[parentField] : undefined;
+  const parentValue = () => (parentField ? formValues?.[parentField] : undefined);
   const recordOptions = useRecordOptions(fromRecord, data.name, parentValue);
 
-  const allOptions = useMemo(
-    () => (fromRecord ? recordOptions : parseStaticOptions(data.options)),
-    [fromRecord, recordOptions, data.options]
-  );
-  const options = useMemo(
-    () => (fromRecord ? allOptions : optionsForParent(allOptions, parentValue, !!data.parent)),
-    [fromRecord, allOptions, parentValue, data.parent]
-  );
+  const allOptions = createMemo(() => (fromRecord ? recordOptions() : parseStaticOptions(data.options)));
+  const options = createMemo(() => (fromRecord ? allOptions() : optionsForParent(allOptions(), parentValue(), !!data.parent)));
 
-  const [rows, setRows] = useState(options);
-  useEffect(() => setRows(options), [options]);
+  const [query, setQuery] = createSignal("");
+  const rows = createMemo(() => {
+    const q = query().toLowerCase();
+    return q ? options().filter((o) => `${o.value} ${o.label}`.toLowerCase().includes(q)) : options();
+  });
+  const search = (target?) => {
+    setQuery(String(target?.target?.value || ""));
+    return Promise.resolve();
+  };
 
-  const search = useCallback((target?) => {
-    const q = String(target?.target?.value || "").toLowerCase();
-    const filtered = q ? options.filter((o) => `${o.value} ${o.label}`.toLowerCase().includes(q)) : options;
-    setRows(filtered);
-    return Promise.resolve(filtered);
-  }, [options]);
-
-  const labelOf = useCallback(
-    (value?) => allOptions.find((o) => String(o.value) === String(value))?.label ?? value,
-    [allOptions]
-  );
+  const labelOf = (value?) => allOptions().find((o) => String(o.value) === String(value))?.label ?? value;
 
   // A parent change leaves out values that don't belong to its group (once
   // the options of the new record are in, when they come from one).
-  const fieldRef = useRef(null);
-  const prevParent = useRef(parentValue);
-  useEffect(() => {
-    if (!parentField || prevParent.current === parentValue) return;
-    if (fromRecord && recordOptions.parent !== parentValue) return;
-    prevParent.current = parentValue;
-    const field = fieldRef.current;
-    if (!field) return;
-    const allowed = new Set(options.map((o) => String(o.value)));
-    if (multiple) {
-      const values = multipleValues(field.value);
-      const kept = values.filter((v) => allowed.has(v));
-      if (kept.length !== values.length) field.onChange(JSON.stringify(kept));
-    } else if (field.value && !allowed.has(String(field.value))) {
-      field.onChange(null);
-    }
-  }, [parentValue, options, multiple, parentField, fromRecord, recordOptions]);
+  let bound: { value: any; onChange: (v: any) => void } | null = null;
+  let prevParent = untrackValue(parentValue);
+  createEffect(
+    () => ({ parent: parentValue(), options: options(), loadedFor: recordOptions().parent }),
+    ({ parent, options, loadedFor }) => {
+      if (!parentField || prevParent === parent) return;
+      if (fromRecord && loadedFor !== parent) return;
+      prevParent = parent;
+      if (!bound) return;
+      const allowed = new Set(options.map((o) => String(o.value)));
+      if (multiple) {
+        const values = multipleValues(bound.value);
+        const kept = values.filter((v) => allowed.has(v));
+        if (kept.length !== values.length) bound.onChange(JSON.stringify(kept));
+      } else if (bound.value && !allowed.has(String(bound.value))) {
+        bound.onChange(null);
+      }
+    },
+  );
 
   return renderInput((field) => {
-    fieldRef.current = field;
-    const values = multiple ? multipleValues(field.value) : [];
+    bound = field;
+    const values = () => (multiple ? multipleValues(field.value) : []);
     const setValues = (next?) => field.onChange(JSON.stringify(next));
 
     return (
       <>
         <FormLabel {...props} field={field} />
-        {multiple && data.display === "checkboxes" ? (
-          <ChoiceList
-            name={field.name}
-            options={options}
-            values={values}
-            onChange={setValues}
-            disabled={loopar.utils.trueValue(data.disabled)}
-            max={max}
-          />
-        ) : (
-          <div className="min-w-0">
-            {multiple && (
+        <Show
+          when={!(multiple && data.display === "checkboxes")}
+          fallback={
+            <ChoiceList
+              name={field.name}
+              options={options()}
+              values={values()}
+              onChange={setValues}
+              disabled={loopar.utils.trueValue(data.disabled)}
+              max={max}
+            />
+          }
+        >
+          <div class="min-w-0">
+            <Show when={multiple}>
               <SelectedChips
-                values={values}
+                values={values()}
                 labelOf={labelOf}
                 disabled={data.disabled}
-                onRemove={(v) => setValues(values.filter((x) => x !== v))}
+                onRemove={(v) => setValues(values().filter((x) => x !== v))}
               />
-            )}
+            </Show>
             <Select
               field={field}
-              options={multiple ? rows.filter((r) => !values.includes(String(r.value))) : rows}
+              options={multiple ? rows().filter((r) => !values().includes(String(r.value))) : rows()}
               search={search}
-              data={multiple && max > 0 && values.length >= max ? { ...data, disabled: 1 } : data}
+              data={multiple && max > 0 && values().length >= max ? { ...data, disabled: 1 } : data}
               onSelect={multiple
-                ? (v) => { if (v !== undefined && v !== null && v !== "") setValues([...new Set([...values, String(v)])]); }
+                ? (v) => { if (v !== undefined && v !== null && v !== "") setValues([...new Set([...values(), String(v)])]); }
                 : field.onChange}
               selected={multiple || !field.value ? null : { value: field.value, label: labelOf(field.value) }}
               isLocal={true}
               renderOption={props.renderOption}
             />
           </div>
-        )}
-        {(data.description && props.simpleInput !== true) && (
+        </Show>
+        <Show when={data.description && props.simpleInput !== true}>
           <FormDescription>{data.description}</FormDescription>
-        )}
+        </Show>
       </>
     );
   });
 }
+
+const untrackValue = <T,>(read: Accessor<T>): T => untrack(read);
 
 MetaSelect.metaFields = () => [
   ...BaseInput.metaFields(),

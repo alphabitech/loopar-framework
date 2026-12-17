@@ -1,7 +1,7 @@
 /**
  * useFormDraft — autosave + restore of unsaved form work (see draft-store).
  *
- * Lifecycle, tied to react-hook-form's dirty state so the save flow needs no
+ * Lifecycle, tied to the form's dirty state so the save flow needs no
  * changes:
  *   mount    → a stored draft for this user+document is offered back:
  *              silently when the reload was the app's own (new version) and
@@ -18,7 +18,7 @@
  * never in the auth workspace, never for sensitive fields. A form can opt out
  * with `docRef.drafts = false`.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { onCleanup, onSettled } from "solid-js";
 import { loopar } from "loopar";
 import Emitter from "@services/emitter/emitter";
 import { elementsDict } from "@global/element-definition";
@@ -47,7 +47,7 @@ function draftIdentity(docRef?) {
 /**
  * Same value for draft purposes: blanks are equal to each other (undefined,
  * null, "", []), the rest compares loosely ("1" vs 1, objects by content).
- * react-hook-form marks a field dirty when it goes from an undefined default
+ * The form marks a field dirty when it goes from an undefined default
  * to "" (typed, then cleared) — that is not unsaved work and must not keep a
  * draft (nor a "restore" prompt) alive.
  */
@@ -66,33 +66,32 @@ function ago(ts?) {
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 }
 
-export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }: Record<string, any>) {
-  // Read during render so react-hook-form keeps these proxied fields updated.
-  const { isDirty, dirtyFields } = form.formState;
-
+/**
+ * Called once when the form is created (in its owner): `STRUCTURE` is read
+ * once, the document of a form does not change under it.
+ */
+export function useFormDraft({ form, docRef, STRUCTURE }: Record<string, any>) {
   const id = draftIdentity(docRef);
   const key = id ? draftKey(id) : null;
 
-  const fields = useMemo(() => {
-    const fileElements = [(globalThis as any).IMAGE_INPUT, (globalThis as any).FILE_INPUT].filter(Boolean);
-    const f: Record<string, any> = collectFields(STRUCTURE || [], fileElements, ownsDraft);
-    // Never stored nor restored by the form draft.
-    f.skip = new Set([...f.sensitive, ...f.selfManaged]);
-    return f;
-  }, [STRUCTURE]);
+  if (!key) return;
 
-  const readyRef = useRef(false);
+  const fileElements = [(globalThis as any).IMAGE_INPUT, (globalThis as any).FILE_INPUT].filter(Boolean);
+  const fields: Record<string, any> = collectFields(STRUCTURE || [], fileElements, ownsDraft);
+  // Never stored nor restored by the form draft.
+  fields.skip = new Set([...fields.sensitive, ...fields.selfManaged]);
+
+  const readyRef = { current: false };
   // The user already chose to keep this draft (Restore / closing the prompt):
   // later reloads restore it silently instead of asking again every time.
-  const acceptedRef = useRef(false);
+  const acceptedRef = { current: false };
   // The record's __version__ when editing began (it travels with the form data).
-  const baseRef = useRef(form.formState.defaultValues?.__version__ ?? null);
+  const baseRef = { current: form.formState.defaultValues?.__version__ ?? null };
 
-  // True from a successful save until the next render. `form.formState` is the
-  // snapshot of the last render: when the save also unmounts the form in the
-  // same batch (a modal that closes on save), it still lists the saved fields
-  // as dirty and the unmount flush would write the draft right back.
-  const savedRef = useRef(false);
+  // True from a successful save until the next change: when the save also
+  // unmounts the form in the same step (a modal that closes on save), the
+  // unmount flush must not write the draft right back.
+  const savedRef = { current: false };
 
   const persist = (reason = "edit") => {
     if (!id || !readyRef.current) return;
@@ -122,14 +121,10 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }: Record<
       values,
     });
   };
-  const persistRef = useRef(persist);
-  persistRef.current = persist;
+  const persistRef = { current: persist };
 
-  // Restore (once per document key).
-  useEffect(() => {
-    readyRef.current = false;
-    acceptedRef.current = false;
-    if (!key) return;
+  // Restore (once, when the form has mounted).
+  onSettled(() => {
 
     const draft = draftStore.read(key);
     if (!draft) { readyRef.current = true; return; }
@@ -157,7 +152,7 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }: Record<
     const apply = () => {
       acceptedRef.current = true;
       for (const [name, value] of Object.entries(restorable)) {
-        form.setValue(name, value, { shouldDirty: true, shouldTouch: true });
+        form.setValue(name, value, { shouldDirty: true });
       }
       readyRef.current = true;
       persistRef.current("edit");
@@ -218,21 +213,20 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }: Record<
       }, discard, apply);
     }, 0);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  });
 
-  // Debounced autosave on every change (and when the dirty state flips, e.g. after a save).
-  useEffect(() => {
-    // A render happened: the dirty state is fresh again.
+  // Debounced autosave on every change (a save resets the form: a change too).
+  let autosave: ReturnType<typeof setTimeout> | undefined;
+  const offChange = form.subscribe(() => {
     savedRef.current = false;
-    if (!key || !readyRef.current) return;
-    const timer = setTimeout(() => persistRef.current("edit"), AUTOSAVE_DELAY);
-    return () => clearTimeout(timer);
-  }, [key, watchedValues, isDirty, dirtyFields]);
+    clearTimeout(autosave);
+    if (!readyRef.current) return;
+    autosave = setTimeout(() => persistRef.current("edit"), AUTOSAVE_DELAY);
+  });
+  onCleanup(() => { offChange(); clearTimeout(autosave); });
 
   // Synchronous flushes: app-triggered reload, tab close/hide, leaving the view.
-  useEffect(() => {
-    if (!key) return;
+  onSettled(() => {
     const offReload = versionWatch.beforeReload((reason) => persistRef.current(reason || "update"));
     const onHide = () => persistRef.current("edit");
     window.addEventListener("pagehide", onHide);
@@ -247,8 +241,7 @@ export function useFormDraft({ form, docRef, STRUCTURE, watchedValues }: Record<
       window.removeEventListener("pagehide", onHide);
       persistRef.current("edit");
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  });
 }
 
 export default useFormDraft;

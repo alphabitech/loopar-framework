@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, createSignal, onSettled, useContext, type Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import loopar from "loopar";
 
 /**
@@ -12,8 +13,8 @@ import loopar from "loopar";
  */
 const PrintRecordContext = createContext<any>(null);
 
-export function PrintRecordProvider({ value, children }: Record<string, any>) {
-  return <PrintRecordContext.Provider value={value}>{children}</PrintRecordContext.Provider>;
+export function PrintRecordProvider(props: { value: any; children?: JSX.Element }) {
+  return <PrintRecordContext value={props.value}>{props.children}</PrintRecordContext>;
 }
 
 export const usePrintRecord = () => useContext(PrintRecordContext);
@@ -45,35 +46,34 @@ function fetchLetterhead(key?, name?) {
   return letterheadRequests.get(key);
 }
 
-export function useLetterhead(name = null) {
+/** The letterhead (an accessor): the print's own, else the current one (fetched once per name). */
+export function useLetterhead(name: string | null = null): Accessor<any> {
   const record = usePrintRecord();
   const fromPrint = record ? record.letterhead ?? null : undefined;
   const key = name || "__default__";
-  const [fetched, setFetched] = useState(() => letterheadCache.get(key));
+  const [fetched, setFetched] = createSignal<any>(letterheadCache.get(key));
 
-  useEffect(() => {
+  onSettled(() => {
     if (fromPrint !== undefined || letterheadCache.has(key)) return;
     let alive = true;
-    fetchLetterhead(key, name).then((lh) => alive && setFetched(lh));
+    fetchLetterhead(key, name).then((lh) => alive && setFetched(() => lh));
     return () => { alive = false; };
-  }, [fromPrint, key, name]);
+  });
 
-  return fromPrint !== undefined ? fromPrint : fetched;
+  return () => (fromPrint !== undefined ? fromPrint : fetched());
 }
 
 /* design store */
 let design = { entity: null, fields: [] };
-const listeners = new Set<any>();
+const [designVersion, setDesignVersion] = createSignal(0, { ownedWrite: true });
 
 export function setPrintDesignFields(entity?, fields = []) {
   design = { entity, fields: Array.isArray(fields) ? fields : [] };
-  listeners.forEach((l) => l());
+  setDesignVersion((v) => v + 1);
 }
 
-const subscribe = (l?) => { listeners.add(l); return () => listeners.delete(l); };
-const snapshot = () => design;
-
-export const usePrintDesign = () => useSyncExternalStore(subscribe, snapshot, snapshot);
+/** The fields of the entity whose print format is being designed (an accessor). */
+export const usePrintDesign = () => () => { designVersion(); return design; };
 export const getPrintDesign = () => design;
 
 /**

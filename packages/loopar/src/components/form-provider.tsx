@@ -1,18 +1,8 @@
 // @ts-ignore — shared JS module
 import { __ } from "@global/i18n";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  useForm,
-  useWatch,
-  type UseFormReturn,
-  type FieldValues,
-} from "react-hook-form";
-import React, {
-  useEffect,
-  useMemo,
-  useCallback,
-  useRef,
-} from "react";
+import { createMemo, onCleanup, untrack, type Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createForm, zodResolver, type FieldValues, type LooparForm, type FieldErrors } from "@@tools/form/create-form";
 import { dataInterface } from "@global/element-definition";
 import { useFormulas } from "@@tools/use-formulas";
 import { useFormDraft } from "@@tools/version/use-form-draft";
@@ -68,17 +58,19 @@ type MappedFormField = {
 
 /** API exposed on `formRef` after `FormProvider` mounts. */
 export type LooparFormImperativeApi = {
-  trigger: UseFormReturn<FieldValues>["trigger"];
-  getValues: UseFormReturn<FieldValues>["getValues"];
+  trigger: LooparForm["trigger"];
+  getValues: LooparForm["getValues"];
   /** The form's values if validation passed and `onSubmit` ran; `false` if there were errors. */
   submit: () => Promise<FieldValues | false>;
-  /** react-hook-form reset passthrough: no args → back to defaultValues. */
-  reset: UseFormReturn<FieldValues>["reset"];
+  /** No args → back to the default values. */
+  reset: LooparForm["reset"];
   /** Blank every writable field declared in STRUCTURE (explicit empty values). */
   clear: () => void;
-  form: UseFormReturn<FieldValues>;
+  form: LooparForm;
 };
 
+/** A ref the provider fills with its API (`{ current }`), or a callback that receives it. */
+export type FormRef = { current: LooparFormImperativeApi | null } | ((api: LooparFormImperativeApi | null) => void);
 
 const FILE_ELEMENTS = new Set<string>([IMAGE_INPUT, FILE_INPUT]);
 
@@ -216,86 +208,74 @@ const buildFormFields = (
 export type FormulaScope = { entity?: string | null; table?: string | null };
 
 export type FormProviderProps = {
-  children: React.ReactNode;
+  children?: JSX.Element;
   values?: FieldValues;
   docRef?: LooparFormDocRef | null;
-  formRef?: React.MutableRefObject<LooparFormImperativeApi | null> | null;
+  formRef?: FormRef | null;
   STRUCTURE?: FormStructureElement[];
   onChange?: (values: FieldValues | undefined) => void;
   formulaScope?: FormulaScope | null;
 };
 
-export const FormProvider = ({
-  children,
-  values,
-  docRef,
-  formRef,
-  STRUCTURE,
-  onChange,
-  formulaScope,
-}: FormProviderProps) => {
-  const FormSchema = useMemo(
-    () => z.object(buildFormFields(STRUCTURE)),
-    [STRUCTURE],
-  );
+const mapStructureToFields = (fields: FormStructureElement[]): MappedFormField[] =>
+  fields.reduce<MappedFormField[]>((list, el) => {
+    list.push({ data: el.data, def: ELEMENT_DEFINITION(el.element) });
+    if (el.elements?.length) list.push(...mapStructureToFields(el.elements));
+    return list;
+  }, []);
 
-  const form = useForm<FieldValues>({
-    defaultValues: values,
-    resolver: zodResolver(FormSchema),
+const setRef = (ref: FormRef | null | undefined, api: LooparFormImperativeApi | null) => {
+  if (!ref) return;
+  if (typeof ref === "function") ref(api);
+  else ref.current = api;
+};
+
+/**
+ * One form: its engine (values and errors in stores), the zod schema of the
+ * STRUCTURE's writable fields, formulas, drafts, and the context the inputs
+ * read. The engine lives as long as the provider: `values` seed it once (a
+ * new record remounts the provider, or resets it through `formRef`).
+ */
+export const FormProvider = (props: FormProviderProps) => {
+  const STRUCTURE = () => props.STRUCTURE;
+  const schema = createMemo(() => z.object(buildFormFields(STRUCTURE())));
+
+  const form = createForm<FieldValues>({
+    defaultValues: untrack(() => props.values),
+    resolver: (values) => zodResolver(schema())(values),
   });
 
-  const watchedValues = useWatch({ control: form.control });
+  // The values as a plain object, re-read on every change (formulas, onChange).
+  const watchedValues: Accessor<FieldValues> = createMemo(() => {
+    form.formState.isDirty; // tracks every value
+    return form.getValues();
+  });
 
-  // Called when the values change, not when the callback does: callers pass
-  // it inline (a new function every render), and a call with unchanged values
-  // would hand back stale ones over what was set meanwhile.
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  useEffect(() => {
-    onChangeRef.current?.(watchedValues);
-  }, [watchedValues]);
+  const offChange = form.subscribe((values) => props.onChange?.(values));
+  onCleanup(offChange);
 
   // References of formulas (`link.field`) are resolved through the form's entity
   // (or the scope given for a form that is not a document's own).
-  const formulaEntity = formulaScope?.entity
-    ?? (docRef as { Document?: { Entity?: { name?: string } } } | null | undefined)?.Document?.Entity?.name
+  const formulaEntity = () => props.formulaScope?.entity
+    ?? (props.docRef as { Document?: { Entity?: { name?: string } } } | null | undefined)?.Document?.Entity?.name
     ?? null;
-  useFormulas(form, STRUCTURE, watchedValues, { entity: formulaEntity, table: formulaScope?.table ?? null });
+  useFormulas(form, STRUCTURE, watchedValues, { entity: formulaEntity, table: () => props.formulaScope?.table ?? null });
 
   // Unsaved work survives reloads (new deploy, crash, closed tab): autosaved
   // per user + document and offered back on the next mount.
-  useFormDraft({ form, docRef, STRUCTURE, watchedValues });
+  untrack(() => useFormDraft({ form, docRef: props.docRef, STRUCTURE: props.STRUCTURE }));
 
-  /**
-   * Assigning `docRef.Form` is an intentional synchronous side-effect during render.
-   * `BaseForm.componentDidMount()` calls `buildSettersAndGetters()`, which expects
-   * `this.#Form` to already be set. Moving this to `useEffect` / `useLayoutEffect`
-   * would mount the parent with `this.#Form === null` and break the setters.
-   * The operation is idempotent (no re-renders triggered) and cheap — the setter
-   * in `BaseForm` only stores the reference without cloning.
-   */
-  if (docRef) {
-    docRef.Form = form;
-    docRef.formFields = form.formState;
-  }
+  // The document's controller reads the form through its ref (set before its
+  // children mount, as its setters expect).
+  untrack(() => {
+    if (props.docRef) {
+      props.docRef.Form = form;
+      props.docRef.formFields = form.formState;
+    }
+  });
 
-  const mapStructureToFields = useCallback(
-    (fields: FormStructureElement[]): MappedFormField[] =>
-      fields.reduce<MappedFormField[]>((list, el) => {
-        list.push({
-          data: el.data,
-          def: ELEMENT_DEFINITION(el.element),
-        });
-        if (el.elements?.length) {
-          list.push(...mapStructureToFields(el.elements));
-        }
-        return list;
-      }, []),
-    [],
-  );
-
-  const validate = useCallback(() => {
-    const fields = mapStructureToFields(STRUCTURE ?? []);
+  const validate = () => {
+    const fields = mapStructureToFields(STRUCTURE() ?? []);
     const errors: { field: string; message: string }[] = [];
 
     for (const [key, value] of Object.entries(form.getValues())) {
@@ -303,124 +283,87 @@ export const FormProvider = ({
       if (!field) continue;
 
       field.value = value;
-
-      if ([FORM_TABLE].includes(field.def.element)) {
-        continue;
-      }
+      if ([FORM_TABLE].includes(field.def.element)) continue;
       field.element = field.def.element;
       const validator = dataInterface(field, value).validate();
-      if (!validator.valid) {
-        errors.push({
-          field: field.data.name,
-          message: validator.message,
-        });
-      }
+      if (!validator.valid) errors.push({ field: field.data.name, message: validator.message });
     }
 
     if (errors.length > 0) {
       // Mirror each error onto its field so the inline <FormMessage> lights
       // up too (same behavior as BaseForm.validate), not just the dialog.
-      errors.forEach((e) =>
-        form.setError(e.field, { type: "validate", message: e.message }),
-      );
+      errors.forEach((e) => form.setError(e.field, { type: "validate", message: e.message }));
       loopar.throw({
         type: "error",
         title: "Validation error",
         message: errors.map((e) => e.message).join("\n"),
       });
     }
-  }, [STRUCTURE, form, mapStructureToFields]);
+  };
 
-  const onSubmit = useCallback(
-    (submitted: FieldValues) => {
-      validate();
-      docRef?.save?.(submitted);
-    },
-    [docRef, validate],
-  );
+  const onSubmit = (submitted: FieldValues) => {
+    validate();
+    props.docRef?.save?.(submitted);
+  };
 
-  const clear = useCallback(() => {
-    form.reset(buildEmptyValues(STRUCTURE), { keepDefaultValues: true });
-  }, [form, STRUCTURE]);
+  const clear = () => form.reset(buildEmptyValues(STRUCTURE()), { keepDefaultValues: true });
 
-  useEffect(() => {
-    if (!formRef) return;
-    formRef.current = {
-      trigger: form.trigger.bind(form),
-      getValues: form.getValues.bind(form),
-      submit: () =>
-        new Promise<FieldValues | false>((resolve) => {
-          void form.handleSubmit(
-            (vals) => {
-              try {
-                onSubmit(vals);
-                resolve(vals);
-              } catch (e) {
-                resolve(false);
-              }
-            },
-            () => {
+  const api: LooparFormImperativeApi = {
+    trigger: form.trigger,
+    getValues: form.getValues,
+    submit: () =>
+      new Promise<FieldValues | false>((resolve) => {
+        void form.handleSubmit(
+          (vals) => {
+            try {
+              onSubmit(vals);
+              resolve(vals);
+            } catch {
               resolve(false);
-            },
-          )();
-        }),
-      reset: form.reset.bind(form),
-      clear,
-      form,
-    };
-    return () => {
-      formRef.current = null;
-    };
-  }, [formRef, form, onSubmit, clear]);
+            }
+          },
+          (_errors: FieldErrors) => resolve(false),
+        )();
+      }),
+    reset: form.reset,
+    clear,
+    form,
+  };
+  untrack(() => setRef(props.formRef, api));
+  onCleanup(() => setRef(props.formRef, null));
 
-  const contextValue = useMemo<LooparBaseFormContext>(
-    () => ({
-      ...form,
-      values: watchedValues,
-      docRef: docRef ?? undefined,
-    }),
-    [form, watchedValues, docRef],
-  );
+  const contextValue: LooparBaseFormContext = Object.assign(Object.create(form), {
+    get docRef() { return props.docRef ?? undefined; },
+  });
 
   return (
-    <BaseFormContext.Provider value={contextValue}>
-      <Form {...form}>
-        {children}
-      </Form>
-    </BaseFormContext.Provider>
+    <BaseFormContext value={contextValue}>
+      <Form form={form}>{props.children}</Form>
+    </BaseFormContext>
   );
 };
-
 
 export type FormWrapperProps = {
   __DATA__?: FieldValues;
   docRef?: LooparFormDocRef | null;
-  children: React.ReactNode;
-  formRef?: React.MutableRefObject<LooparFormImperativeApi | null> | null;
+  children?: JSX.Element;
+  formRef?: FormRef | null;
   STRUCTURE?: FormStructureElement[];
   onChange?: (values: FieldValues | undefined) => void;
   formulaScope?: FormulaScope | null;
 };
 
-export function FormWrapper({
-  __DATA__,
-  docRef,
-  children,
-  formRef,
-  STRUCTURE,
-  onChange,
-  formulaScope,
-}: FormWrapperProps) {
+export function FormWrapper(props: FormWrapperProps) {
   return (
     <FormProvider
-      values={__DATA__}
-      docRef={docRef}
-      formRef={formRef}
-      STRUCTURE={STRUCTURE}
-      onChange={onChange}
-      formulaScope={formulaScope}
+      values={props.__DATA__}
+      docRef={props.docRef}
+      formRef={props.formRef}
+      STRUCTURE={props.STRUCTURE}
+      onChange={props.onChange}
+      formulaScope={props.formulaScope}
     >
-      {children}
+      {props.children}
     </FormProvider>
   );
 }

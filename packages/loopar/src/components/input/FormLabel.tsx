@@ -1,8 +1,12 @@
-import {
-  FormLabel as BaseFormLabel,
-} from "@cn/components/ui/form";
+import { Show } from "solid-js";
+import { FormLabel as BaseFormLabel } from "@cn/components/ui/form";
 
-export function FormLabel({field, ...props }: Record<string, any>) {
-  const data: Record<string, any> = props.data || {};
-  return !props.dontHaveLabel && <BaseFormLabel className={field.isInvalid && "text-red-400"}>{data.label || field.name}</BaseFormLabel>
+export function FormLabel(props: Record<string, any>) {
+  return (
+    <Show when={!props.dontHaveLabel}>
+      <BaseFormLabel class={props.field?.isInvalid ? "text-red-400" : undefined}>
+        {props.data?.label || props.field?.name}
+      </BaseFormLabel>
+    </Show>
+  );
 }

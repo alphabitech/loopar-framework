@@ -1,6 +1,6 @@
 import BaseInput, { useBaseInput } from "@base-input";
 import { FormLabel } from "./input/index.ts";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import loopar from "loopar";
 import { Select } from "./select/base-select.tsx";
 import { FormDescription } from "@cn/components/ui/form";
@@ -35,49 +35,50 @@ const titleOf = (row?, titleFields?) => {
  */
 export default function MetaConnection(props?) {
   const { renderInput, data } = useBaseInput(props);
-  const { award } = useWorkspace();
-  const { Document: ownerDocument } = useDocument();
-  const sourceEntity = ownerDocument?.Entity?.name;
-  const formValues: Record<string, any> = useFormValues() ?? {};
-  const linkTitles = ownerDocument?.linkTitles;
+  const workspace = useWorkspace();
+  const document = useDocument();
+  const ownerDocument = () => document?.Document;
+  const sourceEntity = () => ownerDocument()?.Entity?.name;
+  const formValues = useFormValues();
+  const award = (...args) => workspace?.award?.(...args);
 
   const entity = String(data.options || "").split(/\r?\n/)[0].trim();
   const multiple = loopar.utils.trueValue(data.multiple);
   const checkboxes = multiple && data.display === "checkboxes";
   const max = parseInt(data.max_items, 10) || 0;
-  const parentValue = data.parent ? formValues[data.parent] : undefined;
-  const waitingParent = !!data.parent && (parentValue === undefined || parentValue === null || parentValue === "");
+  const parentValue = () => (data.parent ? formValues?.[data.parent] : undefined);
+  const waitingParent = () => !!data.parent && (parentValue() === undefined || parentValue() === null || parentValue() === "");
 
-  const [rows, setRows] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [createOpen, setCreateOpen] = useState(null); // null | { prefill }
-  const [opened, setOpened] = useState(null); // record shown in the modal
-  const [known, setKnown] = useState<Record<string, any>>({}); // value → label of records seen
+  const [rows, setRows] = createSignal<any[]>([]);
+  const [isLoading, setIsLoading] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
+  const [createOpen, setCreateOpen] = createSignal<{ prefill: string } | null>(null);
+  const [opened, setOpened] = createSignal<string | null>(null); // record shown in the modal
+  const [known, setKnown] = createSignal<Record<string, any>>({}); // value → label of records seen
   // Directories (virtual entities) have no records to create.
-  const [creatable, setCreatable] = useState(entity !== "Entity Directory"); // false: a directory (no records to create)
+  const [creatable, setCreatable] = createSignal(entity !== "Entity Directory");
+  const [pagination, setPagination] = createSignal({ page: 1, limit: PAGE_LIMIT, pages: 1 });
 
-  const abortRef = useRef(null);
-  const paginationRef = useRef({ page: 1, limit: PAGE_LIMIT, pages: 1 });
-  const queryRef = useRef("");
-  const fieldRef = useRef(null);
-  const titleFieldRef = useRef(null); // first title field: "View all" searches by it
+  let abort: AbortController | null = null;
+  let query = "";
+  let bound: { value: any; onChange: (v: any) => void } | null = null;
+  let titleField: string | null = null; // first title field: "View all" searches by it
 
-  const labelOf = useCallback(
-    (value?) => known[value] ?? linkTitles?.[entity]?.[value] ?? (!multiple && value === fieldRef.current?.value ? data.value_descriptive : null) ?? value,
-    [known, linkTitles, entity, multiple, data.value_descriptive]
-  );
+  const labelOf = (value?) =>
+    known()[value] ?? ownerDocument()?.linkTitles?.[entity]?.[value] ?? (!multiple && value === bound?.value ? data.value_descriptive : null) ?? value;
 
-  const getServerData = useCallback((q = "", page = 1, append = false, limit = PAGE_LIMIT) => {
+  const getServerData = (q = "", page = 1, append = false, limit = PAGE_LIMIT) => {
     if (!entity || data.disabled) return Promise.resolve([]);
-    if (waitingParent) {
+    if (untrack(waitingParent)) {
       setRows([]);
       return Promise.resolve([]);
     }
-    abortRef.current?.abort();
-    abortRef.current = new AbortController();
+    abort?.abort();
+    abort = new AbortController();
     setIsLoading(true);
     setError(null);
+    const parent = untrack(parentValue);
+    const source = untrack(sourceEntity);
 
     return new Promise((resolve) => {
       loopar.call(entity, "search", {
@@ -89,14 +90,14 @@ export default function MetaConnection(props?) {
           // how the parent connects to this entity) with the parent value.
           ...(data.parent ? {
             parent_field: data.parent,
-            filter_value: parentValue,
+            filter_value: parent,
             ...(data.parent_filter ? { filter_field: data.parent_filter } : {}),
-            ...(sourceEntity ? { source_entity: sourceEntity } : {}),
+            ...(source ? { source_entity: source } : {}),
           } : {}),
           ...(data.group_by ? { group_by: data.group_by } : {}),
           ...(data.filters ? { filters: data.filters } : {}),
         },
-        signal: abortRef.current.signal,
+        signal: abort.signal,
         freeze: false,
         success: (r?) => {
           const prepared = (r.rows || []).map((row) => ({
@@ -106,8 +107,8 @@ export default function MetaConnection(props?) {
             group: data.group_by ? (row[data.group_by] ?? "—") : null,
           }));
           if (r.creatable === false) setCreatable(false);
-          if (r.title_fields?.length) titleFieldRef.current = r.title_fields[0];
-          if (r.pagination) paginationRef.current = { ...paginationRef.current, ...r.pagination, page };
+          if (r.title_fields?.length) titleField = r.title_fields[0];
+          if (r.pagination) setPagination((p) => ({ ...p, ...r.pagination, page }));
           setKnown((prev) => ({ ...prev, ...Object.fromEntries(prepared.map((o) => [o.value, o.label])) }));
           setRows((prev) => append && page > 1
             ? [...new Map([...prev, ...prepared].map((o) => [o.value, o])).values()]
@@ -124,153 +125,148 @@ export default function MetaConnection(props?) {
         },
       });
     });
-  }, [entity, data.disabled, data.group_by, data.parent, data.parent_filter, data.filters, sourceEntity, parentValue, waitingParent]);
+  };
 
-  const timeoutRef = useRef(null);
-  const search = useCallback((target?, delay = true) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const search = (target?, delay = true) => {
     const q = target?.target?.value || "";
-    queryRef.current = q;
-    clearTimeout(timeoutRef.current);
+    query = q;
+    clearTimeout(timer);
     if (!delay) return getServerData(q, 1, false);
     return new Promise((resolve) => {
-      timeoutRef.current = setTimeout(() => getServerData(q, 1, false).then(resolve), 200);
+      timer = setTimeout(() => getServerData(q, 1, false).then(resolve), 200);
     });
-  }, [getServerData]);
+  };
 
-  const loadMore = useCallback(() => {
-    const { page, pages } = paginationRef.current;
-    if (isLoading || page >= pages) return Promise.resolve();
-    return getServerData(queryRef.current, page + 1, true);
-  }, [isLoading, getServerData]);
+  const loadMore = () => {
+    const { page, pages } = pagination();
+    if (isLoading() || page >= pages) return Promise.resolve();
+    return getServerData(query, page + 1, true);
+  };
 
   // Checkboxes show the records up front (and again when the parent changes).
-  useEffect(() => {
+  createEffect(parentValue, () => {
     if (checkboxes) getServerData("", 1, false, CHECKBOX_LIMIT);
-  }, [checkboxes, getServerData]);
+  });
 
   // A parent change clears the values chosen for the previous parent.
-  const prevParent = useRef(parentValue);
-  useEffect(() => {
-    if (!data.parent || prevParent.current === parentValue) return;
-    prevParent.current = parentValue;
-    const field = fieldRef.current;
-    if (!field) return;
+  let prevParent = untrack(parentValue);
+  createEffect(parentValue, (parent) => {
+    if (!data.parent || prevParent === parent) return;
+    prevParent = parent;
+    if (!bound) return;
     if (multiple) {
-      if (multipleValues(field.value).length) field.onChange(JSON.stringify([]));
-    } else if (field.value) {
-      field.onChange(null);
+      if (multipleValues(bound.value).length) bound.onChange(JSON.stringify([]));
+    } else if (bound.value) {
+      bound.onChange(null);
     }
-  }, [parentValue, data.parent, multiple]);
+  });
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  onCleanup(() => { abort?.abort(); clearTimeout(timer); });
 
-  const pagination = useMemo(() => ({
-    ...paginationRef.current,
-    hasMore: paginationRef.current.page < paginationRef.current.pages,
-  }), [rows]);
+  const pager = () => ({ ...pagination(), hasMore: pagination().page < pagination().pages });
 
   const entityKey = entity.toLowerCase().replaceAll(" ", "");
-  const canCreate = useMemo(() => {
-    if (!entity || data.disabled || !creatable) return false;
-    return !!award?.(entityKey, "create", false);
-  }, [entity, entityKey, data.disabled, creatable, award]);
+  const canCreate = createMemo(() => {
+    if (!entity || data.disabled || !creatable()) return false;
+    return !!award(entityKey, "create", false);
+  });
 
   // The record opens in its edit form when allowed, else read-only.
-  const openAction = useMemo(() => {
-    if (!entity || !creatable) return null;
-    if (award?.(entityKey, "update", false)) return "update";
-    if (award?.(entityKey, "view", false)) return "view";
+  const openAction = createMemo(() => {
+    if (!entity || !creatable()) return null;
+    if (award(entityKey, "update", false)) return "update";
+    if (award(entityKey, "view", false)) return "view";
     return null;
-  }, [entity, entityKey, creatable, award]);
-  const recordPath = useCallback(
-    (name?) => makeUrl(`/desk/${entity}/${openAction}?name=${encodeURIComponent(name)}`),
-    [entity, openAction]
-  );
+  });
+  const recordPath = (name?) => makeUrl(`/desk/${entity}/${openAction()}?name=${encodeURIComponent(name)}`);
 
-  const actions = useCallback((q?) => {
+  const actions = (q?) => {
     const typed = String(q || "").trim();
     const out = [];
-    if (canCreate) {
+    if (canCreate()) {
       out.push({
         key: "create",
-        icon: <PlusIcon className="h-4 w-4" />,
+        icon: <PlusIcon class="h-4 w-4" />,
         label: typed ? __("Create {0} «{1}»", [__(entity), typed]) : __("Create {0}", [__(entity)]),
         onSelect: () => setCreateOpen({ prefill: typed }),
       });
     }
-    if (creatable && award?.(entityKey, "list", false)) {
+    if (creatable() && award(entityKey, "list", false)) {
       out.push({
         key: "list",
-        icon: <ListIcon className="h-4 w-4" />,
+        icon: <ListIcon class="h-4 w-4" />,
         label: __("View all {0}", [__(entity)]),
         onSelect: () => {
-          const field = titleFieldRef.current;
-          const query = typed && field ? `?${new URLSearchParams({ [field]: typed })}` : "";
-          loopar.navigate(`/desk/${entity}/list${query}`);
+          const search = typed && titleField ? `?${new URLSearchParams({ [titleField]: typed })}` : "";
+          loopar.navigate(`/desk/${entity}/list${search}`);
         },
       });
     }
     return out;
-  }, [canCreate, creatable, award, entityKey, entity]);
-  const handleCreated = useCallback((name?) => {
+  };
+
+  const handleCreated = (name?) => {
     setCreateOpen(null);
     if (!name) return;
     setKnown((prev) => ({ ...prev, [name]: prev[name] ?? name }));
-    const field = fieldRef.current;
-    if (multiple) field?.onChange(JSON.stringify([...new Set([...multipleValues(field?.value), name])]));
-    else field?.onChange(name);
+    if (multiple) bound?.onChange(JSON.stringify([...new Set([...multipleValues(bound?.value), name])]));
+    else bound?.onChange(name);
     getServerData("", 1, false).catch(() => {});
-  }, [multiple, getServerData]);
+  };
 
   return renderInput((field) => {
-    fieldRef.current = field;
-    const values = multiple ? multipleValues(field.value) : [];
+    bound = field;
+    const values = () => (multiple ? multipleValues(field.value) : []);
     const setValues = (next?) => field.onChange(JSON.stringify(next));
-    const locked = data.disabled || (multiple && max > 0 && values.length >= max);
+    const locked = () => data.disabled || (multiple && max > 0 && values().length >= max);
 
     return (
       <>
         <FormLabel {...props} field={field} />
-        {checkboxes ? (
-          <ChoiceList
-            name={field.name}
-            options={rows}
-            values={values}
-            onChange={setValues}
-            disabled={loopar.utils.trueValue(data.disabled) || waitingParent}
-            max={max}
-          />
-        ) : (
-          <div className="flex w-full items-start gap-1">
-            <div className="min-w-0 flex-1">
-              {multiple && (
+        <Show
+          when={!checkboxes}
+          fallback={
+            <ChoiceList
+              name={field.name}
+              options={rows()}
+              values={values()}
+              onChange={setValues}
+              disabled={loopar.utils.trueValue(data.disabled) || waitingParent()}
+              max={max}
+            />
+          }
+        >
+          <div class="flex w-full items-start gap-1">
+            <div class="min-w-0 flex-1">
+              <Show when={multiple}>
                 <SelectedChips
-                  values={values}
+                  values={values()}
                   labelOf={labelOf}
                   disabled={data.disabled}
-                  onRemove={(v) => setValues(values.filter((x) => x !== v))}
-                  hrefOf={openAction ? recordPath : null}
+                  onRemove={(v) => setValues(values().filter((x) => x !== v))}
+                  hrefOf={openAction() ? recordPath : null}
                   onOpen={setOpened}
                 />
-              )}
+              </Show>
               <Select
                 field={field}
-                options={multiple ? rows.filter((r) => !values.includes(String(r.value))) : rows}
+                options={multiple ? rows().filter((r) => !values().includes(String(r.value))) : rows()}
                 search={search}
                 loadMore={loadMore}
-                pagination={pagination}
-                data={locked || waitingParent ? { ...data, disabled: 1 } : data}
+                pagination={pager()}
+                data={locked() || waitingParent() ? { ...data, disabled: 1 } : data}
                 onSelect={multiple
-                  ? (v) => { if (v !== undefined && v !== null && v !== "") setValues([...new Set([...values, String(v)])]); }
+                  ? (v) => { if (v !== undefined && v !== null && v !== "") setValues([...new Set([...values(), String(v)])]); }
                   : field.onChange}
                 selected={multiple || !field.value ? null : { value: field.value, label: labelOf(field.value), formattedValue: props.formattedValue }}
-                isLoading={isLoading}
-                error={error}
+                isLoading={isLoading()}
+                error={error()}
                 isLocal={false}
                 renderOption={props.renderOption}
                 model={entity}
                 actions={actions}
-                openLink={!multiple && openAction && field.value ? {
+                openLink={!multiple && openAction() && field.value ? {
                   href: recordPath(field.value),
                   label: __("Open {0}", [labelOf(field.value)]),
                   onOpen: () => setOpened(field.value),
@@ -278,28 +274,32 @@ export default function MetaConnection(props?) {
               />
             </div>
           </div>
-        )}
-        {createOpen && (
-          <EntryModal
-            initialPath={makeUrl(`${entity}/create${createOpen.prefill ? `?prefill=${encodeURIComponent(createOpen.prefill)}` : ""}`)}
-            onClose={() => setCreateOpen(null)}
-            onSaved={handleCreated}
-          />
-        )}
-        {opened && (
-          <EntryModal
-            initialPath={recordPath(opened)}
-            onClose={() => setOpened(null)}
-            onSaved={() => {
-              // A renamed title shows at once: forget the cached label.
-              setKnown((prev) => { const next = { ...prev }; delete next[opened]; return next; });
-              getServerData(queryRef.current, 1, false).catch(() => {});
-            }}
-          />
-        )}
-        {(data.description && props.simpleInput !== true) && (
+        </Show>
+        <Show when={createOpen()}>
+          {(open) => (
+            <EntryModal
+              initialPath={makeUrl(`${entity}/create${open().prefill ? `?prefill=${encodeURIComponent(open().prefill)}` : ""}`)}
+              onClose={() => setCreateOpen(null)}
+              onSaved={handleCreated}
+            />
+          )}
+        </Show>
+        <Show when={opened()}>
+          {(name) => (
+            <EntryModal
+              initialPath={recordPath(name())}
+              onClose={() => setOpened(null)}
+              onSaved={() => {
+                // A renamed title shows at once: forget the cached label.
+                setKnown((prev) => { const next = { ...prev }; delete next[name()]; return next; });
+                getServerData(query, 1, false).catch(() => {});
+              }}
+            />
+          )}
+        </Show>
+        <Show when={data.description && props.simpleInput !== true}>
           <FormDescription>{data.description}</FormDescription>
-        )}
+        </Show>
       </>
     );
   });
