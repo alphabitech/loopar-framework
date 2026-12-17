@@ -18,6 +18,7 @@ import { Sidebar } from "./sidebar";
 import { useDocument } from "@loopar/document";
 import elementManage from "@@tools/element-manage";
 import { DragAndDropProvider } from "../droppable/DragAndDropContext.tsx";
+import DesignDroppable from "../droppable/droppable-design.tsx";
 import { Prompt } from "./src/prompt/Prompt.tsx";
 import { Preview as MarkdownPreview } from "../markdown/preview.tsx";
 import { elementsNames, documentContextName } from "@global/element-definition";
@@ -879,6 +880,9 @@ export function BaseDesigner(props: DesignerProps) {
     get designerMode() { return !outer.designerMode; },
     get designerModeType() { return designerModeType(); },
     designerRef,
+    // Drop zones render it directly: the designer already holds the module,
+    // so opening it doesn't wait on the lazy chunk.
+    DesignDroppable,
     updateElements,
     get updatingElement() { return updatingElement(); },
     updateElement,

@@ -13,7 +13,9 @@ export default function IconInput(props?) {
         data={{
           ...data,
           options: "Icon Manager",
-          description: <label>{__("Powered by")} <a class="text-blue-600 visited:text-purple-600" href="https://lucide.dev/icons/" target="_blank">{__("Lucide")}</a> & <a class="text-blue-600 visited:text-purple-600" href="https://simpleicons.org/" target="_blank">{__("Simple Icons")}</a></label>,
+          // A function: the label is built where the description renders (an element
+          // made here would carry another hydration key than the server's).
+          description: () => <label>{__("Powered by")} <a class="text-blue-600 visited:text-purple-600" href="https://lucide.dev/icons/" target="_blank">{__("Lucide")}</a> & <a class="text-blue-600 visited:text-purple-600" href="https://simpleicons.org/" target="_blank">{__("Simple Icons")}</a></label>,
         }}
         value={field.value}
         onChange={field.onChange}

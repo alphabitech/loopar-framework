@@ -1,4 +1,4 @@
-import { createContext, createMemo, createSignal, Show, useContext } from "solid-js";
+import { createContext, createMemo, createSignal, Show, untrack, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { BaseFormContext } from "@form-context";
 import { FormLabelAddonContext } from "@cn/components/ui/form";
@@ -168,7 +168,8 @@ export function RecordTranslations(props: { entity?: any; children?: JSX.Element
   };
   return (
     <Show when={state()} fallback={props.children}>
-      <RecordTranslationsContext value={state()}>
+      {/* The state object is the same while shown; its fields are getters. */}
+      <RecordTranslationsContext value={untrack(state)}>
         <FormLabelAddonContext value={addon}>{props.children}</FormLabelAddonContext>
       </RecordTranslationsContext>
     </Show>

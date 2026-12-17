@@ -6,8 +6,9 @@ import { useDesigner } from "@context/designer-context";
 import { domProps } from "@@tools/dom-props";
 import MetaComponent from "@meta-component";
 
-// The designer's drop container: loaded only when designing.
-const DesignDroppable = lazy(() => import("./droppable-design"));
+// The designer's drop container: loaded only when designing. The designer
+// provides it in its context; the lazy one covers other design contexts.
+const LazyDesignDroppable = lazy(() => import("./droppable-design"));
 
 /**
  * The container of an element's children (`elements`): a plain tag on a
@@ -31,7 +32,7 @@ export function Droppable(props: Record<string, any>) {
   );
 
   return (
-    <Show when={!designing()} fallback={<DesignDroppable {...props} />}>
+    <Show when={!designing()} fallback={<Dynamic component={designer.DesignDroppable ?? LazyDesignDroppable} {...props} />}>
       <Show when={tag() !== "fragment"} fallback={content()}>
         <Dynamic component={tag()} {...attrs()}>{content()}</Dynamic>
       </Show>

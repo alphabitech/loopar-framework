@@ -78,7 +78,7 @@ function TabFn(props: {
   return (
     <BaseTabs
       value={currentTab()}
-      // Keyboard (arrows/Home/End) and assistive tech change tabs through Kobalte.
+      // Keyboard (arrows/Home/End) and assistive tech change tabs through the tab list.
       onChange={setCurrentTab}
       orientation={vertical() ? "vertical" : "horizontal"}
       class={cn("w-full", vertical() && "flex flex-col gap-4 md:flex-row")}
