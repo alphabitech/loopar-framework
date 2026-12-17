@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
 import loopar, { useRealtime } from "loopar";
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2, PrinterIcon, SigmaIcon } from "@@tools/icons";
 import { Link } from "@link";
 import { Button } from "@cn/components/ui/button";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@cn/components/ui/select";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableFooter, TableHeader, TableRow } from "@cn/components/ui/table";
 import { cn } from "@cn/lib/utils";
@@ -25,6 +27,7 @@ import { parseFilterKey, filterKey, RANGE_SEPARATOR } from "@global/list-filters
 import { toCsv, csvFileName } from "@global/csv";
 import { formatNumber, formatCurrency, regional, safeLocale } from "@global/format";
 import { __ } from "@global/i18n";
+import ReportChart from "./report-chart";
 
 /**
  * Report view of a list: its records grouped by one or two fields, counted,
@@ -34,8 +37,6 @@ import { __ } from "@global/i18n";
  * the records behind it. Print puts the chart and the table on a print sheet
  * (document/print/print.css): paper, or the browser's "Save as PDF".
  */
-
-const ReportChart = lazy(() => import("./report-chart"));
 
 const NONE = "__none__";
 const CHART_POINTS = 40;
@@ -56,7 +57,7 @@ const CHART_LABEL = {
 };
 
 const Spinner = () => (
-  <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+  <div class="flex justify-center py-16"><Loader2 class="size-6 animate-spin text-muted-foreground" /></div>
 );
 
 /** A time bucket (global/date-buckets.ts) as people read it. */
@@ -96,137 +97,139 @@ function groupFilter(group?, key?) {
   return [filterKey(group.field, "eq"), key];
 }
 
-function FieldSelect({ value, fields, onChange, noneLabel, label }: Record<string, any>) {
+function FieldSelect(props: { value?: string | null; fields: any[]; onChange: (name: string | null) => void; noneLabel: string; label: string }) {
   return (
-    <Select value={value || NONE} onValueChange={(next) => onChange(next === NONE ? null : next)}>
-      <SelectTrigger className="h-9 w-44" aria-label={label}><SelectValue /></SelectTrigger>
+    <Select value={props.value || NONE} onValueChange={(next) => props.onChange(next === NONE ? null : next)}>
+      <SelectTrigger class="h-9 w-44" aria-label={props.label}><SelectValue /></SelectTrigger>
       <SelectContent>
-        <SelectItem value={NONE}>{noneLabel}</SelectItem>
-        {fields.map((f) => <SelectItem key={f.name} value={f.name}>{__(f.label)}</SelectItem>)}
+        <SelectItem value={NONE}>{props.noneLabel}</SelectItem>
+        <For each={props.fields}>{(f) => <SelectItem value={f.name}>{__(f.label)}</SelectItem>}</For>
       </SelectContent>
     </Select>
   );
 }
 
-function GrainSelect({ value, onChange }: Record<string, any>) {
+function GrainSelect(props: { value?: string; onChange: (grain: string) => void }) {
   return (
-    <Select value={value || DEFAULT_GRAIN} onValueChange={onChange}>
-      <SelectTrigger className="h-9 w-28" aria-label={__("Group dates by")}><SelectValue /></SelectTrigger>
+    <Select value={props.value || DEFAULT_GRAIN} onValueChange={props.onChange}>
+      <SelectTrigger class="h-9 w-28" aria-label={__("Group dates by")}><SelectValue /></SelectTrigger>
       <SelectContent>
-        {BUCKET_GRAINS.map((grain) => <SelectItem key={grain} value={grain}>{GRAIN_LABEL[grain]()}</SelectItem>)}
+        <For each={BUCKET_GRAINS}>{(grain) => <SelectItem value={grain}>{GRAIN_LABEL[grain]()}</SelectItem>}</For>
       </SelectContent>
     </Select>
   );
 }
 
-export function ReportView({ ctrl }: Record<string, any>) {
-  const Document = ctrl.Document;
-  const entity = Document.Entity?.name;
-  const { pathname: currentUrl, navigate } = useWorkspace();
-  const { baseColumns, search } = useTable();
-  const { hasSearchForm = true } = useViewOptions();
+type Order = { key: string; dir: "asc" | "desc" } | null;
+type ReportState = { loading: boolean; data: any; issue: string | null };
 
-  const fields = useMemo(
-    () => listFields(baseColumns(), { recordDates: !!Document.record_dates }),
-    [baseColumns, Document.record_dates]
-  );
-  const byName = useMemo(() => Object.fromEntries(fields.map((f) => [f.name, f])), [fields]);
-  const groupable = useMemo(() => groupableFields(fields), [fields]);
-  const summable = useMemo(() => summableFields(storedFields(fields)), [fields]);
+export function ReportView(props: { ctrl: any }) {
+  const Document = () => props.ctrl.Document;
+  const entity = () => Document().Entity?.name;
+  const workspace = useWorkspace();
+  const currentUrl = () => workspace.pathname;
+  const table = useTable();
+  const options = useViewOptions();
 
-  const spec = useMemo(
-    () => parseReportSpec(Object.fromEntries(queryOf(currentUrl))) || { groups: [], values: [], chart: "bar" },
-    [currentUrl]
-  );
+  const fields = createMemo(() => listFields(table.baseColumns(), { recordDates: !!Document().record_dates }));
+  const byName = createMemo(() => Object.fromEntries(fields().map((f) => [f.name, f])));
+  const groupable = createMemo(() => groupableFields(fields()));
+  const summable = createMemo(() => summableFields(storedFields(fields())));
+
+  const spec = createMemo(() => parseReportSpec(Object.fromEntries(queryOf(currentUrl()))) || { groups: [], values: [], chart: "bar" });
 
   // What the data depends on: the filters and the report, not the page, the sort or the chart type.
-  const dataQuery = useMemo(() => {
-    const params = queryOf(currentUrl);
+  const dataQuery = createMemo(() => {
+    const params = queryOf(currentUrl());
     ["page", "sort", "preloaded", "workspace", REPORT_CHART_PARAM].forEach((key) => params.delete(key));
     return params.toString();
-  }, [currentUrl]);
+  });
 
-  const [state, setState] = useState({ loading: true, data: null, issue: null });
-  const [tick, setTick] = useState(0);
-  const [order, setOrder] = useState(null);
-  // The chart loads in the browser only.
-  const [client, setClient] = useState(false);
-  useEffect(() => setClient(true), []);
+  const [state, setState] = createSignal<ReportState>({ loading: true, data: null, issue: null }, { ownedWrite: true });
+  const [tick, setTick] = createSignal(0, { ownedWrite: true });
+  const [order, setOrder] = createSignal<Order>(null, { ownedWrite: true });
 
-  useRealtime(`${entity}.changed`, () => setTick((n) => n + 1));
+  useRealtime(`${entity()}.changed`, () => setTick((n) => n + 1));
 
-  useEffect(() => {
-    let alive = true;
-    setState((s) => ({ ...s, loading: true }));
-    loopar.call(entity, "report", { query: Object.fromEntries(new URLSearchParams(dataQuery)), freeze: false, notifyError: false })
-      .then((data) => alive && setState({ loading: false, data: data || null, issue: null }))
-      .catch((e) => alive && setState({ loading: false, data: null, issue: e?.message || __("The report could not be loaded.") }));
-    return () => { alive = false; };
-  }, [entity, dataQuery, tick]);
+  createEffect(
+    () => [entity(), dataQuery(), tick()] as const,
+    ([name, query]) => {
+      let alive = true;
+      setState((s) => ({ ...s, loading: true }));
+      loopar.call(name, "report", { query: Object.fromEntries(new URLSearchParams(query)), freeze: false, notifyError: false })
+        .then((data) => alive && setState({ loading: false, data: data || null, issue: null }))
+        .catch((e) => alive && setState({ loading: false, data: null, issue: e?.message || __("The report could not be loaded.") }));
+      return () => { alive = false; };
+    },
+  );
 
-  useEffect(() => setOrder(null), [dataQuery]);
+  createEffect(dataQuery, () => { setOrder(null); });
 
   // Printing: the report becomes a print sheet (light, no controls) while the
   // browser's print dialog is open.
-  const [printing, setPrinting] = useState(false);
-  useEffect(() => {
-    if (!printing) return;
+  const [printing, setPrinting] = createSignal(false, { ownedWrite: true });
+  createEffect(printing, (on) => {
+    if (!on) return;
     const done = () => setPrinting(false);
     window.addEventListener("afterprint", done);
     // Let the sheet (and the chart at its new width) paint first.
     const timer = setTimeout(() => window.print(), 500);
     return () => { clearTimeout(timer); window.removeEventListener("afterprint", done); };
-  }, [printing]);
+  });
 
   /** The filters the report was run with, as the URL writes them: the print sheet says what it shows. */
-  const filterText = useMemo(() => {
-    const params = queryOf(currentUrl);
+  const filterText = createMemo(() => {
+    const params = queryOf(currentUrl());
     ["page", "sort", "preloaded", "workspace", ...REPORT_PARAMS].forEach((key) => params.delete(key));
     return [...params].map(([key, value]) => {
       const { field, op } = parseFilterKey(key);
-      return `${__(byName[field]?.label || field)}${op ? ` (${op})` : ""}: ${value}`;
+      return `${__(byName()[field]?.label || field)}${op ? ` (${op})` : ""}: ${value}`;
     }).join(" · ");
-  }, [currentUrl, byName]);
+  });
 
-  const setSpec = (next?) => {
-    navigate(urlWith(currentUrl, (params) => {
+  const setSpec = (next: any) => {
+    workspace.navigate(urlWith(currentUrl(), (params) => {
       REPORT_PARAMS.forEach((key) => params.delete(key));
-      Object.entries(formatReportSpec(next)).forEach(([key, value]) => params.set(key, value));
+      Object.entries(formatReportSpec(next)).forEach(([key, value]) => params.set(key, value as string));
       params.delete("page");
     }), { replace: true });
   };
 
-  const setGroup = (index?, name?) => {
-    const groups = spec.groups.slice(0, index);
-    if (name) groups.push({ field: name, grain: isDateKind(byName[name]?.kind) ? (spec.groups[index]?.grain || DEFAULT_GRAIN) : null });
+  const setGroup = (index: number, name: string | null) => {
+    const s = spec();
+    const groups = s.groups.slice(0, index);
+    if (name) groups.push({ field: name, grain: isDateKind(byName()[name]?.kind) ? (s.groups[index]?.grain || DEFAULT_GRAIN) : null });
     // A second level stays while it still differs from the first.
-    if (index === 0 && name && spec.groups[1] && spec.groups[1].field !== name) groups.push(spec.groups[1]);
-    setSpec({ ...spec, groups });
+    if (index === 0 && name && s.groups[1] && s.groups[1].field !== name) groups.push(s.groups[1]);
+    setSpec({ ...s, groups });
   };
 
-  const setGrain = (index?, grain?) => {
-    setSpec({ ...spec, groups: spec.groups.map((g, i) => (i === index ? { ...g, grain } : g)) });
+  const setGrain = (index: number, grain: string) => {
+    const s = spec();
+    setSpec({ ...s, groups: s.groups.map((g, i) => (i === index ? { ...g, grain } : g)) });
   };
 
-  const toggleValue = (value?, checked?) => {
+  const toggleValue = (value: { fn: string; field: string }, checked: boolean) => {
+    const s = spec();
     const key = reportValueKey(value);
     const values = checked
-      ? [...spec.values, value].slice(0, MAX_REPORT_VALUES)
-      : spec.values.filter((v) => reportValueKey(v) !== key);
-    setSpec({ ...spec, values });
+      ? [...s.values, value].slice(0, MAX_REPORT_VALUES)
+      : s.values.filter((v) => reportValueKey(v) !== key);
+    setSpec({ ...s, values });
   };
 
-  const { data, loading, issue } = state;
-  const groups = data?.groups || [];
-  const values = data?.values || [];
+  const data = () => state().data;
+  const groups = () => data()?.groups || [];
+  const values = () => data()?.values || [];
 
-  const rows = useMemo(() => {
-    const list = [...(data?.rows || [])];
-    if (!order) return list;
-    const read = (row?) => (order.key === "count" ? row.count
-      : order.key.startsWith("group:") ? row.keys[Number(order.key.slice(6))]
-      : row.values?.[order.key]);
-    const direction = order.dir === "desc" ? -1 : 1;
+  const rows = createMemo(() => {
+    const list = [...(data()?.rows || [])];
+    const o = order();
+    if (!o) return list;
+    const read = (row) => (o.key === "count" ? row.count
+      : o.key.startsWith("group:") ? row.keys[Number(o.key.slice(6))]
+      : row.values?.[o.key]);
+    const direction = o.dir === "desc" ? -1 : 1;
     return list.sort((a, b) => {
       const x = read(a), y = read(b);
       if (x === y) return 0;
@@ -237,21 +240,21 @@ export function ReportView({ ctrl }: Record<string, any>) {
         : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
       return result * direction;
     });
-  }, [data, order]);
+  });
 
-  const toggleOrder = (key?) => setOrder((current) => (
+  const toggleOrder = (key: string) => setOrder((current) => (
     current?.key !== key ? { key, dir: key.startsWith("group:") ? "asc" : "desc" }
       : current.dir === "desc" && !key.startsWith("group:") ? { key, dir: "asc" }
       : current.dir === "asc" && key.startsWith("group:") ? { key, dir: "desc" }
       : null
   ));
 
-  const rowLabels = (row?) => groups.map((group, i) => groupText(group, row.keys[i], row.labels?.[i]) ?? __("(empty)"));
+  const rowLabels = (row) => groups().map((group, i) => groupText(group, row.keys[i], row.labels?.[i]) ?? __("(empty)"));
 
   /** List of the records behind a group: the report's filters plus the group's. */
-  const recordsUrl = (row?) => urlWith(currentUrl, (params) => {
+  const recordsUrl = (row) => urlWith(currentUrl(), (params) => {
     [...REPORT_PARAMS, "page"].forEach((key) => params.delete(key));
-    groups.forEach((group, i) => {
+    groups().forEach((group, i) => {
       const filter = groupFilter(group, row.keys[i]);
       if (!filter) return;
       for (const key of [...params.keys()]) {
@@ -262,223 +265,231 @@ export function ReportView({ ctrl }: Record<string, any>) {
   });
 
   // The chart draws the first value (or the count) of each group.
-  const metric = values[0] || null;
-  const metricLabel = metric ? FN_LABEL[metric.fn](metric.label) : __("Records");
-  const chart = spec.chart !== "none" && groups.length > 0 && rows.length > 0 ? {
-    type: spec.chart,
-    labels: rows.slice(0, CHART_POINTS).map((row) => rowLabels(row).join(" · ")),
-    values: rows.slice(0, CHART_POINTS).map((row) => Number(metric ? row.values?.[metric.key] : row.count) || 0),
-  } : null;
+  const metric = () => values()[0] || null;
+  const metricLabel = () => (metric() ? FN_LABEL[metric().fn](metric().label) : __("Records"));
+  const chart = createMemo(() => {
+    const s = spec();
+    if (s.chart === "none" || !groups().length || !rows().length) return null;
+    const m = metric();
+    const shown = rows().slice(0, CHART_POINTS);
+    return {
+      type: s.chart,
+      labels: shown.map((row) => rowLabels(row).join(" · ")),
+      values: shown.map((row) => Number(m ? row.values?.[m.key] : row.count) || 0),
+    };
+  });
 
   const download = () => {
-    const header = [...groups.map((g) => g.label), __("Records"), ...values.map((v) => FN_LABEL[v.fn](v.label))];
-    const body = rows.map((row) => [...rowLabels(row), row.count, ...values.map((v) => row.values?.[v.key] ?? "")]);
-    const total = groups.length
-      ? [[__("Total"), ...groups.slice(1).map(() => ""), data.totals.count, ...values.map((v) => data.totals.values?.[v.key] ?? "")]]
+    const d = data();
+    const header = [...groups().map((g) => g.label), __("Records"), ...values().map((v) => FN_LABEL[v.fn](v.label))];
+    const body = rows().map((row) => [...rowLabels(row), row.count, ...values().map((v) => row.values?.[v.key] ?? "")]);
+    const total = groups().length
+      ? [[__("Total"), ...groups().slice(1).map(() => ""), d.totals.count, ...values().map((v) => d.totals.values?.[v.key] ?? "")]]
       : [];
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    downloadText(csvFileName(`${entity} report`, day), toCsv([header, ...body, ...total]));
+    downloadText(csvFileName(`${entity()} report`, day), toCsv([header, ...body, ...total]));
   };
 
-  const HeadButton = ({ sortKey, children, className }: Record<string, any>) => {
-    const active = order?.key === sortKey;
-    const Icon = active && order.dir === "asc" ? ArrowUpIcon : ArrowDownIcon;
+  const HeadButton = (p: { sortKey: string; class?: string; children?: JSX.Element }) => {
+    const active = () => order()?.key === p.sortKey;
     return (
-      <button type="button" onClick={() => toggleOrder(sortKey)} className={cn("group/sort inline-flex items-center gap-1 hover:text-foreground", active && "text-foreground", className)}>
-        <span className="truncate">{children}</span>
-        <Icon className={cn("h-3.5 w-3.5 shrink-0", !active && "opacity-0 group-hover/sort:opacity-60")} />
+      <button type="button" onClick={() => toggleOrder(p.sortKey)} class={cn("group/sort inline-flex items-center gap-1 hover:text-foreground", active() && "text-foreground", p.class)}>
+        <span class="truncate">{p.children}</span>
+        <Dynamic
+          component={active() && order().dir === "asc" ? ArrowUpIcon : ArrowDownIcon}
+          class={cn("h-3.5 w-3.5 shrink-0", !active() && "opacity-0 group-hover/sort:opacity-60")}
+        />
       </button>
     );
   };
 
-  const first = spec.groups[0];
-  const second = spec.groups[1];
+  const first = () => spec().groups[0];
+  const second = () => spec().groups[1];
+  const grainText = (g) => (g.grain ? ` (${GRAIN_LABEL[g.grain]().toLowerCase()})` : "");
 
   return (
-    <div className="flex flex-col gap-3">
-      {hasSearchForm !== false && (
-        <div className="flex items-start gap-2" data-print-hide>
-          <div className="min-w-0 flex-1"><TableSearch onChange={search} /></div>
+    <div class="flex flex-col gap-3">
+      <Show when={options.hasSearchForm !== false}>
+        <div class="flex items-start gap-2" data-print-hide>
+          <div class="min-w-0 flex-1"><TableSearch onChange={table.search} /></div>
           <ListFilters />
         </div>
-      )}
+      </Show>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-2" data-print-hide>
-        <span className="pl-1 text-sm text-muted-foreground">{__("Group by")}</span>
-        <FieldSelect value={first?.field} fields={groupable} onChange={(name) => setGroup(0, name)} noneLabel={__("Nothing (totals only)")} label={__("Group by")} />
-        {first?.grain && <GrainSelect value={first.grain} onChange={(grain) => setGrain(0, grain)} />}
+      <div class="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-2" data-print-hide>
+        <span class="pl-1 text-sm text-muted-foreground">{__("Group by")}</span>
+        <FieldSelect value={first()?.field} fields={groupable()} onChange={(name) => setGroup(0, name)} noneLabel={__("Nothing (totals only)")} label={__("Group by")} />
+        <Show when={first()?.grain}><GrainSelect value={first().grain} onChange={(grain) => setGrain(0, grain)} /></Show>
 
-        {first && (
-          <>
-            <span className="pl-1 text-sm text-muted-foreground">{__("then by")}</span>
-            <FieldSelect value={second?.field} fields={groupable.filter((f) => f.name !== first.field)} onChange={(name) => setGroup(1, name)} noneLabel={__("Nothing")} label={__("Then by")} />
-            {second?.grain && <GrainSelect value={second.grain} onChange={(grain) => setGrain(1, grain)} />}
-          </>
-        )}
+        <Show when={first()}>
+          <span class="pl-1 text-sm text-muted-foreground">{__("then by")}</span>
+          <FieldSelect value={second()?.field} fields={groupable().filter((f) => f.name !== first().field)} onChange={(name) => setGroup(1, name)} noneLabel={__("Nothing")} label={__("Then by")} />
+          <Show when={second()?.grain}><GrainSelect value={second().grain} onChange={(grain) => setGrain(1, grain)} /></Show>
+        </Show>
 
-        {summable.length > 0 && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" className="h-9 gap-1 px-3">
-                <SigmaIcon className="h-4 w-4" />
-                {__("Values")}
-                {spec.values.length > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{spec.values.length}</span>}
-              </Button>
+        <Show when={summable().length > 0}>
+          <DropdownMenu placement="bottom-start">
+            <DropdownMenuTrigger as={Button} type="button" variant="outline" class="h-9 gap-1 px-3">
+              <SigmaIcon class="h-4 w-4" />
+              {__("Values")}
+              <Show when={spec().values.length > 0}><span class="rounded-full bg-muted px-1.5 text-xs tabular-nums">{spec().values.length}</span></Show>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-96 w-56 overflow-y-auto">
-              {summable.map((field, index) => (
-                <div key={field.name}>
-                  {index > 0 && <DropdownMenuSeparator />}
-                  <DropdownMenuLabel>{__(field.label)}</DropdownMenuLabel>
-                  {REPORT_FUNCTIONS.map((fn) => {
-                    const checked = spec.values.some((v) => v.fn === fn && v.field === field.name);
-                    return (
-                      <DropdownMenuCheckboxItem
-                        key={fn}
-                        checked={checked}
-                        disabled={!checked && spec.values.length >= MAX_REPORT_VALUES}
-                        onCheckedChange={(next) => toggleValue({ fn, field: field.name }, !!next)}
-                        // Keep the menu open: several values are usually picked at once.
-                        onSelect={(e) => e.preventDefault()}
-                      >
-                        {FN_SHORT[fn]()}
-                      </DropdownMenuCheckboxItem>
-                    );
-                  })}
-                </div>
-              ))}
+            <DropdownMenuContent class="max-h-96 w-56 overflow-y-auto">
+              <For each={summable()}>{(field, index) => (
+                <>
+                  <Show when={index() > 0}><DropdownMenuSeparator /></Show>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{__(field.label)}</DropdownMenuLabel>
+                    <For each={REPORT_FUNCTIONS}>{(fn) => {
+                      const checked = () => spec().values.some((v) => v.fn === fn && v.field === field.name);
+                      return (
+                        <DropdownMenuCheckboxItem
+                          checked={checked()}
+                          disabled={!checked() && spec().values.length >= MAX_REPORT_VALUES}
+                          onChange={(next) => toggleValue({ fn, field: field.name }, !!next)}
+                          // Keep the menu open: several values are usually picked at once.
+                          closeOnSelect={false}
+                        >
+                          {FN_SHORT[fn]()}
+                        </DropdownMenuCheckboxItem>
+                      );
+                    }}</For>
+                  </DropdownMenuGroup>
+                </>
+              )}</For>
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        </Show>
 
-        <div className="flex-1" />
+        <div class="flex-1" />
 
-        {first && (
-          <Select value={spec.chart} onValueChange={(chartType) => setSpec({ ...spec, chart: chartType })}>
-            <SelectTrigger className="h-9 w-32" aria-label={__("Chart")}><SelectValue /></SelectTrigger>
+        <Show when={first()}>
+          <Select value={spec().chart} onValueChange={(chartType) => setSpec({ ...spec(), chart: chartType })}>
+            <SelectTrigger class="h-9 w-32" aria-label={__("Chart")}><SelectValue /></SelectTrigger>
             <SelectContent>
-              {REPORT_CHARTS.map((type) => <SelectItem key={type} value={type}>{CHART_LABEL[type]()}</SelectItem>)}
+              <For each={REPORT_CHARTS}>{(type) => <SelectItem value={type}>{CHART_LABEL[type]()}</SelectItem>}</For>
             </SelectContent>
           </Select>
-        )}
-        <Button type="button" variant="outline" className="h-9 gap-1 px-3" disabled={!data || loading} onClick={download} title={__("Download this report as CSV")}>
-          <DownloadIcon className="h-4 w-4" />
+        </Show>
+        <Button type="button" variant="outline" class="h-9 gap-1 px-3" disabled={!data() || state().loading} onClick={download} title={__("Download this report as CSV")}>
+          <DownloadIcon class="h-4 w-4" />
           CSV
         </Button>
-        <Button type="button" variant="outline" className="h-9 gap-1 px-3" disabled={!data || loading} onClick={() => setPrinting(true)} title={__("Print this report, or save it as PDF")}>
-          <PrinterIcon className="h-4 w-4" />
+        <Button type="button" variant="outline" class="h-9 gap-1 px-3" disabled={!data() || state().loading} onClick={() => setPrinting(true)} title={__("Print this report, or save it as PDF")}>
+          <PrinterIcon class="h-4 w-4" />
           {__("Print")}
         </Button>
       </div>
 
-      {issue ? (
-        <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{issue}</div>
-      ) : !data ? (
-        <Spinner />
-      ) : (
-        <div
-          className={cn("flex flex-col gap-3 transition-opacity", loading && "opacity-60", printing && "lp-print-sheet")}
-          data-print-sheet={printing ? "" : undefined}
-          // A fixed width that fits Letter and A4 inside the printer's margins:
-          // the chart is drawn at the size it prints, and the table fills the sheet
-          // (no auto margins: in this column they would shrink the sheet to its content).
-          style={printing ? { width: "7in", boxSizing: "content-box" } : undefined}
-        >
-          {printing && (
-            <div>
-              <div className="text-lg font-semibold">{__(entity)} — {__("Report")}</div>
-              <div className="text-xs text-muted-foreground">
-                {[
-                  groups.length ? `${__("Group by")}: ${groups.map((g) => g.label + (g.grain ? ` (${GRAIN_LABEL[g.grain]().toLowerCase()})` : "")).join(", ")}` : null,
-                  filterText || null,
-                  new Intl.DateTimeFormat(safeLocale(regional().locale), { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
-                ].filter(Boolean).join(" · ")}
+      <Show
+        when={!state().issue}
+        fallback={<div class="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{state().issue}</div>}
+      >
+        <Show when={data()} fallback={<Spinner />}>
+          <div
+            class={cn("flex flex-col gap-3 transition-opacity", state().loading && "opacity-60", printing() && "lp-print-sheet")}
+            data-print-sheet={printing() ? "" : undefined}
+            // A fixed width that fits Letter and A4 inside the printer's margins:
+            // the chart is drawn at the size it prints, and the table fills the sheet.
+            style={printing() ? { width: "7in", "box-sizing": "content-box" } : undefined}
+          >
+            <Show when={printing()}>
+              <div>
+                <div class="text-lg font-semibold">{__(entity())} — {__("Report")}</div>
+                <div class="text-xs text-muted-foreground">
+                  {[
+                    groups().length ? `${__("Group by")}: ${groups().map((g) => g.label + grainText(g)).join(", ")}` : null,
+                    filterText() || null,
+                    new Intl.DateTimeFormat(safeLocale(regional().locale), { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+                  ].filter(Boolean).join(" · ")}
+                </div>
               </div>
-            </div>
-          )}
-          {chart && (
-            <div className="rounded-md border p-3">
-              <div className="mb-2 text-sm text-muted-foreground">
-                {metricLabel}
-                {rows.length > CHART_POINTS && ` · ${__("first {0} groups", [CHART_POINTS])}`}
-              </div>
-              {client ? (
-                <Suspense fallback={<Spinner />}>
-                  <ReportChart type={chart.type} labels={chart.labels} values={chart.values} />
-                </Suspense>
-              ) : <Spinner />}
-            </div>
-          )}
-
-          <div className="border">
-            <Table className="w-full">
-              <TableHeader className="bg-muted/40">
-                <TableRow className="[&>td]:h-10 [&>td]:py-2 [&>td]:text-sm [&>td]:font-medium [&>td]:text-muted-foreground">
-                  {groups.map((group, i) => (
-                    <TableCell key={group.field}>
-                      <HeadButton sortKey={`group:${i}`}>
-                        {group.label}{group.grain ? ` (${GRAIN_LABEL[group.grain]().toLowerCase()})` : ""}
-                      </HeadButton>
-                    </TableCell>
-                  ))}
-                  <TableCell className="text-right"><HeadButton sortKey="count" className="flex-row-reverse">{__("Records")}</HeadButton></TableCell>
-                  {values.map((v) => (
-                    <TableCell key={v.key} className="text-right">
-                      <HeadButton sortKey={v.key} className="flex-row-reverse">{FN_LABEL[v.fn](v.label)}</HeadButton>
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={groups.length + 1 + values.length} className="py-10 text-center text-sm text-muted-foreground">
-                      {__("No records match these filters.")}
-                    </TableCell>
-                  </TableRow>
-                ) : rows.map((row) => (
-                  <TableRow key={JSON.stringify(row.keys)} className="hover:bg-muted/40">
-                    {groups.map((group, i) => {
-                      const text = groupText(group, row.keys[i], row.labels?.[i]);
-                      return (
-                        <TableCell key={group.field} className={cn("py-2 align-middle", i === 0 && "font-medium", text === null && "italic text-muted-foreground")}>
-                          {text ?? __("(empty)")}
-                        </TableCell>
-                      );
-                    })}
-                    <TableCell className="py-2 text-right align-middle tabular-nums">
-                      {groups.length ? (
-                        <Link to={recordsUrl(row)} className="p-0 hover:underline" title={__("See these records")}>{formatNumber(row.count)}</Link>
-                      ) : formatNumber(row.count)}
-                    </TableCell>
-                    {values.map((v) => (
-                      <TableCell key={v.key} className="py-2 text-right align-middle tabular-nums">{formatValue(row.values?.[v.key], v.format)}</TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-              {groups.length > 0 && rows.length > 0 && (
-                <TableFooter>
-                  <TableRow>
-                    <TableCell colSpan={groups.length} className="py-2 font-semibold">{__("Total")}</TableCell>
-                    <TableCell className="py-2 text-right font-semibold tabular-nums">{formatNumber(data.totals.count)}</TableCell>
-                    {values.map((v) => (
-                      <TableCell key={v.key} className="py-2 text-right font-semibold tabular-nums">{formatValue(data.totals.values?.[v.key], v.format)}</TableCell>
-                    ))}
-                  </TableRow>
-                </TableFooter>
+            </Show>
+            <Show when={chart()}>
+              {(c) => (
+                <div class="rounded-md border p-3">
+                  <div class="mb-2 text-sm text-muted-foreground">
+                    {metricLabel()}
+                    {rows().length > CHART_POINTS ? ` · ${__("first {0} groups", [CHART_POINTS])}` : ""}
+                  </div>
+                  <ReportChart type={c().type} labels={c().labels} values={c().values} />
+                </div>
               )}
-            </Table>
-          </div>
+            </Show>
 
-          {data.truncated && (
-            <p className="text-xs text-muted-foreground">
-              {__("This report has more groups than it can show ({0}). Add filters or group by a wider period to see all of it.", [formatNumber(data.groupCount)])}
-            </p>
-          )}
-        </div>
-      )}
+            <div class="border">
+              <Table class="w-full">
+                <TableHeader class="bg-muted/40">
+                  <TableRow class="[&>td]:h-10 [&>td]:py-2 [&>td]:text-sm [&>td]:font-medium [&>td]:text-muted-foreground">
+                    <For each={groups()}>{(group, i) => (
+                      <TableCell>
+                        <HeadButton sortKey={`group:${i()}`}>{group.label}{grainText(group)}</HeadButton>
+                      </TableCell>
+                    )}</For>
+                    <TableCell class="text-right"><HeadButton sortKey="count" class="flex-row-reverse">{__("Records")}</HeadButton></TableCell>
+                    <For each={values()}>{(v) => (
+                      <TableCell class="text-right">
+                        <HeadButton sortKey={v.key} class="flex-row-reverse">{FN_LABEL[v.fn](v.label)}</HeadButton>
+                      </TableCell>
+                    )}</For>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <Show
+                    when={rows().length}
+                    fallback={
+                      <TableRow>
+                        <TableCell colspan={groups().length + 1 + values().length} class="py-10 text-center text-sm text-muted-foreground">
+                          {__("No records match these filters.")}
+                        </TableCell>
+                      </TableRow>
+                    }
+                  >
+                    <For each={rows()}>{(row) => (
+                      <TableRow class="hover:bg-muted/40">
+                        <For each={groups()}>{(group, i) => {
+                          const text = groupText(group, row.keys[i()], row.labels?.[i()]);
+                          return (
+                            <TableCell class={cn("py-2 align-middle", i() === 0 && "font-medium", text === null && "italic text-muted-foreground")}>
+                              {text ?? __("(empty)")}
+                            </TableCell>
+                          );
+                        }}</For>
+                        <TableCell class="py-2 text-right align-middle tabular-nums">
+                          <Show when={groups().length} fallback={formatNumber(row.count)}>
+                            <Link to={recordsUrl(row)} class="p-0 hover:underline" title={__("See these records")}>{formatNumber(row.count)}</Link>
+                          </Show>
+                        </TableCell>
+                        <For each={values()}>{(v) => (
+                          <TableCell class="py-2 text-right align-middle tabular-nums">{formatValue(row.values?.[v.key], v.format)}</TableCell>
+                        )}</For>
+                      </TableRow>
+                    )}</For>
+                  </Show>
+                </TableBody>
+                <Show when={groups().length > 0 && rows().length > 0}>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell colspan={groups().length} class="py-2 font-semibold">{__("Total")}</TableCell>
+                      <TableCell class="py-2 text-right font-semibold tabular-nums">{formatNumber(data().totals.count)}</TableCell>
+                      <For each={values()}>{(v) => (
+                        <TableCell class="py-2 text-right font-semibold tabular-nums">{formatValue(data().totals.values?.[v.key], v.format)}</TableCell>
+                      )}</For>
+                    </TableRow>
+                  </TableFooter>
+                </Show>
+              </Table>
+            </div>
+
+            <Show when={data().truncated}>
+              <p class="text-xs text-muted-foreground">
+                {__("This report has more groups than it can show ({0}). Add filters or group by a wider period to see all of it.", [formatNumber(data().groupCount)])}
+              </p>
+            </Show>
+          </div>
+        </Show>
+      </Show>
     </div>
   );
 }

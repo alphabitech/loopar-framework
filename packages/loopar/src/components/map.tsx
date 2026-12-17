@@ -1,4 +1,6 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { createMemo, createSignal, onSettled, Show, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
 import loopar from "loopar";
 import { CrosshairIcon, Loader2, LocateFixedIcon, MapPinIcon, MapPinOffIcon, NavigationIcon } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
@@ -51,177 +53,206 @@ const heightOf = (value?) => {
 
 const directionsUrl = (point?) => `https://www.google.com/maps/dir/?api=1&destination=${point.latitude},${point.longitude}`;
 
-function Placeholder({ icon: Icon = MapPinIcon, children }: Record<string, any>) {
+function Placeholder(props: { icon?: any; children?: JSX.Element }) {
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-muted/40 p-4 text-center text-sm text-muted-foreground">
-      <Icon className="size-6" />
-      <p className="max-w-sm">{children}</p>
+    <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-muted/40 p-4 text-center text-sm text-muted-foreground">
+      <Dynamic component={props.icon || MapPinIcon} class="size-6" />
+      <p class="max-w-sm">{props.children}</p>
     </div>
   );
 }
 
 export default function MapElement(props?) {
-  const data: Record<string, any> = props.data || {};
-  const { designing, designerMode } = useDesigner();
-  const inDesigner = !!(designing || designerMode);
-  const { set } = useComponentDefaults(props);
+  const data = (): Record<string, any> => props.data || {};
+  const designer = useDesigner();
+  const inDesigner = () => !!(designer.designing || designer.designerMode);
+  const defaults = useComponentDefaults(props);
   const config = useMapsConfig();
   const form = useContext(BaseFormContext);
-  const [locating, setLocating] = useState(false);
-  const [finding, setFinding] = useState(false);
+  const [locating, setLocating] = createSignal(false, { ownedWrite: true });
+  const [finding, setFinding] = createSignal(false, { ownedWrite: true });
   // Known only in the browser: asked after mounting so hydration matches.
-  const [canFind, setCanFind] = useState(false);
-  useEffect(() => setCanFind(!!navigator.geolocation), []);
+  const [canFind, setCanFind] = createSignal(false, { ownedWrite: true });
   // Read once: placing a pin must not move the map it is being placed on.
-  const [nearby] = useState(() => (typeof window === "undefined" ? null : lastPlace()));
+  const [nearby, setNearby] = createSignal<{ latitude: number; longitude: number } | null>(null, { ownedWrite: true });
+  onSettled(() => {
+    setCanFind(!!navigator.geolocation);
+    setNearby(lastPlace());
+  });
 
   // In the form of an entity with a place, the map is the record's.
-  const Entity = form?.docRef?.Document?.Entity;
-  const geo = useMemo(
-    () => (inDesigner || !Entity?.doc_structure ? null : geoFields(Entity.doc_structure)),
-    [inDesigner, Entity?.doc_structure]
-  );
-  const values: Record<string, any> = form?.values || {};
+  const Entity = () => form?.docRef?.Document?.Entity;
+  const geo = createMemo(() => (inDesigner() || !Entity()?.doc_structure ? null : geoFields(Entity().doc_structure)));
+  const values = (): Record<string, any> => form?.values || {};
 
-  const zoom = Number(data.zoom) > 0 ? Number(data.zoom) : DEFAULT_ZOOM;
-  const frame = (children?, toolbar = null) => (
-    <div {...rootProps(props)} className={cn("flex w-full flex-col gap-2", props.className)}>
-      {toolbar}
-      <div className="w-full overflow-hidden rounded-xl border" style={{ height: heightOf(data.height) }}>{children}</div>
+  const zoom = () => (Number(data().zoom) > 0 ? Number(data().zoom) : DEFAULT_ZOOM);
+  const height = () => {
+    const h = heightOf(data().height);
+    return typeof h === "number" ? `${h}px` : h;
+  };
+  const Frame = (p: { toolbar?: JSX.Element; children?: JSX.Element }) => (
+    <div {...rootProps(props)} class={cn("flex w-full flex-col gap-2", props.class)}>
+      {p.toolbar}
+      <div class="w-full overflow-hidden rounded-xl border" style={{ height: height() }}>{p.children}</div>
     </div>
   );
 
   // ----- A record's place (form) -----
-  if (geo) {
-    const point = coordinatesOf(values[geo.latitude], values[geo.longitude]);
-    const address = addressText(values, geo.address);
-    const editable = geo.editable && !Entity.read_only;
+  const RecordPlace = () => {
+    const g = () => geo();
+    const point = () => coordinatesOf(values()[g().latitude], values()[g().longitude]);
+    const address = () => addressText(values(), g().address);
+    const editable = () => g().editable && !Entity().read_only;
 
-    const place = (at?) => {
-      form.setValue(geo.latitude, at ? roundCoordinate(at.latitude) : "", { shouldDirty: true, shouldTouch: true });
-      form.setValue(geo.longitude, at ? roundCoordinate(at.longitude) : "", { shouldDirty: true, shouldTouch: true });
+    const place = (at?: { latitude: number; longitude: number } | null) => {
+      form.setValue(g().latitude, at ? roundCoordinate(at.latitude) : "", { shouldDirty: true });
+      form.setValue(g().longitude, at ? roundCoordinate(at.longitude) : "", { shouldDirty: true });
       if (at) rememberPlace(at);
     };
 
     const here = () => {
       setFinding(true);
       navigator.geolocation.getCurrentPosition(
-        ({ coords }: Record<string, any>) => { place({ latitude: coords.latitude, longitude: coords.longitude }); setFinding(false); },
+        ({ coords }) => { place({ latitude: coords.latitude, longitude: coords.longitude }); setFinding(false); },
         () => { loopar.notify(__("The location of this device is not available."), "warning"); setFinding(false); },
-        { enableHighAccuracy: true, timeout: 10000 }
+        { enableHighAccuracy: true, timeout: 10000 },
       );
     };
 
     const locate = () => {
       setLocating(true);
-      loopar.call(Entity.name, "geocode", { body: { address }, freeze: false })
+      loopar.call(Entity().name, "geocode", { body: { address: address() }, freeze: false })
         .then((r) => (r?.place ? place(r.place) : loopar.notify(__("This address was not found. Place the pin by hand."), "warning")))
         .catch(() => {})
         .finally(() => setLocating(false));
     };
 
-    const toolbar = editable && (
-      <div className="flex flex-wrap items-center gap-2">
-        {geo.address.length > 0 && config?.geocoder && (
-          <Button type="button" variant="secondary" size="sm" onClick={locate} disabled={!address || locating}>
-            {locating ? <Loader2 className="animate-spin" /> : <LocateFixedIcon />}
-            {__("Locate address")}
-          </Button>
-        )}
-        {canFind && (
-          <Button type="button" variant="secondary" size="sm" onClick={here} disabled={finding}>
-            {finding ? <Loader2 className="animate-spin" /> : <CrosshairIcon />}
-            {__("My location")}
-          </Button>
-        )}
-        {point && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => place(null)}>
-            <MapPinOffIcon />{__("Remove pin")}
-          </Button>
-        )}
-        <span className="text-xs text-muted-foreground">
-          {point ? __("Drag the pin to adjust it.") : __("Click the map to place the pin.")}
-        </span>
-        {point && (
-          <a className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline" href={directionsUrl(point)} target="_blank" rel="noopener noreferrer">
-            <NavigationIcon className="size-3.5" />{__("Directions")}
-          </a>
-        )}
-      </div>
+    const toolbar = (
+      <Show when={editable()}>
+        <div class="flex flex-wrap items-center gap-2">
+          <Show when={g().address.length > 0 && config()?.geocoder}>
+            <Button type="button" variant="secondary" size="sm" onClick={locate} disabled={!address() || locating()}>
+              <Show when={locating()} fallback={<LocateFixedIcon />}><Loader2 class="animate-spin" /></Show>
+              {__("Locate address")}
+            </Button>
+          </Show>
+          <Show when={canFind()}>
+            <Button type="button" variant="secondary" size="sm" onClick={here} disabled={finding()}>
+              <Show when={finding()} fallback={<CrosshairIcon />}><Loader2 class="animate-spin" /></Show>
+              {__("My location")}
+            </Button>
+          </Show>
+          <Show when={point()}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => place(null)}>
+              <MapPinOffIcon />{__("Remove pin")}
+            </Button>
+          </Show>
+          <span class="text-xs text-muted-foreground">
+            {point() ? __("Drag the pin to adjust it.") : __("Click the map to place the pin.")}
+          </span>
+          <Show when={point()}>
+            <a class="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline" href={directionsUrl(point())} target="_blank" rel="noopener noreferrer">
+              <NavigationIcon class="size-3.5" />{__("Directions")}
+            </a>
+          </Show>
+        </div>
+      </Show>
     );
 
-    if (!point && !editable) return frame(<Placeholder icon={MapPinOffIcon}>{__("This record has no place on the map yet.")}</Placeholder>);
-
-    return frame(
-      <MapView
-        center={point || nearby || WORLD}
-        zoom={point ? zoom : nearby ? NEARBY_ZOOM : 1}
-        markers={point ? [{ id: "record", ...point, label: address, draggable: editable }] : []}
-        onMove={editable ? (id, at) => place(at) : undefined}
-        onPick={editable && !point ? place : undefined}
-      />,
-      toolbar
+    return (
+      <Show
+        when={point() || editable()}
+        fallback={<Frame><Placeholder icon={MapPinOffIcon}>{__("This record has no place on the map yet.")}</Placeholder></Frame>}
+      >
+        <Frame toolbar={toolbar}>
+          <MapView
+            center={point() || nearby() || WORLD}
+            zoom={point() ? zoom() : nearby() ? NEARBY_ZOOM : 1}
+            markers={point() ? [{ id: "record", ...point(), label: address(), draggable: editable() }] : []}
+            onMove={editable() ? (_id, at) => place(at) : undefined}
+            onPick={editable() && !point() ? place : undefined}
+          />
+        </Frame>
+      </Show>
     );
-  }
-
-  // ----- A fixed place (page) -----
-  const point = coordinatesOf(data.latitude, data.longitude);
-  const address = String(data.address || "").trim();
-
-  if (inDesigner && form && !point && !address && !data.label) {
-    // Dropped in an entity's form: it will draw each record's place.
-    return frame(<Placeholder>{__("Map. In a form with latitude and longitude fields it shows and edits the record's place; on a page, set its address or coordinates.")}</Placeholder>);
-  }
-
-  const locate = () => {
-    setLocating(true);
-    loopar.call("Maps", "geocode", { body: { address }, freeze: false })
-      .then((r) => (r?.place
-        ? set({ latitude: roundCoordinate(r.place.latitude), longitude: roundCoordinate(r.place.longitude) })
-        : loopar.notify(__("This address was not found. Set the latitude and longitude instead."), "warning")))
-      .catch(() => {})
-      .finally(() => setLocating(false));
   };
 
-  const toolbar = inDesigner && address && config?.geocoder ? (
-    <div className="flex items-center gap-2">
-      <Button type="button" variant="secondary" size="sm" onClick={locate} disabled={locating}>
-        {locating ? <Loader2 className="animate-spin" /> : <LocateFixedIcon />}
-        {__("Locate address")}
-      </Button>
-    </div>
-  ) : null;
+  // ----- A fixed place (page) -----
+  const FixedPlace = () => {
+    const point = () => coordinatesOf(data().latitude, data().longitude);
+    const address = () => String(data().address || "").trim();
 
-  if (!point) {
-    return frame(
-      <Placeholder icon={MapPinOffIcon}>
-        {inDesigner ? __("Set the latitude and longitude of the place (or its address and \"Locate address\").") : (address || __("Map"))}
-      </Placeholder>,
-      toolbar
-    );
-  }
+    const locate = () => {
+      setLocating(true);
+      loopar.call("Maps", "geocode", { body: { address: address() }, freeze: false })
+        .then((r) => (r?.place
+          ? defaults.set({ latitude: roundCoordinate(r.place.latitude), longitude: roundCoordinate(r.place.longitude) })
+          : loopar.notify(__("This address was not found. Set the latitude and longitude instead."), "warning")))
+        .catch(() => {})
+        .finally(() => setLocating(false));
+    };
 
-  return frame(
-    <>
-      <MapView
-        center={point}
-        zoom={zoom}
-        cooperative={!inDesigner}
-        markers={[{ id: "place", ...point, label: data.label || address, draggable: inDesigner }]}
-        onMove={inDesigner ? (id, at) => set({ latitude: roundCoordinate(at.latitude), longitude: roundCoordinate(at.longitude) }) : undefined}
-      />
-    </>,
-    <>
-      {toolbar}
-      {!inDesigner && !truthy(data.hide_directions) && (
-        <div className="order-last flex items-center justify-between gap-3 text-sm">
-          <span className="min-w-0 truncate text-muted-foreground">{address || data.label}</span>
-          <a className="inline-flex shrink-0 items-center gap-1 text-primary hover:underline" href={directionsUrl(point)} target="_blank" rel="noopener noreferrer">
-            <NavigationIcon className="size-4" />{__("Directions")}
-          </a>
+    const toolbar = (
+      <Show when={inDesigner() && address() && config()?.geocoder}>
+        <div class="flex items-center gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={locate} disabled={locating()}>
+            <Show when={locating()} fallback={<LocateFixedIcon />}><Loader2 class="animate-spin" /></Show>
+            {__("Locate address")}
+          </Button>
         </div>
-      )}
-    </>
+      </Show>
+    );
+
+    return (
+      <Show
+        when={!(inDesigner() && form && !point() && !address() && !data().label)}
+        fallback={
+          // Dropped in an entity's form: it will draw each record's place.
+          <Frame><Placeholder>{__("Map. In a form with latitude and longitude fields it shows and edits the record's place; on a page, set its address or coordinates.")}</Placeholder></Frame>
+        }
+      >
+        <Show
+          when={point()}
+          fallback={
+            <Frame toolbar={toolbar}>
+              <Placeholder icon={MapPinOffIcon}>
+                {inDesigner() ? __("Set the latitude and longitude of the place (or its address and \"Locate address\").") : (address() || __("Map"))}
+              </Placeholder>
+            </Frame>
+          }
+        >
+          <Frame
+            toolbar={
+              <>
+                {toolbar}
+                <Show when={!inDesigner() && !truthy(data().hide_directions)}>
+                  <div class="order-last flex items-center justify-between gap-3 text-sm">
+                    <span class="min-w-0 truncate text-muted-foreground">{address() || data().label}</span>
+                    <a class="inline-flex shrink-0 items-center gap-1 text-primary hover:underline" href={directionsUrl(point())} target="_blank" rel="noopener noreferrer">
+                      <NavigationIcon class="size-4" />{__("Directions")}
+                    </a>
+                  </div>
+                </Show>
+              </>
+            }
+          >
+            <MapView
+              center={point()}
+              zoom={zoom()}
+              cooperative={!inDesigner()}
+              markers={[{ id: "place", ...point(), label: data().label || address(), draggable: inDesigner() }]}
+              onMove={inDesigner() ? (_id, at) => defaults.set({ latitude: roundCoordinate(at.latitude), longitude: roundCoordinate(at.longitude) }) : undefined}
+            />
+          </Frame>
+        </Show>
+      </Show>
+    );
+  };
+
+  return (
+    <Show when={geo()} fallback={<FixedPlace />}>
+      <RecordPlace />
+    </Show>
   );
 }
 

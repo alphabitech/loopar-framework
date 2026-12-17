@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createEffect, onSettled } from "solid-js";
 import { MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 // MapLibre looks for its worker next to its own file, which a bundler moves:
@@ -10,7 +10,7 @@ import { cn } from "@cn/lib/utils";
 
 /**
  * The map itself (MapLibre GL): one style, a view and its markers. Loaded
- * on demand (`./index.jsx`) so the library only reaches pages that draw a
+ * on demand (`./index.tsx`) so the library only reaches pages that draw a
  * map.
  *
  *   markers   [{ id, latitude, longitude, label, draggable }]
@@ -138,34 +138,48 @@ function frame(map?, points?) {
   map.fitBounds([[west, south], [east, north]], { padding: 56, maxZoom: 15, duration: 400 });
 }
 
-export default function MapCanvas({ style, center, zoom = 14, markers = [], points = null, selected = null, onMove, onPick, onSelect, cooperative = false, className }: Record<string, any>) {
-  const container = useRef(null);
-  const map = useRef(null);
-  const drawn = useRef([]);
-  const styleRef = useRef(style);
-  // The map lives across renders: it always calls the latest handlers.
-  const handlers = useRef({ onMove, onPick, onSelect });
-  handlers.current = { onMove, onPick, onSelect };
-  const live = useRef({ points, selected });
-  live.current = { points, selected };
+type Point = { id: string | number; latitude: number; longitude: number };
+type MarkerSpec = { id: string | number; latitude: number; longitude: number; label?: string; draggable?: boolean };
 
-  useEffect(() => {
+export default function MapCanvas(props: {
+  style: string;
+  center?: { latitude: number; longitude: number };
+  zoom?: number;
+  markers?: MarkerSpec[];
+  points?: Point[] | null;
+  selected?: string | number | null;
+  onMove?: (id: string | number, at: { latitude: number; longitude: number }) => void;
+  onPick?: (at: { latitude: number; longitude: number }) => void;
+  onSelect?: (id: string | null) => void;
+  cooperative?: boolean;
+  class?: string;
+}) {
+  let container!: HTMLDivElement;
+  let map: MapLibreMap | null = null;
+  let drawn: Marker[] = [];
+  let currentStyle = props.style;
+  const zoom = () => props.zoom ?? 14;
+  const markers = () => props.markers || [];
+  const points = () => props.points ?? null;
+
+  onSettled(() => {
+    const center = props.center || { latitude: 0, longitude: 0 };
     const instance = new MapLibreMap({
-      container: container.current,
-      style,
+      container,
+      style: props.style,
       center: [center.longitude, center.latitude],
-      zoom,
-      cooperativeGestures: cooperative,
+      zoom: zoom(),
+      cooperativeGestures: !!props.cooperative,
       // Always readable (the data's license asks for it), as one quiet line.
       attributionControl: { compact: false },
     });
     instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    const hit = (point?) => (instance.getLayer(LAYERS.points)
+    const hit = (point) => (instance.getLayer(LAYERS.points)
       ? instance.queryRenderedFeatures(point, { layers: [LAYERS.clusters, LAYERS.points, LAYERS.selected] })[0]
       : null);
 
     instance.on("click", (e) => {
-      const feature = hit(e.point);
+      const feature: any = hit(e.point);
       if (feature?.properties?.cluster) {
         // A group opens into its places.
         instance.getSource<GeoJSONSource>(POINTS).getClusterExpansionZoom(feature.properties.cluster_id)
@@ -173,77 +187,86 @@ export default function MapCanvas({ style, center, zoom = 14, markers = [], poin
           .catch(() => {});
         return;
       }
-      if (feature) return handlers.current.onSelect?.(feature.properties.id);
-      if (live.current.points) handlers.current.onSelect?.(null);
-      handlers.current.onPick?.({ latitude: e.lngLat.lat, longitude: e.lngLat.lng });
+      if (feature) return props.onSelect?.(feature.properties.id);
+      if (points()) props.onSelect?.(null);
+      props.onPick?.({ latitude: e.lngLat.lat, longitude: e.lngLat.lng });
     });
     instance.on("mousemove", (e) => {
-      if (!live.current.points) return;
+      if (!points()) return;
       instance.getCanvas().style.cursor = hit(e.point) ? "pointer" : "";
     });
     // Sources and layers live in the style: put back whenever one loads.
     instance.on("style.load", () => {
-      if (styleRef.current === DEFAULT_DARK) tuneDefaultDark(instance);
-      if (live.current.points) installPoints(instance, live.current.points, live.current.selected);
+      if (currentStyle === DEFAULT_DARK) tuneDefaultDark(instance);
+      if (points()) installPoints(instance, points(), props.selected);
     });
-    instance.once("load", () => live.current.points && frame(instance, live.current.points));
-    map.current = instance;
+    instance.once("load", () => { if (points()) frame(instance, points()); });
+    map = instance;
+    drawMarkers(markers());
 
     // The container may get its size after mounting (tabs, modals).
     const observer = new ResizeObserver(() => instance.resize());
-    observer.observe(container.current);
+    observer.observe(container);
 
     return () => {
       observer.disconnect();
-      drawn.current = [];
-      map.current = null;
+      drawn = [];
+      map = null;
       instance.remove();
     };
-  }, []);
+  });
 
-  useEffect(() => {
-    if (!map.current || styleRef.current === style) return;
-    styleRef.current = style;
-    map.current.setStyle(style);
-  }, [style]);
+  createEffect(() => props.style, (style) => {
+    if (!map || currentStyle === style) return;
+    currentStyle = style;
+    map.setStyle(style);
+  });
 
-  useEffect(() => {
-    if (points) return; // framed by its points
-    map.current?.easeTo({ center: [center.longitude, center.latitude], zoom, duration: 400 });
-  }, [center.latitude, center.longitude, zoom]);
+  createEffect(
+    () => [props.center?.latitude, props.center?.longitude, zoom()] as const,
+    ([latitude, longitude, z]) => {
+      if (points() || !map || latitude === undefined) return; // framed by its points
+      map.easeTo({ center: [longitude, latitude], zoom: z, duration: 400 });
+    },
+  );
 
-  const pointsKey = points ? JSON.stringify(points.map((p) => [p.id, p.latitude, p.longitude])) : null;
-  useEffect(() => {
-    const instance = map.current;
-    if (!instance || !points || !instance.isStyleLoaded()) return;
-    const source = instance.getSource(POINTS);
-    if (source) source.setData(toGeoJSON(points));
-    else installPoints(instance, points, selected);
-    frame(instance, points);
-  }, [pointsKey]);
+  createEffect(
+    () => (points() ? JSON.stringify(points().map((p) => [p.id, p.latitude, p.longitude])) : null),
+    (key) => {
+      const instance = map;
+      if (!key || !instance || !instance.isStyleLoaded()) return;
+      const source = instance.getSource<GeoJSONSource>(POINTS);
+      if (source) source.setData(toGeoJSON(points()) as any);
+      else installPoints(instance, points(), props.selected);
+      frame(instance, points());
+    },
+  );
 
-  useEffect(() => {
-    const instance = map.current;
-    if (instance?.getLayer(LAYERS.selected)) instance.setFilter(LAYERS.selected, ["==", ["get", "id"], String(selected ?? "")]);
-  }, [selected]);
+  createEffect(() => props.selected, (selected) => {
+    if (map?.getLayer(LAYERS.selected)) map.setFilter(LAYERS.selected, ["==", ["get", "id"], String(selected ?? "")]);
+  });
 
-  const signature = JSON.stringify(markers.map((m) => [m.id, m.latitude, m.longitude, m.label, !!m.draggable]));
-  useEffect(() => {
-    if (!map.current) return;
-    drawn.current.forEach((marker) => marker.remove());
+  const drawMarkers = (list: MarkerSpec[]) => {
+    if (!map) return;
+    drawn.forEach((marker) => marker.remove());
     const color = primaryColor();
-    drawn.current = markers.map((m) => {
+    drawn = list.map((m) => {
       const marker = new Marker({ color, draggable: !!m.draggable }).setLngLat([m.longitude, m.latitude]);
       if (m.label) marker.setPopup(new Popup({ offset: 28, closeButton: false }).setText(m.label));
       if (m.draggable) {
         marker.on("dragend", () => {
           const at = marker.getLngLat();
-          handlers.current.onMove?.(m.id, { latitude: at.lat, longitude: at.lng });
+          props.onMove?.(m.id, { latitude: at.lat, longitude: at.lng });
         });
       }
-      return marker.addTo(map.current);
+      return marker.addTo(map);
     });
-  }, [signature]);
+  };
 
-  return <div ref={container} className={cn("lp-map h-full w-full", onPick && "lp-map-pick", className)} />;
+  createEffect(
+    () => JSON.stringify(markers().map((m) => [m.id, m.latitude, m.longitude, m.label, !!m.draggable])),
+    () => { drawMarkers(markers()); },
+  );
+
+  return <div ref={container} class={cn("lp-map h-full w-full", props.onPick && "lp-map-pick", props.class)} />;
 }

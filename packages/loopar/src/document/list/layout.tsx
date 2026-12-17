@@ -1,4 +1,4 @@
-import { lazy, Loading, Match, Switch } from "solid-js";
+import { Loading, Match, Switch } from "solid-js";
 import DeskUI from "../chrome/desk-ui";
 import { ListGrid } from "@@table/ListGrid";
 import { GridView } from "@@table/GridView";
@@ -6,12 +6,14 @@ import { defineLayout } from "../base/define-layout";
 import { useList } from "./list-context";
 import { useViewOptions } from "../base/view-options-context";
 
-// The special views load when a list shows them.
-const KanbanBoard = lazy(() => import("./kanban").then((m) => ({ default: m.KanbanBoard })));
-const CalendarView = lazy(() => import("./calendar").then((m) => ({ default: m.CalendarView })));
-const ReportView = lazy(() => import("./report").then((m) => ({ default: m.ReportView })));
-const TreeView = lazy(() => import("./tree").then((m) => ({ default: m.TreeView })));
-const MapListView = lazy(() => import("./map").then((m) => ({ default: m.MapListView })));
+// The special views render on the server too (the URL or the user's choice
+// picks them), so they come with the list: the heavy parts they draw (the
+// calendar, the map) load in the browser only.
+import { KanbanBoard } from "./kanban";
+import { CalendarView } from "./calendar";
+import { ReportView } from "./report";
+import { TreeView } from "./tree";
+import { MapListView } from "./map";
 
 /** Desk list: chrome + List/Grid/Tree/Kanban/Calendar/Map/Report (view picked from the list layer). */
 export const ListLayout = defineLayout("ListLayout", (props) => {

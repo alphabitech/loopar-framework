@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import loopar from "loopar";
-import FullCalendar from "@fullcalendar/react";
-import themePlugin from "@fullcalendar/react/themes/classic";
-import dayGridPlugin from "@fullcalendar/react/daygrid";
-import timeGridPlugin from "@fullcalendar/react/timegrid";
-import listPlugin from "@fullcalendar/react/list";
-import interactionPlugin, { Draggable } from "@fullcalendar/react/interaction";
-import esLocale from "@fullcalendar/react/locales/es";
-import "@fullcalendar/react/skeleton.css";
-import "@fullcalendar/react/themes/classic/theme.css";
-import "@fullcalendar/react/themes/classic/palette.css";
+import { Calendar } from "fullcalendar";
+import themePlugin from "fullcalendar/themes/classic";
+import dayGridPlugin from "fullcalendar/daygrid";
+import timeGridPlugin from "fullcalendar/timegrid";
+import listPlugin from "fullcalendar/list";
+import interactionPlugin, { Draggable } from "fullcalendar/interaction";
+import esLocale from "fullcalendar/locales/es";
+import "fullcalendar/skeleton.css";
+import "fullcalendar/themes/classic/theme.css";
+import "fullcalendar/themes/classic/palette.css";
 import "./calendar-board.css";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon, Loader2, UserIcon } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
@@ -30,7 +30,7 @@ import { addDays, dayOf, diffDays, frequencyOf, occurrenceDays, shiftWeekdays } 
  * event is a plain `update` of the record's date fields; picking a slot or
  * an event opens the entity's own form in a modal.
  *
- * Loaded lazily (list/calendar.jsx): the library never reaches the main bundle.
+ * Loaded lazily (list/calendar.tsx): the library never reaches the main bundle.
  */
 
 const EVENT = "Event";
@@ -204,211 +204,219 @@ function valuesOf(event?, layer?, row?) {
   };
 }
 
-function Toolbar({ api, title, view, onView, loading, layers, hidden, onToggleLayer, mine, onMine }: Record<string, any>) {
+type TrayData = { rows: any[]; total: number; page: number; loading: boolean };
+
+function Toolbar(props: {
+  api: () => Calendar | null;
+  title: string;
+  view: string;
+  onView: (id: string) => void;
+  loading: boolean;
+  layers: any[];
+  hidden: string[];
+  onToggleLayer: (name: string) => void;
+  mine: boolean;
+  onMine: (() => void) | null;
+}) {
   return (
-    <div className="flex flex-wrap items-center gap-2 pb-3">
-      <Button variant="secondary" size="sm" onClick={() => api()?.today()}>{__("Today")}</Button>
-      <Button variant="ghost" size="icon" className="size-8" onClick={() => api()?.prev()} title={__("Previous")}>
-        <ChevronLeftIcon className="size-4" />
+    <div class="flex flex-wrap items-center gap-2 pb-3">
+      <Button variant="secondary" size="sm" onClick={() => props.api()?.today()}>{__("Today")}</Button>
+      <Button variant="ghost" size="icon" class="size-8" onClick={() => props.api()?.prev()} title={__("Previous")}>
+        <ChevronLeftIcon class="size-4" />
       </Button>
-      <Button variant="ghost" size="icon" className="size-8" onClick={() => api()?.next()} title={__("Next")}>
-        <ChevronRightIcon className="size-4" />
+      <Button variant="ghost" size="icon" class="size-8" onClick={() => props.api()?.next()} title={__("Next")}>
+        <ChevronRightIcon class="size-4" />
       </Button>
-      <h2 className="min-w-0 flex-1 truncate text-base font-semibold first-letter:uppercase">{title}</h2>
-      {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+      <h2 class="min-w-0 flex-1 truncate text-base font-semibold first-letter:uppercase">{props.title}</h2>
+      <Show when={props.loading}><Loader2 class="size-4 animate-spin text-muted-foreground" /></Show>
 
-      {onMine && (
-        <Button variant={mine ? "default" : "secondary"} size="sm" onClick={onMine} title={__("Only what is assigned to me")} aria-pressed={mine}>
-          <UserIcon className="size-4" />
-          <span className="pl-1.5">{__("Mine")}</span>
+      <Show when={props.onMine}>
+        <Button variant={props.mine ? "default" : "secondary"} size="sm" onClick={() => props.onMine()} title={__("Only what is assigned to me")} aria-pressed={props.mine ? "true" : "false"}>
+          <UserIcon class="size-4" />
+          <span class="pl-1.5">{__("Mine")}</span>
         </Button>
-      )}
+      </Show>
 
-      {layers.length > 1 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="secondary" size="sm" title={__("Layers")}>
-              <LayersIcon className="size-4" />
-              <span className="pl-1.5">{__("Layers")}</span>
-            </Button>
+      <Show when={props.layers.length > 1}>
+        <DropdownMenu placement="bottom-end">
+          <DropdownMenuTrigger as={Button} variant="secondary" size="sm" title={__("Layers")}>
+            <LayersIcon class="size-4" />
+            <span class="pl-1.5">{__("Layers")}</span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {layers.map((layer) => (
-              <DropdownMenuItem
-                key={layer.entity}
-                className="gap-2"
-                onSelect={(e) => { e.preventDefault(); onToggleLayer(layer.entity); }}
-              >
-                <span className="size-2.5 rounded-full" style={{ background: layer.color }} />
-                <span className="flex-1">{__(layer.entity)}</span>
-                <CheckIcon className={cn("size-4 text-muted-foreground", hidden.includes(layer.entity) && "invisible")} />
+          <DropdownMenuContent>
+            <For each={props.layers}>{(layer) => (
+              <DropdownMenuItem class="gap-2" closeOnSelect={false} onSelect={() => props.onToggleLayer(layer.entity)}>
+                <span class="size-2.5 rounded-full" style={{ background: layer.color }} />
+                <span class="flex-1">{__(layer.entity)}</span>
+                <CheckIcon class={cn("size-4 text-muted-foreground", props.hidden.includes(layer.entity) && "invisible")} />
               </DropdownMenuItem>
-            ))}
+            )}</For>
           </DropdownMenuContent>
         </DropdownMenu>
-      )}
+      </Show>
 
-      <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
-        {VIEWS.map(([id, label]) => (
+      <div class="inline-flex rounded-md border bg-muted/40 p-0.5">
+        <For each={VIEWS}>{([id, label]) => (
           <button
-            key={id}
             type="button"
-            onClick={() => onView(id)}
-            className={cn(
+            onClick={() => props.onView(id)}
+            class={cn(
               "rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
-              view === id && "bg-background text-foreground shadow-sm"
+              props.view === id && "bg-background text-foreground shadow-sm",
             )}
           >
             {label()}
           </button>
-        ))}
+        )}</For>
       </div>
     </div>
   );
 }
 
 /** Records of the main layer without a date: dragged onto the calendar to schedule them. */
-function Tray({ trayRef, data, active, titleFields, canDrag, onOpen, onMore }: Record<string, any>) {
+function Tray(props: {
+  ref: (el: HTMLDivElement) => void;
+  data: TrayData | null;
+  active: boolean;
+  titleFields: string[];
+  canDrag: (row: any) => boolean;
+  onOpen: (row: any) => void;
+  onMore: () => void;
+}) {
   return (
-    <div className="flex w-full shrink-0 flex-col rounded-xl border bg-muted/30 lg:w-60">
-      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-        <span className="text-xs font-medium text-muted-foreground">{__("Unscheduled")}</span>
-        <span className="text-xs text-muted-foreground">{data?.total ?? "…"}</span>
+    <div class="flex w-full shrink-0 flex-col rounded-xl border bg-muted/30 lg:w-60">
+      <div class="flex items-center justify-between gap-2 border-b px-3 py-2">
+        <span class="text-xs font-medium text-muted-foreground">{__("Unscheduled")}</span>
+        <span class="text-xs text-muted-foreground">{props.data?.total ?? "…"}</span>
       </div>
       <div
-        ref={trayRef}
-        className={cn("flex min-h-20 flex-1 flex-col gap-1.5 p-2 transition-colors", active && "rounded-b-xl bg-primary/10 ring-2 ring-primary/40 ring-inset")}
+        ref={props.ref}
+        class={cn("flex min-h-20 flex-1 flex-col gap-1.5 p-2 transition-colors", props.active && "rounded-b-xl bg-primary/10 ring-2 ring-inset ring-primary/40")}
       >
-        {(data?.rows || []).map((row) => (
+        <For each={props.data?.rows || []}>{(row) => (
           <div
-            key={row.name}
-            data-unscheduled={canDrag(row) ? row.name : undefined}
-            onClick={() => onOpen(row)}
-            title={titleOf(row, titleFields)}
-            className={cn(
-              "select-none truncate rounded-md border bg-card px-2 py-1.5 text-xs font-medium",
-              canDrag(row) ? "cursor-grab" : "cursor-pointer"
-            )}
+            data-unscheduled={props.canDrag(row) ? row.name : undefined}
+            onClick={() => props.onOpen(row)}
+            title={titleOf(row, props.titleFields)}
+            class={cn("select-none truncate rounded-md border bg-card px-2 py-1.5 text-xs font-medium", props.canDrag(row) ? "cursor-grab" : "cursor-pointer")}
           >
-            {titleOf(row, titleFields)}
+            {titleOf(row, props.titleFields)}
           </div>
-        ))}
-        {data && data.total === 0 && (
-          <p className="px-1 py-2 text-xs text-muted-foreground">{__("Drag a record here to clear its date.")}</p>
-        )}
-        {data && data.rows.length < data.total && (
-          <Button variant="ghost" size="sm" onClick={onMore} disabled={data.loading}>
-            {data.loading ? __("Loading…") : __("Show more ({0})", [data.total - data.rows.length])}
+        )}</For>
+        <Show when={props.data && props.data.total === 0}>
+          <p class="px-1 py-2 text-xs text-muted-foreground">{__("Drag a record here to clear its date.")}</p>
+        </Show>
+        <Show when={props.data && props.data.rows.length < props.data.total}>
+          <Button variant="ghost" size="sm" onClick={props.onMore} disabled={props.data.loading}>
+            {props.data.loading ? __("Loading…") : __("Show more ({0})", [props.data.total - props.data.rows.length])}
           </Button>
-        )}
+        </Show>
       </div>
     </div>
   );
 }
 
-export default function CalendarBoard({ entity, layers: allLayers, calendars = [], filters = "", titleFields = [], weekStart = 0 }: Record<string, any>) {
-  const calendarRef = useRef(null);
-  const trayRef = useRef(null);
-  const api = useCallback(() => calendarRef.current?.getApi?.(), []);
+export default function CalendarBoard(props: {
+  entity: string;
+  layers: any[];
+  calendars?: any[];
+  filters?: string;
+  titleFields?: string[];
+  weekStart?: number;
+}) {
+  let host!: HTMLDivElement;
+  let trayEl: HTMLDivElement | undefined;
+  let calendar: Calendar | null = null;
+  const api = () => calendar;
 
-  const [view, setView] = usePersist(`${entity}_calendarView`, "dayGridMonth");
-  const [hiddenLayers, setHiddenLayers] = usePersist(`${entity}_calendarHidden`, null);
-  const initialView = useRef(VIEWS.some(([id]) => id === view) ? view : "dayGridMonth").current;
+  const entity = () => props.entity;
+  const calendars = () => props.calendars || [];
+  const filters = () => props.filters || "";
+  const titleFields = () => props.titleFields || [];
+
+  const [view, setView] = usePersist<string>(() => `${entity()}_calendarView`, "dayGridMonth");
+  const [hiddenLayers, setHiddenLayers] = usePersist<string[] | null>(() => `${entity()}_calendarHidden`, null);
 
   // "Mine": of the layers that say who a record is for, only the user's own.
-  const { userId } = useAuth();
-  const [mineOnly, setMineOnly] = usePersist(`${entity}_calendarMine`, false);
-  const mine = mineOnly === true || mineOnly === "true";
+  const auth = useAuth();
+  const [mineOnly, setMineOnly] = usePersist<boolean | string>(() => `${entity()}_calendarMine`, false);
+  const mine = () => mineOnly() === true || mineOnly() === "true";
 
-  const [title, setTitle] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [opened, setOpened] = useState(null);
-  const [tray, setTray] = useState(null);
-  const [overTray, setOverTray] = useState(false);
-  const [draggingMain, setDraggingMain] = useState(false);
+  const [title, setTitle] = createSignal("", { ownedWrite: true });
+  const [loading, setLoading] = createSignal(false, { ownedWrite: true });
+  const [opened, setOpened] = createSignal<string | null>(null, { ownedWrite: true });
+  const [tray, setTray] = createSignal<TrayData | null>(null, { ownedWrite: true });
+  const [overTray, setOverTray] = createSignal(false, { ownedWrite: true });
+  const [draggingMain, setDraggingMain] = createSignal(false, { ownedWrite: true });
 
-  const layers = useMemo(
-    () => allLayers.map((layer, i) => ({ ...layer, color: layer.entity === EVENT ? COLORS.blue : LAYER_COLORS[i % LAYER_COLORS.length] })),
-    [allLayers]
-  );
-  const main = layers.find((l) => l.entity === entity) || layers[0];
+  const layers = createMemo(() => props.layers.map((layer, i) => ({
+    ...layer,
+    color: layer.entity === EVENT ? COLORS.blue : LAYER_COLORS[i % LAYER_COLORS.length],
+  })));
+  const main = () => layers().find((l) => l.entity === entity()) || layers()[0];
   // Until the user picks: ranges (projects, shifts…) show, single dates
   // (a quote's date, a hire date…) wait in the Layers menu.
-  const hidden = useMemo(
-    () => (Array.isArray(hiddenLayers) ? hiddenLayers : layers.filter((l) => l.entity !== entity && !l.end).map((l) => l.entity)),
-    [hiddenLayers, layers, entity]
-  );
+  const hidden = createMemo(() => {
+    const h = hiddenLayers();
+    return Array.isArray(h) ? h : layers().filter((l) => l.entity !== entity() && !l.end).map((l) => l.entity);
+  });
   // Where a picked slot creates a record: an Event when there are events, else the list's own entity.
-  const target = [layers.find((l) => l.entity === EVENT), main].find((l) => l?.creatable) || null;
+  const target = () => [layers().find((l) => l.entity === EVENT), main()].find((l) => l?.creatable) || null;
 
-  const refetch = useCallback(() => api()?.refetchEvents(), [api]);
-
-  // FullCalendar reports these while it renders (even before this component
-  // mounts): the state changes right after, or on mount.
-  const mounted = useRef(false);
-  const pending = useRef<Record<string, any>>({});
-  const later = useCallback((key?, apply?) => {
-    if (mounted.current) queueMicrotask(apply);
-    else pending.current[key] = apply;
-  }, []);
-  useEffect(() => {
-    mounted.current = true;
-    Object.values(pending.current).forEach((apply) => apply());
-    pending.current = {};
-    return () => { mounted.current = false; };
-  }, []);
-  const onLoading = useCallback((isLoading?) => later("loading", () => setLoading(isLoading)), [later]);
-  const onDatesSet = useCallback((info?) => { const text = rangeTitle(info.view); later("title", () => setTitle(text)); }, [later]);
+  const refetch = () => calendar?.refetchEvents();
 
   // One event source per visible layer. The list's filters apply to its own entity only.
-  const eventSources = useMemo(() => layers.filter((l) => !hidden.includes(l.entity)).map((layer) => ({
-    id: layer.entity,
-    events: (info?, success?, failure?) => {
-      const query = {
-        ...(layer.entity === entity ? Object.fromEntries(new URLSearchParams(filters)) : {}),
-        cal_from: ymd(info.start),
-        cal_to: addDays(ymd(info.end), -1),
-      };
-      loopar.call(layer.entity, "calendar", { query, freeze: false })
-        .then((r) => {
-          // The list already knows its own title fields; a layer's come with its rows.
-          const meta = { titleFields: r?.titleFields || (layer.entity === entity ? titleFields : []), states: r?.states || null };
-          const rows = (r?.rows || []).filter((row) => !mine || !layer.assignee || assignees(row[layer.assignee]).includes(String(userId)));
-          success(rows.flatMap((row) => toEvents(row, layer, meta, calendars, layer.color, query.cal_from, query.cal_to)));
-        })
-        .catch((e) => failure(e instanceof Error ? e : new Error(String(e?.message || e))));
-    },
-  })), [layers, hidden.join("|"), entity, filters, calendars, titleFields, mine, userId]);
+  const eventSources = createMemo(() => {
+    const own = entity();
+    const query0 = filters();
+    const cals = calendars();
+    const fields = titleFields();
+    const onlyMine = mine();
+    const userId = auth?.userId;
+    return layers().filter((l) => !hidden().includes(l.entity)).map((layer) => ({
+      id: layer.entity,
+      events: (info, success, failure) => {
+        const query = {
+          ...(layer.entity === own ? Object.fromEntries(new URLSearchParams(query0)) : {}),
+          cal_from: ymd(info.start),
+          cal_to: addDays(ymd(info.end), -1),
+        };
+        loopar.call(layer.entity, "calendar", { query, freeze: false })
+          .then((r) => {
+            // The list already knows its own title fields; a layer's come with its rows.
+            const meta = { titleFields: r?.titleFields || (layer.entity === own ? fields : []), states: r?.states || null };
+            const rows = (r?.rows || []).filter((row) => !onlyMine || !layer.assignee || assignees(row[layer.assignee]).includes(String(userId)));
+            success(rows.flatMap((row) => toEvents(row, layer, meta, cals, layer.color, query.cal_from, query.cal_to)));
+          })
+          .catch((e) => failure(e instanceof Error ? e : new Error(String(e?.message || e))));
+      },
+    }));
+  });
 
   // Unscheduled tray: only for the list's own entity, when it stores plain dates
   // (an empty date_time is stored as "now", so those always have a date).
-  const hasTray = !!main && !main.time;
-  const loadTray = useCallback((page = 1) => {
-    if (!hasTray) return;
-    setTray((t) => (t ? { ...t, loading: true } : t));
-    const query = { ...Object.fromEntries(new URLSearchParams(filters)), calendar: "unscheduled", page };
-    loopar.call(entity, "calendar", { query, freeze: false })
-      .then((r) => setTray((t) => ({
-        rows: page > 1 ? [...(t?.rows || []), ...(r?.rows || [])] : r?.rows || [],
+  const hasTray = () => !!main() && !main().time;
+  let trayState: TrayData | null = null;
+  const putTray = (t: TrayData | null) => { trayState = t; setTray(t); };
+  const loadTray = (page = 1) => {
+    if (!hasTray()) return;
+    if (trayState) putTray({ ...trayState, loading: true });
+    const query = { ...Object.fromEntries(new URLSearchParams(filters())), calendar: "unscheduled", page };
+    loopar.call(entity(), "calendar", { query, freeze: false })
+      .then((r) => putTray({
+        rows: page > 1 ? [...(trayState?.rows || []), ...(r?.rows || [])] : r?.rows || [],
         total: r?.total ?? 0,
         page,
         loading: false,
-      })))
-      .catch(() => setTray({ rows: [], total: 0, page: 1, loading: false }));
-  }, [entity, filters, hasTray]);
-  useEffect(() => { loadTray(); }, [loadTray]);
+      }))
+      .catch(() => putTray({ rows: [], total: 0, page: 1, loading: false }));
+  };
+  createEffect(() => [hasTray(), filters(), entity()] as const, () => { loadTray(); });
 
-  const showTray = hasTray && ((tray?.total || 0) > 0 || draggingMain);
-  const canMoveMain = useCallback((row?) => !!main?.editable && canOn(entity, "update", row), [main, entity]);
+  const showTray = () => hasTray() && ((tray()?.total || 0) > 0 || draggingMain());
+  const canMoveMain = (row: any) => !!main()?.editable && canOn(entity(), "update", row);
 
-  // Tray cards drag onto the calendar (FullCalendar's external dragging).
-  useEffect(() => {
-    if (!showTray || !trayRef.current) return;
-    const draggable = new Draggable(trayRef.current, { itemSelector: "[data-unscheduled]" });
-    return () => draggable.destroy();
-  }, [showTray]);
-
-  const save = useCallback((layer?, name?, values?, { onError, onDone }: Record<string, any> = {}) => {
+  const save = (layer: any, name: string, values: Record<string, any>, { onError, onDone }: Record<string, any> = {}) => {
     loopar.call(layer.entity, "update", {
       query: { name },
       body: values,
@@ -416,9 +424,9 @@ export default function CalendarBoard({ entity, layers: allLayers, calendars = [
       success: () => onDone?.(),
       error: () => onError?.(),
     });
-  }, []);
+  };
 
-  const onChange = (info?) => {
+  const onChange = (info) => {
     const { layer, row, recurring } = info.event.extendedProps;
     let values = null;
     try {
@@ -453,164 +461,183 @@ export default function CalendarBoard({ entity, layers: allLayers, calendars = [
   };
 
   // A tray card dropped on a day (or a time slot): the record starts there.
-  const onDrop = (info?) => {
+  const onDrop = (info) => {
     const name = info.draggedEl?.dataset?.unscheduled;
-    if (!name || !main) return;
-    save(main, name, { [main.start]: info.dateStr.slice(0, 10) }, {
+    const m = main();
+    if (!name || !m) return;
+    save(m, name, { [m.start]: info.dateStr.slice(0, 10) }, {
       onError: () => { refetch(); loadTray(); },
       onDone: () => { refetch(); loadTray(); },
     });
   };
 
-  const insideTray = (jsEvent?) => {
-    const rect = trayRef.current?.getBoundingClientRect();
-    const x = jsEvent?.clientX, y = jsEvent?.clientY;
+  const insideTray = (e?: { clientX: number; clientY: number }) => {
+    const rect = trayEl?.getBoundingClientRect();
+    const x = e?.clientX, y = e?.clientY;
     return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
   };
 
   // An event dropped on the tray loses its dates.
-  const onDragStop = (info?) => {
+  const onDragStop = (info) => {
     const { layer, row } = info.event.extendedProps;
     setDraggingMain(false);
     setOverTray(false);
-    if (!hasTray || layer.entity !== entity || !insideTray(info.jsEvent)) return;
+    if (!hasTray() || layer.entity !== entity() || !insideTray(info.jsEvent)) return;
     const values = { [layer.start]: null, ...(layer.end ? { [layer.end]: null } : {}) };
     info.event.remove();
     save(layer, row.name, values, { onError: () => { refetch(); loadTray(); }, onDone: () => loadTray() });
   };
 
-  useEffect(() => {
-    if (!draggingMain) return;
-    const track = (e?) => setOverTray(insideTray(e));
+  createEffect(draggingMain, (on) => {
+    if (!on) return;
+    const track = (e: PointerEvent) => setOverTray(insideTray(e));
     window.addEventListener("pointermove", track);
     return () => window.removeEventListener("pointermove", track);
-  }, [draggingMain]);
+  });
 
   // A picked slot opens the form of a new record, already on those dates.
-  const onSelect = (info?) => {
-    api()?.unselect();
-    if (!target) return;
+  const onSelect = (info) => {
+    calendar?.unselect();
+    const t = target();
+    if (!t) return;
     const params = new URLSearchParams();
     const from = info.startStr.slice(0, 10);
     const to = info.allDay ? addDays(info.endStr.slice(0, 10), -1) : info.endStr.slice(0, 10);
 
-    if (!target.time) {
-      params.set(target.start, from);
-      if (target.end && to > from) params.set(target.end, to);
+    if (!t.time) {
+      params.set(t.start, from);
+      if (t.end && to > from) params.set(t.end, to);
     } else if (info.allDay) {
       // A single day picked on the month grid is a visit that day, not a whole-day event.
-      const wholeDay = !!target.allDay && (to > from || info.view.type !== "dayGridMonth");
-      params.set(target.start, wholeDay ? `${from} 00:00:00` : `${from} 09:00:00`);
+      const wholeDay = !!t.allDay && (to > from || info.view.type !== "dayGridMonth");
+      params.set(t.start, wholeDay ? `${from} 00:00:00` : `${from} 09:00:00`);
       if (wholeDay) {
-        if (target.end) params.set(target.end, `${to} 00:00:00`);
-        params.set(target.allDay, "1");
+        if (t.end) params.set(t.end, `${to} 00:00:00`);
+        params.set(t.allDay, "1");
       }
     } else {
-      params.set(target.start, stored(info.startStr));
-      if (target.end) params.set(target.end, stored(info.endStr));
+      params.set(t.start, stored(info.startStr));
+      if (t.end) params.set(t.end, stored(info.endStr));
     }
-    setOpened(`/desk/${target.entity}/create?${params.toString()}`);
+    setOpened(`/desk/${t.entity}/create?${params.toString()}`);
   };
 
   // Saving (or closing) the form returns to the calendar, redrawn.
   const closeModal = () => { setOpened(null); refetch(); loadTray(); };
 
-  const open = (layerEntity?, name?) => setOpened(`/desk/${layerEntity}/update?name=${encodeURIComponent(name)}`);
+  const open = (layerEntity: string, name: string) => setOpened(`/desk/${layerEntity}/update?name=${encodeURIComponent(name)}`);
 
-  // FullCalendar rebuilds its context when an option changes, and a drag that
-  // crosses a rebuild is dropped as if it came from another calendar (no
-  // eventDrop). Its callbacks therefore never change: they call the latest
-  // handlers through a ref.
-  const handlers = useRef<Record<string, any>>({});
-  handlers.current = {
-    eventDrop: onChange,
-    eventResize: onChange,
-    drop: onDrop,
-    eventDragStart: (info?) => setDraggingMain(info.event.extendedProps.layer?.entity === entity),
-    eventDragStop: onDragStop,
-    select: onSelect,
-    eventClick: (info?) => {
-      info.jsEvent?.preventDefault();
-      const { layer, row } = info.event.extendedProps;
-      open(layer.entity, row.name);
-    },
-  };
-  const stable: Record<string, any> = useMemo(() => ({
-    ...Object.fromEntries(Object.keys(handlers.current).map((name) => [name, (info) => handlers.current[name](info)])),
-    eventAllow: (span?, event?) => {
-      const layer = event?.extendedProps?.layer;
-      if (!layer) return true;
-      // Plain dates stay whole days; timed records need an all-day switch to become one.
-      return layer.time ? (!span.allDay || !!layer.allDay) : span.allDay;
-    },
-  }), []);
+  const heightFor = (id: string) => (id.startsWith("timeGrid") ? "calc(100vh - 14rem)" : "auto");
 
-  const changeView = (id?) => {
+  // The calendar is created once; its handlers read the latest state.
+  onSettled(() => {
+    const initialView = VIEWS.some(([id]) => id === view()) ? view() : "dayGridMonth";
+    calendar = new Calendar(host, {
+      plugins: PLUGINS,
+      locales: LOCALES,
+      locale: loopar.language || "en",
+      firstDay: props.weekStart ?? 0,
+      initialView,
+      headerToolbar: false,
+      height: heightFor(initialView),
+      scrollTime: "07:00:00",
+      nowIndicator: true,
+      dayMaxEvents: 4,
+      fixedWeekCount: false,
+      eventSources: eventSources(),
+      loading: (isLoading) => setLoading(isLoading),
+      datesSet: (info) => setTitle(rangeTitle(info.view)),
+      editable: true,
+      droppable: hasTray(),
+      selectable: !!target(),
+      selectMirror: true,
+      eventAllow: (span, event) => {
+        const layer = event?.extendedProps?.layer;
+        if (!layer) return true;
+        // Plain dates stay whole days; timed records need an all-day switch to become one.
+        return layer.time ? (!span.allDay || !!layer.allDay) : span.allDay;
+      },
+      eventDrop: onChange,
+      eventResize: onChange,
+      drop: onDrop,
+      eventDragStart: (info) => setDraggingMain(info.event.extendedProps.layer?.entity === entity()),
+      eventDragStop: onDragStop,
+      select: onSelect,
+      eventClick: (info) => {
+        info.jsEvent?.preventDefault();
+        const { layer, row } = info.event.extendedProps;
+        open(layer.entity, row.name);
+      },
+    } as any);
+    calendar.render();
+    return () => {
+      calendar?.destroy();
+      calendar = null;
+    };
+  });
+
+  // New sources (layers shown, filters, "Mine"): the calendar loads them again.
+  createEffect(eventSources, (sources) => {
+    if (!calendar) return;
+    calendar.batchRendering(() => {
+      calendar.getEventSources().forEach((source) => source.remove());
+      sources.forEach((source) => calendar.addEventSource(source));
+    });
+  });
+  createEffect(() => [hasTray(), !!target()] as const, ([droppable, selectable]) => {
+    if (!calendar) return;
+    calendar.setOption("droppable", droppable);
+    calendar.setOption("selectable", selectable);
+  });
+
+  // Tray cards drag onto the calendar (FullCalendar's external dragging).
+  createEffect(showTray, (on) => {
+    if (!on || !trayEl) return;
+    const draggable = new Draggable(trayEl, { itemSelector: "[data-unscheduled]" });
+    return () => draggable.destroy();
+  });
+
+  const changeView = (id: string) => {
     setView(id);
-    api()?.changeView(id);
+    calendar?.changeView(id);
+    calendar?.setOption("height", heightFor(id));
   };
 
   return (
-    <div className="lp-calendar flex min-w-0 flex-col gap-3 pb-4 lg:flex-row lg:items-start">
-      <div className="min-w-0 flex-1">
+    <div class="lp-calendar flex min-w-0 flex-col gap-3 pb-4 lg:flex-row lg:items-start">
+      <div class="min-w-0 flex-1">
         <Toolbar
           api={api}
-          title={title}
-          view={view}
+          title={title()}
+          view={view()}
           onView={changeView}
-          loading={loading}
-          layers={layers}
-          hidden={hidden}
-          mine={mine}
-          onMine={userId && layers.some((l) => l.assignee) ? () => setMineOnly(!mine) : null}
-          onToggleLayer={(name) => setHiddenLayers(hidden.includes(name) ? hidden.filter((n) => n !== name) : [...hidden, name])}
+          loading={loading()}
+          layers={layers()}
+          hidden={hidden()}
+          mine={mine()}
+          onMine={auth?.userId && layers().some((l) => l.assignee) ? () => setMineOnly(!mine()) : null}
+          onToggleLayer={(name) => setHiddenLayers(hidden().includes(name) ? hidden().filter((n) => n !== name) : [...hidden(), name])}
         />
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <FullCalendar
-            ref={calendarRef}
-            plugins={PLUGINS}
-            locales={LOCALES}
-            locale={loopar.language || "en"}
-            firstDay={weekStart}
-            initialView={initialView}
-            headerToolbar={false}
-            height={view.startsWith("timeGrid") ? "calc(100vh - 14rem)" : "auto"}
-            scrollTime="07:00:00"
-            nowIndicator
-            dayMaxEvents={4}
-            fixedWeekCount={false}
-            eventSources={eventSources}
-            loading={onLoading}
-            datesSet={onDatesSet}
-            editable
-            droppable={hasTray}
-            selectable={!!target}
-            selectMirror
-            eventAllow={stable.eventAllow}
-            eventDrop={stable.eventDrop}
-            eventResize={stable.eventResize}
-            drop={stable.drop}
-            eventDragStart={stable.eventDragStart}
-            eventDragStop={stable.eventDragStop}
-            select={stable.select}
-            eventClick={stable.eventClick}
-          />
+        <div class="overflow-hidden rounded-xl border bg-card">
+          <div ref={host} />
         </div>
       </div>
 
-      {showTray && (
+      <Show when={showTray()}>
         <Tray
-          trayRef={trayRef}
-          data={tray}
-          active={overTray}
-          titleFields={titleFields}
+          ref={(el) => { trayEl = el; }}
+          data={tray()}
+          active={overTray()}
+          titleFields={titleFields()}
           canDrag={canMoveMain}
-          onOpen={(row) => open(entity, row.name)}
-          onMore={() => loadTray((tray?.page || 1) + 1)}
+          onOpen={(row) => open(entity(), row.name)}
+          onMore={() => loadTray((tray()?.page || 1) + 1)}
         />
-      )}
+      </Show>
 
-      {opened && <EntryModal initialPath={opened} onClose={closeModal} onSaved={closeModal} />}
+      <Show when={opened()}>
+        <EntryModal initialPath={opened()} onClose={closeModal} onSaved={closeModal} />
+      </Show>
     </div>
   );
 }

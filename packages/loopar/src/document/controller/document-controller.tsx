@@ -1,10 +1,10 @@
 import loopar from "loopar";
 import { scrollMemory } from "@@tools/router/scroll-memory";
-import { lazy, Loading } from "solid-js";
+import { Loading } from "solid-js";
 // History and comments are not part of most pages and every page loads this
 // controller: loaded when a record actually shows them. On SSR the render
 // waits for it; on the client the server HTML stays until the chunk is in.
-const DocumentHistory = lazy(() => import("../../components/document-history.tsx"));
+import DocumentHistory from "../../components/document-history.tsx";
 import { createFieldStore } from "./field-store";
 import { award } from "@context/permissions";
 

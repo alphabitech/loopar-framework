@@ -10,6 +10,7 @@
     "@solidjs/web": "2.0.5",
     "@tsparticles/engine": "4.4.0",
     "@tsparticles/slim": "4.4.0",
+    "fullcalendar": "7.1.5",
     "lucide": "1.59.0",
     "simple-icons": "16.35.0",
     "solid-js": "2.0.5",
