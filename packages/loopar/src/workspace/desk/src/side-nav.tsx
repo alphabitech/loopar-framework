@@ -1,6 +1,6 @@
 "use client"
 
-import { useWorkspace } from "@workspace/workspace-context";
+import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 import { useEffect, useRef } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { __ } from "@global/i18n";
@@ -15,7 +15,8 @@ import { ModuleList } from "./module-list";
  * the app chip opens the same module list as a full-screen panel (app-crumb).
  */
 export function SideNav({ items = [] }: Record<string, any>) {
-  const { openNav, toogleSidebarNav } = useWorkspace();
+  const { toogleSidebarNav } = useWorkspace();
+  const openNav = useWorkspaceNav();
   const apps = items.filter(app => app.modules?.length);
   const activeApp = useActiveApp(apps);
   const listRef = useRef(null);

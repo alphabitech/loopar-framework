@@ -15,7 +15,6 @@ import { createContext, useContext } from "react";
 const initialState = {
   theme: "system",
   setTheme: () => null,
-  openNav: null,
   setOpenNav: () => null,
   ActiveView: null,
   setDocuments: () => null,
@@ -28,6 +27,15 @@ const initialState = {
 }
 
 export const WorkspaceProviderContext = createContext<any>(initialState);
+
+/**
+ * Whether the workspace's side navigation is open, apart from the workspace
+ * context: toggling it renders the navigation and its button, not every
+ * reader of the workspace (the whole page). The setters stay in useWorkspace.
+ */
+export const WorkspaceNavContext = createContext<boolean | null | undefined>(null);
+
+export const useWorkspaceNav = () => useContext(WorkspaceNavContext);
 
 export const useWorkspace = () => {
   const context = useContext(WorkspaceProviderContext)

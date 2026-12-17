@@ -12,7 +12,7 @@ import { LoopSocket } from "@services/realtime/LoopSocket";
 import { navTrace } from "@@tools/router/nav-trace";
 import { versionWatch } from "@@tools/version/version-watch";
 import { getWorkspaceName } from "@global/router-utils";
-import { WorkspaceProviderContext } from "./workspace-context";
+import { WorkspaceNavContext, WorkspaceProviderContext } from "./workspace-context";
 
 // Workspaces with their own shell and URL prefix.
 const SHELL_WORKSPACES = ["desk", "portal", "kiosk"];
@@ -611,7 +611,6 @@ export function WorkspaceProvider({
     theme: getTheme(),
     __META__,
     setTheme,
-    openNav,
     setOpenNav: handleSetOpenNav,
     toogleSidebarNav: handleToogleSidebarNav,
     menuItems: props.menuItems,
@@ -634,7 +633,6 @@ export function WorkspaceProvider({
     getTheme,
     __META__,
     setTheme,
-    openNav,
     handleSetOpenNav,
     handleToogleSidebarNav,
     props.menuItems,
@@ -652,7 +650,9 @@ export function WorkspaceProvider({
 
   return (
     <WorkspaceProviderContext.Provider value={value}>
-      {children}
+      <WorkspaceNavContext.Provider value={openNav}>
+        {children}
+      </WorkspaceNavContext.Provider>
     </WorkspaceProviderContext.Provider>
   )
 }

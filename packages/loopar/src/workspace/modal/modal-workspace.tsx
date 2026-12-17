@@ -9,7 +9,7 @@ import { __ } from "@global/i18n";
 const DOCUMENT_WORKSPACES = new Set(["desk", "portal"]);
 
 export function ModalWorkspace(props?){
-  const {openNav, ActiveView, onClose: onModalClose, workspace, activePage} = useWorkspace();
+  const {ActiveView, onClose: onModalClose, workspace, activePage} = useWorkspace();
   const menuData = props.menuData || [];
   const [open, setOpen] = useState(true)
   // The modal's heading says what is open (the document's entity: "Customer"), unless

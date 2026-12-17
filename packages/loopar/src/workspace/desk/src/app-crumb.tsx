@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDownIcon } from "lucide-react";
 import { cn } from "@cn/lib/utils";
-import { useWorkspace } from "@workspace/workspace-context";
+import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";
 import { AppIcon, appLabel, tileColor, useActiveApp, useCloseOnNavigate, useIsDesktop, usePanelFocus, useRevealActive, useScrollLock } from "./apps";
 import { ModuleList } from "./module-list";
@@ -21,7 +21,8 @@ const CHIP =
  * screen below the top bar. Apps are switched from the launcher (the logo, Mod+J).
  */
 export function AppCrumb() {
-  const { __META__, openNav, setOpenNav } = useWorkspace();
+  const { __META__, setOpenNav } = useWorkspace();
+  const openNav = useWorkspaceNav();
   const apps = (Array.isArray(__META__?.menu_data) ? __META__.menu_data : []).filter(app => app.modules?.length);
   const activeApp = useActiveApp(apps);
   const isDesktop = useIsDesktop();

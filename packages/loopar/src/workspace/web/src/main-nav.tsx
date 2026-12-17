@@ -1,6 +1,6 @@
 import { Logo } from './logo';
 import { HamburgerMenuIcon, Cross1Icon } from '@radix-ui/react-icons';
-import { useWorkspace } from "@workspace/workspace-context";
+import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 import { Link } from "@link";
 import { useMemo } from "react";
 import { __ } from "@global/i18n";
@@ -13,7 +13,8 @@ import { __ } from "@global/i18n";
 export const menuPath = (link?) => encodeURIComponent(String(link ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-"));
 
 export function MainNav() {
-  const { openNav, setOpenNav } = useWorkspace();
+  const { setOpenNav } = useWorkspace();
+  const openNav = useWorkspaceNav();
   const Icon = openNav ? Cross1Icon : HamburgerMenuIcon;
 
   const handleSetOpenNav = (e?) => {

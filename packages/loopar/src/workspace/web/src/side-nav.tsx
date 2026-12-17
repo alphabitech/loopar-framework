@@ -1,6 +1,6 @@
 import { SideNavItem } from "./side-nav-item";
 import { menuPath } from "./main-nav";
-import { useWorkspace } from "@workspace/workspace-context";
+import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 import React, {useMemo} from "react";
 import { cn } from "@cn/lib/utils";
 import { Cross1Icon } from "@radix-ui/react-icons";
@@ -72,7 +72,8 @@ const SideNavRender = ({ menu }: Record<string, any>) => {
 }
 
 export function SideNav({sideMenuItems}: Record<string, any>) {
-  const { openNav, setOpenNav, toogleSidebarNav, activeParentMenu, webApp } = useWorkspace();
+  const { setOpenNav, toogleSidebarNav, activeParentMenu, webApp } = useWorkspace();
+  const openNav = useWorkspaceNav();
   const baseClassName = `inset-0 z-50 overflow-y-auto bg-popover/90 border-r ${openNav ? 'w-web-sidebar-width px-2' : 'w-0'}`
 
   if (typeof window !== "undefined") {

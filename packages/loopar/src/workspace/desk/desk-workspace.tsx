@@ -1,10 +1,11 @@
 import BaseWorkspace from "@workspace/base/base-workspace";
 import { SideNav } from './src/side-nav';
 import { TopNav } from "./src/top-nav";
-import { useWorkspace } from "@workspace/workspace-context";
+import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 
 export default function DeskWorkspace(props?){
-  const {openNav, ActiveView} = useWorkspace();
+  const {ActiveView} = useWorkspace();
+  const openNav = useWorkspaceNav();
   const menuData = props.menuData || [];
 
   return (

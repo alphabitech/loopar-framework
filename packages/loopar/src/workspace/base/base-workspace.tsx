@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import BaseDialog, {Prompt} from "@dialog";
 import { Notify as Toasts, notify } from "./notify";
 import { useWorkspace, WorkspaceProviderContext } from "@workspace/workspace-context";
@@ -171,6 +171,12 @@ export default function BaseWorkspace(props?) {
   }, []);
 
   const activePage = workspace.activePage || props.activePage || "";
+  // Kept while its inputs are the same: a new object on every render of the
+  // workspace (e.g. the sidebar toggled) rendered every reader of it.
+  const value = useMemo(
+    () => ({ ...workspace, webApp: props.webApp || {}, activePage }),
+    [workspace, props.webApp, activePage]
+  );
   return (
     <>
       <DialogContextProvider key={activePage}/>
@@ -179,13 +185,7 @@ export default function BaseWorkspace(props?) {
           toast still on screen when the user navigated came back on each page). */}
       <Notify />
       <Loading/>
-      <WorkspaceProviderContext.Provider
-        value={{
-          ...workspace,
-          webApp: props.webApp || {},
-          activePage: activePage,
-        }}
-      >
+      <WorkspaceProviderContext.Provider value={value}>
         {props.children}
       </WorkspaceProviderContext.Provider>
     </>
