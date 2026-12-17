@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from "react";
+import { createMemo, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { usePersist } from "@services/persist-state";
 import { useWorkspace } from "@workspace/workspace-context";
 import { TableProvider } from "@@table/TableContext";
@@ -15,61 +16,67 @@ import { useViewOptions } from "../base/view-options-context";
  * is in the URL (`?report=…`): opening such a link shows the report, picking
  * another view leaves it.
  */
-
-export function ListProvider({ ctrl, children }: Record<string, any>) {
-  const Document = ctrl.Document;
-  const { pathname: currentUrl, navigate } = useWorkspace();
+export function ListProvider(props: { ctrl: any; children?: JSX.Element }) {
+  const ctrl = props.ctrl;
+  const Document = () => ctrl.Document;
+  const workspace = useWorkspace();
+  const currentUrl = () => workspace.pathname;
+  const options = useViewOptions();
   // The view a list opens in until the user picks another: the entity's own
   // (`default_list_view`) when it names one other than the plain list; an
   // entity that nests opens as a tree.
-  const configured = Document.Entity.default_list_view;
-  const defaultView = configured && configured !== "List" ? configured : (treeOf(Document) ? "Tree" : "List");
-  const [viewType, setPersisted] = usePersist(Document.Entity.name + "_viewType", defaultView);
-  const { customViews } = useViewOptions();
+  const defaultView = () => {
+    const configured = Document().Entity.default_list_view;
+    return configured && configured !== "List" ? configured : (treeOf(Document()) ? "Tree" : "List");
+  };
+  const [viewType, setPersisted] = usePersist(() => Document().Entity.name + "_viewType", untrack(defaultView));
 
   // Kanban only exists for entities with an active workflow.
-  const views = listViews(Document, customViews);
-  const reportInUrl = queryOf(currentUrl).has(REPORT_PARAM);
-  const fallback = views.includes(defaultView) && defaultView !== "Report" ? defaultView : "List";
-  const stored = views.includes(viewType) && viewType !== "Report" ? viewType : fallback;
-  const current = reportInUrl ? "Report" : stored;
+  const views = createMemo(() => listViews(Document(), options.customViews));
+  const reportInUrl = () => queryOf(currentUrl()).has(REPORT_PARAM);
+  const current = () => {
+    const fallback = views().includes(defaultView()) && defaultView() !== "Report" ? defaultView() : "List";
+    const stored = views().includes(viewType()) && viewType() !== "Report" ? viewType() : fallback;
+    return reportInUrl() ? "Report" : stored;
+  };
 
-  const setViewType = useCallback((view?) => {
+  const setViewType = (view?) => {
     if (view === "Report") {
-      if (reportInUrl) return;
-      const fields = listFields(flatElements(Document.Entity?.doc_structure), { recordDates: !!Document.record_dates });
-      const report = formatReportSpec(defaultReportSpec(fields, { workflowField: Document.workflow?.field }));
-      navigate(urlWith(currentUrl, (params) => {
-        Object.entries(report).forEach(([key, value]) => params.set(key, value));
+      if (reportInUrl()) return;
+      const doc = Document();
+      const fields = listFields(flatElements(doc.Entity?.doc_structure), { recordDates: !!doc.record_dates });
+      const report = formatReportSpec(defaultReportSpec(fields, { workflowField: doc.workflow?.field }));
+      workspace.navigate(urlWith(currentUrl(), (params) => {
+        Object.entries(report).forEach(([key, value]) => params.set(key, value as string));
         params.delete("page");
       }));
       return;
     }
     setPersisted(view);
-    if (reportInUrl) navigate(urlWith(currentUrl, (params) => REPORT_PARAMS.forEach((key) => params.delete(key))));
-  }, [reportInUrl, currentUrl, navigate, setPersisted, Document]);
+    if (reportInUrl()) workspace.navigate(urlWith(currentUrl(), (params) => REPORT_PARAMS.forEach((key) => params.delete(key))));
+  };
 
   /** Opens a saved view (`{ view_type, query }`): its view type and the URL query it keeps. */
-  const applyView = useCallback((view?) => {
-    const type = views.includes(view?.view_type) ? view.view_type : "List";
+  const applyView = (view?) => {
+    const type = views().includes(view?.view_type) ? view.view_type : "List";
     if (type !== "Report") setPersisted(type);
-    const [path] = String(currentUrl || "").split("?");
-    navigate(view?.query ? `${path}?${view.query}` : path);
-  }, [views.join("|"), currentUrl, navigate, setPersisted]);
+    const [path] = String(currentUrl() || "").split("?");
+    workspace.navigate(view?.query ? `${path}?${view.query}` : path);
+  };
 
-  const value = useMemo(() => ({
+  const value = {
     ctrl,
-    viewType: current,
+    get viewType() { return current(); },
     setViewType,
     applyView,
-    viewTypeToggle: () => setViewType(nextListView(Document, current, customViews)),
-  }), [ctrl, current, setViewType, applyView, Document, customViews]);
+    viewTypeToggle: () => setViewType(nextListView(Document(), current(), options.customViews)),
+  };
 
   return (
-    <ListContext.Provider value={value}>
-      <TableProvider initialDocument={Document} docRef={ctrl} rows={Document.rows}>
-        {children}
+    <ListContext value={value}>
+      <TableProvider initialDocument={Document()} docRef={ctrl} rows={Document().rows}>
+        {props.children}
       </TableProvider>
-    </ListContext.Provider>
+    </ListContext>
   );
 }

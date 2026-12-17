@@ -1,102 +1,99 @@
+import { createEffect, createMemo, For, Show, untrack } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import loopar from "loopar";
 import { isVirtualField } from "@global/formula";
 import { MetaComponent } from "@meta-component";
 import { FormWrapper } from "@form-provider";
-import { useTable } from "./table-context"
+import { useTable } from "./table-context";
 import { useViewOptions } from "@loopar/document";
-import { useMemo, useRef, useCallback, useEffect } from "react";
 import { useWorkspace } from "@workspace/workspace-context";
 
-export function TableSearch(props?){
-  const {Document, baseColumns, docRef} = useTable();
-  const { hiddenSearchFields } = useViewOptions();
-  const {award} = useWorkspace()
-  const formRef = useRef(null);
-  const debounceTimer = useRef(null);
+/**
+ * The list's search fields (the entity's `searchable` fields): typing
+ * searches (debounced), choices search at once. The values travel in the URL.
+ */
+export function TableSearch(props: { onChange: (values: Record<string, any>) => void }) {
+  const table = useTable();
+  const options = useViewOptions();
+  const workspace = useWorkspace();
+  const formRef: { current: any } = { current: null };
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastSent: string | null = null;
 
-  const lastSent = useRef(null);
   // Fields fixed by the view (e.g. the module on a module page): never shown nor sent.
-  const hiddenFields = hiddenSearchFields || [];
-
-  const searchFields = useMemo(() => {
-    return baseColumns().filter(col => fieldIsWritable(col) && !isVirtualField(col.data) &&
+  const searchFields = createMemo(() => {
+    const hiddenFields = options.hiddenSearchFields || [];
+    return table.baseColumns().filter((col) => fieldIsWritable(col) && !isVirtualField(col.data) &&
       // The same elements BaseDocument.buildCondition filters by.
       [INPUT, TEXTAREA, SELECT, CONNECTION, RADIO_GROUP, CHECKBOX, SWITCH].includes(col.element) &&
       loopar.utils.trueValue(col.data.searchable) &&
       !hiddenFields.includes(col.data.name)
     );
-  }, [baseColumns, hiddenFields]);
+  });
 
   // Search values as they travel in the URL: strings, "1" for a checked box, empties dropped.
-  const toUrlValues = useCallback((values: Record<string, any> = {}) => {
+  const toUrlValues = (values: Record<string, any> = {}) => {
     const out: Record<string, any> = {};
-    for (const col of searchFields) {
+    for (const col of untrack(searchFields)) {
       const name = col.data.name;
       const v = values[name];
       if (v === true || v === 1) out[name] = "1";
       else if (v != null && v !== false && v !== "" && v !== 0 && String(v).trim() !== "") out[name] = String(v);
     }
     return out;
-  }, [searchFields]);
+  };
 
-  const saveData = useCallback((timer?) => {
+  const searchData = () => {
+    const q = table.Document?.q;
+    return q && typeof q == "object" ? q : {};
+  };
+  const incoming = () => JSON.stringify(toUrlValues(searchData()));
+
+  const saveData = (delay: number) => {
     // A late change event can arrive after the form is gone (the view was switched).
     if (!formRef.current) return;
     const values = formRef.current.getValues();
-    if (debounceTimer.current) {
-      clearTimeout(debounceTimer.current);
-    }
-    
-    debounceTimer.current = setTimeout(() => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
       // Every search field is sent (empty → removed from the URL).
       const urlValues = toUrlValues(values);
       const key = JSON.stringify(urlValues);
       // Some inputs report a change when they mount: nothing to search if the
       // form still says what the URL says.
-      if (key === incomingRef.current) return;
-      lastSent.current = key;
-      const all = Object.fromEntries(
-        searchFields.map(c => c.data.name).map(n => [n, urlValues[n] ?? null])
-      );
+      if (key === untrack(incoming)) return;
+      lastSent = key;
+      const all = Object.fromEntries(untrack(searchFields).map((c) => c.data.name).map((n) => [n, urlValues[n] ?? null]));
       props.onChange(all);
-    }, timer);
-  }, [toUrlValues, searchFields, props.onChange]);
-
-  const searchData = Document && Document.q && typeof Document.q == "object" ? Document.q : {};
-  const incoming = JSON.stringify(toUrlValues(searchData));
-  const incomingRef = useRef(incoming);
-  incomingRef.current = incoming;
+    }, delay);
+  };
 
   // The URL changed from outside the form (back/forward, a shared link, the
   // command palette): show its filters. Our own echo is skipped so a response
   // never overwrites what the user kept typing meanwhile.
-  useEffect(() => {
+  createEffect(incoming, (key) => {
     const form = formRef.current;
-    if (!form || incoming === lastSent.current) return;
-    if (JSON.stringify(toUrlValues(form.getValues())) === incoming) return;
+    if (!form || key === lastSent) return;
+    if (JSON.stringify(toUrlValues(form.getValues())) === key) return;
 
     const next: Record<string, any> = {};
-    for (const col of searchFields) {
+    const data = untrack(searchData);
+    for (const col of untrack(searchFields)) {
       const name = col.data.name;
-      const v = searchData[name];
+      const v = data[name];
       next[name] = [CHECKBOX, SWITCH].includes(col.element) ? ([1, "1", true].includes(v) ? 1 : 0) : (v ?? "");
     }
     form.reset(next);
-  }, [incoming]);
-
-  if(!award(Document?.Entity?.name, "search")) return false;
+  });
 
   return (
-    <FormWrapper __DATA__={searchData} formRef={formRef}>
-      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 items-center">
-        {searchFields.length > 0 && searchFields.map((c) => {
-          if (c.data.name !== "selector_all") {
-            if (fieldIsWritable(c)) {
+    <Show when={workspace.award(table.Document?.Entity?.name, "search")}>
+      <FormWrapper __DATA__={untrack(searchData)} formRef={formRef}>
+        <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 items-center">
+          <For each={searchFields().filter((c) => c.data.name !== "selector_all" && fieldIsWritable(c))}>
+            {(c) => {
               const data = {
-                ...{
-                  simpleInput: false,
-                  withoutLabel: true,
-                },
+                simpleInput: false,
+                withoutLabel: true,
                 ...c.data,
                 required: 0,
                 description: "",
@@ -106,33 +103,28 @@ export function TableSearch(props?){
                 write_policy: "editable",
                 formula: undefined,
                 virtual: undefined,
+                name: c.data.name,
+                label: c.data.label,
+                size: "sm",
               };
-
-              data.name = c.data.name;
-              data.label = c.data.label;
-              data.size = "sm";
-              
+              const instant = [SELECT, CONNECTION, RADIO_GROUP, SWITCH, CHECKBOX].includes(c.element);
               return (
                 <MetaComponent
-                  key={c.data.name}
                   component={c.element}
-                  render={Component => (
-                    <Component
-                      data={{
-                        ...data
-                      }}
+                  render={(Component) => (
+                    <Dynamic
+                      component={Component}
+                      data={data}
                       dontHaveLabel={true}
-                      onChange={(e) => {
-                        saveData([SELECT, CONNECTION, RADIO_GROUP, SWITCH, CHECKBOX].includes(c.element) || e?.target?.value == "" ? 0: 300)
-                      }}
+                      onChange={(e) => saveData(instant || e?.target?.value == "" ? 0 : 300)}
                     />
                   )}
                 />
-              )
-            }
-          }
-        })}
-      </div>
-    </FormWrapper>
+              );
+            }}
+          </For>
+        </div>
+      </FormWrapper>
+    </Show>
   );
 }

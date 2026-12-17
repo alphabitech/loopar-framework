@@ -1,17 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
 import { useTable } from "./table-context";
-
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-  TableFooter,
-} from "@cn/components/ui/table";
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
-
+import { Table, TableBody, TableCell, TableHeader, TableRow, TableFooter } from "@cn/components/ui/table";
 import { EmptyTable } from "./EmptyTable";
 import { __ } from "@global/i18n";
 import { cn } from "@cn/lib/utils";
@@ -21,7 +12,22 @@ import { formatNumber, formatCurrency } from "@global/format";
 const MIN_COLUMN_WIDTH = 60;
 
 // A column with a width keeps it: longer content is cut, not wrapped.
-const widthStyle = (width?) => (width ? { width, minWidth: width, maxWidth: width } : undefined);
+const widthStyle = (width?) => (width ? { width: `${width}px`, "min-width": `${width}px`, "max-width": `${width}px` } : undefined);
+
+/** A cell's style object, whatever case its keys come in (`minWidth` or `min-width`). */
+const cssOf = (style?: Record<string, any>) => {
+  if (!style) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(style)) {
+    out[key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)] = typeof value === "number" ? `${value}px` : String(value);
+  }
+  return out;
+};
+
+const cellPropsOf = (props?: Record<string, any>) => {
+  const { className, class: cls, style, ...rest } = props || {};
+  return { rest, cls: cls ?? className, style: cssOf(style) };
+};
 
 /**
  * Header label. Sortable columns (server lists) toggle the list order: each
@@ -29,81 +35,64 @@ const widthStyle = (width?) => (width ? { width, minWidth: width, maxWidth: widt
  * sort, shift+click sorts by it alone. With several criteria each shows its
  * position.
  */
-function HeadLabel({ col, sort, toggleSort }: Record<string, any>) {
-  const { data } = col;
-  const label = typeof data.label === "function" ? data.label() : (data.label || "");
-  const field = col.sortField || data.name;
-  if (!col.sortable || !toggleSort) return label;
-
-  const index = sort.findIndex((s) => s.field === field);
-  const active = index >= 0;
-  const SortIcon = !active ? ChevronsUpDownIcon : sort[index].dir === "desc" ? ArrowDownIcon : ArrowUpIcon;
+function HeadLabel(props: { col: any; sort: any[]; toggleSort?: (field: string, only: boolean) => void }) {
+  const label = () => {
+    const data = props.col.data;
+    return typeof data.label === "function" ? data.label() : (data.label || "");
+  };
+  const field = () => props.col.sortField || props.col.data.name;
+  const index = () => props.sort.findIndex((s) => s.field === field());
+  const active = () => index() >= 0;
+  const SortIcon = () => (!active() ? ChevronsUpDownIcon : props.sort[index()].dir === "desc" ? ArrowDownIcon : ArrowUpIcon);
 
   return (
-    <button
-      type="button"
-      onClick={(e) => toggleSort(field, e.shiftKey)}
-      title={__("Click to add to the sort, again to reverse or remove it. Shift+click to sort by this column only.")}
-      className={cn("group/sort inline-flex max-w-full items-center gap-1 hover:text-foreground", active && "text-foreground")}
-    >
-      <span className="truncate">{label}</span>
-      <SortIcon className={cn("h-3.5 w-3.5 shrink-0", !active && "opacity-0 group-hover/sort:opacity-60")} />
-      {active && sort.length > 1 && <span className="text-xs tabular-nums leading-none">{index + 1}</span>}
-    </button>
+    <Show when={props.col.sortable && props.toggleSort} fallback={label()}>
+      <button
+        type="button"
+        onClick={(e) => props.toggleSort(field(), e.shiftKey)}
+        title={__("Click to add to the sort, again to reverse or remove it. Shift+click to sort by this column only.")}
+        class={cn("group/sort inline-flex max-w-full items-center gap-1 hover:text-foreground", active() && "text-foreground")}
+      >
+        <span class="truncate">{label()}</span>
+        <Dynamic component={SortIcon()} class={cn("h-3.5 w-3.5 shrink-0", !active() && "opacity-0 group-hover/sort:opacity-60")} />
+        <Show when={active() && props.sort.length > 1}><span class="text-xs tabular-nums leading-none">{index() + 1}</span></Show>
+      </button>
+    </Show>
   );
 }
 
 /** Right edge of a header cell: drag to resize the column, double click to go back to its natural width. */
-function ResizeHandle({ columnKey, onLive, onResize }: Record<string, any>) {
-  const drag = useRef(null);
-
-  const widthAt = (e?) => Math.max(MIN_COLUMN_WIDTH, Math.round(drag.current.width + e.clientX - drag.current.x));
+function ResizeHandle(props: { columnKey: string; onLive: (live: any) => void; onResize: (key: string, width: number | null) => void }) {
+  let drag: { x: number; width: number; moved: boolean } | null = null;
+  const widthAt = (e?) => Math.max(MIN_COLUMN_WIDTH, Math.round(drag.width + e.clientX - drag.x));
 
   return (
     <span
       role="separator"
       aria-orientation="vertical"
-      className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-primary/50 active:bg-primary"
+      class="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-primary/50 active:bg-primary"
+      draggable="false"
       onClick={(e) => e.stopPropagation()}
-      onDoubleClick={() => onResize(columnKey, null)}
+      onDblClick={() => props.onResize(props.columnKey, null)}
       onPointerDown={(e) => {
         // Not a column drag (reorder) nor a sort click.
         e.preventDefault();
         e.stopPropagation();
-        drag.current = { x: e.clientX, width: e.currentTarget.parentElement.getBoundingClientRect().width, moved: false };
+        drag = { x: e.clientX, width: e.currentTarget.parentElement.getBoundingClientRect().width, moved: false };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
-        if (!drag.current) return;
-        drag.current.moved = true;
-        onLive({ key: columnKey, width: widthAt(e) });
+        if (!drag) return;
+        drag.moved = true;
+        props.onLive({ key: props.columnKey, width: widthAt(e) });
       }}
       onPointerUp={(e) => {
-        if (!drag.current) return;
-        const { moved } = drag.current;
+        if (!drag) return;
+        const { moved } = drag;
         const width = widthAt(e);
-        drag.current = null;
-        onLive(null);
-        if (moved) onResize(columnKey, width);
-      }}
-    />
-  );
-}
-
-/** Header cell that can be dragged sideways to reorder its column. */
-function SortableHeadCell({ id, className, style, ...props }: Record<string, any>) {
-  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id });
-
-  return (
-    <TableCell
-      ref={setNodeRef}
-      {...props}
-      {...listeners}
-      className={cn(className, isDragging && "z-20 bg-muted opacity-80")}
-      style={{
-        ...style,
-        transform: transform ? `translate3d(${Math.round(transform.x)}px, 0, 0)` : undefined,
-        transition,
+        drag = null;
+        props.onLive(null);
+        if (moved) props.onResize(props.columnKey, width);
       }}
     />
   );
@@ -113,154 +102,144 @@ function SortableHeadCell({ id, className, style, ...props }: Record<string, any
  * Columns: `{ data: { name, label }, render, headProps, cellProps }` plus, for
  * server lists, `sortable` (`sortField`), `width` (px, stored under `widthKey`
  * or the name), `resizable` and `reorderable`. `onResize(key, width | null)`
- * and `onReorder(fromName, toName)` enable resizing and drag-reordering.
- * `totals` (`{ field: sum }`, server lists) adds a row with the sum of those
- * columns over every record the list's filters match, not just this page.
+ * and `onReorder(fromName, toName)` enable resizing and drag-reordering (the
+ * header cells drag sideways). `totals` (`{ field: sum }`, server lists) adds
+ * a row with the sum of those columns over every record the list's filters
+ * match, not just this page.
  */
 export function SimpleTable(props?) {
-  const {baseColumns, tableId, sort, toggleSort} = useTable();
-  const rows = props.rows || useTable().rows || [];
-  const { onResize, onReorder } = props;
-
-  const mappedColumns = useMemo(() => {
-    return props.columns || baseColumns;
-  }, [baseColumns, props.columns]);
-
-  const availableColumns = useMemo(() => {
-    return mappedColumns
-  }, [mappedColumns]);
+  const table = useTable();
+  const rows = () => props.rows || table?.rows || [];
+  const columns = () => props.columns || table?.baseColumns?.() || [];
 
   // Width of the column being resized, while the pointer is down.
-  const [liveWidth, setLiveWidth] = useState(null);
+  const [liveWidth, setLiveWidth] = createSignal<{ key: string; width: number } | null>(null);
   const keyOf = (col?) => col.widthKey || col.data?.name;
-  const widthOf = (col?) => (liveWidth && liveWidth.key === keyOf(col) ? liveWidth.width : col.width);
+  const widthOf = (col?) => (liveWidth() && liveWidth().key === keyOf(col) ? liveWidth().width : col.width);
 
-  // A short move still clicks (sort); a longer one drags the column.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-  const reorderable = onReorder ? availableColumns.filter((c) => c.reorderable && c.data?.label).map((c) => c.data.name) : [];
-
-  const renderRows = () =>
-    rows.map((row, index) => {
-      if(props.rowTemplate){
-        const RowTemplate = props.rowTemplate
-        return (
-          <RowTemplate
-            key={`${tableId}-${row.name}-${index}`}
-            row={row}
-            index={index}
-            columns={availableColumns}
-          />
-        )
-      } 
-      return (
-        <TableRow key={`${tableId}-${row.name}-${index}`} className="group p-0 m-0 hover:bg-muted/40">
-          {
-            availableColumns.map((col) => {
-              const cellProps: Record<string, any> = col.cellProps || {};
-              const { data } = col;
-              const width = widthOf(col);
-
-              return (
-                <TableCell
-                  key={`${data.name}_${index}`}
-                  {...cellProps}
-                  className={cn("align-middle", cellProps.className, width && "truncate")}
-                  style={width ? { ...cellProps.style, ...widthStyle(width) } : cellProps.style}
-                >
-                  {col.render ? col.render(row, index) : (row.__titles__?.[data.name] ?? row[data.name])}
-                </TableCell>
-              );
-            })
-          }
-        </TableRow>
-      )
-    });
-  
-  const rowsCount = rows.length;
+  const reorderable = () => (props.onReorder ? columns().filter((c) => c.reorderable && c.data?.label).map((c) => c.data.name) : []);
+  // The header being dragged (reorder) and the one under it.
+  const [dragging, setDragging] = createSignal<string | null>(null);
+  const [over, setOver] = createSignal<string | null>(null);
 
   // Totals row: a cell per body column; "Total" sits in the first one with text.
-  const totals = props.totals && rowsCount > 0 && availableColumns.some((c) => props.totals[c.data?.name] != null) ? props.totals : null;
-  const totalLabelAt = totals ? availableColumns.findIndex((c) => !["selector", "actions"].includes(c.data?.name) && totals[c.data?.name] == null) : -1;
+  const totals = () => (props.totals && rows().length > 0 && columns().some((c) => props.totals[c.data?.name] != null) ? props.totals : null);
+  const totalLabelAt = () => (totals() ? columns().findIndex((c) => !["selector", "actions"].includes(c.data?.name) && totals()[c.data?.name] == null) : -1);
   const totalText = (col?) => {
-    const value = totals[col.data?.name];
+    const value = totals()[col.data?.name];
     if (value === null || value === undefined) return null;
     return col.data?.format === "currency" ? formatCurrency(value) : formatNumber(value);
   };
 
-  const table = (
-    <Table 
-      aria-label={__("sticky table")} 
-      className="w-full overflow-hidden"
-    >
-      <TableHeader className="bg-muted/40">
-        <TableRow className="[&>td]:h-10 [&>td]:py-2 [&>td]:text-sm [&>td]:font-medium [&>td]:text-muted-foreground">
-          {availableColumns.filter(c => c.data?.label).map((c) => {
-            const { data, headProps = {} } = c;
-            const sortField = c.sortField || data.name;
-            const sorted = c.sortable && toggleSort ? sort.find((s) => s.field === sortField) : null;
-            const width = widthOf(c);
-            const canResize = !!(c.resizable && onResize);
-            const canReorder = reorderable.includes(data.name);
-            const Cell = canReorder ? SortableHeadCell : TableCell;
+  return (
+    <Table aria-label={__("sticky table")} class="w-full overflow-hidden">
+      <TableHeader class="bg-muted/40">
+        <TableRow class="[&>td]:h-10 [&>td]:py-2 [&>td]:text-sm [&>td]:font-medium [&>td]:text-muted-foreground">
+          <For each={columns().filter((c) => c.data?.label)}>
+            {(c) => {
+              const { rest, cls, style } = cellPropsOf(c.headProps);
+              const sorted = () => (c.sortable && table?.toggleSort ? (table.sort || []).find((s) => s.field === (c.sortField || c.data.name)) : null);
+              const width = () => widthOf(c);
+              const canResize = () => !!(c.resizable && props.onResize);
+              const canReorder = () => reorderable().includes(c.data.name);
 
-            return (
-              <Cell
-                key={data.name}
-                {...(canReorder ? { id: data.name } : {})}
-                aria-sort={sorted ? (sorted.dir === "desc" ? "descending" : "ascending") : undefined}
-                {...headProps}
-                className={cn(headProps.className, canResize && "relative", canReorder && "cursor-grab active:cursor-grabbing", width && "truncate")}
-                style={width ? { ...headProps.style, ...widthStyle(width) } : headProps.style}
-              >
-                <HeadLabel col={c} sort={sort || []} toggleSort={toggleSort} />
-                {canResize && <ResizeHandle columnKey={keyOf(c)} onLive={setLiveWidth} onResize={onResize} />}
-              </Cell>
-            );
-          })}
+              return (
+                <TableCell
+                  {...rest}
+                  aria-sort={sorted() ? (sorted().dir === "desc" ? "descending" : "ascending") : undefined}
+                  draggable={canReorder() ? "true" : undefined}
+                  onDragStart={(e) => {
+                    if (!canReorder()) return;
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", c.data.name);
+                    setDragging(c.data.name);
+                  }}
+                  onDragOver={(e) => {
+                    if (!dragging() || !canReorder()) return;
+                    e.preventDefault();
+                    setOver(c.data.name);
+                  }}
+                  onDragLeave={() => over() === c.data.name && setOver(null)}
+                  onDrop={(e) => {
+                    if (!dragging() || !canReorder()) return;
+                    e.preventDefault();
+                    const from = dragging();
+                    setDragging(null);
+                    setOver(null);
+                    if (from !== c.data.name) props.onReorder(from, c.data.name);
+                  }}
+                  onDragEnd={() => { setDragging(null); setOver(null); }}
+                  class={cn(
+                    cls,
+                    canResize() && "relative",
+                    canReorder() && "cursor-grab active:cursor-grabbing",
+                    dragging() === c.data.name && "opacity-60",
+                    over() === c.data.name && dragging() !== c.data.name && "bg-muted",
+                    width() && "truncate",
+                  )}
+                  style={width() ? { ...style, ...widthStyle(width()) } : style}
+                >
+                  <HeadLabel col={c} sort={table?.sort || []} toggleSort={table?.toggleSort} />
+                  <Show when={canResize()}>
+                    <ResizeHandle columnKey={keyOf(c)} onLive={setLiveWidth} onResize={props.onResize} />
+                  </Show>
+                </TableCell>
+              );
+            }}
+          </For>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rowsCount === 0 ? (
-          <TableRow>
-            <TableCell colSpan={availableColumns.length + 2}>
-              <EmptyTable/>
-            </TableCell>
-          </TableRow>
-        ) : (
-          renderRows()
-        )}
+        <Show
+          when={rows().length > 0}
+          fallback={
+            <TableRow>
+              <TableCell colspan={columns().length + 2}><EmptyTable /></TableCell>
+            </TableRow>
+          }
+        >
+          <For each={rows()}>
+            {(row, index) => (
+              <Show
+                when={!props.rowTemplate}
+                fallback={<Dynamic component={props.rowTemplate} row={row} index={index()} columns={columns()} />}
+              >
+                <TableRow class="group p-0 m-0 hover:bg-muted/40">
+                  <For each={columns()}>
+                    {(col) => {
+                      const { rest, cls, style } = cellPropsOf(col.cellProps);
+                      const width = () => widthOf(col);
+                      return (
+                        <TableCell
+                          {...rest}
+                          class={cn("align-middle", cls, width() && "truncate")}
+                          style={width() ? { ...style, ...widthStyle(width()) } : style}
+                        >
+                          {col.render ? col.render(row, index()) : (row.__titles__?.[col.data.name] ?? row[col.data.name])}
+                        </TableCell>
+                      );
+                    }}
+                  </For>
+                </TableRow>
+              </Show>
+            )}
+          </For>
+        </Show>
       </TableBody>
       <TableFooter>
-        {totals && (
+        <Show when={totals()}>
           <TableRow title={__("Sum of every record these filters match")}>
-            {availableColumns.map((col, index) => (
-              <TableCell key={col.data?.name || index} className="py-2 align-middle font-semibold tabular-nums">
-                {index === totalLabelAt ? __("Total") : totalText(col)}
-              </TableCell>
-            ))}
+            <For each={columns()}>
+              {(col, index) => (
+                <TableCell class="py-2 align-middle font-semibold tabular-nums">
+                  {index() === totalLabelAt() ? __("Total") : totalText(col)}
+                </TableCell>
+              )}
+            </For>
           </TableRow>
-        )}
-        <TableRow>
-          {props.footer}
-        </TableRow>
+        </Show>
+        <TableRow>{props.footer as JSX.Element}</TableRow>
       </TableFooter>
     </Table>
-  );
-
-  if (!onReorder) return table;
-
-  return (
-    <DndContext
-      id={`list-columns-${tableId}`}
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={({ active, over }: Record<string, any>) => {
-        if (over && active.id !== over.id) onReorder(active.id, over.id);
-      }}
-    >
-      <SortableContext items={reorderable} strategy={horizontalListSortingStrategy}>
-        {table}
-      </SortableContext>
-    </DndContext>
   );
 }

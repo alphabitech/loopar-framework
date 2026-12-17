@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@cn/components/ui/select";
 import { Input } from "@cn/components/ui/input";
@@ -81,64 +81,72 @@ function rowToParam(row?) {
 
 const selectClass = "h-9";
 
-function ValueEditor({ row, field, onChange }: Record<string, any>) {
-  const options = optionsOf(field);
-  const set = (patch?) => onChange({ ...row, ...patch });
+function ValueEditor(props: { row: any; field: any; onChange: (row: any) => void }) {
+  const options = () => optionsOf(props.field);
+  const set = (patch?) => props.onChange({ ...props.row, ...patch });
+  const row = () => props.row;
+  const kind = () => props.field.kind;
 
-  if (row.op === "empty" || row.op === "filled") return null;
+  return (
+    <Show when={row().op !== "empty" && row().op !== "filled"}>
+      {(() => {
+        if (kind() === "bool") {
+          return (
+            <Select value={["1", "true"].includes(String(row().value)) ? "1" : "0"} onValueChange={(value) => set({ value })}>
+              <SelectTrigger class={selectClass}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">{__("Yes")}</SelectItem>
+                <SelectItem value="0">{__("No")}</SelectItem>
+              </SelectContent>
+            </Select>
+          );
+        }
 
-  if (field.kind === "bool") {
-    return (
-      <Select value={["1", "true"].includes(String(row.value)) ? "1" : "0"} onValueChange={(value) => set({ value })}>
-        <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="1">{__("Yes")}</SelectItem>
-          <SelectItem value="0">{__("No")}</SelectItem>
-        </SelectContent>
-      </Select>
-    );
-  }
+        if (row().op === "between") {
+          return (
+            <div class="flex items-center gap-1">
+              <Input class="h-9" type={inputType(kind())} value={row().value} onInput={(e) => set({ value: e.currentTarget.value })} aria-label={__("From")} />
+              <span class="text-xs text-muted-foreground">–</span>
+              <Input class="h-9" type={inputType(kind())} value={row().to} onInput={(e) => set({ to: e.currentTarget.value })} aria-label={__("To")} />
+            </div>
+          );
+        }
 
-  if (row.op === "between") {
-    return (
-      <div className="flex items-center gap-1">
-        <Input className="h-9" type={inputType(field.kind)} value={row.value} onChange={(e) => set({ value: e.target.value })} aria-label={__("From")} />
-        <span className="text-xs text-muted-foreground">–</span>
-        <Input className="h-9" type={inputType(field.kind)} value={row.to} onChange={(e) => set({ to: e.target.value })} aria-label={__("To")} />
-      </div>
-    );
-  }
+        if (row().op === "in" || row().op === "nin") {
+          if (!options()) {
+            return <Input class="h-9" value={row().value} placeholder={__("Values separated by commas")} onInput={(e) => set({ value: e.currentTarget.value })} />;
+          }
+          const picked = () => String(row().value || "").split(",").map((v) => v.trim()).filter(Boolean);
+          const toggle = (value?, checked?) => set({ value: (checked ? [...picked(), value] : picked().filter((v) => v !== value)).join(",") });
+          return (
+            <div class="flex max-h-32 flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
+              <For each={options()}>
+                {(o) => (
+                  <label class="flex items-center gap-2 text-sm">
+                    <Checkbox checked={picked().includes(String(o.value))} onCheckedChange={(checked) => toggle(String(o.value), !!checked)} />
+                    <span class="truncate">{__(o.label ?? o.value)}</span>
+                  </label>
+                )}
+              </For>
+            </div>
+          );
+        }
 
-  if (row.op === "in" || row.op === "nin") {
-    if (!options) {
-      return <Input className="h-9" value={row.value} placeholder={__("Values separated by commas")} onChange={(e) => set({ value: e.target.value })} />;
-    }
-    const picked = String(row.value || "").split(",").map((v) => v.trim()).filter(Boolean);
-    const toggle = (value?, checked?) => set({ value: (checked ? [...picked, value] : picked.filter((v) => v !== value)).join(",") });
-    return (
-      <div className="flex max-h-32 flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
-        {options.map((o) => (
-          <label key={o.value} className="flex items-center gap-2 text-sm">
-            <Checkbox checked={picked.includes(String(o.value))} onCheckedChange={(checked) => toggle(String(o.value), !!checked)} />
-            <span className="truncate">{__(o.label ?? o.value)}</span>
-          </label>
-        ))}
-      </div>
-    );
-  }
+        if (options() && (row().op === "eq" || row().op === "ne")) {
+          return (
+            <Select value={row().value || undefined} onValueChange={(value) => set({ value })}>
+              <SelectTrigger class={selectClass}><SelectValue placeholder={__("Select…")} /></SelectTrigger>
+              <SelectContent>
+                <For each={options()}>{(o) => <SelectItem value={String(o.value)}>{__(o.label ?? o.value)}</SelectItem>}</For>
+              </SelectContent>
+            </Select>
+          );
+        }
 
-  if (options && (row.op === "eq" || row.op === "ne")) {
-    return (
-      <Select value={row.value || undefined} onValueChange={(value) => set({ value })}>
-        <SelectTrigger className={selectClass}><SelectValue placeholder={__("Select…")} /></SelectTrigger>
-        <SelectContent>
-          {options.map((o) => <SelectItem key={o.value} value={String(o.value)}>{__(o.label ?? o.value)}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    );
-  }
-
-  return <Input className="h-9" type={inputType(field.kind)} value={row.value} onChange={(e) => set({ value: e.target.value })} />;
+        return <Input class="h-9" type={inputType(kind())} value={row().value} onInput={(e) => set({ value: e.currentTarget.value })} />;
+      })()}
+    </Show>
+  );
 }
 
 /**
@@ -149,38 +157,37 @@ function ValueEditor({ row, field, onChange }: Record<string, any>) {
  * of the list applies them.
  */
 export function ListFilters() {
-  const { Document, baseColumns } = useTable();
-  const { pathname: currentUrl, navigate, award } = useWorkspace();
-  const [open, setOpen] = useState(false);
+  const table = useTable();
+  const workspace = useWorkspace();
+  const currentUrl = () => workspace.pathname;
+  const [open, setOpen] = createSignal(false);
 
-  const fields = useMemo(
-    () => storedFields(listFields(baseColumns(), { recordDates: !!Document?.record_dates })),
-    [baseColumns, Document?.record_dates]
-  );
-  const byName = useMemo(() => Object.fromEntries(fields.map((f) => [f.name, f])), [fields]);
+  const fields = createMemo(() => storedFields(listFields(table.baseColumns(), { recordDates: !!table.Document?.record_dates })));
+  const byName = createMemo(() => Object.fromEntries(fields().map((f) => [f.name, f])));
 
-  const active = useMemo(() => rowsFromUrl(currentUrl, byName), [currentUrl, byName]);
-  const [rows, setRows] = useState(active);
+  const active = createMemo(() => rowsFromUrl(currentUrl(), byName()));
+  const [rows, setRows] = createSignal<any[]>([]);
 
   // Opening the panel (or the URL changing under it) shows what is applied.
-  const applied = JSON.stringify(active.map(rowToParam));
-  useEffect(() => { setRows(active.length ? active : []); }, [applied, open]);
-
-  if (!fields.length || !award(Document?.Entity?.name, "search")) return null;
+  createEffect(
+    () => JSON.stringify(active().map(rowToParam)) + "|" + open(),
+    () => { setRows(active().length ? active() : []); },
+  );
 
   const update = (next?) => setRows((list) => list.map((r) => (r.id === next.id ? next : r)));
 
   const changeField = (row?, name?) => {
-    const field = byName[name];
+    const field = byName()[name];
     update({ ...row, field: name, op: OPS_BY_KIND[field.kind].includes(row.op) ? row.op : OPS_BY_KIND[field.kind][0], value: "", to: "" });
   };
 
   const apply = (list?) => {
-    const next = urlWith(currentUrl, (params) => {
+    const map = byName();
+    const next = urlWith(currentUrl(), (params) => {
       // Operator filters are replaced as a whole; the search form's bare ones stay.
       for (const key of [...params.keys()]) {
         const { field, op } = parseFilterKey(key);
-        if (op && byName[field]) params.delete(key);
+        if (op && map[field]) params.delete(key);
       }
       for (const row of list) {
         const param = rowToParam(row);
@@ -188,79 +195,82 @@ export function ListFilters() {
       }
       params.delete("page");
     });
-    if (!sameUrl(next, currentUrl)) navigate(next);
+    if (!sameUrl(next, currentUrl())) workspace.navigate(next);
     setOpen(false);
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
+    <Show when={fields().length && workspace.award(table.Document?.Entity?.name, "search")}>
+      <Popover open={open()} onOpenChange={setOpen} placement="bottom-end">
+        <PopoverTrigger
+          as="button"
           type="button"
           title={__("Filters")}
           aria-label={__("Filters")}
-          className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ListFilterIcon className="h-4 w-4" />
-          {active.length > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium leading-none text-primary-foreground">
-              {active.length}
+          <ListFilterIcon class="h-4 w-4" />
+          <Show when={active().length > 0}>
+            <span class="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium leading-none text-primary-foreground">
+              {active().length}
             </span>
-          )}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] p-3">
-        <div className="mb-2 text-sm font-medium">{__("Filters")}</div>
+          </Show>
+        </PopoverTrigger>
+        <PopoverContent class="w-[min(34rem,calc(100vw-2rem))] p-3">
+          <div class="mb-2 text-sm font-medium">{__("Filters")}</div>
 
-        {rows.length === 0 && (
-          <p className="mb-3 text-sm text-muted-foreground">{__("No filters. Add one to narrow the list.")}</p>
-        )}
+          <Show when={rows().length === 0}>
+            <p class="mb-3 text-sm text-muted-foreground">{__("No filters. Add one to narrow the list.")}</p>
+          </Show>
 
-        <div className="flex flex-col gap-2">
-          {rows.map((row) => {
-            const field = byName[row.field];
-            if (!field) return null;
-            return (
-              <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,9rem)_minmax(0,1fr)_auto]">
-                <Select value={row.field} onValueChange={(name) => changeField(row, name)}>
-                  <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {fields.map((f) => <SelectItem key={f.name} value={f.name}>{__(f.label)}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Select value={row.op} onValueChange={(op) => update({ ...row, op })}>
-                  <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {OPS_BY_KIND[field.kind].map((op) => <SelectItem key={op} value={op}>{opLabel(op, field.kind)}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <div className="min-w-0 max-sm:order-last max-sm:col-span-3">
-                  <ValueEditor row={row} field={field} onChange={update} />
-                </div>
-                <Button
-                  type="button" variant="ghost" className="h-9 w-9 p-0 text-muted-foreground"
-                  title={__("Remove filter")} aria-label={__("Remove filter")}
-                  onClick={() => setRows((list) => list.filter((r) => r.id !== row.id))}
-                >
-                  <XIcon className="h-4 w-4" />
-                </Button>
-              </div>
-            );
-          })}
-        </div>
+          <div class="flex flex-col gap-2">
+            <For each={rows()}>
+              {(row) => (
+                <Show when={byName()[row.field]}>
+                  {(field) => (
+                    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,9rem)_minmax(0,1fr)_auto]">
+                      <Select value={row.field} onValueChange={(name) => changeField(row, name)}>
+                        <SelectTrigger class={selectClass}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <For each={fields()}>{(f) => <SelectItem value={f.name}>{__(f.label)}</SelectItem>}</For>
+                        </SelectContent>
+                      </Select>
+                      <Select value={row.op} onValueChange={(op) => update({ ...row, op })}>
+                        <SelectTrigger class={selectClass}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <For each={OPS_BY_KIND[field().kind]}>{(op) => <SelectItem value={op}>{opLabel(op, field().kind)}</SelectItem>}</For>
+                        </SelectContent>
+                      </Select>
+                      <div class="min-w-0 max-sm:order-last max-sm:col-span-3">
+                        <ValueEditor row={row} field={field()} onChange={update} />
+                      </div>
+                      <Button
+                        type="button" variant="ghost" class="h-9 w-9 p-0 text-muted-foreground"
+                        title={__("Remove filter")} aria-label={__("Remove filter")}
+                        onClick={() => setRows((list) => list.filter((r) => r.id !== row.id))}
+                      >
+                        <XIcon class="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                </Show>
+              )}
+            </For>
+          </div>
 
-        <div className="mt-3 flex items-center gap-2">
-          <Button type="button" variant="outline" className="h-9" onClick={() => setRows((list) => [...list, newRow(fields[0])])}>
-            <PlusIcon className="mr-1 h-4 w-4" />
-            {__("Add filter")}
-          </Button>
-          <div className="flex-1" />
-          {active.length > 0 && (
-            <Button type="button" variant="ghost" className="h-9" onClick={() => apply([])}>{__("Clear")}</Button>
-          )}
-          <Button type="button" className="h-9" onClick={() => apply(rows)}>{__("Apply")}</Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+          <div class="mt-3 flex items-center gap-2">
+            <Button type="button" variant="outline" class="h-9" onClick={() => setRows((list) => [...list, newRow(fields()[0])])}>
+              <PlusIcon class="mr-1 h-4 w-4" />
+              {__("Add filter")}
+            </Button>
+            <div class="flex-1" />
+            <Show when={active().length > 0}>
+              <Button type="button" variant="ghost" class="h-9" onClick={() => apply([])}>{__("Clear")}</Button>
+            </Show>
+            <Button type="button" class="h-9" onClick={() => apply(rows())}>{__("Apply")}</Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </Show>
   );
 }
