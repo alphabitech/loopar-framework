@@ -1,7 +1,7 @@
 import { Droppable } from "@droppable";
 import { LayoutSelector, gridLayouts, parseLayout, sameLayout } from "./row/LayoutSelector";
 import { useComponentDefaults, DEFAULTS, colPadding } from "./base/ComponentDefaults";
-import { useEffect, useState, useRef, useMemo } from "react";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { RowContextProvider } from "./row/RowContext";
 import { useWorkspace } from "@workspace/workspace-context";
@@ -35,33 +35,33 @@ const newCol = (rowKey?, index?) => ({
 });
 
 export default function Row(props?) {
-  const { setElements, set } = useComponentDefaults(props);
-  const data: Record<string, any> = props.data || {};
-  const cols = props.elements || [];
-  const { webApp = {} } = useWorkspace();
-  const { spacing = {} } = useDocument();
-  const { designerMode } = useDesigner();
+  const defaults = useComponentDefaults(props);
+  const data = (): Record<string, any> => props.data || {};
+  const cols = () => props.elements || [];
+  const workspace = useWorkspace();
+  const doc = useDocument();
+  const designer = useDesigner();
 
-  const config: Record<string, any> = useMemo(() => ({
-    ...DEFAULTS,
-    ...data,
-    gap: data.gap ?? spacing.gap ?? webApp.gap ?? DEFAULTS.gap,
-    col_padding: data.col_padding || spacing.col_padding || webApp.col_padding || DEFAULTS.col_padding,
-  }), [data, spacing, webApp]);
+  const config = createMemo((): Record<string, any> => {
+    const spacing = doc.spacing || {};
+    const webApp = workspace.webApp || {};
+    return {
+      ...DEFAULTS,
+      ...data(),
+      gap: data().gap ?? spacing.gap ?? webApp.gap ?? DEFAULTS.gap,
+      col_padding: data().col_padding || spacing.col_padding || webApp.col_padding || DEFAULTS.col_padding,
+    };
+  });
 
-  // --- layout: persisted value is the source of truth; local state only gives
-  // instant feedback while `set` debounces the write to the document.
-  const persistedLayout = useMemo(() => parseLayout(data.layout), [data.layout]);
-  const [layout, setLayout] = useState(persistedLayout);
-
-  useEffect(() => {
-    setLayout(prev => (sameLayout(prev, persistedLayout) ? prev : persistedLayout));
-  }, [persistedLayout]);
+  // --- layout: persisted value is the source of truth; the local signal only
+  // gives instant feedback while `set` debounces the write to the document.
+  const persistedLayout = createMemo(() => parseLayout(data().layout), { equals: sameLayout });
+  const [layout, setLayout] = createSignal(() => persistedLayout());
 
   const handleSetLayout = (next?) => {
-    if (sameLayout(next, layout)) return;
+    if (sameLayout(next, layout())) return;
     setLayout(next);
-    set("layout", JSON.stringify(next));
+    defaults.set("layout", JSON.stringify(next));
   };
 
   // --- columns: always exactly layout.length cols. Grows on mount/whenever a
@@ -69,85 +69,74 @@ export default function Row(props?) {
   // mount, so opening a legacy document doesn't rewrite it). Extra columns'
   // children are merged into the last surviving column — nothing is lost and
   // undo is available.
-  const prevLayoutLenRef = useRef(null);
+  createEffect(
+    () => ({ n: layout().length, count: cols().length, designing: designer.designerMode }),
+    ({ n, count, designing }, prev) => {
+      if (!designing) return;
+      const prevLen = prev?.designing ? prev.n : null;
 
-  useEffect(() => {
-    if (!designerMode) return;
+      if (count < n) {
+        const grown = [...cols()];
+        while (grown.length < n) grown.push(newCol(props.node ?? props.data?.key, grown.length));
+        // First pass (mount / document load): filling the missing cols is a
+        // normalization of the stored structure, not a user edit.
+        defaults.setElements(grown, null, false, { asBase: prevLen == null });
+        return;
+      }
 
-    const n = layout.length;
-    const prevLen = prevLayoutLenRef.current;
-    prevLayoutLenRef.current = n;
+      if (count > n && prevLen != null && prevLen !== n) {
+        const keep = cols().slice(0, n);
+        const extra = cols().slice(n);
+        const last = keep[n - 1];
+        keep[n - 1] = {
+          ...last,
+          elements: [...(last.elements || []), ...extra.flatMap(c => c.elements || [])],
+        };
+        defaults.setElements(keep, null, false);
+      }
+    },
+  );
 
-    if (cols.length < n) {
-      const grown = [...cols];
-      while (grown.length < n) grown.push(newCol(props.node ?? props.data?.key, grown.length));
-      // First pass (mount / document load): filling the missing cols is a
-      // normalization of the stored structure, not a user edit.
-      setElements(grown, null, false, { asBase: prevLen == null });
-      return;
-    }
-
-    if (cols.length > n && prevLen != null && prevLen !== n) {
-      const keep = cols.slice(0, n);
-      const extra = cols.slice(n);
-      const last = keep[n - 1];
-      keep[n - 1] = {
-        ...last,
-        elements: [
-          ...(last.elements || []),
-          ...extra.flatMap(c => c.elements || []),
-        ],
-      };
-      setElements(keep, null, false);
-    }
-  }, [layout.length, cols.length, designerMode]);
-
-  const gap = useMemo(() => {
-    const sp = parseInt(config.gap);
+  const gap = () => {
+    const sp = parseInt(config().gap);
     return Number.isNaN(sp) ? DEFAULTS.gap : sp;
-  }, [config.gap]);
+  };
 
   // `Xfr` distributes the space left after the gap by itself; `minmax(0, …)`
   // keeps wide content (images, code, long words) from breaking the ratio.
-  const columnLayout = useMemo(
-    () => layout.map(l => `minmax(0, ${l}fr)`).join(" "),
-    [layout]
-  );
+  const columnLayout = () => layout().map(l => `minmax(0, ${l}fr)`).join(" ");
 
-  const stackOn = STACK_ON.includes(config.stack_on) ? config.stack_on : DEFAULTS.stack_on;
-  const rowHeight = ROW_HEIGHT[config.full_height ? 100 : config.row_height] || "";
-  const verticalAlign = VERTICAL_ALIGN[config.vertical_alignment] || VERTICAL_ALIGN[DEFAULTS.vertical_alignment];
+  const stackOn = () => (STACK_ON.includes(config().stack_on) ? config().stack_on : DEFAULTS.stack_on);
+  const rowHeight = () => ROW_HEIGHT[config().full_height ? 100 : config().row_height] || "";
+  const verticalAlign = () => VERTICAL_ALIGN[config().vertical_alignment] || VERTICAL_ALIGN[DEFAULTS.vertical_alignment];
 
   return (
-    <RowContextProvider
-      colPadding={config.col_padding}
-      gap={gap}
-    >
+    <RowContextProvider colPadding={config().col_padding} gap={gap()}>
       {/* Query container: the grid below responds to the row's own width
           (not the viewport), so nested rows stack inside narrow columns. */}
-      <div className="@container relative w-full">
+      <div class="@container relative w-full">
         <Droppable
           {...props}
-          elements={cols}
-          data-stack={stackOn}
-          data-reverse={config.reverse_on_mobile ? "true" : undefined}
-          className={cn(
+          elements={cols()}
+          data-stack={stackOn()}
+          data-reverse={config().reverse_on_mobile ? "true" : undefined}
+          class={cn(
             "grid-container dynamic w-full box-border",
-            rowHeight,
-            props.className,
+            rowHeight(),
+            props.class,
             // Spacing between columns is the grid `gap` alone: an inherited
             // space-y-* adds margin to every column but the last, doubling
             // the gap when stacked and leaving side-by-side columns uneven.
             "space-y-0",
           )}
           style={{
-            "--column-layout": columnLayout,
-            "--row-align": verticalAlign,
-            gap: `${gap}rem`,
+            "--column-layout": columnLayout(),
+            "--row-align": verticalAlign(),
+            gap: `${gap()}rem`,
             ...props.style,
           }}
         />
-        <LayoutSelector setLayout={handleSetLayout} current={layout} />
+        <LayoutSelector setLayout={handleSetLayout} current={layout()} />
       </div>
     </RowContextProvider>
   );

@@ -2,9 +2,9 @@ import MetaComponent from "@meta-component";
 import { defineLayout } from "../base/define-layout";
 
 /** Web document: structure only, no chrome, no history. */
-export const WebLayout = defineLayout("WebLayout", ({ ctrl, children }: Record<string, any>) => (
+export const WebLayout = defineLayout("WebLayout", (props) => (
   <>
-    <MetaComponent elements={ctrl.__STRUCTURE__} parent={ctrl} />
-    {children}
+    <MetaComponent elements={props.ctrl.__STRUCTURE__} parent={props.ctrl} />
+    {props.children}
   </>
 ));

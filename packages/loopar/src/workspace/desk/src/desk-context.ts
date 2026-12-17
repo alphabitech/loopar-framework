@@ -1,4 +1,5 @@
-import { useLocation, useNavigationType } from "react-router";
+import { createMemo, type Accessor } from "solid-js";
+import { useLocation, useNavigationType } from "@@tools/router/location";
 import { useWorkspace } from "@workspace/workspace-context";
 import { usePersist } from "@services/persist-state";
 
@@ -47,50 +48,56 @@ export type DeskContext = {
 };
 
 /**
- * The current desk context, computed alike wherever it is asked (top bar,
- * sidebar, trail). Read-only: useActiveApp (apps.tsx) persists it.
+ * The current desk context (a memo), computed alike wherever it is asked
+ * (top bar, sidebar, trail). Read-only: useActiveApp (apps.tsx) persists it.
  */
-export function useDeskContext(apps: Record<string, any>[] = []): DeskContext & { here: string } {
-  const { activeModule } = useWorkspace();
-  const { pathname, search } = useLocation();
+export function useDeskContext(apps: Accessor<Record<string, any>[]>): Accessor<DeskContext & { here: string }> {
+  const workspace = useWorkspace();
+  const location = useLocation();
   const navigation = useNavigationType();
   const [stored] = usePersist(ACTIVE_APP, null, PERSIST);
   const [storedModule] = usePersist(ACTIVE_MODULE, null, PERSIST);
   const [storedFrom] = usePersist(ACTIVE_FROM, null, PERSIST);
   const [carried] = usePersist(CARRIED, {}, PERSIST);
-  const here = `${pathname}${search}`;
 
-  const segment = decodeURIComponent(pathname.split("/")[2] || "");
-  const query = new URLSearchParams(search);
-  const byName = (name?) => name ? apps.find(a => a.name === name) : undefined;
+  return createMemo(() => {
+    const list = apps() || [];
+    const { pathname, search } = location();
+    const here = `${pathname}${search}`;
+    const activeModule = workspace.activeModule;
 
-  // Explicit moves into an app: its home (own Desk Page or App Home), a dashboard of it, one of its module pages.
-  const dashboard = segment === "Dashboard" ? query.get("name") : null;
-  const explicit = (segment === APP_HOME && byName(query.get("app")))
-    || (dashboard && apps.find(a => (a.dashboards || []).some(d => d.name === dashboard)))
-    || (segment && apps.find(a => a.home === segment || ownsModule(a, segment)));
-  if (explicit) return { app: explicit, module: ownsModule(explicit, segment) ? segment : null, here };
+    const segment = decodeURIComponent(pathname.split("/")[2] || "");
+    const query = new URLSearchParams(search);
+    const byName = (name?) => name ? list.find(a => a.name === name) : undefined;
 
-  // The route first: while the next document loads, `activeModule` still names the
-  // previous one's module. Desk home (no segment) belongs to no app.
-  const owner = segment
-    ? apps.find(a => ownsEntity(a, segment)) || apps.find(a => ownsModule(a, activeModule))
-    : undefined;
-  const current = byName(stored);
+    // Explicit moves into an app: its home (own Desk Page or App Home), a dashboard of it, one of its module pages.
+    const dashboard = segment === "Dashboard" ? query.get("name") : null;
+    const explicit = (segment === APP_HOME && byName(query.get("app")))
+      || (dashboard && list.find(a => (a.dashboards || []).some(d => d.name === dashboard)))
+      || (segment && list.find(a => a.home === segment || ownsModule(a, segment)));
+    if (explicit) return { app: explicit, module: ownsModule(explicit, segment) ? segment : null, here };
 
-  // Reload, back/forward: the context this page had.
-  const remembered = (carried || {})[here];
-  if (navigation === "POP" && remembered && byName(remembered.app)) {
-    return { app: byName(remembered.app), module: remembered.module || null, from: remembered.from || null, carried: true, here };
-  }
+    // The route first: while the next document loads, `activeModule` still names the
+    // previous one's module. Desk home (no segment) belongs to no app.
+    const owner = segment
+      ? list.find(a => ownsEntity(a, segment)) || list.find(a => ownsModule(a, activeModule))
+      : undefined;
+    const current = byName(stored());
 
-  // A link followed inside the desk into another app's page: stay where the user was.
-  if (navigation !== "POP" && owner && current && owner !== current) {
-    return { app: current, module: storedModule || null, from: storedFrom || null, carried: true, here };
-  }
+    // Reload, back/forward: the context this page had.
+    const remembered = (carried() || {})[here];
+    if (navigation() === "POP" && remembered && byName(remembered.app)) {
+      return { app: byName(remembered.app), module: remembered.module || null, from: remembered.from || null, carried: true, here };
+    }
 
-  const app = owner || current || apps[0];
-  return { app, module: owner && ownsModule(owner, activeModule) ? activeModule : null, here };
+    // A link followed inside the desk into another app's page: stay where the user was.
+    if (navigation() !== "POP" && owner && current && owner !== current) {
+      return { app: current, module: storedModule() || null, from: storedFrom() || null, carried: true, here };
+    }
+
+    const app = owner || current || list[0];
+    return { app, module: owner && ownsModule(owner, activeModule) ? activeModule : null, here };
+  });
 }
 
 /** Persists the context (the app, its module, the pages opened from another app). */
@@ -101,11 +108,11 @@ export function useSaveDeskContext({ app, module, carried, from, here }: DeskCon
   const [pages, setPages] = usePersist(CARRIED, {}, PERSIST);
   return () => {
     if (!app) return;
-    if (app.name !== stored) setStored(app.name);
-    if ((module || null) !== storedModule) setModule(module || null);
+    if (app.name !== stored()) setStored(app.name);
+    if ((module || null) !== storedModule()) setModule(module || null);
     const anchor = carried ? from || null : here;
-    if (anchor !== storedFrom) setFrom(anchor);
-    const map = pages || {};
+    if (anchor !== storedFrom()) setFrom(anchor);
+    const map = pages() || {};
     const entry = map[here];
     if (carried) {
       if (entry?.app === app.name && (entry.module || null) === (module || null) && (entry.from || null) === (from || null)) return;
@@ -124,9 +131,12 @@ export function useSaveDeskContext({ app, module, carried, from, here }: DeskCon
  * entry it was opened from (its page and module). Null on the app's own pages,
  * where the sidebar follows the current route.
  */
-export function useSidebarAnchor(apps: Record<string, any>[] = []) {
-  const { carried, from, module } = useDeskContext(apps);
-  if (!carried) return null;
-  const url = new URL(from || "/desk", "http://x");
-  return { pathname: url.pathname, search: url.search, module: module || null };
+export function useSidebarAnchor(apps: Accessor<Record<string, any>[]>) {
+  const context = useDeskContext(apps);
+  return () => {
+    const { carried, from, module } = context();
+    if (!carried) return null;
+    const url = new URL(from || "/desk", "http://x");
+    return { pathname: url.pathname, search: url.search, module: module || null };
+  };
 }

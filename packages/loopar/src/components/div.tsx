@@ -1,3 +1,5 @@
+import { Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { Droppable } from "@droppable";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
@@ -42,26 +44,25 @@ export function layoutClasses(data: Record<string, any> = {}) {
 }
 
 export default function Div(props?) {
-  const { designing } = useDesigner();
-  const data: Record<string, any> = props.data || {};
-  const tag = SAFE_TAGS.includes(String(data.tag || "").toLowerCase()) ? String(data.tag).toLowerCase() : "div";
-  const hasChildren = Array.isArray(props.elements) && props.elements.length > 0;
-
-  // Text only (no children): render the text inside the chosen tag.
-  if (data.text && !hasChildren && !designing) {
-    const Tag: any = tag;
-    const { className, style, ref } = props;
-    return <Tag className={cn(layoutClasses(data), className)} style={style} ref={ref} {...(data.id ? { id: data.id } : {})}>{data.text}</Tag>;
-  }
+  const designer = useDesigner();
+  const data = (): Record<string, any> => props.data || {};
+  const tag = () => (SAFE_TAGS.includes(String(data().tag || "").toLowerCase()) ? String(data().tag).toLowerCase() : "div");
+  const hasChildren = () => Array.isArray(props.elements) && props.elements.length > 0;
 
   return (
-    <Droppable
-      {...props}
-      Component={tag}
-      className={cn(layoutClasses(data), props.className)}
+    <Show
+      // Text only (no children): render the text inside the chosen tag.
+      when={!(data().text && !hasChildren() && !designer.designing)}
+      fallback={
+        <Dynamic component={tag()} class={cn(layoutClasses(data()), props.class)} style={props.style} ref={props.ref} id={data().id || undefined}>
+          {data().text}
+        </Dynamic>
+      }
     >
-      {data.text || null}
-    </Droppable>
+      <Droppable {...props} Component={tag()} class={cn(layoutClasses(data()), props.class)}>
+        {data().text || null}
+      </Droppable>
+    </Show>
   );
 }
 

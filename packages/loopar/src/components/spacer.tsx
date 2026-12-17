@@ -12,17 +12,16 @@ const HEIGHT = {
 
 /** Empty vertical space with responsive height. */
 export default function Spacer(props?) {
-  const { designing } = useDesigner();
-  const data: Record<string, any> = props.data || {};
+  const designer = useDesigner();
 
   return (
     <div
       {...rootProps(props)}
       aria-hidden="true"
-      className={cn(
-        HEIGHT[data.height] || HEIGHT.md,
-        designing && "rounded border border-dashed border-muted-foreground/30",
-        props.className
+      class={cn(
+        HEIGHT[props.data?.height] || HEIGHT.md,
+        designer.designing && "rounded border border-dashed border-muted-foreground/30",
+        props.class
       )}
     />
   );

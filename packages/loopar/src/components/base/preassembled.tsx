@@ -1,60 +1,62 @@
+import { createContext, createEffect, createUniqueId, omit, Show, useContext } from "solid-js";
 import { useComponentDefaults } from "./ComponentDefaults";
-import {Droppable} from "@droppable";
-import {useDesigner} from "@context/designer-context";
-import { useEffect, useId, createContext, useContext} from "react";
+import { Droppable } from "@droppable";
+import { useDesigner } from "@context/designer-context";
 
 const PreassembledContext = createContext<any>({
   props: {},
-  elements: []
-})
+  elements: [],
+});
 
 export const usePreassembledContext = () => useContext(PreassembledContext);
 
+/**
+ * A block made of default children (a text block's heading + paragraph): an
+ * empty one gets them while designing, as real elements the author edits.
+ */
 export const PreassembledContextProvider = (props?) => {
-  const { setElements } = useComponentDefaults(props);
-  const { designerMode } = useDesigner();
-  
-  const data: Record<string, any> = props.data || {};
-  const id = useId();
+  const defaults = useComponentDefaults(props);
+  const designer = useDesigner();
+  const id = createUniqueId();
 
-  useEffect(() => {
-    if(!designerMode) return;
-    let counter = 0;
-
-    if (!props.elements || props.elements?.length === 0) {
-      const prepareElements = (elements?) => {
-        return elements.map(el => {
-          counter ++;
-          el.data ??= {};
-          el.node ??= id + counter;
-
-          if (el.elements?.length > 0) {
-            el.elements = prepareElements(el.elements);
-          }
-          return el;
-        });
-      }
-
-      setElements(prepareElements(props.defaultElements || []), null, false);
-    }
-  }, [data, props.elements]);
+  createEffect(
+    () => ({ designing: designer.designerMode, empty: !props.elements || props.elements.length === 0 }),
+    ({ designing, empty }) => {
+      if (!designing || !empty) return;
+      let counter = 0;
+      const prepareElements = (elements?) => elements.map(el => {
+        counter++;
+        el.data ??= {};
+        el.node ??= id + counter;
+        if (el.elements?.length > 0) el.elements = prepareElements(el.elements);
+        return el;
+      });
+      defaults.setElements(prepareElements(props.defaultElements || []), null, false);
+    },
+  );
 
   return (
-    <PreassembledContext.Provider value={{
-      props: props
-    }}>
+    <PreassembledContext value={{ props }}>
       {props.children}
-    </PreassembledContext.Provider>
+    </PreassembledContext>
   );
-}
+};
 
 export default function Preassembled(props?) {
-  if(props.desacopled){
-    return (
-      props.notDroppable ? <><div {...props}/>{props.children}</> :
-      <><Droppable {...props}/>{props.children}</>
-    )
-  }
-
-  return props.notDroppable ? <div {...props}>{props.children}</div> : <Droppable {...props}>{props.children}</Droppable>
+  const rest = () => omit(props, "children", "desacopled", "notDroppable", "defaultElements");
+  return (
+    <Show
+      when={props.desacopled}
+      fallback={
+        <Show when={props.notDroppable} fallback={<Droppable {...rest()}>{props.children}</Droppable>}>
+          <div {...rest()}>{props.children}</div>
+        </Show>
+      }
+    >
+      <Show when={props.notDroppable} fallback={<Droppable {...rest()} />}>
+        <div {...rest()} />
+      </Show>
+      {props.children}
+    </Show>
+  );
 }

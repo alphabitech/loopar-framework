@@ -1,206 +1,175 @@
-import {PreassembledContextProvider, usePreassembledContext} from "@preassembled";
+import { PreassembledContextProvider, usePreassembledContext } from "@preassembled";
 import { cn } from "@cn/lib/utils";
-import {Droppable} from "@droppable";
-import {loopar} from "loopar";
-import {useState, useRef, useEffect} from "react";
+import { Droppable } from "@droppable";
+import { loopar } from "loopar";
+import { createEffect, createSignal, omit, onSettled, Show } from "solid-js";
 import { useDesigner } from "@context/designer-context";
 
+/** The banner's background (image/color), with its entrance animation. */
 const Cover = (props?) => {
-  const {designing} = useDesigner()
-  const [isVisible, setIsVisible] = useState(designing || false);
-  const elementRef = useRef(null);
-  const animation: Record<string, any> = loopar.animation.getAnimation(props.animation) || {}
+  const designer = useDesigner();
+  const [isVisible, setIsVisible] = createSignal(!!designer.designing);
+  let element: HTMLDivElement;
+  const animation = (): Record<string, any> => loopar.animation.getAnimation(props.animation) || {};
 
-  useEffect(() => {
-    if(designing) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setIsVisible(entry.isIntersecting);
-    }, { threshold: 0.1 });
-
-    if (elementRef.current) {
-      observer.observe(elementRef.current);
-    }
-
+  onSettled(() => {
+    if (designer.designing || !element) return;
+    const observer = new IntersectionObserver(([entry]) => setIsVisible(entry.isIntersecting), { threshold: 0.1 });
+    observer.observe(element);
     return () => observer.disconnect();
-  }, [designing]);
-
-  return (
-    <div 
-      {...props}
-      className={cn(props.className, (isVisible ? animation.visible : animation.initial))}
-      ref={elementRef}
-    />
-  )
-}
-
-const Content = (props?) => {
-  const { isActive = true, contentAnimation = "reveal", isPrevSlide, animation } = props;
-  const {designing} = useDesigner();
-  const crossfade = contentAnimation === "fade" || contentAnimation === "inherit";
-  const [isVisible, setIsVisible] = useState(
-    designing || contentAnimation === "static" || (crossfade && isPrevSlide) || false
-  );
-
-  useEffect(() => {
-    if(designing || contentAnimation === "static") return;
-    let timeout;
-
-    if (crossfade) {
-      timeout = setTimeout(() => setIsVisible(!isPrevSlide), 30);
-    } else if (isActive) {
-      timeout = setTimeout(() => {
-        setIsVisible(true);
-      }, 1000);
-    } else {
-      setIsVisible(false);
-    }
-
-    return () => clearTimeout(timeout);
-  }, [isActive, designing, contentAnimation, crossfade, isPrevSlide]);
-
-  const inheritAnim =
-    contentAnimation === "inherit" ? (loopar.animation.getAnimation(animation) || {}) : null;
-  const hasInherit = !!(inheritAnim && (inheritAnim.visible || inheritAnim.initial));
-
-  let animationClassName = "";
-  if (hasInherit) {
-    animationClassName = cn(
-      "transition-all ease-in-out",
-      isPrevSlide ? "duration-700" : "duration-500",
-      props.haveCarousel && (isVisible ? inheritAnim.visible : inheritAnim.initial)
-    );
-  } else if (crossfade) {
-    animationClassName = cn(
-      "transition-opacity ease-out",
-      isPrevSlide ? "duration-700" : "duration-300",
-      props.haveCarousel && (isVisible ? "opacity-100" : "opacity-0")
-    );
-  } else if (contentAnimation !== "static") {
-    animationClassName = cn(
-      "transition-all duration-700 ease-out",
-      props.haveCarousel && (isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4")
-    );
-  }
-  const skipAnimation = designing || contentAnimation === "static";
-  
-  if (props.textBackground) {
-    return (
-      <div
-        className={cn(
-          props.wrapperClassName,
-          skipAnimation ? '' : animationClassName
-        )}
-      >
-        <div className={cn("flex h-full w-full p-4 md:p-8", props.className)}>
-          <Droppable
-            {...props}
-            className={cn(
-              "flex flex-col gap-4 w-full max-w-3xl bg-card/50 rounded-2xl p-6 md:p-10 shadow-lg",
-              props.textBackgroundClass
-            )}
-          />
-        </div>
-      </div>
-    )
-  }
+  });
 
   return (
     <div
-      className={cn(
-        props.wrapperClassName,
-        skipAnimation ? '' : animationClassName
-      )}
-    >
-      <Droppable
-        {...props}
-        className={cn("h-full w-full flex flex-col gap-4", props.className,)}
-      />
-    </div>
-  )
-}
+      {...omit(props, "class", "animation")}
+      class={cn(props.class, isVisible() ? animation().visible : animation().initial)}
+      ref={element}
+    />
+  );
+};
 
-function Banner() {
-  const {props} = usePreassembledContext()
-  const data: Record<string, any> = props.data || {};
-  const {designerMode} = useDesigner();
-
-  const alignment = {
-    center: "justify-center items-center",
-    start: "justify-start items-start",
-    end: "justify-end items-end",
-  }[data?.align || "center"];
-  
-  const coverClassName = cn(
-    "h-full w-full",
-    "transform transition-all ease-in-out",
-    "absolute inset-0 z-0",
+/** The banner's content, revealed (or crossfaded, in a carousel) as its slide becomes active. */
+const Content = (props?) => {
+  const designer = useDesigner();
+  const contentAnimation = () => props.contentAnimation ?? "reveal";
+  const isActive = () => props.isActive ?? true;
+  const crossfade = () => contentAnimation() === "fade" || contentAnimation() === "inherit";
+  const [isVisible, setIsVisible] = createSignal(
+    !!(designer.designing || contentAnimation() === "static" || (crossfade() && props.isPrevSlide))
   );
 
-  const isActive = data.isActive !== false;
-  const animationDuration = (parseFloat(data.animation_duration) || 0.7);
-  const textBackground = loopar.utils.trueValue(data.text_background);
-  const contentAnimation =
-    data.content_animation || (loopar.utils.trueValue(data.static_content) ? "fade" : "reveal");
-  const isPrevSlide = loopar.utils.trueValue(data.is_prev_slide);
+  createEffect(
+    () => ({ active: isActive(), designing: designer.designing, mode: contentAnimation(), fade: crossfade(), prev: props.isPrevSlide }),
+    ({ active, designing, mode, fade, prev }) => {
+      if (designing || mode === "static") return;
+      let timeout;
+      if (fade) timeout = setTimeout(() => setIsVisible(!prev), 30);
+      else if (active) timeout = setTimeout(() => setIsVisible(true), 1000);
+      else setIsVisible(false);
+      return () => clearTimeout(timeout);
+    },
+  );
 
-  const joinedAnim =
-    contentAnimation === "inherit" && props.haveCarousel
-      ? (loopar.animation.getAnimation(data.animation) || {})
-      : null;
-  const hasJoined =
-    !!(joinedAnim && (joinedAnim.visible || joinedAnim.initial)) && !designerMode;
-  const [joinedVisible, setJoinedVisible] = useState(isPrevSlide);
-  useEffect(() => {
-    if (!hasJoined) return;
-    const t = setTimeout(() => setJoinedVisible(!isPrevSlide), 30);
-    return () => clearTimeout(t);
-  }, [hasJoined, isPrevSlide]);
-
-  
-  return (
-    <div className={cn(
-      props.className.split("transition-all")[0],
-      "p-0 relative",
-      data.full_height && !designerMode && "h-[calc(100vh-var(--spacing-web-header-height))] max-h-[calc(100vh-var(--spacing-web-header-height))]",
-      hasJoined && cn(
+  const animationClassName = () => {
+    const inheritAnim = contentAnimation() === "inherit" ? (loopar.animation.getAnimation(props.animation) || {}) : null;
+    const hasInherit = !!(inheritAnim && (inheritAnim.visible || inheritAnim.initial));
+    if (hasInherit) {
+      return cn(
         "transition-all ease-in-out",
-        isPrevSlide ? "duration-700" : "duration-500",
-        joinedVisible ? joinedAnim.visible : joinedAnim.initial
+        props.isPrevSlide ? "duration-700" : "duration-500",
+        props.haveCarousel && (isVisible() ? inheritAnim.visible : inheritAnim.initial)
+      );
+    }
+    if (crossfade()) {
+      return cn(
+        "transition-opacity ease-out",
+        props.isPrevSlide ? "duration-700" : "duration-300",
+        props.haveCarousel && (isVisible() ? "opacity-100" : "opacity-0")
+      );
+    }
+    if (contentAnimation() !== "static") {
+      return cn(
+        "transition-all duration-700 ease-out",
+        props.haveCarousel && (isVisible() ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4")
+      );
+    }
+    return "";
+  };
+  const skipAnimation = () => designer.designing || contentAnimation() === "static";
+  const droppable = () => omit(props, "class", "wrapperClassName", "contentAnimation", "isActive", "isPrevSlide", "animation", "haveCarousel", "textBackground", "textBackgroundClass", "animationDuration");
+
+  return (
+    <div class={cn(props.wrapperClassName, skipAnimation() ? '' : animationClassName())}>
+      <Show
+        when={props.textBackground}
+        fallback={<Droppable {...droppable()} class={cn("h-full w-full flex flex-col gap-4", props.class)} />}
+      >
+        <div class={cn("flex h-full w-full p-4 md:p-8", props.class)}>
+          <Droppable
+            {...droppable()}
+            class={cn("flex flex-col gap-4 w-full max-w-3xl bg-card/50 rounded-2xl p-6 md:p-10 shadow-lg", props.textBackgroundClass)}
+          />
+        </div>
+      </Show>
+    </div>
+  );
+};
+
+const ALIGNMENT = {
+  center: "justify-center items-center",
+  start: "justify-start items-start",
+  end: "justify-end items-end",
+};
+
+function Banner() {
+  const ctx = usePreassembledContext();
+  const props = ctx.props;
+  const data = (): Record<string, any> => props.data || {};
+  const designer = useDesigner();
+
+  const isPrevSlide = () => loopar.utils.trueValue(data().is_prev_slide);
+  const contentAnimation = () =>
+    data().content_animation || (loopar.utils.trueValue(data().static_content) ? "fade" : "reveal");
+
+  const joinedAnim = () =>
+    contentAnimation() === "inherit" && props.haveCarousel ? (loopar.animation.getAnimation(data().animation) || {}) : null;
+  const hasJoined = () => {
+    const anim = joinedAnim();
+    return !!(anim && (anim.visible || anim.initial)) && !designer.designerMode;
+  };
+  const [joinedVisible, setJoinedVisible] = createSignal(isPrevSlide());
+  createEffect(
+    () => ({ joined: hasJoined(), prev: isPrevSlide() }),
+    ({ joined, prev }) => {
+      if (!joined) return;
+      const t = setTimeout(() => setJoinedVisible(!prev), 30);
+      return () => clearTimeout(t);
+    },
+  );
+
+  return (
+    <div class={cn(
+      String(props.class || "").split("transition-all")[0],
+      "p-0 relative",
+      data().full_height && !designer.designerMode && "h-[calc(100vh-var(--spacing-web-header-height))] max-h-[calc(100vh-var(--spacing-web-header-height))]",
+      hasJoined() && cn(
+        "transition-all ease-in-out",
+        isPrevSlide() ? "duration-700" : "duration-500",
+        joinedVisible() ? joinedAnim().visible : joinedAnim().initial
       ),
     )}>
-      {/* Clips the cover: an animation that moves it must not overflow the banner. */}
-      {/* background_class goes here, not on Cover: the Cover's animation
+      {/* Clips the cover: an animation that moves it must not overflow the banner.
+          background_class goes here, not on Cover: the Cover's animation
           classes (scale/translate) would merge away a transform like -scale-x-100. */}
-      <div className={cn("absolute inset-0 z-0 overflow-hidden", data.background_class)}>
+      <div class={cn("absolute inset-0 z-0 overflow-hidden", data().background_class)}>
         <Cover
-          className={coverClassName}
+          class="h-full w-full transform transition-all ease-in-out absolute inset-0 z-0"
           style={props.style}
-          animation={hasJoined ? undefined : data.animation}
+          animation={hasJoined() ? undefined : data().animation}
         />
       </div>
-      <Content  
+      <Content
         elements={props.elements}
         // "relative" is required for z-10 to apply: a static element's
-        // background paints BELOW positioned elements (the absolute Cover),
-        // so without it the panel's bg-card only showed when backdrop-blur
-        // forced a stacking context.
+        // background paints BELOW positioned elements (the absolute Cover).
         wrapperClassName="relative inset-0 z-10 h-full w-full"
-        className={cn(alignment, data.class)}
-        isActive={isActive}
-        animationDuration={animationDuration}
+        class={cn(ALIGNMENT[data().align || "center"], data().class)}
+        isActive={data().isActive !== false}
+        animationDuration={parseFloat(data().animation_duration) || 0.7}
         haveCarousel={props.haveCarousel}
-        textBackground={textBackground}
-        textBackgroundClass={data.text_background_class}
-        contentAnimation={hasJoined ? "static" : contentAnimation}
-        isPrevSlide={isPrevSlide}
-        animation={data.animation}
+        textBackground={loopar.utils.trueValue(data().text_background)}
+        textBackgroundClass={data().text_background_class}
+        contentAnimation={hasJoined() ? "static" : contentAnimation()}
+        isPrevSlide={isPrevSlide()}
+        animation={data().animation}
       />
     </div>
-  )
+  );
 }
 
 export default function MetaBanner(props?){
   const data = props.data;
+  // The default children an empty banner gets while designing (read once: they are a seed).
   const defaultElements = [
     {
       element: "heading",

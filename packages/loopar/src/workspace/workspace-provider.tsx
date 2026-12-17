@@ -199,39 +199,40 @@ export function WorkspaceProvider(props: Record<string, any>) {
 
   const [openNav, setOpenNav] = usePersist(__WORKSPACE_NAME__, undefined, { scope: "workspace" });
 
-  if (typeof window !== "undefined") {
-    onSettled(() => {
-      const detect = () => window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      const stored = storedTheme();
-      if (!stored || stored === "system") {
-        setStoredTheme(detect());
-        setStoredSource("auto");
-      } else if (!storedSource()) {
-        setStoredSource("manual");
-      }
-    });
+  // Theme: browser-only work (effects never run on the server), declared on
+  // both sides so server and client make the same owners: hydration matches
+  // nodes by their owner's position.
+  onSettled(() => {
+    const detect = () => window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const stored = storedTheme();
+    if (!stored || stored === "system") {
+      setStoredTheme(detect());
+      setStoredSource("auto");
+    } else if (!storedSource()) {
+      setStoredSource("manual");
+    }
+  });
 
-    // Follow the system's scheme while the theme was detected, not chosen.
-    createEffect(storedSource, (source) => {
-      if (source !== "auto") return;
-      const mql = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = (e?) => setStoredTheme(e.matches ? "dark" : "light");
-      mql.addEventListener("change", handler);
-      return () => mql.removeEventListener("change", handler);
-    });
+  // Follow the system's scheme while the theme was detected, not chosen.
+  createEffect(storedSource, (source) => {
+    if (source !== "auto") return;
+    const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    const handler = (e?) => setStoredTheme(e.matches ? "dark" : "light");
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  });
 
-    createEffect(
-      () => ({ theme: storedTheme(), path: pathname() }),
-      ({ theme }) => {
-        const resolved = theme === "light" || theme === "dark"
-          ? theme
-          : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        const root = window.document.documentElement;
-        root.classList.remove("light", "dark");
-        root.classList.add(resolved);
-      },
-    );
-  }
+  createEffect(
+    () => ({ theme: storedTheme(), path: pathname() }),
+    ({ theme }) => {
+      const resolved = theme === "light" || theme === "dark"
+        ? theme
+        : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const root = window.document.documentElement;
+      root.classList.remove("light", "dark");
+      root.classList.add(resolved);
+    },
+  );
 
   // A fetch is "current" while no newer navigation/refresh has started.
   // Checked AFTER every async step (fetch, then the lazy view import): a slow

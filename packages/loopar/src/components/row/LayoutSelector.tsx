@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { createSignal, For, Show } from "solid-js";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@cn/components/ui/popover";
@@ -48,61 +48,62 @@ export const sameLayout = (a?, b?) =>
 export const layoutLabel = (layout?) => layout.join(" / ");
 
 /** Neutral miniature of a layout: one block per column, widths proportional. */
-function LayoutThumb({ layout, className, active }: Record<string, any>) {
-  const total = layout.reduce((acc, v) => acc + v, 0);
+function LayoutThumb(props: { layout: number[]; class?: string; active?: boolean }) {
+  const total = () => props.layout.reduce((acc, v) => acc + v, 0);
   return (
-    <div className={cn("flex h-full w-full gap-px", className)}>
-      {layout.map((size, i) => (
-        <div
-          key={i}
-          className={cn("h-full rounded-[1px]", active ? "bg-primary" : "bg-muted-foreground/50")}
-          style={{ width: `${(size / total) * 100}%` }}
-        />
-      ))}
+    <div class={cn("flex h-full w-full gap-px", props.class)}>
+      <For each={props.layout}>
+        {(size) => (
+          <div
+            class={cn("h-full rounded-[1px]", props.active ? "bg-primary" : "bg-muted-foreground/50")}
+            style={{ width: `${(size / total()) * 100}%` }}
+          />
+        )}
+      </For>
     </div>
   );
 }
 
 const stop = (e?) => { e.stopPropagation(); };
 
-export function LayoutSelector({ setLayout, current }: Record<string, any>) {
-  const { designerMode, designing } = useDesigner();
-  const [open, setOpen] = useState(false);
-  const [count, setCount] = useState(current.length);
+const groups = (() => {
+  const byCount = new Map<number, number[][]>();
+  for (const l of gridLayouts) {
+    if (!byCount.has(l.length)) byCount.set(l.length, []);
+    byCount.get(l.length).push(l);
+  }
+  return byCount;
+})();
 
-  const groups = useMemo(() => {
-    const byCount = new Map<any, any>();
-    for (const l of gridLayouts) {
-      if (!byCount.has(l.length)) byCount.set(l.length, []);
-      byCount.get(l.length).push(l);
-    }
-    return byCount;
-  }, []);
-
-  if (!designerMode || !designing) return null;
+/** The row's layout picker, on the row's corner while designing. */
+export function LayoutSelector(props: { setLayout: (layout: number[]) => void; current: number[] }) {
+  const designer = useDesigner();
+  const [open, setOpen] = createSignal(false);
+  const [count, setCount] = createSignal(props.current.length);
 
   const counts = [...groups.keys()];
-  const activeCount = groups.has(count) ? count : current.length;
-  const options = groups.get(activeCount) || [];
+  const activeCount = () => (groups.has(count()) ? count() : props.current.length);
+  const options = () => groups.get(activeCount()) || [];
 
   const choose = (layout?) => {
-    setLayout(layout);
+    props.setLayout(layout);
     setOpen(false);
   };
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) setCount(current.length);
-      }}
-    >
-      <PopoverTrigger asChild>
-        <button
+    <Show when={designer.designerMode && designer.designing}>
+      <Popover
+        open={open()}
+        placement="top-start"
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (o) setCount(props.current.length);
+        }}
+      >
+        <PopoverTrigger
           type="button"
-          title={`Layout ${layoutLabel(current)}`}
-          className={cn(
+          title={`Layout ${layoutLabel(props.current)}`}
+          class={cn(
             "no-drag absolute bottom-1 left-1 z-11 flex items-center gap-1.5 rounded px-1.5 py-1",
             "bg-zinc-800/95 border border-zinc-600/60 shadow-md backdrop-blur-sm",
             "text-[10px] leading-none text-zinc-300 hover:text-primary hover:border-primary/60"
@@ -110,58 +111,54 @@ export function LayoutSelector({ setLayout, current }: Record<string, any>) {
           onPointerDown={stop}
           onClick={stop}
         >
-          <div className="h-3 w-8"><LayoutThumb layout={current} active /></div>
-          <span className="font-mono">{layoutLabel(current)}</span>
-        </button>
-      </PopoverTrigger>
+          <div class="h-3 w-8"><LayoutThumb layout={props.current} active /></div>
+          <span class="font-mono">{layoutLabel(props.current)}</span>
+        </PopoverTrigger>
 
-      <PopoverContent
-        align="start"
-        side="top"
-        className="no-drag w-64 p-2 space-y-2"
-        onPointerDown={stop}
-        onClick={stop}
-      >
-        <div className="flex gap-1">
-          {counts.map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => setCount(n)}
-              className={cn(
-                "flex-1 rounded py-1 text-xs border transition-colors",
-                n === activeCount
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "border-border text-muted-foreground hover:bg-muted"
+        <PopoverContent class="no-drag w-64 p-2 space-y-2" onPointerDown={stop} onClick={stop}>
+          <div class="flex gap-1">
+            <For each={counts}>
+              {(n) => (
+                <button
+                  type="button"
+                  onClick={() => setCount(n)}
+                  class={cn(
+                    "flex-1 rounded py-1 text-xs border transition-colors",
+                    n === activeCount()
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  {n}
+                </button>
               )}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
+            </For>
+          </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
-          {options.map((layout) => {
-            const active = sameLayout(layout, current);
-            return (
-              <button
-                key={layout.join("-")}
-                type="button"
-                onClick={() => choose(layout)}
-                className={cn(
-                  "flex flex-col gap-1 rounded border p-1.5 transition-colors",
-                  active ? "border-primary bg-primary/10" : "border-border hover:bg-muted"
-                )}
-              >
-                <div className="h-5 w-full"><LayoutThumb layout={layout} active={active} /></div>
-                <span className={cn("font-mono text-[10px] leading-none", active ? "text-primary" : "text-muted-foreground")}>
-                  {layoutLabel(layout)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
+          <div class="grid grid-cols-2 gap-1.5">
+            <For each={options()}>
+              {(layout) => {
+                const active = () => sameLayout(layout, props.current);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => choose(layout)}
+                    class={cn(
+                      "flex flex-col gap-1 rounded border p-1.5 transition-colors",
+                      active() ? "border-primary bg-primary/10" : "border-border hover:bg-muted"
+                    )}
+                  >
+                    <div class="h-5 w-full"><LayoutThumb layout={layout} active={active()} /></div>
+                    <span class={cn("font-mono text-[10px] leading-none", active() ? "text-primary" : "text-muted-foreground")}>
+                      {layoutLabel(layout)}
+                    </span>
+                  </button>
+                );
+              }}
+            </For>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </Show>
   );
 }

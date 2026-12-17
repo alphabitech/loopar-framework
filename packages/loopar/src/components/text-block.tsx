@@ -1,8 +1,8 @@
 import Preassembled from "@preassembled";
-import { useId } from "react";
+import { createUniqueId } from "solid-js";
 
 export default function TextBlock(props?) {
-  const id = useId();
+  const id = createUniqueId();
   const defaultElements = [
     {
       element: "heading",

@@ -3,14 +3,13 @@ import { useDesigner } from "@context/designer-context";
 /**
  * The element's `text`. An empty text shows a placeholder while designing
  * only — it is never written into the document (it used to be saved as real
- * content the moment the element mounted).
+ * content the moment the element mounted). `getText()` reads the current data.
  */
 export default function BaseText(props?) {
-  const { designerMode } = useDesigner();
-  const data: Record<string, any> = props.data || {};
-  const defaultText = props.defaultText || "Text here";
+  const designer = useDesigner();
+  const defaultText = () => props.defaultText || "Text here";
 
-  const getText = () => data.text || (designerMode ? defaultText : "");
+  const getText = () => props.data?.text || (designer.designerMode ? defaultText() : "");
 
-  return { getText, defaultText };
+  return { getText, get defaultText() { return defaultText(); } };
 }

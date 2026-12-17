@@ -1,9 +1,11 @@
-export default function Divider(props?){
+import { omit, Show } from "solid-js";
+
+export default function Divider(props?) {
   return (
-    <li {...props} className={`log-divider ${props.className}`}>
+    <li {...omit(props, "class", "icon", "label")} class={`log-divider ${props.class || ""}`}>
       <span>
-        {props.icon ? <i className={props.icon} /> : null}
-        {props.label ? <strong>{props.label}</strong> : null}
+        <Show when={props.icon}><i class={props.icon} /></Show>
+        <Show when={props.label}><strong>{props.label}</strong></Show>
       </span>
     </li>
   );

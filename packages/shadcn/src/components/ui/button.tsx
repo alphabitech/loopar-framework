@@ -1,4 +1,4 @@
-import { omit } from "solid-js";
+import { omit, Show } from "solid-js";
 import type { ComponentProps, JSX, ValidComponent } from "@solidjs/web";
 import { Dynamic } from "@solidjs/web"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -52,12 +52,11 @@ export type ButtonProps = ComponentProps<"button"> &
 
 const Button = (props: ButtonProps) => {
   const rest = omit(props, "class", "variant", "size", "as")
+  const className = () => cn(buttonVariants({ variant: props.variant, size: props.size, className: props.class }))
   return (
-    <Dynamic
-      component={props.as ?? "button"}
-      class={cn(buttonVariants({ variant: props.variant, size: props.size, className: props.class }))}
-      {...rest}
-    />
+    <Show when={props.as} fallback={<button class={className()} {...rest} />}>
+      <Dynamic component={props.as} class={className()} {...rest} />
+    </Show>
   )
 }
 

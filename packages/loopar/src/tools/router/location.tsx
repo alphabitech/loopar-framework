@@ -68,7 +68,9 @@ export function LocationProvider(props: { url?: string; children?: JSX.Element }
     setLocation(current());
   };
 
-  if (!isServer) {
+  // Called on both sides: the server's onSettled takes a hydration id too, so
+  // calling it only in the browser would shift every key below it.
+  {
     onSettled(() => {
       // The first entry gets a key too, so it is told apart from the others.
       if (!(window.history.state as { key?: string } | null)?.key) {

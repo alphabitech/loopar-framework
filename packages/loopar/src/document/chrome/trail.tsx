@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { useLocation } from "react-router";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { Portal } from "@solidjs/web";
+import { useLocation } from "@@tools/router/location";
 import { ChevronRightIcon } from "@@tools/icons";
 import { Link } from "@link";
 import { cn } from "@cn/lib/utils";
@@ -11,7 +11,7 @@ import { useDeskContext } from "@workspace/desk/src/desk-context";
 
 /*
  * Desk trail (breadcrumbs): app › module › … — shown in the desk top bar
- * (#desk-trail, workspace/desk/src/top-nav.jsx) from lg, where the sidebar is
+ * (#desk-trail, workspace/desk/src/top-nav.tsx) from lg, where the sidebar is
  * fixed; below it, as a small label over the title (TrailEyebrow).
  * Light on purpose: pages (also served on websites) import it.
  */
@@ -100,49 +100,51 @@ export const contextCrumbs = (apps?, context?, moduleName?) => {
  * the active section (where the page lives: the entity of a record); long
  * labels truncate with the full text on hover.
  */
-function Breadcrumbs({ items, lead = false }: Record<string, any>) {
-  if (!items.length) return null;
-  const last = items.length - 1;
+function Breadcrumbs(props: { items: any[]; lead?: boolean }) {
+  const last = () => props.items.length - 1;
   return (
-    <nav aria-label={__("Breadcrumb")} className="min-w-0">
-      <ol className="flex min-w-0 flex-row items-center gap-1 text-sm text-muted-foreground">
-        {/* After the top bar's app crumb. */}
-        {lead && <li aria-hidden="true" className="flex shrink-0 items-center"><ChevronRightIcon className="size-3.5 opacity-60" /></li>}
-        {items.length > 1 && (
-          <li className="flex shrink-0 items-center gap-1 sm:hidden" aria-hidden="true">
-            <span>…</span>
-            <ChevronRightIcon className="size-3.5 opacity-60" />
-          </li>
-        )}
-        {items.map((item, i) => (
-          <li key={i} className={cn("flex min-w-0 items-center gap-1", i < last && "max-sm:hidden")}>
-            <Link
-              bare
-              award={false}
-              to={item.to}
-              title={item.title || item.label}
-              aria-current={i === last ? "location" : undefined}
-              className={cn(
-                "max-w-56 truncate rounded-sm hover:text-foreground hover:underline",
-                i === last && "font-medium text-foreground"
-              )}
-            >
-              {item.label}
-            </Link>
-            {i < last && <ChevronRightIcon className="size-3.5 shrink-0 opacity-60" />}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <Show when={props.items.length}>
+      <nav aria-label={__("Breadcrumb")} class="min-w-0">
+        <ol class="flex min-w-0 flex-row items-center gap-1 text-sm text-muted-foreground">
+          {/* After the top bar's app crumb. */}
+          <Show when={props.lead}>
+            <li aria-hidden="true" class="flex shrink-0 items-center"><ChevronRightIcon class="size-3.5 opacity-60" /></li>
+          </Show>
+          <Show when={props.items.length > 1}>
+            <li class="flex shrink-0 items-center gap-1 sm:hidden" aria-hidden="true">
+              <span>…</span>
+              <ChevronRightIcon class="size-3.5 opacity-60" />
+            </li>
+          </Show>
+          <For each={props.items}>
+            {(item, i) => (
+              <li class={cn("flex min-w-0 items-center gap-1", i() < last() && "max-sm:hidden")}>
+                <Link
+                  bare
+                  award={false}
+                  to={item.to}
+                  title={item.title || item.label}
+                  aria-current={i() === last() ? "location" : undefined}
+                  class={cn("max-w-56 truncate rounded-sm hover:text-foreground hover:underline", i() === last() && "font-medium text-foreground")}
+                >
+                  {item.label}
+                </Link>
+                <Show when={i() < last()}><ChevronRightIcon class="size-3.5 shrink-0 opacity-60" /></Show>
+              </li>
+            )}
+          </For>
+        </ol>
+      </nav>
+    </Show>
   );
 }
 
-const TRAIL_SLOT = "desk-trail"; // workspace/desk/src/top-nav.jsx
+const TRAIL_SLOT = "desk-trail"; // workspace/desk/src/top-nav.tsx
 
-/** The top bar's trail slot: undefined before mount, null in a workspace without one. */
+/** The top bar's trail slot: undefined before mount (and on the server), null in a workspace without one. */
 function useTrailSlot() {
-  const [slot, setSlot] = useState(undefined);
-  useEffect(() => setSlot(document.getElementById(TRAIL_SLOT)), []);
+  const [slot, setSlot] = createSignal<HTMLElement | null | undefined>(undefined);
+  onSettled(() => { setSlot(document.getElementById(TRAIL_SLOT)); });
   return slot;
 }
 
@@ -152,18 +154,27 @@ function useTrailSlot() {
  * title carries them (TrailEyebrow), leaving the top bar to the app chip. A
  * workspace without that slot gets them above the title.
  */
-export function Trail({ items, portalOnly = false }: Record<string, any>) {
-  const { nested }: Record<string, any> = useDocument() || {};
+export function Trail(props: { items: any[]; portalOnly?: boolean }) {
+  const doc = useDocument();
   const slot = useTrailSlot();
+  // The top bar shows the app itself (its selector): the document adds what follows.
+  const rest = () => props.items.filter((item) => !item.app);
 
   // A document inside another one (a page's contact form): the outer document owns the trail.
-  if (nested || !items.length || slot === undefined) return null;
-  if (!slot) return portalOnly ? null : <div data-print-hide><Breadcrumbs items={items} /></div>;
-  // The top bar shows the app itself (its selector): the document adds what follows.
-  const rest = items.filter((item) => !item.app);
-  return rest.length > 0
-    ? createPortal(<div className="min-w-0 max-lg:hidden"><Breadcrumbs items={rest} lead /></div>, slot)
-    : null;
+  return (
+    <Show when={!doc?.nested && props.items.length && slot() !== undefined}>
+      <Show
+        when={slot()}
+        fallback={<Show when={!props.portalOnly}><div data-print-hide><Breadcrumbs items={props.items} /></div></Show>}
+      >
+        <Show when={rest().length > 0}>
+          <Portal mount={slot()}>
+            <div class="min-w-0 max-lg:hidden"><Breadcrumbs items={rest()} lead /></div>
+          </Portal>
+        </Show>
+      </Show>
+    </Show>
+  );
 }
 
 /**
@@ -171,26 +182,29 @@ export function Trail({ items, portalOnly = false }: Record<string, any>) {
  * entity ›…) instead of a row of its own — the app is already in the top
  * bar's chip. The closest ancestor stays whole; earlier ones give way.
  */
-export function TrailEyebrow({ items }: Record<string, any>) {
-  const { nested }: Record<string, any> = useDocument() || {};
+export function TrailEyebrow(props: { items: any[] }) {
+  const doc = useDocument();
   const slot = useTrailSlot();
-  const rest = items.filter((item) => !item.app);
-  if (nested || !slot || !rest.length) return null;
-  const last = rest.length - 1;
+  const rest = () => props.items.filter((item) => !item.app);
+  const last = () => rest().length - 1;
 
   return (
-    <nav aria-label={__("Breadcrumb")} data-print-hide className="min-w-0 lg:hidden">
-      <ol className="flex min-w-0 flex-row items-center gap-0.5 text-xs leading-4 text-muted-foreground">
-        {rest.map((item, i) => (
-          <li key={i} className={cn("flex min-w-0 items-center gap-0.5", i === last && "shrink-0 max-w-[75%]")}>
-            <Link bare award={false} to={item.to} title={item.title || item.label} className="truncate hover:text-foreground hover:underline">
-              {item.label}
-            </Link>
-            <ChevronRightIcon className="size-3 shrink-0 opacity-60" />
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <Show when={!doc?.nested && slot() && rest().length}>
+      <nav aria-label={__("Breadcrumb")} data-print-hide class="min-w-0 lg:hidden">
+        <ol class="flex min-w-0 flex-row items-center gap-0.5 text-xs leading-4 text-muted-foreground">
+          <For each={rest()}>
+            {(item, i) => (
+              <li class={cn("flex min-w-0 items-center gap-0.5", i() === last() && "shrink-0 max-w-[75%]")}>
+                <Link bare award={false} to={item.to} title={item.title || item.label} class="truncate hover:text-foreground hover:underline">
+                  {item.label}
+                </Link>
+                <ChevronRightIcon class="size-3 shrink-0 opacity-60" />
+              </li>
+            )}
+          </For>
+        </ol>
+      </nav>
+    </Show>
   );
 }
 
@@ -201,17 +215,24 @@ export function TrailEyebrow({ items }: Record<string, any>) {
  * outside the desk (websites have no top-bar slot) nor in modals.
  */
 export function PageTrail() {
-  const { Document = {}, inModal } = useDocument();
-  const { __META__ } = useWorkspace();
-  const { search } = useLocation();
-  const apps = Array.isArray(__META__?.menu_data) ? __META__.menu_data : [];
-  const context = useDeskContext(apps.filter(app => app.modules?.length));
-  const { Entity = {} } = Document;
-  if (inModal || !Entity.name) return null;
+  const doc = useDocument();
+  const workspace = useWorkspace();
+  const location = useLocation();
+  const apps = () => (Array.isArray(workspace.__META__?.menu_data) ? workspace.__META__.menu_data : []);
+  const context = useDeskContext(() => apps().filter(app => app.modules?.length));
 
-  const items = homeCrumbs(apps, Document, search) || [
-    ...contextCrumbs(apps, context, Entity.module),
-    { label: __(Entity.name), to: `/desk/${encodeURIComponent(Entity.name)}/view` },
-  ];
-  return <Trail items={items} portalOnly />;
+  const items = () => {
+    const Document = doc.Document || {};
+    const Entity = Document.Entity || {};
+    return homeCrumbs(apps(), Document, location().search) || [
+      ...contextCrumbs(apps(), context(), Entity.module),
+      { label: __(Entity.name), to: `/desk/${encodeURIComponent(Entity.name)}/view` },
+    ];
+  };
+
+  return (
+    <Show when={!doc.inModal && doc.Document?.Entity?.name}>
+      <Trail items={items()} portalOnly />
+    </Show>
+  );
 }

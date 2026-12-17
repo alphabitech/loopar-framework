@@ -3,11 +3,11 @@ import { defineLayout } from "../base/define-layout";
 import { PageTrail } from "../chrome/trail";
 
 /** Page document (web or desk): structure + history; in the desk, its trail in the top bar. */
-export const PageLayout = defineLayout("PageLayout", ({ ctrl, children }: Record<string, any>) => (
+export const PageLayout = defineLayout("PageLayout", (props) => (
   <>
     <PageTrail />
-    <MetaComponent elements={ctrl.__STRUCTURE__} parent={ctrl} />
-    {children}
-    {ctrl.getDocumentHistory?.(true)}
+    <MetaComponent elements={props.ctrl.__STRUCTURE__} parent={props.ctrl} />
+    {props.children}
+    {props.ctrl.getDocumentHistory?.(true)}
   </>
 ));

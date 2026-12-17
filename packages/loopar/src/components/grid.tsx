@@ -10,16 +10,16 @@ const GAP = { 0: "gap-0", 2: "gap-2", 4: "gap-4", 6: "gap-6", 8: "gap-8", 12: "g
  * by their minimum width, no fixed columns to maintain.
  */
 export default function Grid(props?) {
-  const data: Record<string, any> = props.data || {};
-  const min = MIN_WIDTH[data.min_width] || MIN_WIDTH.md;
+  const data = (): Record<string, any> => props.data || {};
+  const min = () => MIN_WIDTH[data().min_width] || MIN_WIDTH.md;
 
   return (
     <Droppable
       {...props}
-      className={cn("grid", GAP[data.gap] || "gap-6", props.className)}
+      class={cn("grid", GAP[data().gap] || "gap-6", props.class)}
       style={{
         ...(props.style || {}),
-        gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}, 100%), 1fr))`,
+        "grid-template-columns": `repeat(auto-fit, minmax(min(${min()}, 100%), 1fr))`,
       }}
     />
   );

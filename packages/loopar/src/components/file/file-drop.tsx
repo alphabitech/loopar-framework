@@ -293,7 +293,6 @@ export const FileDrop = (props?) => {
           </>
         ) : <Loader2Icon className="text-slate-500 w-10 h-10 animate-spin" />
       )}
-      <>
         {hasFiles && (
           <FileContainer>
             {previews.map((file) => (
@@ -322,7 +321,6 @@ export const FileDrop = (props?) => {
             inModal={props.inModal}
           />
         )}
-      </>
     </div>
   );
 };

@@ -1,3 +1,5 @@
+import { merge } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import BaseText from "@base-text";
 import { useComponentDefaults } from "./base/ComponentDefaults";
 import { useDesigner } from "@context/designer-context";
@@ -23,23 +25,24 @@ const SIZES = {
 const LEVEL_SIZE = { h1: "display", h2: "5xl", h3: "4xl", h4: "3xl", h5: "2xl", h6: "xl" };
 
 export default function Heading(props?) {
-  const { designing } = useDesigner();
-  const { getText } = BaseText({ ...props, defaultText: "Heading" });
-  const { data, getTextAlign } = useComponentDefaults(props);
+  const designer = useDesigner();
+  const text = BaseText(merge(props, { defaultText: "Heading" }));
+  const defaults = useComponentDefaults(props);
 
-  const Tag = LEVELS.includes(data.level) ? data.level : "h2";
-  const size = SIZES[data.size] || SIZES[LEVEL_SIZE[Tag]];
+  const tag = () => (LEVELS.includes(defaults.data.level) ? defaults.data.level : "h2");
+  const size = () => SIZES[defaults.data.size] || SIZES[LEVEL_SIZE[tag()]];
 
   return (
-    <Tag
+    <Dynamic
+      component={tag()}
       {...rootProps(props)}
-      className={cn("font-bold leading-tight tracking-tighter", size, getTextAlign(), props.className)}
-      style={designing
-        ? { ...(props.style || {}), display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" }
+      class={cn("font-bold leading-tight tracking-tighter", size(), defaults.getTextAlign(), props.class)}
+      style={designer.designing
+        ? { ...(props.style || {}), display: "-webkit-box", "-webkit-line-clamp": 5, "-webkit-box-orient": "vertical", overflow: "hidden" }
         : props.style}
     >
-      {getText()}
-    </Tag>
+      {text.getText()}
+    </Dynamic>
   );
 }
 

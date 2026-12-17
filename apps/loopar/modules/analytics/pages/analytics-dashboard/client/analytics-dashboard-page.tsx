@@ -234,7 +234,6 @@ function AnalyticsDashboard({data}: Record<string, any>) {
         </div>
       </div>
 
-      <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <KpiCard label={__("Page Views")} value={kpis.total_views} diff={kpis.views_diff} />
           <KpiCard label={__("Unique Visitors")} value={kpis.unique_visitors} diff={kpis.visitors_diff} />
@@ -416,7 +415,6 @@ function AnalyticsDashboard({data}: Record<string, any>) {
             )
           }
         </Panel>
-      </>
     </div>
   );
 }

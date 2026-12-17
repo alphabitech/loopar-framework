@@ -1,22 +1,20 @@
 import { Droppable } from "@droppable";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
-import {useRowContext} from "./row/RowContext"
+import { useRowContext } from "./row/RowContext";
 
 export default function Col(props?) {
-  const { designerMode, designing } = useDesigner();
-  const { colPadding } = useRowContext();
-  const data: Record<string, any> = props.data || {};
+  const designer = useDesigner();
+  const row = useRowContext();
 
-  const className = cn(
-    (!designerMode || !designing) && colPadding, 
-    props.className,
-     data?.class
-  );
   return (
     <Droppable
       {...props}
-      className={className}
+      class={cn(
+        (!designer.designerMode || !designer.designing) && row.colPadding,
+        props.class,
+        props.data?.class
+      )}
     />
   );
 }

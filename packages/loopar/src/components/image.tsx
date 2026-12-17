@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import {ImageIcon} from "@@tools/icons";
+import { createMemo, createSignal, Show } from "solid-js";
+import { ImageIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import fileManager from "@@file/file-manager";
 import { rootProps } from "./base/root-props.ts";
@@ -12,63 +12,57 @@ const OBJECT_FIT = { cover: "object-cover", contain: "object-contain", auto: "ob
  * placeholder icon when the source is missing or broken.
  */
 export function FallbackImage(props?) {
-  const { coverProps = {}, imageProps = {}, data = {}, root = {} } = props;
-  const src = imageProps.src;
+  const coverProps = (): Record<string, any> => props.coverProps || {};
+  const imageProps = (): Record<string, any> => props.imageProps || {};
+  const data = (): Record<string, any> => props.data || {};
+  const root = (): Record<string, any> => props.root || {};
+  const src = () => imageProps().src;
   // Keyed by src: picking another image clears a previous failure.
-  const [failedSrc, setFailedSrc] = useState(null);
-  const failed = failedSrc === src;
+  const [failedSrc, setFailedSrc] = createSignal<string | null>(null);
+  const failed = () => failedSrc() === src();
 
-  const aspectRatio = useMemo(() => {
-    if (data.aspect_ratio) {
-      const [w = 1, h = 1] = String(data.aspect_ratio).split(":").map(Number);
+  const aspectRatio = createMemo(() => {
+    if (data().aspect_ratio) {
+      const [w = 1, h = 1] = String(data().aspect_ratio).split(":").map(Number);
       return (h / w) * 100;
     }
     return 60;
-  }, [data.aspect_ratio]);
+  });
 
-  const { backgroundColor }: Record<string, any> = coverProps.style || {};
+  const backgroundColor = () => (coverProps().style || {})["background-color"];
 
   return (
     <div
-      {...root}
-      className={cn("relative w-full h-full overflow-hidden", root.className)}
-      style={{ ...(root.style || {}), paddingTop: `${aspectRatio}%`, ...(backgroundColor ? { backgroundColor } : {}) }}
+      {...root()}
+      class={cn("relative w-full h-full overflow-hidden", root().class)}
+      style={{ ...(root().style || {}), "padding-top": `${aspectRatio()}%`, ...(backgroundColor() ? { "background-color": backgroundColor() } : {}) }}
     >
-      {src && !failed && (
+      <Show
+        when={src() && !failed()}
+        fallback={<ImageIcon class="absolute inset-0 h-full w-full opacity-10 border-primary/70 rounded" aria-hidden="true" />}
+      >
         <img
-          src={src}
-          alt={imageProps.alt || ""}
-          {...(imageProps.title ? { title: imageProps.title } : {})}
-          loading={data.eager ? "eager" : "lazy"}
-          {...(data.eager ? { fetchPriority: "high" } : {})}
+          src={src()}
+          alt={imageProps().alt || ""}
+          title={imageProps().title || undefined}
+          loading={data().eager ? "eager" : "lazy"}
+          fetchpriority={data().eager ? "high" : undefined}
           decoding="async"
-          onError={() => setFailedSrc(src)}
-          className={cn(
-            "absolute inset-0 w-full h-full",
-            OBJECT_FIT[data.background_size] || OBJECT_FIT.cover,
-          )}
-          style={{ objectPosition: data.background_position || "center" }}
+          onError={() => setFailedSrc(src())}
+          class={cn("absolute inset-0 w-full h-full", OBJECT_FIT[data().background_size] || OBJECT_FIT.cover)}
+          style={{ "object-position": data().background_position || "center" }}
         />
-      )}
-      {(!src || failed) && (
-        <ImageIcon
-          className="absolute inset-0 h-full w-full opacity-10 border-primary/70 rounded"
-          aria-hidden="true"
-        />
-      )}
+      </Show>
     </div>
   );
 }
 
 export default function MetaImage(props?) {
-  const src = useMemo(
-    () => fileManager.getMappedFiles(props.data?.background_image)[0]?.src || null,
-    [props.data?.background_image]
-  );
+  const src = createMemo(() => fileManager.getMappedFiles(props.data?.background_image)[0]?.src || null);
 
   return (
-    <FallbackImage {...props} root={rootProps(props)} imageProps={{ src, ...(props.imageProps || {}) }} />
-  )
+    <FallbackImage {...props} root={rootProps(props)} imageProps={{ src: src(), ...(props.imageProps || {}) }} />
+  );
 }
 
 MetaImage.metaFields = () => {

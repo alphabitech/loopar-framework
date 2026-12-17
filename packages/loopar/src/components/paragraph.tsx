@@ -1,3 +1,4 @@
+import { omit } from "solid-js";
 import BaseText from "@base-text";
 import { useDesigner } from "@context/designer-context";
 import { useComponentDefaults } from "./base/ComponentDefaults.tsx";
@@ -8,40 +9,36 @@ const ALIGN = { left: "text-left", center: "text-center", right: "text-right", j
 const SIZE = { sm: "text-sm", md: "text-base", lg: "text-lg", xl: "text-xl" };
 
 /** Body text. Inline-editable in the designer; `size` and `text_align` style it. */
-export function Paragraph({ className, style, size, align, editable, onEdit, children, ...rest }: Record<string, any>) {
+export function Paragraph(props: Record<string, any>) {
   return (
     <p
-      {...rest}
-      className={cn("mb-4 text-pretty text-foreground/80", SIZE[size] || SIZE.md, ALIGN[align] || "", className)}
-      style={style}
-      {...(editable ? {
-        contentEditable: true,
-        suppressContentEditableWarning: true,
-        onBlur: (e?) => onEdit?.(e.target.innerText),
-        className: cn("cursor-text mb-4 text-pretty text-foreground/80", SIZE[size] || SIZE.md, ALIGN[align] || "", className),
-      } : {})}
+      {...omit(props, "class", "style", "size", "align", "editable", "onEdit", "children")}
+      class={cn(props.editable && "cursor-text", "mb-4 text-pretty text-foreground/80", SIZE[props.size] || SIZE.md, ALIGN[props.align] || "", props.class)}
+      style={props.style}
+      contenteditable={props.editable ? true : undefined}
+      onBlur={(e) => { if (props.editable) props.onEdit?.((e.target as HTMLElement).innerText); }}
     >
-      {children}
+      {props.children}
     </p>
   );
 }
 
 export default function MetaParagraph(props?) {
-  const { designerMode, designing } = useDesigner();
-  const { set, data } = useComponentDefaults(props);
-  const { getText } = BaseText(props);
-  const editing = designerMode && designing;
+  const designer = useDesigner();
+  const defaults = useComponentDefaults(props);
+  const text = BaseText(props);
+  const editing = () => designer.designerMode && designer.designing;
 
   return (
     <Paragraph
       {...rootProps(props)}
-      size={data.size}
-      align={data.text_align}
-      editable={editing}
-      onEdit={(text) => set("text", text)}
-      style={editing ? { ...(props.style || {}), maxHeight: "6em", overflow: "auto" } : props.style}
+      size={defaults.data.size}
+      align={defaults.data.text_align}
+      editable={editing()}
+      onEdit={(value) => defaults.set("text", value)}
+      style={editing() ? { ...(props.style || {}), "max-height": "6em", overflow: "auto" } : props.style}
     >
-      {getText()}
+      {text.getText()}
     </Paragraph>
   );
 }

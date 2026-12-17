@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { createMemo, Show } from "solid-js";
 import { Droppable } from "@droppable";
 import { ChevronDownIcon, ChevronUpIcon } from "@@tools/icons";
 import { usePersist } from "@services/persist-state";
@@ -19,112 +19,95 @@ const VIDEO_OVERLAY = { light: "bg-black/20", medium: "bg-black/40", strong: "bg
 // Background video: a direct file (.mp4/.webm). Streaming platforms belong in video_embed.
 const VIDEO_FILE = /^https?:\/\/\S+\.(mp4|webm|ogv|mov)(\?\S*)?$/i;
 
+const PADDING_Y = {
+  none: "py-0",
+  sm: "py-4 md:py-6 lg:py-8",
+  md: "py-8 md:py-12 lg:py-24",
+  lg: "py-12 md:py-16 lg:py-32",
+  xl: "py-16 md:py-24 lg:py-40",
+};
+
 export default function Section(props?) {
-  const { designing } = useDesigner();
-  const [collapsible, setCollapsible] = useState(false);
-  const { data = {}, node } = props;
+  const designer = useDesigner();
+  const doc = useDocument();
+  const data = (): Record<string, any> => props.data || {};
 
-  const [collapsed, setCollapsed] = usePersist(node, false);
-  const { spacing: docSpacing = {} } = useDocument();
+  const [collapsed, setCollapsed] = usePersist(() => props.node, false);
 
-  const config = useMemo(() => ({
+  const config = createMemo((): Record<string, any> => ({
     ...DEFAULTS,
-    ...data,
-    gap: data.gap ?? docSpacing.gap ?? DEFAULTS.gap,
-  }), [data, docSpacing]);
+    ...data(),
+    gap: data().gap ?? (doc.spacing || {}).gap ?? DEFAULTS.gap,
+  }));
 
   // The collapse toggle is an editing aid: visitors never see it, and a
   // section collapsed while designing still renders on the public page.
-  useEffect(() => {
-    setCollapsible(!!designing);
-  }, [designing]);
+  const collapsible = () => !!designer.designing;
+  const hidden = () => collapsible() && collapsed();
 
-  const videoSrc = VIDEO_FILE.test(String(data.background_video || "").trim()) ? String(data.background_video).trim() : null;
+  const videoSrc = () => (VIDEO_FILE.test(String(data().background_video || "").trim()) ? String(data().background_video).trim() : null);
 
-  const gap = useMemo(() => {
-    const sp = parseInt(config.gap);
+  const gap = () => {
+    const sp = parseInt(config().gap);
     return Number.isNaN(sp) ? DEFAULTS.gap : sp;
-  }, [config.gap]);
+  };
 
-  const paddingY = useMemo(() => {
-    return {
-      none: "py-0",
-      sm: "py-4 md:py-6 lg:py-8",
-      md: "py-8 md:py-12 lg:py-24",
-      lg: "py-12 md:py-16 lg:py-32",
-      xl: "py-16 md:py-24 lg:py-40",
-    }[config.padding_y] || "py-8 md:py-12 lg:py-24";
-  }, [config.padding_y]);
+  const paddingY = () => PADDING_Y[config().padding_y] || PADDING_Y.md;
 
   return (
     <div>
-      <div className="absolute z-10 flex h-8 w-8">
-        {collapsible && collapsed && (
-          <ChevronDownIcon 
-            className="h-4 w-4 cursor-pointer text-white" 
-            onClick={() => setCollapsed(false)} 
-          />
-        )}
-        {collapsible && !collapsed && (
-          <ChevronUpIcon 
-            className="h-4 w-4 cursor-pointer text-white" 
-            onClick={() => setCollapsed(true)} 
-          />
-        )}
+      <div class="absolute z-10 flex h-8 w-8">
+        <Show when={collapsible()}>
+          <Show
+            when={collapsed()}
+            fallback={<ChevronUpIcon class="h-4 w-4 cursor-pointer text-white" onClick={() => setCollapsed(true)} />}
+          >
+            <ChevronDownIcon class="h-4 w-4 cursor-pointer text-white" onClick={() => setCollapsed(false)} />
+          </Show>
+        </Show>
       </div>
-      <div
-        className={cn(
-          !config.full_width && "container mx-auto",
-          collapsible && collapsed && "h-10 overflow-hidden"
-        )}
-      >
-        {!(collapsible && collapsed) && (
+      <div class={cn(!config().full_width && "container mx-auto", hidden() && "h-10 overflow-hidden")}>
+        <Show when={!hidden()}>
           <section
             {...rootProps(props)}
-            className={cn(
+            class={cn(
               "mx-auto flex",
-              !config.full_width && "max-w-[1280px]",
+              !config().full_width && "max-w-[1280px]",
               "flex-col",
-              paddingY,
-              MIN_HEIGHT[config.min_height],
-              CONTENT_ALIGN[config.content_align],
-              videoSrc && "relative overflow-hidden",
-              props.className
+              paddingY(),
+              MIN_HEIGHT[config().min_height],
+              CONTENT_ALIGN[config().content_align],
+              videoSrc() && "relative overflow-hidden",
+              props.class
             )}
-            style={{
-              gap: `${gap}rem`,
-              ...props.style,
-            }}
+            style={{ gap: `${gap()}rem`, ...props.style }}
           >
-            {videoSrc && (
-              <>
-                <video
-                  className="pointer-events-none absolute inset-0 -z-0 h-full w-full object-cover"
-                  src={videoSrc}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  aria-hidden="true"
-                />
-                {config.video_overlay && config.video_overlay !== "none" && (
-                  <div className={cn("pointer-events-none absolute inset-0", VIDEO_OVERLAY[config.video_overlay])} aria-hidden="true" />
-                )}
-              </>
-            )}
+            <Show when={videoSrc()}>
+              <video
+                class="pointer-events-none absolute inset-0 -z-0 h-full w-full object-cover"
+                src={videoSrc()}
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="metadata"
+                aria-hidden="true"
+              />
+              <Show when={config().video_overlay && config().video_overlay !== "none"}>
+                <div class={cn("pointer-events-none absolute inset-0", VIDEO_OVERLAY[config().video_overlay])} aria-hidden="true" />
+              </Show>
+            </Show>
             <Droppable
               {...props}
-              className={cn("flex flex-col w-full p-4 lg:p-0", videoSrc && "relative z-10")}
-              style={{ gap: `${gap}rem` }}
+              class={cn("flex flex-col w-full p-4 lg:p-0", videoSrc() && "relative z-10")}
+              style={{ gap: `${gap()}rem` }}
             />
           </section>
-        )}
+        </Show>
       </div>
     </div>
   );
 }
-
 
 Section.metaFields = () => {
   return [
