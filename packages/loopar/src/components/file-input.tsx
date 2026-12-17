@@ -1,4 +1,5 @@
-import BaseInput from "@base-input";
+import { Show, untrack } from "solid-js";
+import BaseInput, { useBaseInput } from "@base-input";
 import fileManager from "@@file/file-manager";
 import { FileDrop } from "@@file/file-drop";
 import {
@@ -8,43 +9,37 @@ import {
 
 const isPrivate = (data: Record<string, any> = {}) => [1, "1", true, "true"].includes(data.private);
 
+/** Files uploaded, picked from the library or linked from the web. */
 const FileInput = (props?) => {
-  return (
-    <BaseInput
-      {...props}
-      render={(field, data) => {
-        const files = fileManager.getMappedFiles(field.value);
-        const hasFiles = files.length > 0;
+  const { renderInput, data } = useBaseInput(props);
 
-        const handleChange = (newFiles?) => {
-          field.onChange(newFiles)
-        };
+  return renderInput((field) => {
+    // Read once: the drop zone owns the files from here on (it reports changes).
+    const files = untrack(() => fileManager.getMappedFiles(field.value));
 
-        return (
-          <>
-            {data.label && <FormLabel>{data.label}</FormLabel>}
-            <FormControl>
-              <div
-                className={`w-full h-10 p-3 border shadow-md bg-slate-300/50 dark:bg-slate-700/50 ${hasFiles ? "has-files" : ""}`}
-                style={{ minHeight: 270 }}
-              >
-                <div className="h-full bg-background p-2">
-                  <FileDrop
-                    data={data}
-                    files={files}
-                    // A private file is only ever uploaded by the person sending it.
-                    origins={isPrivate(data) ? ["Local", "Trash"] : props.origins}
-                    onChange={handleChange}
-                    inModal={true}
-                  />
-                </div>
-              </div>
-            </FormControl>
-          </>
-        );
-      }}
-    />
-  );
+    return (
+      <>
+        <Show when={data.label}><FormLabel>{data.label}</FormLabel></Show>
+        <FormControl>
+          <div
+            class={`h-10 w-full border bg-slate-300/50 p-3 shadow-md dark:bg-slate-700/50 ${files.length ? "has-files" : ""}`}
+            style={{ "min-height": "270px" }}
+          >
+            <div class="h-full bg-background p-2">
+              <FileDrop
+                data={data}
+                files={files}
+                // A private file is only ever uploaded by the person sending it.
+                origins={isPrivate(data) ? ["Local", "Trash"] : props.origins}
+                onChange={(e) => field.onChange(e)}
+                inModal={true}
+              />
+            </div>
+          </div>
+        </FormControl>
+      </>
+    );
+  });
 };
 
 FileInput.metaFields = () => {

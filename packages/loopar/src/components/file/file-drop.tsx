@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect} from 'react';
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { FileBrowser } from "./file-browser";
 import FilePreview from "./file-preview";
 import FileContainer from "./file-container";
@@ -60,147 +61,119 @@ const deriveAssetName = (url?) => {
   return `web-image-${Date.now().toString(36)}`;
 };
 
-export const FileDrop = (props?) => {
-  const {data} = props;
+/**
+ * Drop zone and picker of a file input: local files, the server library,
+ * a web URL. Holds the files as previews; `onChange` gets them (only for the
+ * person's own changes — loading the current files is not an edit).
+ */
+export const FileDrop = (props: { data: Record<string, any>; files?: any; origins?: string[]; onChange?: (e: any) => void; inModal?: boolean }) => {
+  const designer = useDesigner();
+  const data = () => props.data || {};
+  const accept = () => data().accept || "/*";
 
-  const [dropping, setDropping] = useState(false);
-  const [browsing, setBrowsing] = useState(false);
-  const [previews, setPreviews] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-  const inputRef = useRef(null);
-  const [files, setFiles] = useState(fileManager.getMappedFiles(props.files));
-  // Only the person's changes (add, remove, clear) reach the form: loading the
-  // current files into previews is not an edit and must not mark it dirty.
-  const touched = useRef(false);
-  const {designerMode} = useDesigner();
+  const [dropping, setDropping] = createSignal(false, { ownedWrite: true });
+  const [browsing, setBrowsing] = createSignal(false, { ownedWrite: true });
+  const [previews, setPreviews] = createSignal<any[]>([], { ownedWrite: true });
+  const [loaded, setLoaded] = createSignal(false, { ownedWrite: true });
+  const [files, setFiles] = createSignal<any[]>(fileManager.getMappedFiles(props.files), { ownedWrite: true });
+  // Plain mirrors: a burst of picks (a FileList) merges file by file.
+  let currentFiles = files();
+  let currentPreviews: any[] = [];
+  let touched = false;
+  let input!: HTMLInputElement;
 
-  const accept = data.accept || "/*";
-  
-  const handleDrop = (e?) => {
+  const updateFiles = (next: any[]) => { currentFiles = next; setFiles(next); };
+
+  const handleDrop = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const droppedFiles = e.dataTransfer.files;
-    setFile(droppedFiles);
+    setFile(e.dataTransfer.files);
   };
 
-   const handleDragOver = (e?) => {
+  const handleDragOver = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setDropping(true);
   };
 
-  const handleDragLeave = (e?) => {
+  const handleDragLeave = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setDropping(false);
   };
 
-  const makePreviews = (files?) => {
-    const promises = files.map((file) => new Promise((resolve, reject) => {
-      const getSrc = (f?) => {
-        const fileType = f?.type || "";
-        if (fileType.match("video.*")) return URL.createObjectURL(f);
-        if (fileType.match("audio.*")) return URL.createObjectURL(f);
-        if(fileType.match("image.*")) return URL.createObjectURL(f);
-        return null;
-      };
+  const objectUrl = (f: File) => (/^(video|audio|image)\//.test(f?.type || "") ? URL.createObjectURL(f) : null);
 
-      if (file instanceof File) {
-        if ((file.type || "").match("image.*")) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            resolve({
-              name: file.name,
-              src: e.target.result,
-              previewSrc: e.target.result,
-              type: "image",
-              rawFile: file,
-            });
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        } else {
-          resolve({
-            name: file.name,
-            src: getSrc(file),
-            previewSrc: getSrc(file),
-            type: "file",
-            rawFile: file,
-          });
-        }
+  const makePreviews = (list: any[]) => {
+    const promises = list.map((file) => new Promise((resolve, reject) => {
+      if (!(file instanceof File)) return resolve(fileManager.getMappedFiles([file])[0] || file);
+      if ((file.type || "").match("image.*")) {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve({ name: file.name, src: e.target.result, previewSrc: e.target.result, type: "image", rawFile: file });
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
       } else {
-        const mappedFile = fileManager.getMappedFiles([file])[0] || file;
-        resolve(mappedFile);
+        resolve({ name: file.name, src: objectUrl(file), previewSrc: objectUrl(file), type: "file", rawFile: file });
       }
     }));
 
-    Promise.all(promises).then((newPreviews) => {
-      !isEqual(previews, newPreviews) && setPreviews(newPreviews);
+    Promise.all(promises).then((next) => {
+      if (!isEqual(currentPreviews, next)) {
+        currentPreviews = next;
+        setPreviews(next);
+      }
       setLoaded(true);
       setDropping(false);
-    }).catch((error) => {
+      if (touched) props.onChange?.({ target: { value: next } });
+    }).catch(() => {
       setLoaded(true);
       setDropping(false);
       loopar.alert("An error occurred while reading the files. Please try again.", { type: "error" });
     });
-  }
-  
-  useEffect(() => {
-    makePreviews(files);
-  }, [files]);
+  };
 
-  useEffect(() => {
-    loaded && touched.current && props.onChange && props.onChange({target: {value: previews}});
-  }, [previews, loaded]);
+  // Client only: previews of local files need the browser.
+  createEffect(files, (list) => { makePreviews(list); });
 
-  const mergeFiles = (files = [], newFiles?) => {
-    if (data.multiple) {
-      return [...files, ...newFiles].filter((file, index, self) => (
+  const mergeFiles = (list: any[] = [], newFiles: any[]) => {
+    if (data().multiple) {
+      return [...list, ...newFiles].filter((file, index, self) => (
         index === self.findIndex((f) => f.name === file.name && f.size === file.size)
       ));
     }
-    return Array.isArray(newFiles) ? [newFiles[0]] : Array.isArray(files) ? [files[0]] : [];
+    return Array.isArray(newFiles) ? [newFiles[0]] : Array.isArray(list) ? [list[0]] : [];
   };
-  
+
   const setFile = (file?) => {
-    if (file) {
-      touched.current = true;
-      if (Array.isArray(file)) {
-        file.forEach((f) => setFile(f));
-        return;
-      }
+    if (!file) return;
+    touched = true;
+    if (Array.isArray(file)) return file.forEach((f) => setFile(f));
+    if (file instanceof FileList) return Array.from(file).forEach((f) => setFile(f));
 
-      if (file instanceof FileList) {
-        file = Array.from(file);
-        file.forEach((f) => setFile(f));
-        return;
-      }
-
-      let normalizedFile = file;
-      if (!(file instanceof File) && typeof file === "object") {
-        normalizedFile = fileManager.getMappedFiles([file])[0] || file;
-      }
-
-      validateFile(normalizedFile, accept);
-      setFiles(prevFiles => mergeFiles([...prevFiles], [normalizedFile]));
+    let normalized = file;
+    if (!(file instanceof File) && typeof file === "object") {
+      normalized = fileManager.getMappedFiles([file])[0] || file;
     }
-  }
+
+    validateFile(normalized, accept());
+    updateFiles(mergeFiles([...currentFiles], [normalized]));
+  };
 
   const handleClearFiles = () => {
-    loopar.confirm('Are you sure you want to delete all files?', () => {
-      touched.current = true;
-      setFiles([]);
+    loopar.confirm("Are you sure you want to delete all files?", () => {
+      touched = true;
+      updateFiles([]);
     });
   };
-  
-  const hasFiles = previews.length > 0;
 
-  const handleAction = (e?, origin?) => {
+  const hasFiles = () => previews().length > 0;
+
+  const handleAction = (e: MouseEvent, origin: { name: string }) => {
     e.preventDefault();
     e.stopPropagation();
-    if(designerMode) return;
+    if (designer.designerMode) return;
 
-    if (origin.name === "Local") return inputRef.current.click();
+    if (origin.name === "Local") return input.click();
     if (origin.name === "Server") return setBrowsing(true);
     if (origin.name === "Web") {
       loopar.prompt({
@@ -214,113 +187,97 @@ export const FileDrop = (props?) => {
         },
         ok: (rawUrl?) => {
           const url = resolveImageUrl(rawUrl);
-
           const probe = new Image();
           probe.onload = () => {
-            setFile({
-              name: deriveAssetName(url),
-              src: url,
-              type: "image",
-              importPending: true,
-              importMode: "reference",
-            });
+            setFile({ name: deriveAssetName(url), src: url, type: "image", importPending: true, importMode: "reference" });
           };
-          probe.onerror = () => {
-            loopar.alert("The URL did not resolve to a valid image.", { type: "error" });
-          };
+          probe.onerror = () => loopar.alert("The URL did not resolve to a valid image.", { type: "error" });
           probe.src = url;
         },
       });
     }
+    if (origin.name === "Trash") handleClearFiles();
+  };
 
-    if (origin.name === "Trash") {
-      handleClearFiles();
-    }
-  }
+  // The server's file library lists every file of the workspace: only for
+  // whoever may list it (File Manager). Uploading from the computer or the web
+  // stays open to anyone editing the field.
+  const visibleOrigins = () => origins.filter((origin) => {
+    if (!hasFiles() && origin.name === "Trash") return false;
+    if (origin.name === "Server" && !award("File Manager", "list")) return false;
+    const allowed = props.origins;
+    return !(allowed && allowed.length > 0 && !allowed.includes(origin.name));
+  });
 
   return (
     <div
-      className={`h-full bg-background/50 flex ${!hasFiles ? "flex-col" : "flex-row"} items-center justify-center ${dropping ? "drag-over" : ""}`}
-      onDragOverCapture={handleDragOver}
-      onDragLeaveCapture={handleDragLeave}
+      class={`flex h-full items-center justify-center bg-background/50 ${!hasFiles() ? "flex-col" : "flex-row"} ${dropping() ? "drag-over" : ""}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       <input
         type="file"
-        className="hidden"
-        onChange={(e) => setFile(e.target.files)}
-        multiple={!!data.multiple}
-        accept={accept}
-        ref={inputRef}
+        class="hidden"
+        onChange={(e) => setFile(e.currentTarget.files)}
+        multiple={!!data().multiple}
+        accept={accept()}
+        ref={input}
       />
-      {dropping ? (
-        <div className="w-full flex flex-col items-center text-lg">
-          <UploadCloudIcon className="w-12 h-12" />
-          {__("Drop files here!")}
-        </div>
-      ) : (
-        loaded ? (
-          <>
-            {!hasFiles && <div className="mb-2">
-              <small className="flex text-lg text-center w-full">
-                {__("Drag & Drop or upload from")}
-              </small>
-            </div>}
-            <div className={`flex ${!hasFiles ? "flex-row" : "flex-col"} gap-2`}>
-              {(origins).map(origin => {
-                if (!hasFiles && origin.name === "Trash") return null;
-                // The server's file library lists every file of the workspace:
-                // only for whoever may list it (File Manager). Uploading from
-                // the computer or the web stays open to anyone editing the field.
-                if (origin.name === "Server" && !award("File Manager", "list")) return null;
-                const refOrigin = props.origins;
-                if (refOrigin && refOrigin.length > 0 && !refOrigin.includes(origin.name)) return null;
-
-                const Icon = origin.icon;
-                const size = !hasFiles ? "w-16" : "w-12";
-                return (
-                  <button
-                    key={origin.name}
-                    className={`flex ${size} flex-col items-center rounded border bg-card p-2 shadow cursor-pointer transition-colors hover:bg-muted/50`}
-                    onClick={(e) => handleAction(e, origin)}
-                  >
-                    <Icon />
-                    {!hasFiles && origin.name}
-                  </button>
-                );
-              })}
+      <Switch fallback={<Loader2Icon class="h-10 w-10 animate-spin text-slate-500" />}>
+        <Match when={dropping()}>
+          <div class="flex w-full flex-col items-center text-lg">
+            <UploadCloudIcon class="h-12 w-12" />
+            {__("Drop files here!")}
+          </div>
+        </Match>
+        <Match when={loaded()}>
+          <Show when={!hasFiles()}>
+            <div class="mb-2">
+              <small class="flex w-full text-center text-lg">{__("Drag & Drop or upload from")}</small>
             </div>
-          </>
-        ) : <Loader2Icon className="text-slate-500 w-10 h-10 animate-spin" />
-      )}
-        {hasFiles && (
-          <FileContainer>
-            {previews.map((file) => (
-              <FilePreview
-                key={file.name}
-                file={file}
-                onDelete={designerMode ? null : () => {
-                  touched.current = true;
-                  setFiles(files.filter((f) => f.name !== file.name));
-                }}
-              />
-            ))}
-          </FileContainer>
-        )}
-        {browsing && (
-          <FileBrowser
-            hasTitle={false}
-            onClose={() => setBrowsing(false)}
-            onSelect={(picked) => {
-              setFile(picked);
-              setBrowsing(false);
-            }}
-            multiple={!!data.multiple}
-            accept={accept}
-            height={512}
-            inModal={props.inModal}
-          />
-        )}
+          </Show>
+          <div class={`flex gap-2 ${!hasFiles() ? "flex-row" : "flex-col"}`}>
+            <For each={visibleOrigins()}>{(origin) => (
+              <button
+                type="button"
+                class={`flex ${!hasFiles() ? "w-16" : "w-12"} cursor-pointer flex-col items-center rounded border bg-card p-2 shadow transition-colors hover:bg-muted/50`}
+                onClick={(e) => handleAction(e, origin)}
+              >
+                <Dynamic component={origin.icon} />
+                <Show when={!hasFiles()}>{origin.name}</Show>
+              </button>
+            )}</For>
+          </div>
+        </Match>
+      </Switch>
+      <Show when={hasFiles()}>
+        <FileContainer>
+          <For each={previews()}>{(file) => (
+            <FilePreview
+              file={file}
+              onDelete={designer.designerMode ? null : () => {
+                touched = true;
+                updateFiles(currentFiles.filter((f) => f.name !== file.name));
+              }}
+            />
+          )}</For>
+        </FileContainer>
+      </Show>
+      <Show when={browsing()}>
+        <FileBrowser
+          hasTitle={false}
+          onClose={() => setBrowsing(false)}
+          onSelect={(picked) => {
+            setFile(picked);
+            setBrowsing(false);
+          }}
+          multiple={!!data().multiple}
+          accept={accept()}
+          height={512}
+          inModal={props.inModal}
+        />
+      </Show>
     </div>
   );
 };

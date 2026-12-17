@@ -24,7 +24,7 @@ export function useActiveApp(apps: Accessor<any[]>) {
   const save = useSaveDeskContext(context);
   createEffect(
     () => { const c = context(); return `${c.here}|${c.app?.name}|${c.module}|${c.carried}`; },
-    () => save(),
+    () => { save(); },
   );
   return () => context().app;
 }

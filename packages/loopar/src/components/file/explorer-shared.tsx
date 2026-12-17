@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { createEffect, createSignal, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import loopar from "loopar";
 import fileManager from "./file-manager";
 import { fileIcons } from "./defaults";
@@ -39,47 +40,46 @@ export function accepts(file?, accept?) {
 }
 
 /** Thumbnail of a file: the image itself, or its type's icon. */
-export function FileThumb({ file, className, iconClassName, full = false }: Record<string, any>) {
+export function FileThumb(props: { file: any; class?: string; iconClass?: string; full?: boolean }) {
   // 0: the preview (or the file at `full`), 1: the file itself, 2: the type's icon.
-  const [attempt, setAttempt] = useState(0);
-  const icon = iconOf(file);
-  const Icon = icon.icon;
-  const preferred = full ? (file.src || file.previewSrc) : (file.previewSrc || file.src);
-  const src = attempt === 0 ? preferred : file.src;
-  const failed = attempt >= 2 || (attempt === 1 && src === preferred);
-  const fail = () => setAttempt((a) => (a === 0 && file.src && file.src !== preferred ? 1 : 2));
-  const imgRef = useRef(null);
+  const [attempt, setAttempt] = createSignal(0, { ownedWrite: true });
   // Hidden until it has loaded: a broken image (or its alt text) never shows.
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = createSignal(false, { ownedWrite: true });
+  let img: HTMLImageElement | undefined;
+
+  const icon = () => iconOf(props.file);
+  const preferred = () => (props.full ? (props.file.src || props.file.previewSrc) : (props.file.previewSrc || props.file.src));
+  const src = () => (attempt() === 0 ? preferred() : props.file.src);
+  const failed = () => attempt() >= 2 || (attempt() === 1 && src() === preferred());
+  const fail = () => setAttempt((a) => (a === 0 && props.file.src && props.file.src !== preferred() ? 1 : 2));
+  const isImage = () => fileManager.getFileType(props.file) === "image";
 
   // A server-rendered <img> can load or fail before hydration attaches its handlers: check it once mounted.
-  useEffect(() => {
+  createEffect(src, () => {
     setLoaded(false);
-    const img = imgRef.current;
     if (!img?.complete) return;
-    img.naturalWidth > 0 ? setLoaded(true) : fail();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src]);
-  const isImage = fileManager.getFileType(file) === "image";
+    if (img.naturalWidth > 0) setLoaded(true); else fail();
+  });
 
-  if (isImage && src && !failed) {
-    return (
+  return (
+    <Show
+      when={isImage() && src() && !failed()}
+      fallback={<Dynamic component={icon().icon} class={cn("h-1/2 w-1/2", icon().color, props.iconClass)} aria-hidden="true" />}
+    >
       <img
-        src={src}
-        alt={file.name}
+        src={src()}
+        alt={props.file.name}
         loading="lazy"
         decoding="async"
         draggable={false}
-        ref={imgRef}
+        ref={img}
         // A missing thumbnail falls back to the file, then to the icon.
         onError={fail}
         onLoad={() => setLoaded(true)}
-        className={cn("h-full w-full object-contain transition-opacity duration-200", loaded ? "opacity-100" : "opacity-0", className)}
+        class={cn("h-full w-full object-contain transition-opacity duration-200", loaded() ? "opacity-100" : "opacity-0", props.class)}
       />
-    );
-  }
-
-  return <Icon className={cn("h-1/2 w-1/2", icon.color, iconClassName)} aria-hidden="true" />;
+    </Show>
+  );
 }
 
 /** `loopar.call` on the File Manager; errors are shown, `success` gets the response. */

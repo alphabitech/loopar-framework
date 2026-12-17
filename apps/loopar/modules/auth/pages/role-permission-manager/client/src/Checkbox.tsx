@@ -1,3 +1,5 @@
+import { Match, Switch } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { Minus, X, UserRound, Building2 } from "@@tools/icons";
 
 /**
@@ -16,48 +18,58 @@ const NARROW = {
   portal: { Icon: Building2, inherited: "border-sky-500/80 bg-sky-500/10", icon: "text-sky-500", solid: "bg-sky-500 ring-sky-500/30" },
 };
 
-export function Checkbox({ checked, partial, na, inherited, denied, scope, title, onClick }: Record<string, any>) {
-  const narrow = NARROW[scope];
-  if (na) return (
-    <div className="inline-flex items-center justify-center w-8 h-8 cursor-default">
-      <Minus size={11} className="text-border" strokeWidth={1.5} />
-    </div>
-  );
+const Tick = (props: { stroke: string; class?: string }) => (
+  <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
+    <path d="M1 3.5L3.5 6L8 1" stroke={props.stroke} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class={props.class} />
+  </svg>
+);
+
+export function Checkbox(props: { checked?: boolean; partial?: boolean; na?: boolean; inherited?: boolean; denied?: boolean; scope?: string; title?: string; onClick?: (e: MouseEvent) => void }) {
+  const narrow = () => NARROW[props.scope];
 
   return (
-    <div onClick={onClick} title={title}
-      className="inline-flex items-center justify-center w-8 h-8 rounded-md cursor-pointer hover:bg-accent transition-colors group">
-      {denied ? (
-        <div className="w-4 h-4 rounded-[4px] border-[1.5px] border-destructive bg-destructive/15 flex items-center justify-center">
-          <X size={9} className="text-destructive" strokeWidth={2.5} />
+    <Switch
+      fallback={
+        <div onClick={props.onClick} title={props.title}
+          class="group inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-accent">
+          <Switch fallback={<div class="h-4 w-4 rounded-[4px] border-[1.5px] border-border bg-primary/70 transition-colors group-hover:border-primary/50" />}>
+            <Match when={props.denied}>
+              <div class="flex h-4 w-4 items-center justify-center rounded-[4px] border-[1.5px] border-destructive bg-destructive/15">
+                <X size={9} class="text-destructive" strokeWidth={2.5} />
+              </div>
+            </Match>
+            <Match when={props.inherited && narrow()}>
+              <div class={`flex h-4 w-4 items-center justify-center rounded-[4px] border-[1.5px] border-dashed ${narrow().inherited}`}>
+                <Dynamic component={narrow().Icon} size={9} class={narrow().icon} strokeWidth={2.5} />
+              </div>
+            </Match>
+            <Match when={props.inherited}>
+              <div class="flex h-4 w-4 items-center justify-center rounded-[4px] border-[1.5px] border-dashed border-primary/60 bg-primary/5">
+                <Tick stroke="currentColor" class="text-primary/60" />
+              </div>
+            </Match>
+            <Match when={props.checked && narrow()}>
+              <div class={`flex h-4 w-4 items-center justify-center rounded-[4px] shadow-sm ring-2 ${narrow().solid}`}>
+                <Dynamic component={narrow().Icon} size={10} class="text-white" strokeWidth={2.5} />
+              </div>
+            </Match>
+            <Match when={props.checked}>
+              <div class="flex h-4 w-4 items-center justify-center rounded-[4px] bg-primary shadow-sm"><Tick stroke="white" /></div>
+            </Match>
+            <Match when={props.partial}>
+              <div class="flex h-4 w-4 items-center justify-center rounded-[4px] border-[1.5px] border-amber-500 bg-amber-500/15">
+                <span class="text-[9px] font-bold leading-none text-amber-500">—</span>
+              </div>
+            </Match>
+          </Switch>
         </div>
-      ) : inherited && narrow ? (
-        <div className={`w-4 h-4 rounded-[4px] border-[1.5px] border-dashed ${narrow.inherited} flex items-center justify-center`}>
-          <narrow.Icon size={9} className={narrow.icon} strokeWidth={2.5} />
+      }
+    >
+      <Match when={props.na}>
+        <div class="inline-flex h-8 w-8 cursor-default items-center justify-center">
+          <Minus size={11} class="text-border" strokeWidth={1.5} />
         </div>
-      ) : inherited ? (
-        <div className="w-4 h-4 rounded-[4px] border-[1.5px] border-dashed border-primary/60 bg-primary/5 flex items-center justify-center">
-          <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
-            <path d="M1 3.5L3.5 6L8 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary/60"/>
-          </svg>
-        </div>
-      ) : checked && narrow ? (
-        <div className={`w-4 h-4 rounded-[4px] ${narrow.solid} ring-2 flex items-center justify-center shadow-sm`}>
-          <narrow.Icon size={10} className="text-white" strokeWidth={2.5} />
-        </div>
-      ) : checked ? (
-        <div className="w-4 h-4 rounded-[4px] bg-primary flex items-center justify-center shadow-sm">
-          <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
-            <path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </div>
-      ) : partial ? (
-        <div className="w-4 h-4 rounded-[4px] border-[1.5px] border-amber-500 bg-amber-500/15 flex items-center justify-center">
-          <span className="text-[9px] text-amber-500 font-bold leading-none">—</span>
-        </div>
-      ) : (
-        <div className="w-4 h-4 rounded-[4px] border-[1.5px] border-border group-hover:border-primary/50 transition-colors bg-primary/70" />
-      )}
-    </div>
+      </Match>
+    </Switch>
   );
 }

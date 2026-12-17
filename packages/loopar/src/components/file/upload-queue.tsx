@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import loopar from "loopar";
 import { Button } from "@cn/components/ui/button";
 import { CheckCircle2Icon, AlertCircleIcon, RotateCwIcon, XIcon, ChevronDownIcon, ChevronUpIcon, Loader2Icon } from "@@tools/icons";
@@ -23,39 +24,53 @@ function refusal(file?) {
   return null;
 }
 
+type UploadItem = {
+  id: number;
+  file: File;
+  name: string;
+  size: number;
+  target: any;
+  progress: number;
+  status: "queued" | "uploading" | "done" | "error" | "canceled";
+  error: string | null;
+  retryable: boolean;
+};
+
+export type UploadQueue = {
+  readonly items: UploadItem[];
+  add: (files: FileList | File[], target?: any) => void;
+  cancel: (id: number) => void;
+  cancelAll: () => void;
+  retry: (id: number) => void;
+  clear: () => void;
+};
+
 /**
  * Upload queue: one request per file, CONCURRENCY at a time, each with its
  * progress, cancel and retry. `onSettled(names)` runs when a batch is over,
  * with the stored names of the files that went up.
  */
-export function useUploadQueue({ onSettled }: Record<string, any> = {}) {
-  const [items, setItems] = useState([]);
-  const controllers = useRef<Record<string, any>>({});
-  const uploaded = useRef([]);
-  const settled = useRef(onSettled);
-  settled.current = onSettled;
+export function useUploadQueue(options: { onSettled?: (names: string[]) => void } = {}): UploadQueue {
+  const [items, setItems] = createSignal<UploadItem[]>([], { ownedWrite: true });
+  // Plain mirror: the queue is fed from callbacks between flushes.
+  let list: UploadItem[] = [];
+  const controllers: Record<number, AbortController> = {};
+  let uploaded: string[] = [];
+  let active = false;
 
-  const patch = useCallback((id?, change?) => {
-    setItems((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)));
-  }, []);
+  const commit = (next: UploadItem[]) => {
+    list = next;
+    setItems(next);
+    feed();
+  };
+  const patch = (id: number, change: Partial<UploadItem>) => commit(list.map((item) => (item.id === id ? { ...item, ...change } : item)));
 
-  /** Adds files going to `target` ({ app, folder, conflict }). */
-  const add = useCallback((files?, target?) => {
-    const next = Array.from<any>(files || []).map((file) => {
-      const error = refusal(file);
-      return { id: ++sequence, file, name: file.name, size: file.size, target, progress: 0, status: error ? "error" : "queued", error, retryable: !error };
-    });
-    if (next.length) setItems((list) => [...list, ...next]);
-  }, []);
-
-  const start = useCallback((item?) => {
+  const start = (item: UploadItem) => {
     const controller = new AbortController();
-    controllers.current[item.id] = controller;
-    patch(item.id, { status: "uploading", progress: 0, error: null });
-
+    controllers[item.id] = controller;
+    const { app, folder, conflict }: Record<string, any> = item.target || {};
     const body = new FormData();
     body.append("files[]", item.file);
-    const { app, folder, conflict }: Record<string, any> = item.target || {};
 
     loopar.call("File Manager", "upload", {
       query: { app: app || "", folder: folder || "", conflict: conflict || "keep" },
@@ -66,112 +81,127 @@ export function useUploadQueue({ onSettled }: Record<string, any> = {}) {
       signal: controller.signal,
       onUploadProgress: (fraction?) => patch(item.id, { progress: fraction }),
       success: (r?) => {
-        uploaded.current.push(...(r?.names || [item.name]));
+        uploaded.push(...(r?.names || [item.name]));
         patch(item.id, { status: "done", progress: 1 });
       },
       error: (e?) => patch(item.id, { status: "error", error: e?.message || __("Upload failed"), retryable: true }),
       always: () => {
-        delete controllers.current[item.id];
+        delete controllers[item.id];
         // Cancelled: `always` runs without success/error.
-        setItems((list) => list.map((i) => (i.id === item.id && i.status === "uploading" ? { ...i, status: "canceled" } : i)));
+        if (list.some((i) => i.id === item.id && i.status === "uploading")) patch(item.id, { status: "canceled" });
       },
     });
-  }, [patch]);
+  };
 
   // Feed the queue; when nothing is left running, the batch is settled.
-  const active = useRef(false);
-  useEffect(() => {
-    const running = items.filter((i) => i.status === "uploading").length;
-    const queued = items.filter((i) => i.status === "queued");
-    queued.slice(0, Math.max(0, CONCURRENCY - running)).forEach(start);
+  function feed() {
+    const running = list.filter((i) => i.status === "uploading").length;
+    const queued = list.filter((i) => i.status === "queued");
+    const next = queued.slice(0, Math.max(0, CONCURRENCY - running));
+    if (next.length) {
+      list = list.map((i) => (next.includes(i) ? { ...i, status: "uploading", progress: 0, error: null } : i));
+      setItems(list);
+      next.forEach(start);
+    }
 
     const busy = running > 0 || queued.length > 0;
-    if (busy) active.current = true;
-    else if (active.current) {
-      active.current = false;
-      const names = uploaded.current;
-      uploaded.current = [];
-      if (names.length) settled.current?.(names);
+    if (busy) active = true;
+    else if (active) {
+      active = false;
+      const names = uploaded;
+      uploaded = [];
+      if (names.length) options.onSettled?.(names);
     }
-  }, [items, start]);
+  }
 
-  const cancel = useCallback((id?) => {
-    const item = items.find((i) => i.id === id);
-    if (item?.status === "uploading") controllers.current[id]?.abort();
-    else if (item?.status === "queued") patch(id, { status: "canceled" });
-  }, [items, patch]);
-
-  const cancelAll = useCallback(() => {
-    Object.values(controllers.current).forEach((c) => c.abort());
-    setItems((list) => list.map((i) => (i.status === "queued" ? { ...i, status: "canceled" } : i)));
-  }, []);
-
-  const retry = useCallback((id?) => patch(id, { status: "queued", progress: 0, error: null }), [patch]);
-
-  /** Drops finished rows; closes the panel when nothing is left. */
-  const clear = useCallback(() => setItems((list) => list.filter((i) => ["queued", "uploading"].includes(i.status))), []);
-
-  return { items, add, cancel, cancelAll, retry, clear };
+  return {
+    get items() { return items(); },
+    /** Adds files going to `target` ({ app, folder, conflict }). */
+    add(files, target) {
+      const next = Array.from<File>(files || []).map((file): UploadItem => {
+        const error = refusal(file);
+        return { id: ++sequence, file, name: file.name, size: file.size, target, progress: 0, status: error ? "error" : "queued", error, retryable: !error };
+      });
+      if (next.length) commit([...list, ...next]);
+    },
+    cancel(id) {
+      const item = list.find((i) => i.id === id);
+      if (item?.status === "uploading") controllers[id]?.abort();
+      else if (item?.status === "queued") patch(id, { status: "canceled" });
+    },
+    cancelAll() {
+      Object.values(controllers).forEach((c) => c.abort());
+      commit(list.map((i) => (i.status === "queued" ? { ...i, status: "canceled" } : i)));
+    },
+    retry: (id) => patch(id, { status: "queued", progress: 0, error: null }),
+    /** Drops finished rows; closes the panel when nothing is left. */
+    clear: () => commit(list.filter((i) => ["queued", "uploading"].includes(i.status))),
+  };
 }
 
 /** Progress panel, bottom right (like Drive's): one row per file. */
-export function UploadPanel({ queue }: Record<string, any>) {
-  const [collapsed, setCollapsed] = useState(false);
-  const { items, cancel, cancelAll, retry, clear } = queue;
-  if (!items.length) return null;
-
-  const busy = items.filter((i) => ["queued", "uploading"].includes(i.status)).length;
-  const done = items.filter((i) => i.status === "done").length;
-  const failed = items.filter((i) => i.status === "error").length;
-  const title = busy
-    ? __("Uploading {0} of {1}", [done + 1, items.filter((i) => i.status !== "canceled" && !(i.status === "error" && !i.retryable)).length])
-    : failed ? __("{0} uploaded, {1} failed", [done, failed]) : __("{0} uploads complete", done);
+export function UploadPanel(props: { queue: UploadQueue }) {
+  const [collapsed, setCollapsed] = createSignal(false, { ownedWrite: true });
+  const items = () => props.queue.items;
+  const busy = () => items().filter((i) => ["queued", "uploading"].includes(i.status)).length;
+  const done = () => items().filter((i) => i.status === "done").length;
+  const failed = () => items().filter((i) => i.status === "error").length;
+  const title = () => (busy()
+    ? __("Uploading {0} of {1}", [done() + 1, items().filter((i) => i.status !== "canceled" && !(i.status === "error" && !i.retryable)).length])
+    : failed() ? __("{0} uploaded, {1} failed", [done(), failed()]) : __("{0} uploads complete", done()));
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border bg-card shadow-xl" role="status" aria-live="polite">
-      <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2 text-sm font-medium">
-        {busy ? <Loader2Icon className="h-4 w-4 animate-spin text-primary" /> : failed ? <AlertCircleIcon className="h-4 w-4 text-destructive" /> : <CheckCircle2Icon className="h-4 w-4 text-emerald-500" />}
-        <span className="truncate">{title}</span>
-        <div className="ml-auto flex items-center">
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? __("Expand") : __("Collapse")}>
-            {collapsed ? <ChevronUpIcon className="h-4 w-4" /> : <ChevronDownIcon className="h-4 w-4" />}
-          </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={busy ? () => loopar.confirm(__("Cancel the uploads in progress?"), cancelAll) : clear} aria-label={busy ? __("Cancel all") : __("Close")} title={busy ? __("Cancel all") : __("Close")}>
-            <XIcon className="h-4 w-4" />
-          </Button>
+    <Show when={items().length}>
+      <div class="fixed bottom-4 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border bg-card shadow-xl" role="status" aria-live="polite">
+        <div class="flex items-center gap-2 border-b bg-muted/40 px-3 py-2 text-sm font-medium">
+          <Switch fallback={<CheckCircle2Icon class="h-4 w-4 text-emerald-500" />}>
+            <Match when={busy()}><Loader2Icon class="h-4 w-4 animate-spin text-primary" /></Match>
+            <Match when={failed()}><AlertCircleIcon class="h-4 w-4 text-destructive" /></Match>
+          </Switch>
+          <span class="truncate">{title()}</span>
+          <div class="ml-auto flex items-center">
+            <Button variant="ghost" size="icon" class="h-7 w-7" onClick={() => setCollapsed(!collapsed())} aria-label={collapsed() ? __("Expand") : __("Collapse")}>
+              <Show when={collapsed()} fallback={<ChevronDownIcon class="h-4 w-4" />}><ChevronUpIcon class="h-4 w-4" /></Show>
+            </Button>
+            <Button variant="ghost" size="icon" class="h-7 w-7"
+              onClick={busy() ? () => loopar.confirm(__("Cancel the uploads in progress?"), props.queue.cancelAll) : props.queue.clear}
+              aria-label={busy() ? __("Cancel all") : __("Close")} title={busy() ? __("Cancel all") : __("Close")}>
+              <XIcon class="h-4 w-4" />
+            </Button>
+          </div>
         </div>
-      </div>
-      {!collapsed && (
-        <ul className="max-h-72 overflow-y-auto py-1">
-          {items.map((item) => {
-            const Icon = iconOf({ name: item.name, type: item.file?.type }).icon;
-            return (
-              <li key={item.id} className="flex items-center gap-2.5 px-3 py-1.5 text-sm">
-                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <div className={cn("truncate", item.status === "canceled" && "text-muted-foreground line-through")} title={item.name}>{item.name}</div>
-                  {item.status === "uploading" || item.status === "queued" ? (
-                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${Math.round(item.progress * 100)}%` }} />
+        <Show when={!collapsed()}>
+          <ul class="max-h-72 overflow-y-auto py-1">
+            <For each={items()}>{(item) => (
+              <li class="flex items-center gap-2.5 px-3 py-1.5 text-sm">
+                <Dynamic component={iconOf({ name: item.name, type: item.file?.type }).icon} class="h-4 w-4 shrink-0 text-muted-foreground" />
+                <div class="min-w-0 flex-1">
+                  <div class={cn("truncate", item.status === "canceled" && "text-muted-foreground line-through")} title={item.name}>{item.name}</div>
+                  <Show
+                    when={item.status === "uploading" || item.status === "queued"}
+                    fallback={
+                      <div class={cn("truncate text-xs", item.status === "error" ? "text-destructive" : "text-muted-foreground")} title={item.error || undefined}>
+                        {item.status === "error" ? item.error : item.status === "canceled" ? __("Canceled") : fileSize(item.size)}
+                      </div>
+                    }
+                  >
+                    <div class="mt-1 h-1 overflow-hidden rounded-full bg-muted">
+                      <div class="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${Math.round(item.progress * 100)}%` }} />
                     </div>
-                  ) : (
-                    <div className={cn("truncate text-xs", item.status === "error" ? "text-destructive" : "text-muted-foreground")} title={item.error || undefined}>
-                      {item.status === "error" ? item.error : item.status === "canceled" ? __("Canceled") : fileSize(item.size)}
-                    </div>
-                  )}
+                  </Show>
                 </div>
-                {item.status === "done" && <CheckCircle2Icon className="h-4 w-4 shrink-0 text-emerald-500" />}
-                {item.status === "error" && item.retryable && (
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => retry(item.id)} aria-label={__("Retry")} title={__("Retry")}><RotateCwIcon className="h-4 w-4" /></Button>
-                )}
-                {["queued", "uploading"].includes(item.status) && (
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => cancel(item.id)} aria-label={__("Cancel")} title={__("Cancel")}><XIcon className="h-4 w-4" /></Button>
-                )}
+                <Show when={item.status === "done"}><CheckCircle2Icon class="h-4 w-4 shrink-0 text-emerald-500" /></Show>
+                <Show when={item.status === "error" && item.retryable}>
+                  <Button variant="ghost" size="icon" class="h-7 w-7" onClick={() => props.queue.retry(item.id)} aria-label={__("Retry")} title={__("Retry")}><RotateCwIcon class="h-4 w-4" /></Button>
+                </Show>
+                <Show when={["queued", "uploading"].includes(item.status)}>
+                  <Button variant="ghost" size="icon" class="h-7 w-7" onClick={() => props.queue.cancel(item.id)} aria-label={__("Cancel")} title={__("Cancel")}><XIcon class="h-4 w-4" /></Button>
+                </Show>
               </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+            )}</For>
+          </ul>
+        </Show>
+      </div>
+    </Show>
   );
 }

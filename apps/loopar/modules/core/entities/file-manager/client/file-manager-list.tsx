@@ -1,6 +1,4 @@
-'use strict';
-
-import { useCallback, useRef, useState } from 'react';
+import { createSignal } from "solid-js";
 import { useDocument, useActions } from '@loopar/document';
 import { UploadIcon, FolderPlusIcon } from '@@tools/icons';
 import { __ } from 'loopar';
@@ -8,7 +6,7 @@ import DeskUI from "@loopar/document/chrome/desk-ui";
 import { useWorkspace } from "@workspace/workspace-context";
 import { urlWith } from "@@table/list-url";
 import { useTable } from "@@table/table-context";
-import { FileExplorer } from "@@file/file-explorer";
+import { FileExplorer, type ExplorerApi } from "@@file/file-explorer";
 
 /** Files aren't created from a form: the explorer is the only view (no view switch, no New). */
 export const config = { onlyGrid: true, hasListSettings: false, hasSelectAll: false };
@@ -22,36 +20,37 @@ const DEFAULTS = { app: "", folder: "", search: "", sort: "name", order: "asc", 
  * its own and hands the chosen files to `onSelect`.
  */
 export default function FileManagerList() {
-  const { ctrl } = useDocument();
+  const document = useDocument();
   // The list layer's Document follows each navigation (the view's own context may not re-render).
-  const { Document } = useTable();
+  const table = useTable();
+  const ctrl = document.ctrl;
   const { onSelect, multiple, accept } = ctrl.props;
-  const { pathname, navigate } = useWorkspace();
+  const workspace = useWorkspace();
   const picker = typeof onSelect === "function";
-  const explorer = useRef(null);
-  const [canUpload, setCanUpload] = useState(false);
+  let explorer: ExplorerApi | null = null;
+  const [canUpload, setCanUpload] = createSignal(false, { ownedWrite: true });
 
   useActions({
-    newFolder: { label: __("New folder"), icon: FolderPlusIcon, disabled: !canUpload, onClick: () => explorer.current?.newFolder() },
-    upload: { label: __("Upload"), icon: UploadIcon, primary: true, disabled: !canUpload, onClick: () => explorer.current?.upload() },
+    newFolder: () => ({ label: __("New folder"), icon: FolderPlusIcon, disabled: !canUpload(), onClick: () => explorer?.newFolder() }),
+    upload: () => ({ label: __("Upload"), icon: UploadIcon, primary: true, disabled: !canUpload(), onClick: () => explorer?.upload() }),
   });
 
-  const onNavigate = useCallback((location?) => {
-    navigate(urlWith(pathname, (params) => {
+  const onNavigate = (location: Record<string, any>) => {
+    workspace.navigate(urlWith(workspace.pathname, (params) => {
       for (const [key, fallback] of Object.entries(DEFAULTS)) {
         const value = location[key] ?? "";
         if (value === "" || value === null || String(value) === String(fallback)) params.delete(key);
         else params.set(key, value);
       }
     }));
-  }, [pathname, navigate]);
+  };
 
   return (
     <DeskUI docRef={ctrl}>
       <FileExplorer
-        ref={explorer}
-        onChange={({ canUpload }: Record<string, any>) => setCanUpload(canUpload)}
-        data={Document.explorer}
+        api={(api) => { explorer = api; }}
+        onChange={(state) => setCanUpload(state.canUpload)}
+        data={table.Document.explorer}
         onNavigate={picker ? null : onNavigate}
         inlineActions={picker}
         picker={picker ? { multiple: !!multiple, accept, onPick: onSelect } : null}

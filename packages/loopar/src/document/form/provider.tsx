@@ -64,7 +64,8 @@ export function FormProvider(props: { ctrl: any; Document?: any; schema?: boolea
     get version() { return version(); },  // changes after a server re-base (useServerSync)
   };
 
-  const content = () => (["create", "update"].includes(ctrl.Document?.meta?.action)
+  // Read once per mount (the For below remounts the fields after a re-base).
+  const content = () => (["create", "update"].includes(untrack(() => ctrl.Document?.meta?.action))
     // Translate icons on translatable fields (record forms only).
     ? <RecordTranslations entity={ctrl.Document?.Entity}>{props.children}</RecordTranslations>
     : props.children);

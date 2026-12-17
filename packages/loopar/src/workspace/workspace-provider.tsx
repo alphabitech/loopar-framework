@@ -491,7 +491,7 @@ export function WorkspaceProvider(props: Record<string, any>) {
   usePersistContext(__WORKSPACE_NAME__ === "web" ? untrack(pathname) : untrack(activeDocument)?.Entity?.name || null);
   createEffect(
     () => (__WORKSPACE_NAME__ === "web" ? pathname() : activeDocument()?.Entity?.name || null),
-    (ctx) => persistStore?.setContext?.(ctx),
+    (ctx) => { persistStore?.setContext?.(ctx); },
   );
 
   const activeParentMenu = () => {

@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { useWatch } from "react-hook-form";
+import { createContext, createMemo, createSignal, Show, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { BaseFormContext } from "@form-context";
 import { FormLabelAddonContext } from "@cn/components/ui/form";
 import { Button } from "@cn/components/ui/button";
@@ -34,37 +34,43 @@ export function translatableFields(structure?) {
  * are website content (posts, services, the footer…), so they are written in
  * the site's default language and go to its other languages.
  */
-const RecordTranslationsContext = createContext<any>(null);
+type RecordTranslationsState = {
+  readonly base: string;
+  readonly stored: any;
+  setStored: (next: string) => void;
+  readonly texts: { key: string; prop: string; label: string; element: string; value: string }[];
+  readonly languages: string[];
+  readonly fieldNames: Set<string>;
+};
 
-function useRecordTranslationsState(entity?) {
+const RecordTranslationsContext = createContext<RecordTranslationsState | null>(null);
+
+function useRecordTranslationsState(entity: () => any): () => RecordTranslationsState | null {
   const form = useContext(BaseFormContext);
-  const { __META__ } = useWorkspace();
-  const fields = useMemo(() => translatableFields(entity?.doc_structure), [entity?.doc_structure]);
-  const { base, languages } = translationTargets(__META__, true);
-
-  const watched = useWatch({ control: form?.control, name: ["translations", ...fields.map((f) => f.key)], disabled: !form || !fields.length });
-  const stored = watched?.[0] ?? "";
+  const workspace = useWorkspace();
+  const fields = createMemo(() => translatableFields(entity()?.doc_structure));
+  const targets = () => translationTargets(workspace.__META__, true);
 
   // Base texts: the current value of each field, as typed in the form.
-  const texts = useMemo(() => fields.map((f, i) => {
-    const v = watched?.[i + 1];
+  const texts = createMemo(() => fields().map((f) => {
+    const v = form?.values?.[f.key];
     return { ...f, prop: f.key, value: v == null ? "" : String(v) };
-  }), [fields, watched]);
+  }));
 
-  const setStored = useCallback((next?) => form?.setValue("translations", next, { shouldDirty: true }), [form]);
+  const state: RecordTranslationsState = {
+    get base() { return targets().base; },
+    get stored() { return form?.values?.translations ?? ""; },
+    setStored: (next) => form?.setValue("translations", next, { shouldDirty: true }),
+    get texts() { return texts(); },
+    get languages() { return panelLanguages(form?.values?.translations ?? "", targets().base, targets().languages); },
+    get fieldNames() { return new Set(fields().map((f) => f.key)); },
+  };
 
-  return useMemo(() => {
-    if (!form || !fields.length) return null;
-    return {
-      base, stored, setStored, texts,
-      languages: panelLanguages(stored, base, languages),
-      fieldNames: new Set(fields.map((f) => f.key)),
-    };
-  }, [form, fields, base, languages, stored, setStored, texts]);
+  return () => (form && fields().length ? state : null);
 }
 
 /** Worst state of a field across the target languages, for the icon's color. */
-function fieldState(state?, key?) {
+function fieldState(state: RecordTranslationsState, key: string) {
   const translations = parseTranslations(state.stored);
   const text = state.texts.find((t) => t.key === key);
   if (!text?.value.trim()) return "empty";
@@ -93,54 +99,57 @@ const STATE_TITLE = {
 };
 
 /** The translation editor of a record, limited to `keys` (one field) or all of them. */
-function TranslationsDialog({ state, keys, title, open, onOpenChange }: Record<string, any>) {
-  const texts = keys ? state.texts.filter((t) => keys.includes(t.key)) : state.texts.filter((t) => t.value.trim() !== "");
+function TranslationsDialog(props: { state: RecordTranslationsState; keys?: string[]; title: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const texts = () => (props.keys
+    ? props.state.texts.filter((t) => props.keys.includes(t.key))
+    : props.state.texts.filter((t) => t.value.trim() !== ""));
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent class="max-h-[85vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><LanguagesIcon className="size-4" />{title}</DialogTitle>
+          <DialogTitle class="flex items-center gap-2"><LanguagesIcon class="size-4" />{props.title}</DialogTitle>
           <DialogDescription>
-            {state.languages.length
-              ? __("Written in {0}. Visitors of the site in another language see these texts; empty ones fall back to the original.", [languageName(state.base)])
-              : null}
+            <Show when={props.state.languages.length}>
+              {__("Written in {0}. Visitors of the site in another language see these texts; empty ones fall back to the original.", [languageName(props.state.base)])}
+            </Show>
           </DialogDescription>
         </DialogHeader>
-        {state.languages.length ? (
+        <Show when={props.state.languages.length} fallback={<NoLanguages website />}>
           <TranslationsPanel
-            value={state.stored}
-            onChange={state.setStored}
-            texts={texts}
-            languages={state.languages}
-            base={state.base}
+            value={props.state.stored}
+            onChange={props.state.setStored}
+            texts={texts()}
+            languages={props.state.languages}
+            base={props.state.base}
             mode="fields"
-            compact={!!keys}
+            compact={!!props.keys}
           />
-        ) : <NoLanguages website />}
+        </Show>
       </DialogContent>
     </Dialog>
   );
 }
 
 /** The icon next to a translatable field's label. */
-function FieldTranslateButton({ name }: Record<string, any>) {
+function FieldTranslateButton(props: { name: string }) {
   const state = useContext(RecordTranslationsContext);
-  const [open, setOpen] = useState(false);
-  if (!state) return null;
-  const s = fieldState(state, name);
-  const label = state.texts.find((t) => t.key === name)?.label || name;
+  const [open, setOpen] = createSignal(false, { ownedWrite: true });
+  const s = () => fieldState(state, props.name);
+  const label = () => state.texts.find((t) => t.key === props.name)?.label || props.name;
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title={STATE_TITLE[s]()}
-        aria-label={`${__("Translations")} · ${__(label)}`}
-        className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted", ICON_CLASS[s])}
+        title={STATE_TITLE[s()]()}
+        aria-label={`${__("Translations")} · ${__(label())}`}
+        class={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted", ICON_CLASS[s()])}
       >
-        <LanguagesIcon className="size-4" />
+        <LanguagesIcon class="size-4" />
       </button>
-      {open && <TranslationsDialog state={state} keys={[name]} title={`${__("Translations")} · ${__(label)}`} open={open} onOpenChange={setOpen} />}
+      <Show when={open()}>
+        <TranslationsDialog state={state} keys={[props.name]} title={`${__("Translations")} · ${__(label())}`} open={open()} onOpenChange={setOpen} />
+      </Show>
     </>
   );
 }
@@ -151,17 +160,18 @@ function FieldTranslateButton({ name }: Record<string, any>) {
  * record's `translations` field; nothing to do for entities without
  * translatable fields.
  */
-export function RecordTranslations({ entity, children }: Record<string, any>) {
-  const state = useRecordTranslationsState(entity);
-  const addon = useCallback(
-    (name?) => (state?.languages.length && state.fieldNames.has(name) ? <FieldTranslateButton name={name} /> : null),
-    [state]
-  );
-  if (!state) return children;
+export function RecordTranslations(props: { entity?: any; children?: JSX.Element }) {
+  const state = useRecordTranslationsState(() => props.entity);
+  const addon = (name: string) => {
+    const s = state();
+    return s?.languages.length && s.fieldNames.has(name) ? <FieldTranslateButton name={name} /> : null;
+  };
   return (
-    <RecordTranslationsContext.Provider value={state}>
-      <FormLabelAddonContext.Provider value={addon}>{children}</FormLabelAddonContext.Provider>
-    </RecordTranslationsContext.Provider>
+    <Show when={state()} fallback={props.children}>
+      <RecordTranslationsContext value={state()}>
+        <FormLabelAddonContext value={addon}>{props.children}</FormLabelAddonContext>
+      </RecordTranslationsContext>
+    </Show>
   );
 }
 
@@ -171,15 +181,16 @@ export const useRecordTranslations = () => useContext(RecordTranslationsContext)
 /** Header button: every translatable field of the record at once (AI included). */
 export function RecordTranslationsButton() {
   const state = useContext(RecordTranslationsContext);
-  const [open, setOpen] = useState(false);
-  if (!state) return null;
+  const [open, setOpen] = createSignal(false, { ownedWrite: true });
   return (
-    <>
-      <Button variant="secondary" className="px-2" onClick={() => setOpen(true)} title={__("Translations")} aria-label={__("Translations")}>
+    <Show when={state}>
+      <Button variant="secondary" class="px-2" onClick={() => setOpen(true)} title={__("Translations")} aria-label={__("Translations")}>
         <LanguagesIcon />
-        <span className="lp-menu-label pl-1">{__("Translations")}</span>
+        <span class="lp-menu-label pl-1">{__("Translations")}</span>
       </Button>
-      {open && <TranslationsDialog state={state} title={__("Translations")} open={open} onOpenChange={setOpen} />}
-    </>
+      <Show when={open()}>
+        <TranslationsDialog state={state} title={__("Translations")} open={open()} onOpenChange={setOpen} />
+      </Show>
+    </Show>
   );
 }

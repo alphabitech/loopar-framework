@@ -71,10 +71,11 @@ function ago(ts?) {
  * once, the document of a form does not change under it.
  */
 export function useFormDraft({ form, docRef, STRUCTURE }: Record<string, any>) {
+  // Null on the server and where drafts don't apply. The primitives below are
+  // still created on both sides (they number the hydration ids); they just
+  // do nothing without a key.
   const id = draftIdentity(docRef);
   const key = id ? draftKey(id) : null;
-
-  if (!key) return;
 
   const fileElements = [(globalThis as any).IMAGE_INPUT, (globalThis as any).FILE_INPUT].filter(Boolean);
   const fields: Record<string, any> = collectFields(STRUCTURE || [], fileElements, ownsDraft);
@@ -125,6 +126,7 @@ export function useFormDraft({ form, docRef, STRUCTURE }: Record<string, any>) {
 
   // Restore (once, when the form has mounted).
   onSettled(() => {
+    if (!key) return;
 
     const draft = draftStore.read(key);
     if (!draft) { readyRef.current = true; return; }
@@ -218,6 +220,7 @@ export function useFormDraft({ form, docRef, STRUCTURE }: Record<string, any>) {
   // Debounced autosave on every change (a save resets the form: a change too).
   let autosave: ReturnType<typeof setTimeout> | undefined;
   const offChange = form.subscribe(() => {
+    if (!key) return;
     savedRef.current = false;
     clearTimeout(autosave);
     if (!readyRef.current) return;
@@ -227,6 +230,7 @@ export function useFormDraft({ form, docRef, STRUCTURE }: Record<string, any>) {
 
   // Synchronous flushes: app-triggered reload, tab close/hide, leaving the view.
   onSettled(() => {
+    if (!key) return;
     const offReload = versionWatch.beforeReload((reason) => persistRef.current(reason || "update"));
     const onHide = () => persistRef.current("edit");
     window.addEventListener("pagehide", onHide);

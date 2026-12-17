@@ -5,6 +5,6 @@ import { createContext, useContext } from "solid-js";
  * (TableContext.tsx): the provider imports the list actions menu, whose
  * dialogs read this context. This module imports nothing of the app.
  */
-export const TableContext = createContext<any>(undefined);
+export const TableContext = createContext<any>(null);
 
 export const useTable = () => useContext(TableContext);

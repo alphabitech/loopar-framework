@@ -41,7 +41,7 @@ export default function RelatedList(props?) {
       .catch((e) => setState({ loading: false, result: { issue: e?.message || __("Could not load") } }));
   };
 
-  createEffect(() => [inDesigner(), parent(), name(), props.node], () => load());
+  createEffect(() => [inDesigner(), parent(), name(), props.node], () => { load(); });
 
   const result = (): Record<string, any> => state().result || {};
   const entity = () => result().entity || data().entity;

@@ -99,7 +99,7 @@ function ExampleViewer(props?) {
   const [liveValue, setLiveValue] = createSignal(data().value || "", { ownedWrite: true });
   let debounce: ReturnType<typeof setTimeout> | undefined;
 
-  createEffect(() => data().value, (value) => setLiveValue(value || ""));
+  createEffect(() => data().value, (value) => { setLiveValue(value || ""); });
   onCleanup(() => clearTimeout(debounce));
 
   const formatted = createMemo(() => formatJSON(liveValue()));

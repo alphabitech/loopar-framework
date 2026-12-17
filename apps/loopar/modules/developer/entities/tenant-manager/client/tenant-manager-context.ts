@@ -5,4 +5,4 @@ import { createContext } from "react";
  * do not import each other: that cycle made any HMR update re-run the pair
  * and create a new context the mounted provider no longer fed.
  */
-export const TenantManagerListContext = createContext<any>(undefined);
+export const TenantManagerListContext = createContext<any>(null);
