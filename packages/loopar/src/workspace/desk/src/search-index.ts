@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createSignal, onSettled, type Accessor } from "solid-js";
 import loopar from "loopar";
 import Emitter from "@services/emitter/emitter";
 
@@ -31,15 +31,17 @@ Emitter.on("workspace-meta", (meta) => {
   if (Array.isArray(meta?.search_index)) publish(meta.search_index);
 });
 
-export function useSearchIndex() {
-  const [index, setIndex] = useState(null);
+/** The desk's search index (an accessor): null until it loads (after mount, when the page is idle). */
+export function useSearchIndex(): Accessor<any[] | null> {
+  const [index, setIndex] = createSignal<any[] | null>(null);
+  const set = (value) => setIndex(() => value);
 
-  useEffect(() => {
-    listeners.add(setIndex);
-    if (cache) setIndex(cache);
+  onSettled(() => {
+    listeners.add(set);
+    if (cache) set(cache);
     else whenIdle(load);
-    return () => { listeners.delete(setIndex); };
-  }, []);
+    return () => { listeners.delete(set); };
+  });
 
   return index;
 }

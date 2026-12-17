@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
+import { createEffect, createSignal, For, Show } from "solid-js";
+import { useLocation } from "@@tools/router/location";
 import { loopar, useRealtime } from "loopar";
 import { Link } from "@link";
 import {
@@ -32,73 +32,77 @@ let refused = false;
 
 export function DebugChip() {
   const location = useLocation();
-  const [state, setState] = useState(null);
-  const since = useRef(new Date().toISOString());
+  const [state, setState] = createSignal<any>(null);
+  const since = new Date().toISOString();
 
-  useEffect(() => {
-    if (refused) return undefined;
-    let alive = true;
-    // Let the page's own requests land first: they are what the chip reports.
-    const timer = setTimeout(() => {
-      loopar.call("Debugger", "toolbar", { query: { since: since.current }, freeze: false, notifyError: false })
-        .then((data) => {
-          if (!alive) return;
-          if (!data?.enabled) { refused = true; setState(null); return; }
-          setState(data);
-        })
-        .catch(() => { refused = true; if (alive) setState(null); });
-    }, 700);
-    return () => { alive = false; clearTimeout(timer); };
-  }, [location.pathname, location.search]);
+  createEffect(
+    () => location().pathname + location().search,
+    () => {
+      if (refused) return undefined;
+      let alive = true;
+      // Let the page's own requests land first: they are what the chip reports.
+      const timer = setTimeout(() => {
+        loopar.call("Debugger", "toolbar", { query: { since }, freeze: false, notifyError: false })
+          .then((data) => {
+            if (!alive) return;
+            if (!data?.enabled) { refused = true; setState(null); return; }
+            setState(data);
+          })
+          .catch(() => { refused = true; if (alive) setState(null); });
+      }, 700);
+      return () => { alive = false; clearTimeout(timer); };
+    },
+  );
 
-  useRealtime(state ? "debug:requests" : null, state ? ({ rows }: Record<string, any> = {}) => {
-    const mine = (rows || []).filter((r) => r.user === state.user).reverse();
+  useRealtime(() => (state() ? "debug:requests" : null), ({ rows }: Record<string, any> = {}) => {
+    const mine = (rows || []).filter((r) => r.user === state()?.user).reverse();
     if (mine.length) setState((s) => s && { ...s, recent: [...mine, ...(s.recent || [])].slice(0, 8) });
-  } : null);
-  useRealtime(state ? "debug:errors" : null, state ? ({ rows }: Record<string, any> = {}) => {
+  });
+  useRealtime(() => (state() ? "debug:errors" : null), ({ rows }: Record<string, any> = {}) => {
     const n = (rows || []).filter((e) => e.level === "error").length;
     if (n) setState((s) => s && { ...s, errors: (s.errors || 0) + n });
-  } : null);
+  });
 
-  if (!state) return null;
-  const last = state.recent?.[0];
+  const last = () => state()?.recent?.[0];
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
+    <Show when={state()}>
+      <DropdownMenu placement="bottom-end">
+        <DropdownMenuTrigger
+          as="button"
           type="button"
           title={__("Debugger — your latest request")}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 font-mono text-[11px] hover:bg-accent ${tone(last, state.errors)}`}
+          class={`inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 font-mono text-[11px] hover:bg-accent ${tone(last(), state().errors)}`}
         >
-          <BugIcon className="h-3.5 w-3.5" />
-          {last ? <span>{ms(last.durationMs)} · {last.queryCount}q</span> : <span>{__("debug")}</span>}
-          {state.errors > 0 && <span className="rounded bg-red-500 px-1 text-white">{state.errors}</span>}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[26rem] bg-card p-1">
-        <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{__("Your latest requests")}</div>
-        {(state.recent || []).map((r) => (
-          <Link
-            key={r.id}
-            to={`/desk/Debugger/view?request=${r.id}`}
-            variant="ghost"
-            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left font-mono text-[11px] hover:bg-accent"
-          >
-            <span className="w-9 shrink-0 text-muted-foreground">{r.method}</span>
-            <span className="flex-1 truncate text-foreground" title={r.url}>{r.url}</span>
-            <span className={r.status >= 500 ? "text-red-500" : r.status >= 400 ? "text-amber-500" : "text-emerald-500"}>{r.status}</span>
-            <span className="w-12 text-right">{ms(r.durationMs)}</span>
-            <span className="w-8 text-right">{r.queryCount}q</span>
-          </Link>
-        ))}
-        {!state.recent?.length && <div className="px-2 py-2 text-xs text-muted-foreground">{__("Nothing recorded yet.")}</div>}
-        <div className="mt-1 border-t border-border pt-1">
-          <Link to="/desk/Debugger/view" variant="ghost" className="block rounded px-2 py-1 text-xs hover:bg-accent">
-            {__("Open Debugger")}{state.errors > 0 ? ` · ${state.errors} new error${state.errors > 1 ? "s" : ""}` : ""}
-          </Link>
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <BugIcon class="h-3.5 w-3.5" />
+          <Show when={last()} fallback={<span>{__("debug")}</span>}><span>{ms(last().durationMs)} · {last().queryCount}q</span></Show>
+          <Show when={state().errors > 0}><span class="rounded bg-red-500 px-1 text-white">{state().errors}</span></Show>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent class="w-[26rem] bg-card p-1">
+          <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{__("Your latest requests")}</div>
+          <For each={state().recent || []}>
+            {(r) => (
+              <Link
+                to={`/desk/Debugger/view?request=${r.id}`}
+                variant="ghost"
+                class="flex w-full items-center gap-2 rounded px-2 py-1 text-left font-mono text-[11px] hover:bg-accent"
+              >
+                <span class="w-9 shrink-0 text-muted-foreground">{r.method}</span>
+                <span class="flex-1 truncate text-foreground" title={r.url}>{r.url}</span>
+                <span class={r.status >= 500 ? "text-red-500" : r.status >= 400 ? "text-amber-500" : "text-emerald-500"}>{r.status}</span>
+                <span class="w-12 text-right">{ms(r.durationMs)}</span>
+                <span class="w-8 text-right">{r.queryCount}q</span>
+              </Link>
+            )}
+          </For>
+          <Show when={!state().recent?.length}><div class="px-2 py-2 text-xs text-muted-foreground">{__("Nothing recorded yet.")}</div></Show>
+          <div class="mt-1 border-t border-border pt-1">
+            <Link to="/desk/Debugger/view" variant="ghost" class="block rounded px-2 py-1 text-xs hover:bg-accent">
+              {__("Open Debugger")}{state().errors > 0 ? ` · ${state().errors} new error${state().errors > 1 ? "s" : ""}` : ""}
+            </Link>
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Show>
   );
 }

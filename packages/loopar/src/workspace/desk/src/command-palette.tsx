@@ -1,6 +1,6 @@
-"use client"
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, type Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
 import {
   Command,
   CommandEmpty,
@@ -87,13 +87,13 @@ const score = (text?, query?, tokens?) => {
 
 /** Every destination of the palette: modules/homes/dashboards from the menu + entities from the index. */
 function useEntries() {
-  const { __META__ } = useWorkspace();
-  const menu = __META__?.menu_data;
+  const workspace = useWorkspace();
   const index = useSearchIndex();
 
-  return useMemo(() => {
+  return createMemo(() => {
+    const menu = workspace.__META__?.menu_data;
     const apps = Array.isArray(menu) ? menu : [];
-    const appTitle = Object.fromEntries(apps.map(a => [a.name, a.description || a.name]));
+    const appTitle = Object.fromEntries(apps.map((a) => [a.name, a.description || a.name]));
     const entries = [];
     const seen = new Set<any>();
     const push = (item?) => {
@@ -117,10 +117,11 @@ function useEntries() {
         push({ kind: "dashboard", title: d.name, app: app.name, link: `/desk/Dashboard/view?name=${encodeURIComponent(d.name)}` });
       }
     }
-    for (const item of Array.isArray(index) ? index : []) push(item);
+    const idx = index();
+    for (const item of Array.isArray(idx) ? idx : []) push(item);
 
-    return entries.map(e => ({ ...e, text: textOf(e) }));
-  }, [menu, index]);
+    return entries.map((e) => ({ ...e, text: textOf(e) }));
+  });
 }
 
 /**
@@ -128,72 +129,73 @@ function useEntries() {
  * prefixes the query) through the entity's own `search` action, which already
  * applies the user's permissions and owner scope.
  */
-function useRecordSearch(query?, entries?) {
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const abortRef = useRef(null);
+function useRecordSearch(query: Accessor<string>, entries: Accessor<any[]>) {
+  const [records, setRecords] = createSignal<any[]>([]);
+  const [loading, setLoading] = createSignal(false);
 
-  const target = useMemo(() => {
-    const q = query.toLowerCase();
+  const target = createMemo(() => {
+    const raw = query();
+    const q = raw.toLowerCase();
     let best = null;
-    for (const e of entries) {
+    for (const e of entries()) {
       if (e.kind !== "list") continue;
       const name = e.entity.toLowerCase();
       if (q.startsWith(`${name} `) && (!best || name.length > best.entity.length)) best = e;
     }
     if (!best) return null;
-    const term = query.slice(best.entity.length).trim();
+    const term = raw.slice(best.entity.length).trim();
     return term ? { entity: best.entity, app: best.app, appTitle: best.appTitle, term } : null;
-  }, [query, entries]);
+  });
 
-  useEffect(() => {
-    abortRef.current?.abort();
-    if (!target) {
-      setRecords([]);
-      setLoading(false);
-      return;
-    }
+  createEffect(
+    () => (target() ? `${target().entity}\u0000${target().term}` : ""),
+    () => {
+      const t = target();
+      if (!t) {
+        setRecords([]);
+        setLoading(false);
+        return;
+      }
 
-    setLoading(true);
-    const controller = new AbortController();
-    abortRef.current = controller;
+      setLoading(true);
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        loopar.call(t.entity, "search", {
+          query: { q: t.term, page: 1, limit: RECORDS_MAX },
+          signal: controller.signal,
+          freeze: false,
+          notifyError: false,
+          success: (r?) => {
+            if (controller.signal.aborted) return;
+            const titleFields = (r?.title_fields || []).filter((f) => f !== "name");
+            setRecords((r?.rows || []).slice(0, RECORDS_MAX).map((row) => {
+              const title = titleFields.map((f) => row[f]).filter(Boolean).join(" - ");
+              const item = {
+                kind: "record",
+                entity: t.entity,
+                app: t.app,
+                appTitle: t.appTitle,
+                title: title && title !== row.name ? `${row.name} · ${title}` : row.name,
+                link: `/desk/${t.entity}/update?name=${encodeURIComponent(row.name)}`,
+              };
+              return { ...item, text: textOf(item) };
+            }));
+            setLoading(false);
+          },
+          error: () => {
+            if (controller.signal.aborted) return;
+            setRecords([]);
+            setLoading(false);
+          },
+        });
+      }, 250);
 
-    const timer = setTimeout(() => {
-      loopar.call(target.entity, "search", {
-        query: { q: target.term, page: 1, limit: RECORDS_MAX },
-        signal: controller.signal,
-        freeze: false,
-        notifyError: false,
-        success: (r?) => {
-          if (controller.signal.aborted) return;
-          const titleFields = (r?.title_fields || []).filter(f => f !== "name");
-          setRecords((r?.rows || []).slice(0, RECORDS_MAX).map(row => {
-            const title = titleFields.map(f => row[f]).filter(Boolean).join(" - ");
-            const item = {
-              kind: "record",
-              entity: target.entity,
-              app: target.app,
-              appTitle: target.appTitle,
-              title: title && title !== row.name ? `${row.name} · ${title}` : row.name,
-              link: `/desk/${target.entity}/update?name=${encodeURIComponent(row.name)}`,
-            };
-            return { ...item, text: textOf(item) };
-          }));
-          setLoading(false);
-        },
-        error: () => {
-          if (controller.signal.aborted) return;
-          setRecords([]);
-          setLoading(false);
-        },
-      });
-    }, 250);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [target?.entity, target?.term]);
+      return () => {
+        clearTimeout(timer);
+        controller.abort();
+      };
+    },
+  );
 
   return { records, loading, target };
 }
@@ -211,156 +213,152 @@ const findInList = (target?) => {
   return { ...item, text: textOf(item) };
 };
 
-function Entry({ item, onSelect }: Record<string, any>) {
-  const Icon = KIND_ICON[item.kind] || FileTextIcon;
-  const { lead, strong, rest } = labelOf(item);
+function Entry(props: { item: any; onSelect: (item: any) => void }) {
+  const label = () => labelOf(props.item);
 
   return (
-    <CommandItem value={item.link} onSelect={() => onSelect(item)} className="gap-3">
-      <Icon className="shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">
-        {lead && <span>{lead} </span>}
-        <span className="font-semibold">{strong}</span>
-        {rest && <span> {rest}</span>}
+    <CommandItem value={props.item.link} onSelect={() => props.onSelect(props.item)} class="gap-3 px-2 py-2.5 [&_svg]:h-4 [&_svg]:w-4">
+      <Dynamic component={KIND_ICON[props.item.kind] || FileTextIcon} class="shrink-0 text-muted-foreground" />
+      <span class="min-w-0 flex-1 truncate">
+        <Show when={label().lead}><span>{label().lead} </span></Show>
+        <span class="font-semibold">{label().strong}</span>
+        <Show when={label().rest}><span> {label().rest}</span></Show>
       </span>
-      {item.appTitle && <span className="shrink-0 text-xs text-muted-foreground">{item.appTitle}</span>}
+      <Show when={props.item.appTitle}><span class="shrink-0 text-xs text-muted-foreground">{props.item.appTitle}</span></Show>
     </CommandItem>
   );
 }
 
-const Kbd = ({ children }: Record<string, any>) => (
-  <kbd className="pointer-events-none inline-flex h-5 shrink-0 items-center gap-0.5 rounded border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground">{children}</kbd>
+const Kbd = (props: { children?: JSX.Element }) => (
+  <kbd class="pointer-events-none inline-flex h-5 shrink-0 items-center gap-0.5 rounded border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground">{props.children}</kbd>
 );
 
 /** Desk command palette (Ctrl/Cmd+K): jump to any list, form, page, module or record. */
 export function CommandPalette() {
-  const { navigate, __META__ } = useWorkspace();
+  const workspace = useWorkspace();
   // The app the user is working in ranks first among equal matches: the desk's one search, aware of where you are.
-  const { app: activeApp } = useDeskContext((Array.isArray(__META__?.menu_data) ? __META__.menu_data : []).filter(a => a.modules?.length));
-  const here = activeApp?.name;
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [recent, setRecent] = useState([]);
+  const context = useDeskContext(() => (Array.isArray(workspace.__META__?.menu_data) ? workspace.__META__.menu_data : []).filter((a) => a.modules?.length));
+  const here = () => context().app?.name;
+  const [open, setOpen] = createSignal(false);
+  const [query, setQuery] = createSignal("");
+  const [recent, setRecent] = createSignal<any[]>([]);
   // Rendered as "Ctrl" on the server; corrected after mount to avoid a hydration mismatch.
-  const [modKey, setModKey] = useState("Ctrl");
+  const [modKey, setModKey] = createSignal("Ctrl");
   const entries = useEntries();
-  const { records, loading, target } = useRecordSearch(query.trim(), entries);
+  const { records, loading, target } = useRecordSearch(() => query().trim(), entries);
 
-  useEffect(() => {
+  onSettled(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setModKey("⌘");
-  }, []);
-
-  useEffect(() => {
     const onKeyDown = (e?) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen(o => !o);
+        setOpen((o) => !o);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  });
 
-  useEffect(() => {
-    if (open) setRecent(readRecent());
+  createEffect(open, (isOpen) => {
+    if (isOpen) setRecent(readRecent());
     else setQuery("");
-  }, [open]);
+  });
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  const results = createMemo(() => {
+    const q = query().trim().toLowerCase();
     if (!q) return [];
     const tokens = q.split(/\s+/).filter(Boolean);
-    return entries
-      .map(e => ({ e, s: score(e.text, q, tokens) }))
-      .filter(x => x.s >= 0)
-      .sort((a, b) => b.s - a.s || Number(b.e.app === here) - Number(a.e.app === here) || a.e.text.length - b.e.text.length)
+    const app = here();
+    return entries()
+      .map((e) => ({ e, s: score(e.text, q, tokens) }))
+      .filter((x) => x.s >= 0)
+      .sort((a, b) => b.s - a.s || Number(b.e.app === app) - Number(a.e.app === app) || a.e.text.length - b.e.text.length)
       .slice(0, RESULTS_MAX)
-      .map(x => x.e);
-  }, [query, entries, here]);
+      .map((x) => x.e);
+  });
 
-  const select = useCallback((item?) => {
+  const select = (item?) => {
     const { text, ...stored } = item;
-    const next = [stored, ...readRecent().filter(r => r.link !== item.link)].slice(0, RECENT_MAX);
+    const next = [stored, ...readRecent().filter((r) => r.link !== item.link)].slice(0, RECENT_MAX);
     writeRecent(next);
     setOpen(false);
-    navigate(item.link);
-  }, [navigate]);
+    workspace.navigate(item.link);
+  };
 
-  const recentItems = recent.map(r => ({ ...r, text: textOf(r) }));
-  const empty = !query.trim();
+  const recentItems = () => recent().map((r) => ({ ...r, text: textOf(r) }));
+  const empty = () => !query().trim();
 
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hidden h-9 w-56 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:flex"
+        class="hidden h-9 w-56 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:flex"
       >
-        <SearchIcon className="h-4 w-4 shrink-0" />
-        <span className="flex-1 truncate text-left">{__("Search…")}</span>
-        <Kbd>{modKey}K</Kbd>
+        <SearchIcon class="h-4 w-4 shrink-0" />
+        <span class="flex-1 truncate text-left">{__("Search…")}</span>
+        <Kbd>{modKey()}K</Kbd>
       </button>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted md:hidden"
+        class="flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted md:hidden"
         aria-label={__("Search")}
       >
-        <SearchIcon className="h-5 w-5" />
+        <SearchIcon class="h-5 w-5" />
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl overflow-hidden p-0 shadow-lg">
-        <DialogTitle className="sr-only">{__("Command palette")}</DialogTitle>
-        <DialogDescription className="sr-only">{__("Search lists, forms, pages, modules and records")}</DialogDescription>
-        <Command
-          shouldFilter={false}
-          className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5 [&_[cmdk-item]_svg]:h-4 [&_[cmdk-item]_svg]:w-4"
-        >
-        <CommandInput value={query} onValueChange={setQuery} placeholder={__("Search lists, pages, modules or records…")} />
-        <CommandList className="max-h-[60vh]">
-          {!empty && !loading && !results.length && !records.length && (
-            <CommandEmpty>{__("No results found.")}</CommandEmpty>
-          )}
+      <Dialog open={open()} onOpenChange={setOpen}>
+        <DialogContent class="max-w-2xl overflow-hidden p-0 shadow-lg">
+          <DialogTitle class="sr-only">{__("Command palette")}</DialogTitle>
+          <DialogDescription class="sr-only">{__("Search lists, forms, pages, modules and records")}</DialogDescription>
+          <Command>
+            <CommandInput value={query()} onValueChange={setQuery} class="h-12" autofocus placeholder={__("Search lists, pages, modules or records…")} />
+            <CommandList class="max-h-[60vh]">
+              <Show when={!empty() && !loading() && !results().length && !records().length}>
+                <CommandEmpty>{__("No results found.")}</CommandEmpty>
+              </Show>
 
-          {empty && recentItems.length > 0 && (
-            <CommandGroup heading={<span className="flex items-center gap-1"><HistoryIcon className="h-3 w-3" />{__("Recent")}</span>}>
-              {recentItems.map(item => <Entry key={item.link} item={item} onSelect={select} />)}
-            </CommandGroup>
-          )}
-          {empty && !recentItems.length && (
-            <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-              {__("Type an entity, page or module. Use \"")}<span className="font-medium">{__("Entity term")}</span>{__("\" to find records.")}
-            </div>
-          )}
-
-          {target && (
-            <CommandGroup heading={`${target.entity} records`}>
-              {loading && (
-                <div className="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground">
-                  <Loader2Icon className="h-4 w-4 animate-spin" /> {__("Searching…")}
+              <Show when={empty() && recentItems().length > 0}>
+                <CommandGroup heading={<span class="flex items-center gap-1"><HistoryIcon class="h-3 w-3" />{__("Recent")}</span>}>
+                  <For each={recentItems()}>{(item) => <Entry item={item} onSelect={select} />}</For>
+                </CommandGroup>
+              </Show>
+              <Show when={empty() && !recentItems().length}>
+                <div class="px-4 py-6 text-center text-sm text-muted-foreground">
+                  {__("Type an entity, page or module. Use \"")}<span class="font-medium">{__("Entity term")}</span>{__("\" to find records.")}
                 </div>
-              )}
-              {!loading && !records.length && (
-                <div className="px-2 py-3 text-sm text-muted-foreground">{__("No")} {target.entity} {__("matches \"")}{target.term}".</div>
-              )}
-              {records.map(item => <Entry key={item.link} item={item} onSelect={select} />)}
-              {!loading && <Entry item={findInList(target)} onSelect={select} />}
-            </CommandGroup>
-          )}
+              </Show>
 
-          {results.length > 0 && (
-            <CommandGroup heading={target ? "Go to" : undefined}>
-              {results.map(item => <Entry key={item.link} item={item} onSelect={select} />)}
-            </CommandGroup>
-          )}
-        </CommandList>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {__("to navigate")}</span>
-          <span className="flex items-center gap-1"><Kbd>↵</Kbd> {__("to select")}</span>
-          <span className="flex items-center gap-1"><Kbd>{__("Esc")}</Kbd> {__("to close")}</span>
-        </div>
-        </Command>
+              <Show when={target()}>
+                {(t) => (
+                  <CommandGroup heading={`${t().entity} records`}>
+                    <Show when={loading()}>
+                      <div class="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground">
+                        <Loader2Icon class="h-4 w-4 animate-spin" /> {__("Searching…")}
+                      </div>
+                    </Show>
+                    <Show when={!loading() && !records().length}>
+                      <div class="px-2 py-3 text-sm text-muted-foreground">{__("No")} {t().entity} {__("matches \"")}{t().term}".</div>
+                    </Show>
+                    <For each={records()}>{(item) => <Entry item={item} onSelect={select} />}</For>
+                    <Show when={!loading()}><Entry item={findInList(t())} onSelect={select} /></Show>
+                  </CommandGroup>
+                )}
+              </Show>
+
+              <Show when={results().length > 0}>
+                <CommandGroup heading={target() ? "Go to" : undefined}>
+                  <For each={results()}>{(item) => <Entry item={item} onSelect={select} />}</For>
+                </CommandGroup>
+              </Show>
+            </CommandList>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
+              <span class="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {__("to navigate")}</span>
+              <span class="flex items-center gap-1"><Kbd>↵</Kbd> {__("to select")}</span>
+              <span class="flex items-center gap-1"><Kbd>{__("Esc")}</Kbd> {__("to close")}</span>
+            </div>
+          </Command>
         </DialogContent>
       </Dialog>
     </>

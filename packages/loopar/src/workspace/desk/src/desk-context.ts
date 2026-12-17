@@ -100,19 +100,20 @@ export function useDeskContext(apps: Accessor<Record<string, any>[]>): Accessor<
   });
 }
 
-/** Persists the context (the app, its module, the pages opened from another app). */
-export function useSaveDeskContext({ app, module, carried, from, here }: DeskContext & { here: string }) {
+/** Persists the context (the app, its module, the pages opened from another app): call the returned save after it changes. */
+export function useSaveDeskContext(context: Accessor<DeskContext & { here: string }>) {
   const [stored, setStored] = usePersist(ACTIVE_APP, null, PERSIST);
   const [storedModule, setModule] = usePersist(ACTIVE_MODULE, null, PERSIST);
   const [storedFrom, setFrom] = usePersist(ACTIVE_FROM, null, PERSIST);
   const [pages, setPages] = usePersist(CARRIED, {}, PERSIST);
   return () => {
+    const { app, module, carried, from, here } = context();
     if (!app) return;
     if (app.name !== stored()) setStored(app.name);
     if ((module || null) !== storedModule()) setModule(module || null);
     const anchor = carried ? from || null : here;
     if (anchor !== storedFrom()) setFrom(anchor);
-    const map = pages() || {};
+    const map: Record<string, any> = pages() || {};
     const entry = map[here];
     if (carried) {
       if (entry?.app === app.name && (entry.module || null) === (module || null) && (entry.from || null) === (from || null)) return;

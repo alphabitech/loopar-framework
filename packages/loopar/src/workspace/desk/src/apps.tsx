@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useLocation } from "react-router";
+import { createEffect, createSignal, onSettled, Show, type Accessor } from "solid-js";
+import { useLocation } from "@@tools/router/location";
 import { LayoutGridIcon } from "@@tools/icons";
 import Icon from "@icon";
 
@@ -19,11 +19,14 @@ export const homePath = (app?) => app.home
  * where links are clicked, and changes on explicit moves (launcher, an app's
  * home or module page). Pages owned by no app keep the last one, persisted.
  */
-export function useActiveApp(apps?) {
+export function useActiveApp(apps: Accessor<any[]>) {
   const context = useDeskContext(apps);
   const save = useSaveDeskContext(context);
-  useEffect(save, [context.here, context.app?.name, context.module, context.carried]);
-  return context.app;
+  createEffect(
+    () => { const c = context(); return `${c.here}|${c.app?.name}|${c.module}|${c.carried}`; },
+    () => save(),
+  );
+  return () => context().app;
 }
 
 /** Short name for the rail label: the app's name, humanized ("my_app" → "My app"). */
@@ -32,17 +35,19 @@ export const appLabel = (app?) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
-export function AppIcon({ app, className }: Record<string, any>) {
-  return app.icon
-    ? <Icon data={{ icon: app.icon }} className={className} />
-    : <LayoutGridIcon className={className} />;
+export function AppIcon(props: { app: any; class?: string }) {
+  return (
+    <Show when={props.app.icon} fallback={<LayoutGridIcon class={props.class} />}>
+      <Icon data={{ icon: props.app.icon }} class={props.class} />
+    </Show>
+  );
 }
 
 /** Closes a popover on navigation (Link takes no onClick without turning into a <button>). */
-export function useCloseOnNavigate(): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(false);
-  const { pathname, search } = useLocation();
-  useEffect(() => setOpen(false), [pathname, search]);
+export function useCloseOnNavigate(): [Accessor<boolean>, (open: boolean) => void] {
+  const [open, setOpen] = createSignal(false);
+  const location = useLocation();
+  createEffect(() => location().pathname + location().search, () => { setOpen(false); });
   return [open, setOpen];
 }
 
@@ -71,15 +76,15 @@ export const tileColor = (app?) => {
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 /** Whether the viewport is lg or wider (true on the server and before mount: desktop is the default render). */
-export function useIsDesktop() {
-  const [desktop, setDesktop] = useState(true);
-  useEffect(() => {
+export function useIsDesktop(): Accessor<boolean> {
+  const [desktop, setDesktop] = createSignal(true);
+  onSettled(() => {
     const mq = window.matchMedia(DESKTOP_QUERY);
     const update = () => setDesktop(mq.matches);
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
-  }, []);
+  });
   return desktop;
 }
 
@@ -89,12 +94,12 @@ export function useIsDesktop() {
  */
 let scrollLocks = 0;
 export function useScrollLock() {
-  useEffect(() => {
+  onSettled(() => {
     if (scrollLocks++ === 0) document.body.style.overflow = "hidden";
     return () => {
       if (--scrollLocks === 0) document.body.style.overflow = "";
     };
-  }, []);
+  });
 }
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -106,8 +111,8 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  * button that opened it on close — unless focus already went elsewhere (the
  * other panel took it). Not a modal: the top bar stays usable.
  */
-export function usePanelFocus(ref?) {
-  useEffect(() => {
+export function usePanelFocus(ref: { current: HTMLElement | null | undefined }) {
+  onSettled(() => {
     const panel = ref.current;
     if (!panel) return;
     const trigger = document.activeElement as HTMLElement;
@@ -115,7 +120,7 @@ export function usePanelFocus(ref?) {
 
     const onKeyDown = (e?) => {
       if (e.key !== "Tab") return;
-      const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
       if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -137,13 +142,12 @@ export function usePanelFocus(ref?) {
         trigger.focus({ preventScroll: true });
       }
     };
-  }, [ref]);
+  });
 }
 
-/** Brings the active entry ([data-active], set by Link) of a scrollable list into view. */
-export function useRevealActive(ref?, deps = []) {
-  useEffect(() => {
-    ref.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+/** Brings the active entry ([data-active], set by Link) of a scrollable list into view when `track` changes. */
+export function useRevealActive(ref: { current: HTMLElement | null | undefined }, track: () => unknown) {
+  createEffect(track, () => {
+    queueMicrotask(() => ref.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" }));
+  });
 }

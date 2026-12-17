@@ -1,11 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { loopar, useRealtime } from "loopar";
 import { Link } from "@link";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@cn/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@cn/components/ui/dropdown-menu";
 import { BellIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 import { useWorkspace } from "@workspace/workspace-context";
@@ -30,21 +26,23 @@ const linkOf = (n?) => (n.document && n.document_name
   ? `/desk/${n.document}/update?name=${encodeURIComponent(n.document_name)}`
   : null);
 
-export function NotificationBell() {
-  const { user: session } = useWorkspace();
-  // The realtime room is named after the user (same id the server stamps: userId || name).
-  const user = session?.userId || session?.name || null;
-  const [state, setState] = useState(null);
+type State = { unread: number; items: any[] } | null;
 
-  const load = useCallback(() => {
+export function NotificationBell() {
+  const workspace = useWorkspace();
+  // The realtime room is named after the user (same id the server stamps: userId || name).
+  const user = () => workspace.user?.userId || workspace.user?.name || null;
+  const [state, setState] = createSignal<State>(null);
+
+  const load = () => {
     loopar.call("Notification", "mine", { query: { limit: 20 }, freeze: false, notifyError: false })
       .then((r) => r && Array.isArray(r.items) && setState({ unread: Number(r.unread) || 0, items: r.items }))
       .catch(() => setState(null));
-  }, []);
+  };
 
-  useEffect(() => { if (user) load(); }, [user, load]);
+  createEffect(user, (u) => { if (u) load(); });
 
-  useRealtime(user ? `user:${user}:notification` : null, (n: Record<string, any> = {}) => {
+  useRealtime(() => (user() ? `user:${user()}:notification` : null), (n: Record<string, any> = {}) => {
     loopar.notify(n.subject || __("New notification"), "info");
     setState((s) => {
       const items = (s?.items || []).filter((i) => i.name !== n.name);
@@ -64,61 +62,64 @@ export function NotificationBell() {
     .then(() => setState({ unread: 0, items: [] }))
     .catch(() => {});
 
-  if (!user || !state) return null;
-
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" title={__("Notifications")} className="relative inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent">
-          <BellIcon className="h-4 w-4" />
-          {state.unread > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
-              {state.unread > 99 ? "99+" : state.unread}
+    <Show when={user() && state()}>
+      <DropdownMenu placement="bottom-end">
+        <DropdownMenuTrigger as="button" type="button" title={__("Notifications")} class="relative inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent">
+          <BellIcon class="h-4 w-4" />
+          <Show when={state().unread > 0}>
+            <span class="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
+              {state().unread > 99 ? "99+" : state().unread}
             </span>
-          )}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[24rem] bg-card p-1">
-        <div className="flex items-center justify-between px-2 py-1">
-          <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{__("Notifications")}</span>
-          <span className="flex items-center gap-3">
-            {state.unread > 0 && (
-              <button type="button" className="text-xs text-primary hover:underline" onClick={() => markRead({ all: 1 })}>
-                {__("Mark all as read")}
-              </button>
-            )}
-            {state.items.length > 0 && (
-              <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={clear}>
-                {__("Clear all")}
-              </button>
-            )}
-          </span>
-        </div>
-        <div className="max-h-[26rem] overflow-y-auto">
-          {state.items.map((n) => {
-            const to = linkOf(n);
-            const body = (
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  {!Number(n.is_read) && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
-                  <span className="truncate text-sm font-medium text-foreground">{n.subject}</span>
-                  <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{ago(n.created_at)}</span>
-                </div>
-                {n.message && <div className="line-clamp-2 text-xs text-muted-foreground">{n.message}</div>}
-              </div>
-            );
-            const read = () => !Number(n.is_read) && markRead({ names: [n.name] });
-            return to ? (
-              <Link key={n.name} to={to} variant="ghost" onClick={read} className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-accent">
-                {body}
-              </Link>
-            ) : (
-              <div key={n.name} onClick={read} className="flex w-full items-start gap-2 rounded px-2 py-1.5 hover:bg-accent">{body}</div>
-            );
-          })}
-          {!state.items.length && <div className="px-2 py-3 text-xs text-muted-foreground">{__("No notifications yet.")}</div>}
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          </Show>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent class="w-[24rem] bg-card p-1">
+          <div class="flex items-center justify-between px-2 py-1">
+            <span class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{__("Notifications")}</span>
+            <span class="flex items-center gap-3">
+              <Show when={state().unread > 0}>
+                <button type="button" class="text-xs text-primary hover:underline" onClick={() => markRead({ all: 1 })}>
+                  {__("Mark all as read")}
+                </button>
+              </Show>
+              <Show when={state().items.length > 0}>
+                <button type="button" class="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={clear}>
+                  {__("Clear all")}
+                </button>
+              </Show>
+            </span>
+          </div>
+          <div class="max-h-[26rem] overflow-y-auto">
+            <For each={state().items}>
+              {(n) => {
+                const to = linkOf(n);
+                const body = () => (
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                      <Show when={!Number(n.is_read)}><span class="size-1.5 shrink-0 rounded-full bg-primary" /></Show>
+                      <span class="truncate text-sm font-medium text-foreground">{n.subject}</span>
+                      <span class="ml-auto shrink-0 text-[11px] text-muted-foreground">{ago(n.created_at)}</span>
+                    </div>
+                    <Show when={n.message}><div class="line-clamp-2 text-xs text-muted-foreground">{n.message}</div></Show>
+                  </div>
+                );
+                const read = () => !Number(n.is_read) && markRead({ names: [n.name] });
+                return (
+                  <Show
+                    when={to}
+                    fallback={<div onClick={read} class="flex w-full items-start gap-2 rounded px-2 py-1.5 hover:bg-accent">{body()}</div>}
+                  >
+                    <Link to={to} variant="ghost" onClick={read} class="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-accent">
+                      {body()}
+                    </Link>
+                  </Show>
+                );
+              }}
+            </For>
+            <Show when={!state().items.length}><div class="px-2 py-3 text-xs text-muted-foreground">{__("No notifications yet.")}</div></Show>
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Show>
   );
 }

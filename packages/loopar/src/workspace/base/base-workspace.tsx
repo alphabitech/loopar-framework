@@ -131,7 +131,7 @@ export function DialogContextProvider() {
   );
 }
 
-export default function BaseWorkspace(props: { activePage?: string; webApp?: any; children?: JSX.Element }) {
+export default function BaseWorkspace(props: { activePage?: string; webApp?: any; menuData?: any; children?: JSX.Element }) {
   const workspace = useWorkspace();
 
   onSettled(() => {

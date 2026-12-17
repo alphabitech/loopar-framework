@@ -1,18 +1,24 @@
 /*
  * Shared state of the desk launcher: whether it is open, the user's pins, the
- * last app badges. Kept apart from launcher.jsx so that module exports only
- * components — a React Fast Refresh boundary: editing it hot-swaps the
- * components instead of invalidating every importer (and the state stays).
+ * last app badges. Kept apart from the launcher so this module keeps its state
+ * when the components hot-swap.
  */
+import { createSignal } from "solid-js";
 
-/** A tiny external store: state shared by every launcher piece (top bar, drawer, dock) and kept across closes. */
+/**
+ * A tiny shared store: state shared by every launcher piece (top bar, drawer,
+ * dock) and kept across closes. `get()` is reactive (a signal read); the
+ * value written is readable at once (`current`), before Solid flushes.
+ */
 function createStore(initial?) {
-  let value = initial;
+  let current = initial;
+  const [value, setValue] = createSignal<any>(initial, { ownedWrite: true });
   const listeners = new Set<any>();
   return {
-    get: () => value,
+    get: () => { value(); return current; },
     set: (next?) => {
-      value = typeof next === "function" ? next(value) : next;
+      current = typeof next === "function" ? next(current) : next;
+      setValue(() => current);
       listeners.forEach(l => l());
     },
     subscribe: (listener?) => {
