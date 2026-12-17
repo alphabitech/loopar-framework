@@ -168,6 +168,23 @@ interface WorkspacePayload {
   seo?: unknown;
 }
 
+
+/**
+ * The client build's manifest (module → its chunks): the SSR needs it to tell
+ * the browser which chunks a server-rendered lazy() component needs before
+ * hydrating. Read once per process.
+ */
+let cachedManifest: Record<string, any> | null | undefined;
+function clientManifest(file: string) {
+  if (cachedManifest !== undefined) return cachedManifest;
+  try {
+    cachedManifest = { _base: "/", ...JSON.parse(fs.readFileSync(file, "utf-8")) };
+  } catch {
+    cachedManifest = null;
+  }
+  return cachedManifest;
+}
+
 export default class WorkspaceController extends AuthController {
   /** Data of the workspace's own document, when it renders one. */
   declare __DATA__?: unknown;
@@ -331,7 +348,7 @@ export default class WorkspaceController extends AuthController {
     // every later response to detect a newer deploy (null in development).
     __META__.build = buildId();
 
-    HTML = await render(url, __META__, this.req, this.res, permissions);
+    HTML = await render(url, __META__, this.req, this.res, permissions, isProduction ? clientManifest(_p("dist/client/.vite/manifest.json")) : null);
 
     __META__.csrfToken = userData?.csrfToken ?? null;
     // Signed workspace identity (see core/auth/workspace-token.ts). The

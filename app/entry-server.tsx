@@ -36,7 +36,14 @@ function titleElement(head: string) {
  * title and SEO tags, image preloads). The render is awaited until every
  * element has loaded, so the HTML is complete — what SEO and hydration need.
  */
-export async function render(pathname?, __META__?, req?, res?, permissions?) {
+/**
+ * What a server-rendered lazy() module needs in the browser before hydrating:
+ * the build's client manifest in production; in dev Vite serves every module
+ * by its own path.
+ */
+const devAssets = (moduleUrl: string) => ({ js: ["/" + moduleUrl.replace(/^\//, "")], css: [] });
+
+export async function render(pathname?, __META__?, req?, res?, permissions?, manifest?) {
   // Workspace, view and the elements listed in doc_structure, preloaded so the
   // render rarely has to wait; anything else is awaited by the render itself.
   const { Workspace, View } = await Loader(__META__, "server");
@@ -69,6 +76,7 @@ export async function render(pathname?, __META__?, req?, res?, permissions?) {
       ),
       {
         signal: controller.signal,
+        manifest: manifest || devAssets,
         onHead: (tags) => { head = tags; },
         onError: (error) => { console.error("[SSR]", error); },
       },
