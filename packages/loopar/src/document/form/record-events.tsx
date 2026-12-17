@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import loopar from "loopar";
 import { Link } from "@link";
 import { CalendarPlusIcon, Loader2, MapPinIcon } from "@@tools/icons";
@@ -73,7 +73,7 @@ export function RecordEvents(props: { ctrl: any }) {
   createEffect(
     () => ({ document: target()?.document, documentName: target()?.documentName, version: version() }),
     ({ document, documentName }) => {
-      if (!document || !documentName || !award(EVENT, "of")) return;
+      if (!document || !documentName || !untrack(() => award(EVENT, "of"))) return;
       let alive = true;
       loopar.call(EVENT, "of", {
         query: { document, document_name: documentName },

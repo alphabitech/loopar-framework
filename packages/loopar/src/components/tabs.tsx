@@ -64,13 +64,13 @@ function TabFn(props: {
   // A designer tab set starts with one tab; a removed tab hands over to the first.
   createEffect(
     () => ({ count: props.elementsDict.length, current: currentTab(), designing: designer.designerMode }),
-    ({ count, current, designing }) => {
+    ({ count, current, designing }) => untrack(() => {
       if (count === 0) {
         if (!props.asChild && designing) addTab();
         return;
       }
       if (!exists(current)) setCurrentTab(getKey(props.elementsDict[0]));
-    },
+    }),
   );
 
   const customizable = () => (props.canCustomize ?? true) && designer.designerMode;

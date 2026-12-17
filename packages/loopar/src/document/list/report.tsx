@@ -149,7 +149,7 @@ export function ReportView(props: { ctrl: any }) {
   const [tick, setTick] = createSignal(0, { ownedWrite: true });
   const [order, setOrder] = createSignal<Order>(null, { ownedWrite: true });
 
-  useRealtime(`${entity()}.changed`, () => setTick((n) => n + 1));
+  useRealtime(() => (entity() ? `${entity()}.changed` : null), () => setTick((n) => n + 1));
 
   createEffect(
     () => [entity(), dataQuery(), tick()] as const,
@@ -449,10 +449,10 @@ export function ReportView(props: { ctrl: any }) {
                     <For each={rows()}>{(row) => (
                       <TableRow class="hover:bg-muted/40">
                         <For each={groups()}>{(group, i) => {
-                          const text = groupText(group, row.keys[i()], row.labels?.[i()]);
+                          const text = () => groupText(group, row.keys[i()], row.labels?.[i()]);
                           return (
-                            <TableCell class={cn("py-2 align-middle", i() === 0 && "font-medium", text === null && "italic text-muted-foreground")}>
-                              {text ?? __("(empty)")}
+                            <TableCell class={cn("py-2 align-middle", i() === 0 && "font-medium", text() === null && "italic text-muted-foreground")}>
+                              {text() ?? __("(empty)")}
                             </TableCell>
                           );
                         }}</For>

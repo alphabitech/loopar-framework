@@ -12,15 +12,19 @@ import { __ } from "@global/i18n";
  */
 export function LiveRecord(props: { ctrl: any }) {
   const ctrl = props.ctrl;
-  const Document = ctrl.Document;
-  const entity = Document?.Entity?.name;
-  const name = Document?.name || Document?.data?.name;
-  const live = Document?.meta?.action === "update" && !Document?.isNew && !!entity && !!name
-    && !Document?.Entity?.is_single && !ctrl.props?.inModal;
+  // The record's room, read live: a new record joins it once saved (create → update).
+  const room = () => {
+    const Document = ctrl.Document;
+    const entity = Document?.Entity?.name;
+    const name = Document?.name || Document?.data?.name;
+    const live = Document?.meta?.action === "update" && !Document?.isNew && !!entity && !!name
+      && !Document?.Entity?.is_single && !ctrl.props?.inModal;
+    return live ? `doc:${entity}/${name}` : null;
+  };
   const timer: { current: any } = { current: null };
   onCleanup(() => clearTimeout(timer.current));
 
-  useRealtime(live ? `doc:${entity}/${name}:updated` : null, live ? (payload: Record<string, any> = {}) => {
+  useRealtime(() => (room() ? `${room()}:updated` : null), (payload: Record<string, any> = {}) => {
     // Our own save already brought this version.
     if (payload.version != null && String(payload.version) === String(ctrl.recordVersion ?? "")) return;
     clearTimeout(timer.current);
@@ -37,11 +41,11 @@ export function LiveRecord(props: { ctrl: any }) {
         );
       }
     }, 400);
-  } : null);
+  });
 
-  useRealtime(live ? `doc:${entity}/${name}:deleted` : null, live ? () => {
+  useRealtime(() => (room() ? `${room()}:deleted` : null), () => {
     loopar.notify(__("This record was deleted by someone else."), "warning");
-  } : null);
+  });
 
   return null;
 }

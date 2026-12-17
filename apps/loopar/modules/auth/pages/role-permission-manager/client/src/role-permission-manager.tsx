@@ -1,7 +1,7 @@
 'use strict';
 
 import loopar from "loopar";
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { usePersist } from "@services/persist-state";
 import { PermissionTable } from "./permission-table.tsx";
 import { SubjectRail } from "./subject-rail.tsx";
@@ -24,7 +24,7 @@ export function RolePermissionManager(props: { manager?: string; role?: string; 
   const abilities = () => reach().abilities ?? { editRoles: true, createRoles: true, createUsers: true };
   const [subjects, setSubjects] = createSignal<any>(null, { ownedWrite: true });
   const fixedSubject = () => (props.user ? { type: "user" as const, name: props.user } : props.role ? { type: "role" as const, name: props.role } : null);
-  const [selected, setSelected] = usePersist(`${manager}subject`, fixedSubject());
+  const [selected, setSelected] = usePersist(`${manager}subject`, untrack(fixedSubject));
   const [userRoles, setUserRoles] = createSignal<Set<string>>(new Set(), { ownedWrite: true });
   const [refreshKey, setRefreshKey] = createSignal(0, { ownedWrite: true });
   const [overrides, setOverrides] = createSignal(0, { ownedWrite: true });

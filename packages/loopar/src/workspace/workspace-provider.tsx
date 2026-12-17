@@ -190,7 +190,7 @@ export function WorkspaceProvider(props: Record<string, any>) {
       {(doc) => (
         // A document loaded by navigation fills in progressively; the one the
         // server rendered hydrates as rendered.
-        <ProgressiveLoad value={!!doc().progressive}>
+        <ProgressiveLoad value={untrack(() => !!doc().progressive)}>
           <Dynamic component={doc().View} Document={doc().Document} inModal={!primary} onClose={onClose} onSaved={onSaved} />
         </ProgressiveLoad>
       )}

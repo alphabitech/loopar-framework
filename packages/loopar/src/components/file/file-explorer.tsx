@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import type { UploadQueue } from "./upload-queue";
 import loopar from "loopar";
@@ -69,7 +69,7 @@ export function FileExplorer(props: {
   api?: (api: ExplorerApi) => void;
 }) {
   const picker = () => props.picker || null;
-  const [data, setData] = createSignal<Record<string, any>>(props.data || {}, { ownedWrite: true });
+  const [data, setData] = createSignal<Record<string, any>>(untrack(() => props.data) || {}, { ownedWrite: true });
   const [loading, setLoading] = createSignal(false, { ownedWrite: true });
   const [view, setView] = usePersist("File Manager:explorer-view", "grid");
   const [selected, setSelected] = createSignal<Set<string>>(new Set(), { ownedWrite: true });
@@ -78,7 +78,7 @@ export function FileExplorer(props: {
   const [details, setDetails] = createSignal<any>(null, { ownedWrite: true });           // file
   const [moving, setMoving] = createSignal<string[] | null>(null, { ownedWrite: true }); // names
   const [dropping, setDropping] = createSignal(false, { ownedWrite: true });
-  const [searchText, setSearchText] = createSignal(props.data?.search || "", { ownedWrite: true });
+  const [searchText, setSearchText] = createSignal(untrack(() => props.data?.search) || "", { ownedWrite: true });
   const [conflict, setConflict] = createSignal<{ files: File[]; existing: string[]; target: any } | null>(null, { ownedWrite: true });
   let input!: HTMLInputElement;
   let dragDepth = 0;
@@ -93,7 +93,7 @@ export function FileExplorer(props: {
     setAnchor(null);
   });
   // The search box follows the location, not each answer (it may be ahead of it while typing).
-  createEffect(() => [data().drive, data().folder], () => { setSearchText(data().search || ""); });
+  createEffect(() => [data().drive, data().folder], () => { setSearchText(untrack(() => data().search) || ""); });
 
   const location = () => locationOf(data());
   const files = createMemo(() => (data().files || []).map(mapRow));
@@ -124,7 +124,7 @@ export function FileExplorer(props: {
 
   // Search as you type (debounced).
   createEffect(searchText, (text) => {
-    if (text.trim() === (data().search || "")) return;
+    if (text.trim() === (untrack(data).search || "")) return;
     const timer = setTimeout(() => load({ search: text }), 350);
     return () => clearTimeout(timer);
   });

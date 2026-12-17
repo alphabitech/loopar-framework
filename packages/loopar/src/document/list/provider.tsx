@@ -17,7 +17,8 @@ import { useViewOptions } from "../base/view-options-context";
  * another view leaves it.
  */
 export function ListProvider(props: { ctrl: any; children?: JSX.Element }) {
-  const ctrl = props.ctrl;
+  // The document's controller: one per mount.
+  const ctrl = untrack(() => props.ctrl);
   const Document = () => ctrl.Document;
   const workspace = useWorkspace();
   const currentUrl = () => workspace.pathname;

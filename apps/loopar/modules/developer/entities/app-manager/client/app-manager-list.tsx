@@ -1,6 +1,6 @@
 import { ListLayout, useList } from '@loopar/list';
 import loopar from "loopar";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 
 import { Card } from '@cn/components/ui/card';
@@ -48,7 +48,8 @@ import { award } from "@context/permissions";
  * Code work (git, versions, Get App, migrations) runs only on the control
  * plane tenant; elsewhere the server denies it and these hide (cosmetic).
  */
-const canDo = (action?) => award('App Manager', action);
+// Read where a card is built: permissions don't change while the page is open.
+const canDo = (action?) => untrack(() => award('App Manager', action));
 
 const fieldClass = "w-full rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground";
 

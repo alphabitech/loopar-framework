@@ -40,7 +40,8 @@ export type InputField = {
  * and `renderInput(render)`, which binds the input to its form field.
  */
 export const useBaseInput = (props?): any => {
-  const element = props.element;
+  // The element's metadata is read once: the designer remounts an element when it changes.
+  const element = untrack(() => props.element);
   const names: Record<string, any> = element ? elementManage.elementName(element) : {};
 
   const hiddenContext = useHidden();
@@ -185,7 +186,8 @@ export const useBaseInput = (props?): any => {
     );
   };
 
-  if (props.render) return renderInput(props.render);
+  const render = untrack(() => props.render);
+  if (render) return renderInput(render);
 
   return {
     renderInput,

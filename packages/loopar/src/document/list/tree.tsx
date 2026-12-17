@@ -233,7 +233,7 @@ export function TreeView(props: { ctrl: any }) {
   });
 
   const reload = () => setTick((n) => n + 1);
-  useRealtime(`${entity()}.changed`, reload);
+  useRealtime(() => (entity() ? `${entity()}.changed` : null), reload);
 
   createEffect(
     () => [entity(), filters(), tick()] as const,

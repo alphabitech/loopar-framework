@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 import { useDocument, useActions } from '@loopar/document';
 import { UploadIcon, FolderPlusIcon } from '@@tools/icons';
 import { __ } from 'loopar';
@@ -24,7 +24,11 @@ export default function FileManagerList() {
   // The list layer's Document follows each navigation (the view's own context may not re-render).
   const table = useTable();
   const ctrl = document.ctrl;
-  const { onSelect, multiple, accept } = ctrl.props;
+  // How it was opened (desk page or picker) is fixed for the mount.
+  const { onSelect, multiple, accept } = untrack(() => {
+    const opened = ctrl.props;
+    return { onSelect: opened.onSelect, multiple: opened.multiple, accept: opened.accept };
+  });
   const workspace = useWorkspace();
   const picker = typeof onSelect === "function";
   let explorer: ExplorerApi | null = null;

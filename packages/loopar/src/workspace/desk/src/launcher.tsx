@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, type Accessor, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Dynamic, Portal } from "@solidjs/web";
 import { useLocation } from "@@tools/router/location";
@@ -127,7 +127,7 @@ function useTrackRecentPages() {
   createEffect(
     () => current()?.link,
     () => {
-      const at = current();
+      const at = untrack(current);
       if (!at) return;
       const { link, label, icon, sub, entity, record } = at;
       const entry = record ? { link, label, icon, sub, entity, record } : { link, label, icon };

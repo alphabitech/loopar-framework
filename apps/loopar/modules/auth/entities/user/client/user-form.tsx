@@ -1,6 +1,6 @@
 'use strict';
 
-import { createSignal, Show } from 'solid-js';
+import { createEffect, createSignal, Show, untrack } from 'solid-js';
 import { useDocument } from '@loopar/document';
 import { FormLayout } from '@loopar/form';
 import { loopar } from 'loopar';
@@ -10,7 +10,9 @@ import { __ } from "loopar";
 
 /** Admin escape hatch for a user who lost the phone and the recovery codes. */
 function MfaNotice(props: { name: string; enabled: any }) {
-  const [on, setOn] = createSignal(!!Number(props.enabled), { ownedWrite: true });
+  const [on, setOn] = createSignal(untrack(() => !!Number(props.enabled)), { ownedWrite: true });
+  // A refreshed record brings the server's state.
+  createEffect(() => !!Number(props.enabled), (enabled) => { setOn(enabled); });
 
   const reset = () => loopar.confirm(
     `Turn off two-factor authentication for ${props.name}? They will sign in with the password only until they turn it on again.`,

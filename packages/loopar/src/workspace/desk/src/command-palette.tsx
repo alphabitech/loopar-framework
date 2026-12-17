@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, type Accessor, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Dynamic } from "@solidjs/web";
 import {
@@ -150,7 +150,7 @@ function useRecordSearch(query: Accessor<string>, entries: Accessor<any[]>) {
   createEffect(
     () => (target() ? `${target().entity}\u0000${target().term}` : ""),
     () => {
-      const t = target();
+      const t = untrack(target);
       if (!t) {
         setRecords([]);
         setLoading(false);

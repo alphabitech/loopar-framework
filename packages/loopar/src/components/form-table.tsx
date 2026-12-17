@@ -522,7 +522,7 @@ export default function FormTableInput(props?) {
   const { renderInput, data } = useBaseInput(props);
   // The title only when it has text: an empty label would leave a blank line above the grid.
   const label = typeof data?.label === "string" ? data.label.trim() : "";
-  const showLabel = !!label && props.dontHaveLabel !== true && props.withoutLabel !== true;
+  const showLabel = !!label && untrack(() => props.dontHaveLabel !== true && props.withoutLabel !== true);
   // The document this table belongs to: MetaRender does not hand docRef to
   // components, and the rows resolve their formula references through it.
   const document = useDocument();

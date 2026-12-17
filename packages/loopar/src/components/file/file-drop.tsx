@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch, untrack } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { FileBrowser } from "./file-browser";
 import FilePreview from "./file-preview";
@@ -75,9 +75,9 @@ export const FileDrop = (props: { data: Record<string, any>; files?: any; origin
   const [browsing, setBrowsing] = createSignal(false, { ownedWrite: true });
   const [previews, setPreviews] = createSignal<any[]>([], { ownedWrite: true });
   const [loaded, setLoaded] = createSignal(false, { ownedWrite: true });
-  const [files, setFiles] = createSignal<any[]>(fileManager.getMappedFiles(props.files), { ownedWrite: true });
+  const [files, setFiles] = createSignal<any[]>(fileManager.getMappedFiles(untrack(() => props.files)), { ownedWrite: true });
   // Plain mirrors: a burst of picks (a FileList) merges file by file.
-  let currentFiles = files();
+  let currentFiles = untrack(files);
   let currentPreviews: any[] = [];
   let touched = false;
   let input!: HTMLInputElement;
@@ -133,7 +133,7 @@ export const FileDrop = (props: { data: Record<string, any>; files?: any; origin
   };
 
   // Client only: previews of local files need the browser.
-  createEffect(files, (list) => { makePreviews(list); });
+  createEffect(files, (list) => { untrack(() => makePreviews(list)); });
 
   const mergeFiles = (list: any[] = [], newFiles: any[]) => {
     if (data().multiple) {

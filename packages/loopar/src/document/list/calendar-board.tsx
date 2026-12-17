@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import loopar from "loopar";
 import { Calendar } from "fullcalendar";
 import themePlugin from "fullcalendar/themes/classic";
@@ -411,7 +411,7 @@ export default function CalendarBoard(props: {
       }))
       .catch(() => putTray({ rows: [], total: 0, page: 1, loading: false }));
   };
-  createEffect(() => [hasTray(), filters(), entity()] as const, () => { loadTray(); });
+  createEffect(() => [hasTray(), filters(), entity()] as const, () => { untrack(loadTray); });
 
   const showTray = () => hasTray() && ((tray()?.total || 0) > 0 || draggingMain());
   const canMoveMain = (row: any) => !!main()?.editable && canOn(entity(), "update", row);

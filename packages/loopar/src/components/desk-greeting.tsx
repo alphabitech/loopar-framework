@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { Show, untrack } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { useDeskElement } from "@loopar/components/desk/use-desk-element";
 import { __, currentLanguage } from "@global/i18n";
@@ -13,7 +13,7 @@ const greetingFor = (hour?) =>
  */
 export default function DeskGreeting(props?) {
   const data = () => props.data || {};
-  const el = useDeskElement(props.node);
+  const el = useDeskElement(untrack(() => props.node));
 
   const now = new Date();
   const name = () => (el.designing ? "Alfredo" : el.data?.name);

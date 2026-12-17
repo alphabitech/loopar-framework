@@ -1,4 +1,4 @@
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show, createMemo, untrack } from "solid-js";
 import { AppBar } from "./app-bar";
 import { SidePanelContext } from "./side-panel";
 import { PageTrail } from "./trail";
@@ -63,7 +63,8 @@ function RecordPanel(props: { open?: boolean; onClose: () => void; summary?: any
 }
 
 export default function DeskUI(props?) {
-  const docRef = props.docRef;
+  // The document's controller: one per mount.
+  const docRef = untrack(() => props.docRef);
   const document = useDocument();
   const Document = () => document?.Document || {};
   const inModal = () => !!document?.inModal;
@@ -81,11 +82,11 @@ export default function DeskUI(props?) {
   const designerOpen = () => !inModal() && docked() > 0;
 
   const summary = () => (typeof options.summary === "function" ? options.summary() : options.summary);
-  // Rendered once: the history keeps itself up to date.
-  const history = options.hasHistory !== false && ["update", "view"].includes(Document().meta?.action)
-    ? docRef?.getDocumentHistory?.(false, { panel: true })
-    : null;
-  const panelAvailable = () => !inModal() && options.hasSidebar !== false && !designerOpen() && !!(summary() || history);
+  // Built when the record exists (a new one gets it once saved); then it keeps itself up to date.
+  const history = createMemo(() => (options.hasHistory !== false && ["update", "view"].includes(Document().meta?.action)
+    ? untrack(() => docRef?.getDocumentHistory?.(false, { panel: true }))
+    : null));
+  const panelAvailable = () => !inModal() && options.hasSidebar !== false && !designerOpen() && !!(summary() || history());
 
   const panel = () => (panelAvailable() ? {
     available: true,
@@ -94,7 +95,7 @@ export default function DeskUI(props?) {
   } : null);
 
   return (
-    <SidePanelContext value={inModal() ? null : reserve}>
+    <SidePanelContext value={untrack(inModal) ? null : reserve}>
       <div class={cn("flex w-full flex-1 flex-row items-start gap-6", designerOpen() && DESIGNER_WIDTH)}>
         <div class="flex min-w-0 flex-1 flex-col space-y-3">
           {/* Headerless documents still say where they sit, in the top bar. */}
@@ -113,7 +114,7 @@ export default function DeskUI(props?) {
           {props.children}
         </div>
         <Show when={panelAvailable()}>
-          <RecordPanel open={panelOpen()} onClose={() => setPanelOpen(false)} summary={summary()} history={history} />
+          <RecordPanel open={panelOpen()} onClose={() => setPanelOpen(false)} summary={summary()} history={history()} />
         </Show>
       </div>
     </SidePanelContext>

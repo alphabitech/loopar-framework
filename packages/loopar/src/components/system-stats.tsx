@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, Show, untrack } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { useDeskElement, formatNumber, timeAgo } from "@loopar/components/desk/use-desk-element";
@@ -17,7 +17,7 @@ const SAMPLE = [
  * installed and the viewer may see it (core/document/desk-home.ts).
  */
 export default function SystemStats(props?) {
-  const el = useDeskElement(props.node);
+  const el = useDeskElement(untrack(() => props.node));
   const items = () => (el.designing ? SAMPLE : el.data?.items || []);
   const visible = () => !el.data?.denied && (el.designing || el.loading || items().length);
 

@@ -52,7 +52,8 @@ function useServerSync(ctrl: any, Document: () => any) {
 }
 
 export function FormProvider(props: { ctrl: any; Document?: any; schema?: boolean; children?: JSX.Element }) {
-  const ctrl = props.ctrl;
+  // The document's controller: one per mount.
+  const ctrl = untrack(() => props.ctrl);
   const version = useServerSync(ctrl, () => props.Document ?? ctrl.Document);
 
   const bound: Record<string, any> = {};

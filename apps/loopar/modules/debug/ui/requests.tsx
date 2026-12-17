@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, Show, Switch, untrack } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { AlertTriangleIcon, CopyIcon, DatabaseIcon, RepeatIcon, TimerIcon, XIcon } from "@@tools/icons";
 import {
@@ -91,7 +91,7 @@ export function RequestsPanel(props: { initial?: any; live: boolean; selectedId?
             </thead>
             <tbody>
               {/* Keyed by id: a reload brings fresh objects for the same requests (recorded requests don't change). */}
-              <For each={result().rows} keyed={(r: any) => r.id}>{(row) => { const r = row(); return (
+              <For each={result().rows} keyed={(r: any) => r.id}>{(row) => { const r = untrack(row); return (
                 <tr
                   onClick={() => props.onSelect(r.id)}
                   class={cn("cursor-pointer border-b border-border/60 hover:bg-accent/50", props.selectedId === r.id && "bg-accent")}

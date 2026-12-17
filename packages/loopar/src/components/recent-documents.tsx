@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, Show, untrack } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { FileTextIcon } from "@@tools/icons";
@@ -18,7 +18,7 @@ const SAMPLE = [
  */
 export default function RecentDocuments(props?) {
   const data = () => props.data || {};
-  const el = useDeskElement(props.node);
+  const el = useDeskElement(untrack(() => props.node));
   const rows = () => (el.designing ? SAMPLE : el.data?.rows || []);
 
   const link = (row?) => row.single

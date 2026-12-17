@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { Show, untrack } from "solid-js";
 import BaseInput, { useBaseInput } from "@base-input";
 import {FormLabel, invalidClass} from "./input/index.ts";
 import { Input as FormInput } from "@cn/components/ui/input";
@@ -20,7 +20,7 @@ const inputAttributes = (props?) => Object.fromEntries(
 
 export default function Input(props?) {
   const { renderInput, data } = useBaseInput(props);
-  const type = props.type || inputType[(data?.format || "data").toLowerCase()] || "text";
+  const type = untrack(() => props.type) || inputType[(data?.format || "data").toLowerCase()] || "text";
   const typeProps = type == "number" ? {
     type,
     min: typeof data.min != "undefined" ? data.min : -Infinity,

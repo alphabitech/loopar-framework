@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createSignal, untrack } from "solid-js";
 import loopar from "loopar";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
@@ -19,7 +19,7 @@ export function useDeskElement(node?, enabled = true) {
   const page = () => document?.Document?.Entity?.name;
   const active = () => enabled && !designer?.designerMode && !!page() && !!node;
 
-  const [state, setState] = createSignal<{ loading: boolean; data: any }>({ loading: !!document?.Document?.Entity?.name && enabled && !!node, data: null });
+  const [state, setState] = createSignal<{ loading: boolean; data: any }>({ loading: untrack(() => !!document?.Document?.Entity?.name) && enabled && !!node, data: null });
 
   createEffect(
     () => (active() ? page() : null),

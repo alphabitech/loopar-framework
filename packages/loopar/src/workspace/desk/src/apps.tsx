@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onSettled, Show, type Accessor } from "solid-js";
+import { createEffect, createSignal, onSettled, Show, type Accessor, untrack } from "solid-js";
 import { useLocation } from "@@tools/router/location";
 import { LayoutGridIcon } from "@@tools/icons";
 import Icon from "@icon";
@@ -24,7 +24,8 @@ export function useActiveApp(apps: Accessor<any[]>) {
   const save = useSaveDeskContext(context);
   createEffect(
     () => { const c = context(); return `${c.here}|${c.app?.name}|${c.module}|${c.carried}`; },
-    () => { save(); },
+    // Saving reads the persisted values to compare: a snapshot, not a dependency.
+    () => { untrack(save); },
   );
   return () => context().app;
 }

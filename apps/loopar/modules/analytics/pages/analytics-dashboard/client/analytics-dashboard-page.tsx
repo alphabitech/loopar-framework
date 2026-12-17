@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { useDocument } from '@loopar/document';
 import { PageLayout } from '@loopar/page';
 import { loopar } from "loopar";
@@ -123,7 +123,7 @@ const hourColor = (h: number) => {
 };
 
 function AnalyticsDashboard(props: { data: any }) {
-  const [analytics, setAnalytics] = createSignal<any>(props.data, { ownedWrite: true });
+  const [analytics, setAnalytics] = createSignal<any>(untrack(() => props.data), { ownedWrite: true });
   const [days, setDays] = createSignal(30, { ownedWrite: true });
   const [site, setSite] = createSignal("", { ownedWrite: true });
   const a = (): Record<string, any> => analytics() || {};

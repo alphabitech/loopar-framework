@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, untrack } from "solid-js";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@cn/components/ui/popover";
@@ -79,7 +79,8 @@ const groups = (() => {
 export function LayoutSelector(props: { setLayout: (layout: number[]) => void; current: number[] }) {
   const designer = useDesigner();
   const [open, setOpen] = createSignal(false);
-  const [count, setCount] = createSignal(props.current.length);
+  // Seeded from the row's layout; reset to it each time the popover opens.
+  const [count, setCount] = createSignal(untrack(() => props.current.length));
 
   const counts = [...groups.keys()];
   const activeCount = () => (groups.has(count()) ? count() : props.current.length);

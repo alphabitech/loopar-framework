@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { useDocument } from "@loopar/document";
 import { PageLayout } from "@loopar/page";
@@ -100,7 +100,8 @@ function Row(props: { entry: any; value?: string | null; override?: string; wher
 const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground";
 
 function TranslatorView(props: { data: any }) {
-  const data = props.data;
+  // The page's catalog of apps and languages: loaded with the page.
+  const data = untrack(() => props.data);
   const [target, setTarget] = createSignal<string>(data.targets.includes("loopar") ? "loopar" : data.targets[0], { ownedWrite: true });
   const [lang, setLang] = createSignal<string>(data.defaultLanguage, { ownedWrite: true });
   const [where, setWhere] = createSignal<string>(data.development ? "app" : "site", { ownedWrite: true });

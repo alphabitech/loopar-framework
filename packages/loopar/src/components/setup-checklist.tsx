@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, Show, untrack } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { CircleCheckIcon, CircleIcon, ArrowRightIcon } from "@@tools/icons";
@@ -19,7 +19,7 @@ const SAMPLE = [
  */
 export default function SetupChecklist(props?) {
   const data = () => props.data || {};
-  const el = useDeskElement(props.node);
+  const el = useDeskElement(untrack(() => props.node));
 
   const items = () => (el.designing ? SAMPLE : el.data?.items || []);
   const done = () => items().filter((i) => i.done).length;

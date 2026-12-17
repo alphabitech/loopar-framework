@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@cn/components/ui/select";
 import { Input } from "@cn/components/ui/input";
@@ -171,7 +171,7 @@ export function ListFilters() {
   // Opening the panel (or the URL changing under it) shows what is applied.
   createEffect(
     () => JSON.stringify(active().map(rowToParam)) + "|" + open(),
-    () => { setRows(active().length ? active() : []); },
+    () => { setRows(untrack(() => (active().length ? active() : []))); },
   );
 
   const update = (next?) => setRows((list) => list.map((r) => (r.id === next.id ? next : r)));

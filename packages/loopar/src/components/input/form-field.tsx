@@ -1,4 +1,4 @@
-import { createSignal, useContext } from "solid-js";
+import { createSignal, untrack, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useDesigner } from "@context/designer-context";
 import { BaseFormContext } from "@form-context";
@@ -22,9 +22,9 @@ export const FormField = (props: Props) => {
   const designer = useDesigner();
   const form = useContext(BaseFormContext);
 
-  if (designer?.designerMode || props.dontHaveForm || !form) {
-    // eslint-disable-next-line solid/reactivity -- seeds the local value once
-    const [value, setValue] = createSignal<any>(props.value ?? "");
+  // Where the value lives is settled once per mount (designer, form or none).
+  if (untrack(() => designer?.designerMode || props.dontHaveForm) || !form) {
+    const [value, setValue] = createSignal<any>(untrack(() => props.value ?? ""));
     const field: FieldRenderApi = {
       get name() { return props.name; },
       get value() { return value(); },

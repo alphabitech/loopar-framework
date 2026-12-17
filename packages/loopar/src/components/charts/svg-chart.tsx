@@ -191,24 +191,25 @@ export function CartesianChart(props: CartesianProps) {
           </Show>
 
           {/* Category labels */}
-          <For each={props.data}>{(row, i) => (
-            <Show when={i() % labelStep() === 0}>
+          {/* By position: a reload brings fresh objects for the same categories. */}
+          <For each={props.data} keyed={false}>{(row, i) => (
+            <Show when={i % labelStep() === 0}>
               <Show
                 when={horizontal()}
-                fallback={<text x={center(i())} y={plotH() + 16} text-anchor="middle" font-size="12" fill={AXIS}>{label(row)}</text>}
+                fallback={<text x={center(i)} y={plotH() + 16} text-anchor="middle" font-size="12" fill={AXIS}>{label(row())}</text>}
               >
-                <text x={-8} y={center(i())} dy="0.32em" text-anchor="end" font-size="12" fill={AXIS}>{label(row)}</text>
+                <text x={-8} y={center(i)} dy="0.32em" text-anchor="end" font-size="12" fill={AXIS}>{label(row())}</text>
               </Show>
             </Show>
           )}</For>
 
           {/* Bars, grouped side by side */}
           <For each={bars()}>{(s, si) => (
-            <For each={props.data}>{(row, i) => {
+            <For each={props.data} keyed={false}>{(row, i) => {
               const size = () => Math.min(48, (band() * 0.7) / bars().length);
-              const offset = () => i() * band() + (band() - size() * bars().length) / 2 + si() * size();
-              const v = () => Number(row[s.key]) || 0;
-              const fill = () => s.colorOf?.(row, i()) ?? s.color ?? AXIS;
+              const offset = () => i * band() + (band() - size() * bars().length) / 2 + si() * size();
+              const v = () => Number(row()[s.key]) || 0;
+              const fill = () => s.colorOf?.(row(), i) ?? s.color ?? AXIS;
               return (
                 <Show
                   when={horizontal()}

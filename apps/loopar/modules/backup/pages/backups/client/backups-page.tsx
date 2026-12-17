@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { useDocument } from "@loopar/document";
 import { PageLayout } from "@loopar/page";
@@ -461,14 +461,14 @@ function RestoreOverlay(props: { job: any }) {
 const VIEWS: [string, any, () => string][] = [["list", ListIcon, () => __("List")], ["tree", GitForkIcon, () => __("Tree")]];
 
 function Backups(props: { data: any }) {
-  const [page, setPage] = createSignal<any>(props.data || {}, { ownedWrite: true });
+  const [page, setPage] = createSignal<any>(untrack(() => props.data) || {}, { ownedWrite: true });
   const [loading, setLoading] = createSignal(false, { ownedWrite: true });
-  const [job, setJob] = createSignal<any>(props.data?.job || null, { ownedWrite: true });
+  const [job, setJob] = createSignal<any>(untrack(() => props.data?.job) || null, { ownedWrite: true });
   const [restoreRow, setRestoreRow] = createSignal<any>(null, { ownedWrite: true });
   // List or the snapshot tree; remembered by the browser (read after mount: SSR renders the tree).
   const [view, setView] = createSignal("tree", { ownedWrite: true });
   const pickView = (v: string) => { setView(v); try { localStorage.setItem("loopar-backups-view", v); } catch { /* private mode */ } };
-  const [restoring, setRestoring] = createSignal(!!props.data?.restoring, { ownedWrite: true });
+  const [restoring, setRestoring] = createSignal(untrack(() => !!props.data?.restoring), { ownedWrite: true });
   const [notice, setNotice] = createSignal<{ tone: string; text: string } | null>(null, { ownedWrite: true });
   let fileInput!: HTMLInputElement;
   const s = (): Record<string, any> => page()?.settings || {};

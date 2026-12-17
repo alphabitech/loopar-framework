@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, Show, untrack } from "solid-js";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { useDeskElement, timeAgo } from "@loopar/components/desk/use-desk-element";
@@ -19,7 +19,7 @@ const initials = (name?) => String(name || "?").split(/\s+/).map(p => p[0]).join
  */
 export default function ActivityFeed(props?) {
   const data = () => props.data || {};
-  const el = useDeskElement(props.node);
+  const el = useDeskElement(untrack(() => props.node));
   const rows = () => (el.designing ? SAMPLE : el.data?.rows || []);
 
   const link = (row?) => row.single

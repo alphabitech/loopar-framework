@@ -1,4 +1,4 @@
-import { createMemo, omit } from "solid-js";
+import { createMemo, omit, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Dynamic } from "@solidjs/web";
 import { useWorkspace } from "@workspace/workspace-context";
@@ -110,7 +110,8 @@ export async function loadEntry(kind?) {
 }
 
 export function Entry(props: Record<string, any>) {
-  const kind = props.kind;
+  // The door is fixed for the mount: the workspace remounts an Entry for another kind.
+  const kind = untrack(() => props.kind);
   if (!entries[kind]) throw unknownKind(kind);
   const entry = loaded[kind];
   if (!entry) throw new Error(`Document entry "${kind}" rendered before loadEntry("${kind}") resolved it`);
@@ -151,7 +152,7 @@ function useEntryController(entry?, props?) {
   });
 
   // Static config → resolved once per mount.
-  const overrides = { ...pickControllerOverrides(entry.defaults), ...pickControllerOverrides(omit(props, "children")) };
+  const overrides = untrack(() => ({ ...pickControllerOverrides(entry.defaults), ...pickControllerOverrides(omit(props, "children")) }));
 
   return useController(entry.Controller, ctrlProps, overrides);
 }
