@@ -173,7 +173,7 @@ export function StatusPanel({ initial, refreshKey }: Record<string, any>) {
           mode: f.mode,
           serving: f.servingDist ? "prebuilt dist" : "Vite (dev)",
           build: f.build,
-          node: f.node,
+          runtime: f.runtime,
           platform: f.platform,
           pid: f.pid,
           uptime: fmtDuration(f.uptimeSec),

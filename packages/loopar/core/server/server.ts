@@ -22,6 +22,7 @@ import { debugCollector } from "../debug/collector.ts";
 import { isRestoring, maintenanceReason, unplugTenant } from "../backup/core-ops.ts";
 import { installBackupIpc } from "../backup/ipc.ts";
 import { installHealthIpc } from "./health-ipc.ts";
+import { installTestIpc } from "../debug/test-ipc.ts";
 import { PermissionManager } from "../auth/PermissionManager.ts";
 import { broadcast, clustered, isPrimaryCore, onCluster } from "../cluster/cluster.ts";
 import type { ViteDevServer } from "vite";
@@ -456,6 +457,8 @@ export class Server extends Router {
     installBackupIpc();
     // …and reports its health (heap, event-loop lag, requests in flight) to its Server tab.
     installHealthIpc(() => this.httpServer);
+    // …and runs tests for its Tests tab, the same runs the desk's Debugger shows.
+    installTestIpc();
 
     // PORT was checked in initialize(): a number.
     try {

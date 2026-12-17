@@ -13,8 +13,9 @@ import {
  * Website templates: a site is a copy of a template app, owned by one tenant.
  * The template is written by the test and exists only for this run.
  */
+// Test artifacts carry the pid last, so an interrupted run's are swept (core/testing/leftovers.ts).
 const TEMPLATE = `loopar-test-tpl-${process.pid}`;
-const SITE = `zz-tpl-test-${process.pid}-site`;
+const SITE = `loopar-test-site-${process.pid}`;
 const PAGE = "Probe Template Home";
 const PAGE_FOLDER = "probe-template-home";
 
@@ -58,6 +59,8 @@ function writeTemplate() {
       "Builder:Page Builder": { __app__: "loopar" },
       [`Page Builder:${PAGE}`]: { __root__: `/apps/${TEMPLATE}/modules/${TEMPLATE}/pages/${PAGE_FOLDER}` },
     },
+    // The App record again, once its pages exist: that is when its menu rows are saved.
+    postInstaller: { [`App:${TEMPLATE}`]: "link" },
   }, null, 2) + "\n");
 }
 

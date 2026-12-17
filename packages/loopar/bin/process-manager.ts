@@ -137,6 +137,22 @@ export async function ensureCoreProcess() {
 }
 
 /**
+ * Follow the messages a managed process sends (process.send), until close():
+ * `onData` gets each one; `onClosed` runs if the supervisor connection drops.
+ * Rejects when the supervisor isn't running.
+ */
+export async function watchProcess(name: string, onData: (data: any) => void, { onClosed = () => {} }: { onClosed?: () => void } = {}) {
+  const c = await connect({ autostart: false }).catch(() => null);
+  if (!c) throw Object.assign(new Error('the server is not running'), { code: 'CORE_DOWN' });
+  let closed = false;
+  c.onClose(() => { if (!closed) onClosed(); });
+  c.onMessage((from, data) => { if (from === name) onData(data); });
+  try { await c.request('subscribe'); }
+  catch (e) { closed = true; c.close(); throw e; }
+  return { close() { closed = true; c.close(); } };
+}
+
+/**
  * Send a message to a managed process and wait for its reply: the first
  * message from that process for which `match` returns true.
  */

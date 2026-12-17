@@ -187,6 +187,14 @@ export default defineConfig(({ command }) => {
         usePolling: process.env.VITE_USE_POLLING === 'true',
         ignored: [
           '**/sites/**/config/**',
+          // Test artifacts (core/testing/leftovers.ts): tests create and remove
+          // them while they run; watching them reloads the open pages.
+          '**/apps/loopar-test-*',
+          '**/apps/loopar-test-*/**',
+          '**/sites/__loopar_*__',
+          '**/sites/__loopar_*__/**',
+          '**/sites/loopar-test-*',
+          '**/sites/loopar-test-*/**',
           // Build outputs — never watched/scanned by the dev server. The
           // background watcher writes large bundles into build/staging; if the
           // dev server tries to parse those, its WASM scanner runs out of memory.

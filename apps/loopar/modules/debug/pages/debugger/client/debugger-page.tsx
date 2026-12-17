@@ -78,7 +78,7 @@ function Debugger({ data }: Record<string, any>) {
               <Pill tone={f.mode === "production" ? "warning" : "info"}>{f.mode}</Pill>
               {f.build && <Pill>{__("build")} {f.build}</Pill>}
               <Pill>{f.name} {f.version}</Pill>
-              <Pill>{__("node")} {f.node}</Pill>
+              <Pill>{f.runtime}</Pill>
               <Pill>{__("up")} {fmtDuration(f.uptimeSec)}</Pill>
             </div>
           </div>

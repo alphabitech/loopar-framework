@@ -116,7 +116,7 @@ export function graphCells(node, width, lineage) {
   cells[node.col * 2] = { ch: glyph, lit: on, node: true };
   return cells.map((c) => {
     if (c.ch === " ") return " ";
-    const color = c.node && node.id === HERE ? `${A.bold}${A.cyan}` : c.lit ? A.cyan : A.gray;
+    const color = c.node && node.id === HERE ? `${A.bold}${A.primary}` : c.lit ? A.primary : A.gray;
     return `${color}${c.ch}${A.reset}`;
   }).join("");
 }

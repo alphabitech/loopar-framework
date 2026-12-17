@@ -11,7 +11,7 @@ import { run, advanceWizard, submitModal } from "./actions.ts";
 import { closeLogs } from "./logs.ts";
 import {
   openTests, closeTests, runAll, runCore, runOwner, runUnit, runIntegration, runSelection, runFailed,
-  stopRun, moveCursor, togglePick, scrollDetail,
+  stopRun, moveCursor, togglePick, scrollDetail, treeRows, runRow, activateRow, toggleOpen,
 } from "./tests.ts";
 import { reloadBackups, moveBackup, backupNow, restoreSelected, deleteSelected } from "./backups.ts";
 import {
@@ -193,12 +193,19 @@ function handleMouse(seq) {
     if (inDetail) { T.focus = "detail"; return render(); }
     if (T) T.focus = "list";
     const idx = y - (state.testRowStart || 0) + (T?.scroll || 0);
-    if (T && y >= state.testRowStart && idx >= 0 && idx < T.files.length && idx - T.scroll < T.listH) {
+    const rows = T ? treeRows() : [];
+    if (T && y >= state.testRowStart && idx >= 0 && idx < rows.length && idx - T.scroll < T.listH) {
+      T.cursor = idx;
+      // The check on the left, the ▶ on the right; the rest of a group
+      // opens/closes it, and a double click runs a file.
+      const checkX = (T.checkX0 || 0) + 2 * rows[idx].depth;
+      if (T.checkX0 && x >= checkX && x <= checkX + 2) return togglePick(idx);
+      if (T.playX && x === T.playX) return runRow(idx);
+      if (rows[idx].kind === "group") return toggleOpen(idx);
       const now = Date.now();
       const isDouble = lastClick.row === idx && now - lastClick.t < DOUBLE_CLICK_MS;
       lastClick = { row: idx, t: isDouble ? 0 : now };
-      T.cursor = idx;
-      if (isDouble) { T.picked.clear(); return runSelection(); }
+      if (isDouble) return runRow(idx);
       return render();
     }
     return;
@@ -316,12 +323,14 @@ function handleKey(ch, seq) {
     if (seq === "\x1b[6~") return scrollDetail(state.tests?.listH || 10);
     if (seq === "\x1b[15~") return openTests(); // F5: re-scan test files
     if (ch === " ") return togglePick();
-    if (ch === "\r") return runSelection();
+    if (ch === "\r") return activateRow();
     switch (ch?.toLowerCase()) {
       case "q": return quit();
       case "\x03": return quit();
       case "j": return detail ? scrollDetail(1) : moveCursor(1);
       case "k": return detail ? scrollDetail(-1) : moveCursor(-1);
+      case "r": return runRow();
+      case "p": return runSelection();
       case "a": return runAll();
       case "c": return runCore();
       case "o": return runOwner();

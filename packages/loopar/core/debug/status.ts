@@ -60,7 +60,8 @@ export async function frameworkStatus() {
     name: rootPkg?.name ?? 'loopar',
     version: rootPkg?.version ?? null,
     looparPackage: looparPkg?.version ?? null,
-    node: process.version,
+    // Loopar runs on Bun; process.version is the Node API level Bun emulates.
+    runtime: `bun ${process.versions.bun ?? '?'}`,
     platform: `${process.platform} ${process.arch}`,
     pid: process.pid,
     uptimeSec: Math.round(process.uptime()),

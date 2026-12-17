@@ -15,6 +15,7 @@ export const A = {
   red: `${ESC}[31m`,
   yellow: `${ESC}[33m`,
   cyan: `${ESC}[36m`,
+  primary: "", // set below, once the terminal's color depth is known
   magenta: `${ESC}[35m`,
   gray: `${ESC}[90m`,
   altOn: `${ESC}[?1049h`,
@@ -34,6 +35,20 @@ const TRUECOLOR = /^(truecolor|24bit)$/i.test(process.env.COLORTERM || "")
   || !!process.env.KITTY_WINDOW_ID || !!process.env.WT_SESSION;
 
 const tc = (r, g, b, fallback) => (TRUECOLOR ? `${ESC}[38;2;${r};${g};${b}m` : `${ESC}[${fallback}m`);
+
+/**
+ * Loopar's primary for the terminal: the active tab, action buttons, cursor
+ * and focus. A step deeper and more violet than the desk's --primary
+ * (#5A64FF) so white text on it keeps a 5:1 contrast — VS Code's terminal
+ * (terminal.integrated.minimumContrastRatio, 4.5 by default) turns text dark
+ * on anything less. Bare SGR parameters, to combine with others
+ * (`${ESC}[${PRIMARY_BG};97m`); the 256-color slot 62 (#5F5FD7) where 24-bit
+ * color isn't advertised.
+ */
+export const PRIMARY_BG = TRUECOLOR ? "48;2;100;80;230" : "48;5;62";
+/** The primary as text on the dark background: lighter, lilac, to read well. */
+export const PRIMARY_FG = TRUECOLOR ? "38;2;155;140;255" : "38;5;141";
+A.primary = `${ESC}[${PRIMARY_FG}m`;
 
 /** Log-line palette (see render.js paintLog). */
 export const LOG = {

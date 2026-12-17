@@ -74,8 +74,8 @@ export const ADMIN = Object.freeze({
   password: "Test-Password-123!",   // meets the installer's password policy
 });
 
-/** Folder name of the throwaway app of a test process (test-runner.js cleans leftovers by it). */
-export const TEST_APP_PATTERN = /^loopar-test-\d+$/;
+// Names of test artifacts and the sweep of the ones a run left (leftovers.ts).
+export { TEST_APP_PATTERN, TEST_TENANT_PATTERN, sweepTestLeftovers } from "./leftovers.ts";
 
 /** Name of the throwaway app of this test process (bootTestTenant({ entities })). */
 export const testAppName = () => `loopar-test-${process.pid}`;

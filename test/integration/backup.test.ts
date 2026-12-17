@@ -17,7 +17,8 @@ import { bootTestTenant } from "loopar/testing";
 const root = process.cwd();
 const SERVICE = path.join(root, "apps", "loopar", "modules", "backup", "backup-service.ts");
 let t, service;
-const newTenant = `lpt-restored-${process.pid}`;
+// Test artifacts carry the pid last, so an interrupted run's are swept (core/testing/leftovers.ts).
+const newTenant = `loopar-test-restored-${process.pid}`;
 
 before(async () => {
   t = await bootTestTenant();

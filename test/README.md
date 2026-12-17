@@ -9,11 +9,11 @@ Two kinds of owners, one runner:
   tests in `apps/<app>/test/unit/`.
 
 ```bash
-bun run test                     # everything found: framework + installed apps
-bun run test core                # the framework only (test/)
-bun run test erp gym             # those apps only
+bun run test                     # the framework only (test/)
+bun run test erp gym             # those apps only (core: the framework)
+bun run test --all               # everything found: framework + installed apps
 bun run test erp --unit          # one suite of an owner (--unit | --integration)
-bun run test:unit                # every unit test
+bun run test:unit                # the framework's unit tests
 bun run test -- --test-name-pattern=invoice   # after `--`: flags for node --test
 node --test --test-force-exit test/integration/permissions.test.ts   # one file
 ```

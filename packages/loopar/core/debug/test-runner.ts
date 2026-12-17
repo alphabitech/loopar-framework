@@ -28,6 +28,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { coreEnv } from '../config/core-config.ts';
+import { TEST_APP_PATTERN, sweepTestLeftovers } from '../testing/leftovers.ts';
 
 /** Per-test timeout: integration tests boot a tenant (Bun's default is 5 s). */
 export const TEST_TIMEOUT_MS = 120_000;
@@ -166,7 +167,7 @@ export function listTestFiles(root = process.cwd()): TestFileEntry[] {
   let apps: fs.Dirent[] = [];
   try { apps = fs.readdirSync(path.join(root, 'apps'), { withFileTypes: true }); } catch { /* no apps */ }
   for (const a of apps) {
-    if (!a.isDirectory() || a.name.startsWith('.') || TEST_APP.test(a.name)) continue;
+    if (!a.isDirectory() || a.name.startsWith('.') || TEST_APP_PATTERN.test(a.name)) continue;
     walkTests(path.join(root, 'apps', a.name, 'test'), root, out, (file) => ({
       app: a.name,
       suite: file.split('/').slice(3).includes('unit') ? 'unit' : 'integration',
@@ -264,45 +265,14 @@ export function junitEvents(xml: string, file: string): ReporterEvent[] {
   return events;
 }
 
-// Throwaway tenants of integration tests (test/support/tenant.js and the
-// install-wizard / install-rollback tests, which name their own).
-const TEST_TENANT = /^__loopar_(test|wizard|rollback)_\d+__$/;
-// Throwaway apps holding a test's own entities (core/testing: bootTestTenant({ entities })).
-const TEST_APP = /^loopar-test-\d+$/;
-
-function testTenantDirs(root: string) {
-  let sites: string[] = [];
-  let apps: string[] = [];
-  try { sites = fs.readdirSync(path.join(root, 'sites')).filter((n) => TEST_TENANT.test(n)); } catch { /* none */ }
-  try { apps = fs.readdirSync(path.join(root, 'apps')).filter((n) => TEST_APP.test(n)).map((n) => `app:${n}`); } catch { /* none */ }
-  return [...sites, ...apps];
-}
-
 /**
- * Remove the test tenants a run left behind. teardown() removes its site, but
- * late async writes (theme, sessions) can recreate the folder after it — and
+ * Remove the test artifacts a run left behind (core/testing/leftovers.ts).
+ * teardown() removes its site, but late async writes (theme, sessions) can
+ * recreate the folder after it, and an interrupted run never tears down —
  * a leftover site is a tenant the registry would pick up.
  */
-function removeLeftoverTenants(root: string, before: Set<string>) {
-  const removed: string[] = [];
-  for (const name of testTenantDirs(root)) {
-    if (before.has(name)) continue;
-    try {
-      fs.rmSync(path.join(root, 'sites', name), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-      removed.push(name);
-    } catch { /* best effort */ }
-  }
-  // …the throwaway apps of their entities (apps/loopar-test-<pid>/)…
-  let testApps: string[] = [];
-  try { testApps = fs.readdirSync(path.join(root, 'apps')).filter((n) => TEST_APP.test(n) && !before.has(`app:${n}`)); } catch { /* none */ }
-  for (const name of testApps) {
-    try { fs.rmSync(path.join(root, 'apps', name), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); removed.push(name); } catch { /* best effort */ }
-  }
-  // …and the backups they left (backups/<test tenant>/).
-  let backups: string[] = [];
-  try { backups = fs.readdirSync(path.join(root, 'backups')).filter((n) => TEST_TENANT.test(n) && !before.has(n)); } catch { /* none */ }
-  for (const name of backups) fs.rmSync(path.join(root, 'backups', name), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-  return removed;
+function removeLeftoverTenants(root: string, finished: number[] = []) {
+  return sweepTestLeftovers(root, { alsoPids: finished });
 }
 
 function realRoot(root: string) {
@@ -481,10 +451,13 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
 
   const run = new TestRun({ root, files: selected, suite: selected.length ? null : suite, app: selected.length ? null : app, namePattern });
   const notify = (ev: ReporterEvent) => { try { onEvent?.(ev, run); } catch { /* a broken listener never stops the run */ } };
-  const tenantsBefore = new Set(testTenantDirs(root));
+  // What earlier runs left (interrupted, killed, crashed) goes first.
+  const swept = removeLeftoverTenants(root);
   const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'loopar-tests-'));
 
   let child: ReturnType<typeof spawn> | null = null;
+  // The test processes of this run: finished by the end, even if not reaped yet.
+  const childPids: number[] = [];
   let stopReason: 'cancel' | 'timeout' | 'error' | null = null;
   let lastCode: number | null = 0;
   const timer = setTimeout(() => { stopReason = 'timeout'; child?.kill('SIGTERM'); }, timeoutMs);
@@ -504,6 +477,7 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
     args.push(`./${file}`);
     run.apply({ type: 'start', file, name: file, nesting: 0 });
     child = spawn(process.execPath, args, { cwd: root, env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
+    if (child.pid) childPids.push(child.pid);
     child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', (chunk) => output('stdout', file, chunk));
@@ -532,8 +506,8 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
     }
     clearTimeout(timer);
     try { fs.rmSync(reportDir, { recursive: true, force: true }); } catch { /* tmp */ }
-    const removed = removeLeftoverTenants(root, tenantsBefore);
-    if (removed.length) run.stderr(`removed leftover test tenants: ${removed.join(', ')}`);
+    const removed = [...swept, ...removeLeftoverTenants(root, childPids)];
+    if (removed.length) run.stderr(`removed leftover test artifacts: ${removed.join(', ')}`);
     const status = stopReason === 'cancel' ? 'cancelled'
       : stopReason === 'timeout' ? 'timeout'
       : stopReason === 'error' ? 'error'
@@ -580,18 +554,50 @@ export function testsAllowed() {
 export interface TestRunStream {
   wants?: (tenant: string) => boolean;
   publish: (tenant: string, action: string, payload: unknown) => void;
+  /** Every tenant (a server run — one started from the terminal — goes to all their Debuggers). */
+  tenants?: () => string[];
+}
+
+/** What every live push carries: the run's snapshot, the tests finished since the last push, and whether it is the last one. */
+export interface TestRunPush {
+  run: Record<string, any>;
+  tests: unknown[];
+  final: boolean;
 }
 
 class TestRunManager {
   #active: RunHandle | null = null;
   #history: RunHandle[] = [];
+  #watchers = new Set<(push: TestRunPush) => void>();
   maxHistory = 10;
   /** Live progress to the tenant's Debugger (set by startCore). */
   stream: TestRunStream | null = null;
 
   get active() { return this.#active; }
 
-  start(opts: RunTestsOptions = {}, meta: { tenant?: string; [key: string]: unknown } = {}): RunHandle {
+  /**
+   * Every push of every run, whoever started it (the terminal follows the
+   * core's runs through this, test-ipc.ts). Returns the unsubscribe.
+   */
+  watch(fn: (push: TestRunPush) => void) {
+    this.#watchers.add(fn);
+    return () => { this.#watchers.delete(fn); };
+  }
+
+  /** The active run, or the latest one, whoever started it. */
+  current() {
+    return this.#active ?? this.#history[0] ?? null;
+  }
+
+  /**
+   * A tenant sees its own runs and the server's (meta.server: started from
+   * the terminal, they belong to no tenant).
+   */
+  #visible(h: RunHandle | null, tenant: string) {
+    return !!h && (h.meta?.server === true || h.meta?.tenant === tenant);
+  }
+
+  start(opts: RunTestsOptions = {}, meta: { tenant?: string; server?: boolean; [key: string]: unknown } = {}): RunHandle {
     if (!testsAllowed()) {
       const err: Error & { status?: number; expose?: boolean } = new Error('Test runs are only available while the core runs in development mode.');
       err.status = 403;
@@ -599,7 +605,7 @@ class TestRunManager {
       throw err;
     }
     if (this.#active) {
-      const mine = this.#active.meta?.tenant === meta.tenant;
+      const mine = meta.server === true || this.#visible(this.#active, meta.tenant);
       const err: Error & { status?: number; expose?: boolean } = new Error(mine
         ? `A test run is already in progress (${this.#active.id}).`
         : 'Another test run is in progress on this server; try again when it finishes.');
@@ -614,19 +620,27 @@ class TestRunManager {
     // since the previous push (the page appends them to its list).
     const push = (final = false) => {
       timer = null;
+      if (!handle) return;
+      const run = handle.run;
+      const tests = run.tests.slice(sentTests);
+      sentTests = run.tests.length;
+      const payload: TestRunPush = {
+        run: { ...run.toJSON({ brief: true }), files: Object.values(run.files), failures: run.failures, output: run.output.slice(-200), meta: handle.meta },
+        tests,
+        final,
+      };
+      // The Debuggers that see it: its tenant's, or every tenant's for a server run.
       const stream = this.stream;
-      if (!handle || !stream || !meta.tenant) return;
-      try {
-        if (stream.wants && !stream.wants(meta.tenant)) return;
-        const run = handle.run;
-        const tests = run.tests.slice(sentTests);
-        sentTests = run.tests.length;
-        stream.publish(meta.tenant, 'test', {
-          run: { ...run.toJSON({ brief: true }), files: Object.values(run.files), failures: run.failures, output: run.output.slice(-200), meta: handle.meta },
-          tests,
-          final,
-        });
-      } catch { /* a closed socket never breaks the run */ }
+      const targets = meta.server === true ? (stream?.tenants?.() ?? []) : meta.tenant ? [meta.tenant] : [];
+      for (const tenant of targets) {
+        try {
+          if (stream.wants && !stream.wants(tenant)) continue;
+          stream.publish(tenant, 'test', payload);
+        } catch { /* a closed socket never breaks the run */ }
+      }
+      for (const fn of this.#watchers) {
+        try { fn(payload); } catch { /* a watcher never breaks the run */ }
+      }
     };
     const onEvent = (ev: ReporterEvent) => {
       if (ev.type === 'done') { if (timer) clearTimeout(timer); push(true); return; }
@@ -645,7 +659,7 @@ class TestRunManager {
   }
 
   #of(tenant: string) {
-    return [this.#active, ...this.#history].filter((h) => h && h.meta?.tenant === tenant);
+    return [this.#active, ...this.#history].filter((h) => this.#visible(h, tenant));
   }
 
   /** A run of `tenant` by id; without id, its active or latest run. */
@@ -666,8 +680,12 @@ class TestRunManager {
 
   /** Is the core's single active run one of `tenant`'s? */
   activeFor(tenant: string) {
+    return this.#visible(this.#active, tenant) ? this.#active : null;
+  }
 
-    return this.#active?.meta?.tenant === tenant ? this.#active : null;
+  /** Cancel the active run, whoever started it (the terminal's Stop). */
+  cancelActive() {
+    return this.#active ? this.#active.cancel() : false;
   }
 }
 

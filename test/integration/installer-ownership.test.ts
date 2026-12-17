@@ -12,7 +12,8 @@ import { bootTestTenant } from "loopar/testing";
  * data and moved it — and every entity in it — to that app.
  */
 
-const APP = `__own_test_${process.pid}__`;
+// Test artifacts carry the pid last, so an interrupted run's are swept (core/testing/leftovers.ts).
+const APP = `loopar-test-own-${process.pid}`;
 const appDir = path.join(process.cwd(), "apps", APP);
 
 function writeInstaller(extra: Record<string, any> = {}) {

@@ -16,6 +16,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { TEST_APP_PATTERN } from '../loopar/core/testing/leftovers.ts';
 
 const ID = 'virtual:loopar-apps';
 const RESOLVED = '\0' + ID;
@@ -94,6 +95,9 @@ export function looparApps() {
       const affects = (file: string) => {
         if (!file.startsWith(appsDir)) return false;
         const rel = file.slice(appsDir.length).split(path.sep);
+        // A test's throwaway app (core/testing/leftovers.ts) comes and goes
+        // while tests run: never a reason to reload the open pages.
+        if (TEST_APP_PATTERN.test(rel[0])) return false;
         // A new/removed app folder, or a view/element file.
         return rel.length === 1 || rel.includes('client') || rel[1] === 'elements';
       };

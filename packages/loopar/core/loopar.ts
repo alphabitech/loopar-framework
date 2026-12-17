@@ -15,6 +15,7 @@ import { listFilters, listPage, listSort } from './document/list-state.ts';
 import { tailwinInit } from './loopar/tailwindbase.ts';
 import { Server } from './server/server.ts';
 import { warmAndSignalReady } from './server/warm-boot.ts';
+import { tenantRegistry } from './server/tenant-registry.ts';
 import { broadcast, clustered, onCluster, startSiblings } from './cluster/cluster.ts';
 import { fileManage } from './file-manage.ts';
 import { cookieManager, sessionManager, getTenant, getRequest, requestContext } from './server/router/request-context.ts';
@@ -651,6 +652,7 @@ export async function startCore() {
   const debugStream = {
     wants: (tenant) => RealtimeManager.hasListeners(tenant, 'debug'),
     publish: (tenant, action, payload) => RealtimeManager.emit(tenant, 'debug', action, payload),
+    tenants: () => tenantRegistry.all().map((t) => t.name),
   };
   // Stamp console output with the tenant it belongs to (the TUI filters the
   // core's log files on it). Before the Debugger's capture, which wraps it.

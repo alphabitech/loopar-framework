@@ -29,7 +29,8 @@ ignored by this monorepo. Its tests must travel with it:
   `apps/<app>/test/`.
 - Helpers come from `import { bootTestTenant, ADMIN } from "loopar/testing";`
   — never from a relative path into the repo root.
-- Run: `bun run test` (all), `bun run test core`, `bun run test erp`, `bun run test erp --unit`.
+- Run: `bun run test` (the framework), `bun run test erp`, `bun run test erp --unit`,
+  `bun run test --all` (framework and every app).
   The TUI (Tests tab) and the Debugger find the same files.
 
 ## Layers: no contamination

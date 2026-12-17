@@ -1,5 +1,6 @@
 import { workingSlow, spinFrame, workingSecs, allowedWhileWorking } from "./working.ts";
-import { A, LOG, pad, link, stripAnsi, displayWidth, clipLine } from "./term.ts";
+import { treeRows } from "./tests.ts";
+import { A, LOG, pad, link, stripAnsi, displayWidth, clipLine, PRIMARY_BG } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
@@ -21,6 +22,7 @@ const PILL_BG = {
   green:   { bg: "42",  fg: "30" },
   yellow:  { bg: "43",  fg: "30" },
   cyan:    { bg: "46",  fg: "30" },
+  primary: { bg: PRIMARY_BG, fg: "97" }, // Loopar's primary (term.ts)
   white:   { bg: "47",  fg: "30" },
   red:     { bg: "41",  fg: "97" },
   blue:    { bg: "44",  fg: "97" },
@@ -78,39 +80,73 @@ export function hr(width) {
 // terminals); Tab / Shift+Tab move through them.
 
 /** Width of the rail, separator included. */
-export const RAIL_W = 17;
+// Labels on the middle row, badges in the top-right corner: TENANTS is the widest.
+export const RAIL_W = 14;
 
 /** "⚠3" in the SERVER item: alerts (red when one is an error). */
-function alertBadge() {
+/** A rail item's badge: its text and its tone (the badge's color). */
+type Badge = { text: string; tone: "ok" | "fail" | "warn" | "info" } | null;
+
+/** Build running and alerts, in one chip (⚒⚠2). */
+function serverBadge(): Badge {
   const a = serverState()?.alerts || [];
-  if (!a.length) return "";
-  return ` \x1b[${a.some((x) => x.level === "error") ? "31" : "33"}m⚠${a.length}\x1b[39m`;
+  const text = `${buildRunning() ? "⚒" : ""}${a.length ? `⚠${a.length}` : ""}`;
+  if (!text) return null;
+  const tone = a.some((x) => x.level === "error") ? "fail" : a.length ? "warn" : "info";
+  return { text, tone };
+}
+
+/** The core's state as a chip: UP, BOOT (launching), DOWN, OFF (no supervisor). */
+function coreBadge(): Badge {
+  const cs = state.coreStatus;
+  if (cs === "online") return { text: "UP", tone: "ok" };
+  if (cs === "launching") return { text: "BOOT", tone: "warn" };
+  if (cs == null) return { text: "OFF", tone: "info" };
+  return { text: "DOWN", tone: "fail" };
+}
+
+function testsBadge(): Badge {
+  const run = state.tests?.handle?.run;
+  if (!run) return null;
+  const c = run.counts;
+  if (run.status === "running") return { text: `◐ ${c.fail ? `${c.fail}✗` : `${c.pass}✓`}`, tone: c.fail ? "fail" : "warn" };
+  return c.fail ? { text: `${c.fail}✗`, tone: "fail" } : { text: `${c.pass}✓`, tone: "ok" };
 }
 
 function railItems() {
-  const cs = state.coreStatus;
-  const dot = cs === "online" ? { c: "32", g: "●" } : cs == null ? { c: "90", g: "○" } : cs === "launching" ? { c: "33", g: "◐" } : { c: "31", g: "●" };
-  const run = state.tests?.handle?.run;
-  const tests = !run ? "" : run.status === "running" ? ` ◐ ${run.counts.fail ? `${run.counts.fail}✗` : `${run.counts.pass}✓`}` : run.counts.fail ? ` ${run.counts.fail}✗` : ` ${run.counts.pass}✓`;
   return [
-    { label: "SERVER", dot, extra: `${buildRunning() ? " ⚒" : ""}${alertBadge()}`, view: "server", action: "tab-server" },
-    { label: "TENANTS", extra: state.rows.length ? ` ${state.rows.length}` : "", view: "tenants", action: "tab-tenants" },
-    { label: "TESTS", extra: tests, view: "tests", action: "tab-tests" },
+    { label: "SERVER", badges: [serverBadge(), coreBadge()], view: "server", action: "tab-server" },
+    { label: "TENANTS", badges: [state.rows.length ? { text: String(state.rows.length), tone: "info" } : null], view: "tenants", action: "tab-tenants" },
+    { label: "TESTS", badges: [testsBadge()], view: "tests", action: "tab-tests" },
   ];
 }
+
+// Badge colors: background;foreground.
+const BADGE_TONE = { ok: "42;30", fail: "41;97", warn: "43;30", info: "100;97" };
 
 /** The rail's rows (exactly `height` of them, RAIL_W - 1 cells wide each); registers its clicks. */
 function railRows(height) {
   const w = RAIL_W - 3; // block width (1 margin each side + separator)
   const tall = barRows(height) > 1;
   const rows = Array.from({ length: height }, () => "");
-  const block = (y, text, { bg, fg, action }) => {
+  const block = (y, text, { bg, fg, action, badges = [] as Badge[], center = false }) => {
     const n = tall ? 3 : 1;
-    const label = padCells(` ${text}`, w);
+    // Tall: the badges sit in the top-right corner, like notifications;
+    // one row: they follow the label. A corner too wide keeps only the last
+    // badge (the most important: the server's state).
+    const chip = (b: Badge) => `\x1b[${BADGE_TONE[b.tone]}m ${b.text} \x1b[${bg};${fg}m`;
+    const list = badges.filter(Boolean);
+    let corner = list.map(chip).join("");
+    if (displayWidth(stripAnsi(corner)) > w && list.length > 1) corner = chip(list[list.length - 1]);
+    const cornerW = displayWidth(stripAnsi(corner));
+    const inline = tall ? ` ${text}` : ` ${text}${list.length ? ` ${list.map(chip).join("")}` : ""}`;
+    const textW = displayWidth(stripAnsi(inline));
+    const label = center && textW < w ? padCells(" ".repeat(Math.floor((w - textW) / 2)) + inline, w) : padCells(inline, w);
     const blank = " ".repeat(w);
+    const top = tall && corner && cornerW <= w ? `${" ".repeat(w - cornerW)}${corner}` : blank;
     for (let i = 0; i < n; i++) {
       if (y + i >= height) break;
-      rows[y + i] = ` \x1b[${bg};${fg}m${tall && i !== 1 ? blank : label}${A.reset}`;
+      rows[y + i] = ` \x1b[${bg};${fg}m${!tall || i === 1 ? label : i === 0 ? top : blank}${A.reset}`;
     }
     state.buttonRegions.push({ x1: 1, x2: w + 1, y1: y + 1, y2: y + n, y: y + 1, action });
     return n;
@@ -119,12 +155,10 @@ function railRows(height) {
   for (const it of railItems()) {
     const active = state.view === it.view;
     const pressed = state.pressed === it.action;
-    const bg = active ? "46" : "48;5;236";
-    const fg = active ? "30" : "37";
-    // The status dot keeps its color inside the chip, then the chip's color resumes.
-    const dot = it.dot ? `\x1b[${it.dot.c}m${it.dot.g}\x1b[${fg}m ` : "  ";
-    const text = `${dot}${active ? A.bold : ""}${it.label}\x1b[22m${it.extra}`;
-    y += block(y, text, { bg: pressed ? "7" : bg, fg, action: it.action }) + 1;
+    const bg = active ? PRIMARY_BG : "48;5;236";
+    const fg = active ? "97" : "37";
+    const text = `${active ? A.bold : ""}${it.label}\x1b[22m`;
+    y += block(y, text, { bg: pressed ? "7" : bg, fg, action: it.action, badges: it.badges }) + 1;
   }
 
   // A hidden working modal: the work still runs.
@@ -139,7 +173,7 @@ function railRows(height) {
   const qy = Math.max(y + 1, height - n - 1);
   if (qy + n <= height) {
     const pressed = state.pressed === "quit";
-    block(qy, `${U}Q${UO}uit`, { bg: pressed ? "7" : "100", fg: "97", action: "quit" });
+    block(qy, `${U}Q${UO}uit`, { bg: pressed ? "7" : "100", fg: "97", action: "quit", center: true });
   }
   return rows;
 }
@@ -252,7 +286,7 @@ function renderTenants(lines, width, height) {
     const certLvl = tenantCertLevel(row.name);
     const ssl = certLvl ? `${certLvl === "error" ? A.red : A.yellow}⚠${A.reset}` : " ";
     if (isSel && !focusPanel) left.push(`${A.inv}❯ ${m.dot} ${A.bold}${name}${A.reset}${A.inv} ${cp}${A.reset}${ssl}${A.inv} ${A.reset}`);
-    else if (isSel) left.push(`${A.cyan}❯${A.reset} ${m.color}${m.dot}${A.reset} ${A.bold}${A.under}${name}${A.reset} ${A.magenta}${cp}${A.reset}${ssl}`);
+    else if (isSel) left.push(`${A.primary}❯${A.reset} ${m.color}${m.dot}${A.reset} ${A.bold}${A.under}${name}${A.reset} ${A.magenta}${cp}${A.reset}${ssl}`);
     else left.push(`  ${m.color}${m.dot}${A.reset} ${name} ${A.magenta}${cp}${A.reset}${ssl}`);
   }
   const more = state.rows.length > listH ? ` ${A.dim}${state.scroll + 1}–${Math.min(state.scroll + listH, state.rows.length)}/${state.rows.length}${A.reset}` : "";
@@ -264,7 +298,7 @@ function renderTenants(lines, width, height) {
   state.panelX = px0;
   const right = renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall });
 
-  const sepColor = focusPanel ? A.cyan : A.gray;
+  const sepColor = focusPanel ? A.primary : A.gray;
   for (let i = 0; i < bodyH; i++) {
     lines.push(`${padCells(left[i] || "", sbW)}${sepColor}│${A.reset} ${right[i] || ""}`);
   }
@@ -318,8 +352,8 @@ function renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall }) {
   const busy = state.busy;
   const online = sel.status === "online";
   const tabBtns = buttonRows([
-    { label: ` ${U}1${UO} Backups ${rows.length} `, color: tab === "backups" ? "cyan" : "dark", action: "panel-backups" },
-    { label: ` ${U}2${UO} Logs `, color: tab === "logs" ? "cyan" : "dark", action: "panel-logs" },
+    { label: ` ${U}1${UO} Backups ${rows.length} `, color: tab === "backups" ? "primary" : "dark", action: "panel-backups" },
+    { label: ` ${U}2${UO} Logs `, color: tab === "logs" ? "primary" : "dark", action: "panel-logs" },
   ], { x0: px0, y0: y(), tall, maxW: Math.floor(panelW / 2) });
   out.push(...headRows({
     left: tabBtns.rows, leftW: tabBtns.width, x0: px0, y0: y(), width: panelW, tall,
@@ -388,7 +422,7 @@ function renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall }) {
     const graph = padCells(graphCells(n, tree.width, lineage), graphW);
     if (n.id === HERE) {
       const from = current ? `${A.dim}· from the ${current.kind} backup of ${fmtWhen(current.date)}${A.reset}` : `${A.dim}· current state${A.reset}`;
-      out.push(`${graph}${A.bold}${A.cyan}You are here${A.reset} ${from}`);
+      out.push(`${graph}${A.bold}${A.primary}You are here${A.reset} ${from}`);
       continue;
     }
     if (n.id === ROOT) { out.push(`${graph}${A.dim}${sel.name} · origin${A.reset}`); continue; }
@@ -527,6 +561,19 @@ const cut = (text, n) => {
   return t.length > n ? t.slice(0, Math.max(0, n - 1)) + "…" : t;
 };
 
+/** Status and tally of a group's files in the current run. */
+function rowSummary(run, files) {
+  let pass = 0, fail = 0, ran = 0, running = false;
+  for (const file of files) {
+    const f = run?.files?.[file];
+    if (run?.status === "running" && run.current?.file === file) running = true;
+    if (!f) continue;
+    ran++; pass += f.pass || 0; fail += f.fail || 0;
+  }
+  const status = running ? "running" : !ran ? "none" : fail ? "failed" : "passed";
+  return { status, pass, fail, ran };
+}
+
 function fileStatus(run, file) {
   const f = run?.files?.[file];
   if (!f) return run?.status === "running" && run.current?.file === file ? "running" : "none";
@@ -541,11 +588,14 @@ function testDetailLines(run, total) {
   if (!run) {
     push("No run yet.", A.dim);
     push("");
-    push("a  run every test           u  unit only", A.dim);
-    push("i  integration only         ⏎  picked files (space picks)", A.dim);
-    push("f  re-run the failed files  x  stop the run", A.dim);
+    push("space  check (a group: all its files)", A.dim);
+    push("⏎      open/close a group, run a file", A.dim);
+    push("r      run the row (its ▶)   p  run the checked", A.dim);
+    push("a      every test            c  the framework", A.dim);
+    push("u      unit only             i  integration only", A.dim);
+    push("f      re-run failed files   x  stop the run", A.dim);
     push("");
-    push(`${total} test files under test/`, A.dim);
+    push(`${total} test files (test/ and apps/<app>/test/)`, A.dim);
     return out;
   }
   // What runs now lives here, not in the head: the head keeps its width for the buttons.
@@ -606,9 +656,9 @@ function renderTests(lines, width, height) {
     left: infoRows(status, tall), leftW: displayWidth(stripAnsi(status)), x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
       { label: ` ▶ ${U}A${UO}ll `, color: "green", action: "tests-all" },
-      { label: ` ${U}U${UO}nit `, color: "cyan", action: "tests-unit" },
-      { label: ` ${U}I${UO}ntegration `, color: "cyan", action: "tests-integration" },
-      { label: ` ⏎ Picked${t.picked.size ? ` (${t.picked.size})` : ""} `, color: "white", action: "tests-selected", disabled: !t.picked.size && !t.files.length },
+      { label: ` ${U}U${UO}nit `, color: "primary", action: "tests-unit" },
+      { label: ` ${U}I${UO}ntegration `, color: "primary", action: "tests-integration" },
+      { label: ` ▶ ${U}P${UO}icked${t.picked.size ? ` (${t.picked.size})` : ""} `, color: "white", action: "tests-selected", disabled: !t.picked.size },
       { label: ` ↻ ${U}F${UO}ailed `, color: "yellow", action: "tests-failed", disabled: !run?.counts?.fail },
       { label: ` ■ Stop ${U}x${UO} `, color: "red", action: "tests-stop", disabled: run?.status !== "running" },
     ],
@@ -621,10 +671,18 @@ function renderTests(lines, width, height) {
   const leftW = Math.min(52, Math.max(30, Math.floor(width * 0.4)));
   const rightW = Math.max(10, width - leftW - 4);
 
+  const rows = treeRows();
+  t.cursor = Math.min(t.cursor, Math.max(0, rows.length - 1));
   if (t.cursor < t.scroll) t.scroll = t.cursor;
   if (t.cursor >= t.scroll + bodyH) t.scroll = t.cursor - bodyH + 1;
-  const shown = t.files.slice(t.scroll, t.scroll + bodyH);
-  state.testRowStart = lines.length + 1; // 1-based terminal row of the first file
+  t.scroll = Math.max(0, Math.min(t.scroll, Math.max(0, rows.length - bodyH)));
+  const shown = rows.slice(t.scroll, t.scroll + bodyH);
+  state.testRowStart = lines.length + 1; // 1-based terminal row of the first row
+  // Click targets (1-based columns, before the rail's offset is added below):
+  // a row's check sits after its indent and chevron (checkX0 + 2 × depth,
+  // three columns wide); the ▶ is the last column of the list pane (input.ts).
+  t.checkX0 = 6;
+  t.playX = leftW + 1;
 
   const detail = testDetailLines(run, t.files.length);
   const maxScroll = Math.max(0, detail.length - bodyH);
@@ -645,29 +703,40 @@ function renderTests(lines, width, height) {
   const focusDetail = t.focus === "detail";
   const thumbH = maxScroll ? Math.max(1, Math.round(bodyH * bodyH / detail.length)) : 0;
   const thumbY = maxScroll ? Math.round((t.detailScroll / maxScroll) * (bodyH - thumbH)) : 0;
-  const sepColor = focusDetail ? A.cyan : A.gray;
+  const sepColor = focusDetail ? A.primary : A.gray;
 
   for (let i = 0; i < bodyH; i++) {
     let left = " ".repeat(leftW);
-    const f = shown[i];
-    if (f) {
+    const row = shown[i];
+    if (row) {
       const idx = t.scroll + i;
       const isCur = idx === t.cursor;
-      const st = FILE_GLYPH[fileStatus(run, f.file)];
-      const rf = run?.files?.[f.file];
-      const tally = rf ? `${rf.pass}/${rf.fail}` : "";
-      const box = t.picked.has(f.file) ? "[x]" : "[ ]";
-      const nameW = leftW - 8 - tally.length - 1;
-      const name = cut(f.file.replace(/^test\//, ""), nameW).padEnd(nameW);
-      const body = `${box} ${st.c}${st.g}${A.reset}${isCur ? A.inv : ""} ${name} ${tally}${A.reset}`;
+      const files = row.kind === "file" ? [row.file] : row.files;
+      const checked = files.filter((f) => t.picked.has(f)).length;
+      const box = checked === 0 ? "[ ]" : checked === files.length ? "[x]" : "[-]";
+      const sum = rowSummary(run, files);
+      const st = FILE_GLYPH[row.kind === "file" ? fileStatus(run, row.file) : sum.status];
+      const tally = sum.ran ? `${sum.pass}/${sum.fail}` : "";
+      const indent = "  ".repeat(row.depth);
+      const chevron = row.kind === "group" ? (t.open.has(row.key) ? "▾" : "▸") : " ";
+      const label = row.kind === "file"
+        ? row.file.split("/").pop()
+        : `${row.depth === 0 ? A.bold : ""}${row.label}${A.reset}${isCur ? A.inv : ""} ${A.dim}(${files.length})${A.reset}${isCur ? A.inv : ""}`;
+      const labelW = displayWidth(stripAnsi(label));
+      // "❯ " + indent + chevron + " " + box + " " + glyph + " " + name + " " + tally + " " + ▶
+      const nameW = Math.max(4, leftW - 2 - indent.length - 2 - 4 - 2 - (tally ? tally.length + 1 : 0) - 2);
+      const name = row.kind === "file"
+        ? cut(label, nameW).padEnd(nameW)
+        : (labelW > nameW ? cut(stripAnsi(label), nameW) : label + " ".repeat(nameW - labelW));
+      const body = `${indent}${A.gray}${chevron}${A.reset}${isCur ? A.inv : ""} ${box} ${st.c}${st.g}${A.reset}${isCur ? A.inv : ""} ${name}${tally ? ` ${tally}` : ""}${A.reset} ${A.green}▶${A.reset}`;
       const curOn = isCur && !focusDetail ? A.inv : "";
-      const body2 = focusDetail ? body.replace(A.inv, A.under) : body;
+      const body2 = focusDetail ? body.split(A.inv).join(A.under) : body;
       left = isCur ? `${curOn}❯ ${A.reset}${body2}` : `  ${body}`;
     }
     const r = right[i];
     const rText = r ? `${r.color}${cut(r.text, rightW)}${A.reset}` : "";
     const thumb = thumbH && i >= thumbY && i < thumbY + thumbH;
-    lines.push(` ${left} ${thumb ? `${focusDetail ? A.cyan : A.reset}┃` : `${sepColor}│`}${A.reset} ${rText}`);
+    lines.push(` ${left} ${thumb ? `${focusDetail ? A.primary : A.reset}┃` : `${sepColor}│`}${A.reset} ${rText}`);
   }
 
   lines.push(hr(width));
@@ -676,7 +745,7 @@ function renderTests(lines, width, height) {
   const msgColor = state.messageKind === "error" ? A.red : state.messageKind === "ok" ? A.green : A.dim;
   lines.push(state.message
     ? ` ${icon} ${msgColor}${state.message}${A.reset}`
-    : ` ${A.dim}←→ pane · ↑↓ scroll · space pick · ⏎ run picked${A.reset}`);
+    : ` ${A.dim}←→ pane · ↑↓ move · space check · ⏎ open/run · r run row · p run checked${A.reset}`);
 }
 
 // ─── Backups (shared formatting) ─────────────────────────────────────────────
@@ -742,7 +811,7 @@ function modalSpec() {
       : { mark: spinFrame(w), color: A.yellow, text });
     if (!steps.length) steps.push({ mark: spinFrame(w), color: A.yellow, text: "working…" });
     return {
-      title: w.title, border: slow ? A.red : A.cyan,
+      title: w.title, border: slow ? A.red : A.primary,
       steps,
       buttons: [],
       hint: slow
@@ -812,9 +881,9 @@ function modalSpec() {
     const st = w.steps[w.idx];
     const last = w.idx === w.steps.length - 1;
     const dots = w.steps.map((_, i) =>
-      i < w.idx ? `${A.green}●${A.reset}` : i === w.idx ? `${A.cyan}●${A.reset}` : `${A.gray}○${A.reset}`
+      i < w.idx ? `${A.green}●${A.reset}` : i === w.idx ? `${A.primary}●${A.reset}` : `${A.gray}○${A.reset}`
     ).join(" ");
-    const border = { cyan: A.cyan, yellow: A.yellow, red: A.red, green: A.green }[w.border || "cyan"] || A.cyan;
+    const border = { cyan: A.primary, primary: A.primary, yellow: A.yellow, red: A.red, green: A.green }[w.border || "primary"] || A.primary;
     return {
       title: w.title, border,
       body: w.body || "",
@@ -940,6 +1009,12 @@ export function render() {
   state.contentX = XO + 1;
   if (state.panelX) state.panelX += XO;
   if (state.tests?.splitX) state.tests.splitX += XO;
+  // The tests list's click targets move with the content too (set by this
+  // render only when the tests view drew them).
+  if (state.view === "tests" && state.tests) {
+    state.tests.playX += XO;
+    state.tests.checkX0 += XO;
+  }
 
   const rail = railRows(height);
   const frame = [];

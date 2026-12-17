@@ -340,7 +340,7 @@ export function renderServer(lines: string[], width: number, height: number) {
     left: tall ? [info, modeLine, alertLine] : [`${info} ${A.dim}·${A.reset}${modeLine}`],
     leftW: Math.max(displayWidth(stripAnsi(info)), displayWidth(stripAnsi(modeLine)), displayWidth(stripAnsi(alertLine))), x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
-      { label: ` ↻ ${U}R${UO}estart `, color: "cyan", action: "restart" },
+      { label: ` ↻ ${U}R${UO}estart `, color: "primary", action: "restart" },
       { label: modeLabel, color: prod ? "magenta" : "green", action: "mode" },
       { label: running ? ` ◐ Building… ` : ` ⚒ ${U}B${UO}uild `, color: "yellow", action: "server-build", disabled: running },
       // One slot: Stop while a build runs here, Rollback otherwise.
@@ -383,8 +383,8 @@ export function renderServer(lines: string[], width: number, height: number) {
   const L = state.logs && !state.logs.embedded ? state.logs : null;
   const y0 = lines.length + 1;
   const tabs = buttonRows([
-    { label: ` ${U}1${UO} Logs${L ? ` · ${L.name ? "core" : "all"}` : ""} `, color: pane === "logs" ? "cyan" : "dark", action: "pane-logs" },
-    { label: ` ${U}2${UO} Build${running ? " ◐" : ""} `, color: pane === "build" ? "cyan" : "dark", action: "pane-build" },
+    { label: ` ${U}1${UO} Logs${L ? ` · ${L.name ? "core" : "all"}` : ""} `, color: pane === "logs" ? "primary" : "dark", action: "pane-logs" },
+    { label: ` ${U}2${UO} Build${running ? " ◐" : ""} `, color: pane === "build" ? "primary" : "dark", action: "pane-build" },
   ], { x0: 2, y0, tall: false, maxW: Math.floor(width / 2) });
   const following = pane === "logs" ? !!L?.follow : !s?.buildScroll;
   const where = pane === "logs"
