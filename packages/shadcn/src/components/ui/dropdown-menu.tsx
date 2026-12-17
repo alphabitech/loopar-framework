@@ -101,8 +101,9 @@ const DropdownMenuRadioItem = (props: ComponentProps<typeof DropdownMenuPrimitiv
   </DropdownMenuPrimitive.RadioItem>
 )
 
-const DropdownMenuLabel = (props: ComponentProps<typeof DropdownMenuPrimitive.GroupLabel> & { inset?: boolean; class?: string }) => (
-  <DropdownMenuPrimitive.GroupLabel
+/** A heading inside the menu. A plain element: Kobalte's GroupLabel only works inside a Group. */
+const DropdownMenuLabel = (props: ComponentProps<"div"> & { inset?: boolean; class?: string }) => (
+  <div
     class={cn("px-2 py-1.5 text-sm font-semibold", props.inset && "pl-8", props.class)}
     {...omit(props, "class", "inset")}
   />

@@ -95,9 +95,10 @@ const ContextMenuRadioItem = (props: ComponentProps<typeof ContextMenuPrimitive.
   </ContextMenuPrimitive.RadioItem>
 )
 
-const ContextMenuLabel = (props: ComponentProps<typeof ContextMenuPrimitive.GroupLabel> & { inset?: boolean; class?: string }) => (
-  <ContextMenuPrimitive.GroupLabel
-    class={cn("px-2 py-1.5 text-sm font-semibold", props.inset && "pl-8", props.class)}
+/** A heading inside the menu. A plain element: Kobalte's GroupLabel only works inside a Group. */
+const ContextMenuLabel = (props: ComponentProps<"div"> & { inset?: boolean; class?: string }) => (
+  <div
+    class={cn("px-2 py-1.5 text-sm font-semibold text-foreground", props.inset && "pl-8", props.class)}
     {...omit(props, "class", "inset")}
   />
 )
