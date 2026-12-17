@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Monitor, Tablet, Smartphone, EyeIcon, XIcon } from "lucide-react";
+import { Monitor, Tablet, Smartphone, EyeIcon, XIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
 

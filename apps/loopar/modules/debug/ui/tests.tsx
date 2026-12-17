@@ -5,7 +5,7 @@ import { cn } from "@cn/lib/utils";
 import { Button } from "@cn/components/ui/button";
 import {
   PlayIcon, SquareIcon, CheckCircle2Icon, XCircleIcon, LoaderCircleIcon, MinusCircleIcon, ChevronRightIcon,
-} from "lucide-react";
+} from "@@tools/icons";
 import { debugCall, useDebugData, useDebugStream, fmtMs, fmtDateTime, Pill, Panel, Empty, fieldClass } from "./shared.tsx";
 import { Console } from "./code.tsx";
 import { __ } from "loopar";

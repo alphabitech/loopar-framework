@@ -3,7 +3,7 @@
 import { useForm, FormLayout } from '@loopar/form';
 import { useDocumentConfig } from '@loopar/document';
 import { loopar, __ } from 'loopar';
-import { ExternalLink, Info, Video } from 'lucide-react';
+import { ExternalLink, Info, Video } from '@@tools/icons';
 import type definition from '../event.def.ts';
 
 /** A desk address of this site opens here, in this tab; any other (Zoom, Meet…) in a new tab. */

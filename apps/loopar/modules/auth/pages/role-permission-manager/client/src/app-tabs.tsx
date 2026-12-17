@@ -1,6 +1,6 @@
 'use strict';
 
-import { Search } from "lucide-react";
+import { Search } from "@@tools/icons";
 import { avatarColor, countAppAssigned, countAppTotal } from "../helper";
 import { __ } from "loopar";
 

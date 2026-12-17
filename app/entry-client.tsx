@@ -1,11 +1,11 @@
-import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router";
+import { hydrate } from "@solidjs/web";
 import App from "./App.tsx";
 import { Loader } from "@loopar/loader";
 // Registers <EntryModal> for the components (see @loopar/entry-modal-host).
 import "./entry-modal.tsx";
 import { ErrorBoundary } from "@error-boundary";
 import { versionWatch } from "@@tools/version/version-watch";
+import { LocationProvider } from "@@tools/router/location";
 import iconManager from "@services/icon-manager";
 
 (async () => {
@@ -37,22 +37,24 @@ import iconManager from "@services/icon-manager";
   window.lastY = 0;
   window.verticalDirection = null;
 
-  ReactDOM.hydrateRoot(
-    document.getElementById("__[loopar-root]__"),
-    <BrowserRouter>
-      <ErrorBoundary>
-        <App
-          __META__={{
-            ...__META__,
-            components: {Workspace, View},
-            environment: "client",
-            services: {}
-          }}
-          permissions={__META__.permissions}
-          // With its query, as the server rendered it: URL-driven views (a list's report) hydrate the same.
-          pathname={window.location.pathname + window.location.search}
-        />
-      </ErrorBoundary>
-    </BrowserRouter>
+  hydrate(
+    () => (
+      <LocationProvider>
+        <ErrorBoundary>
+          <App
+            __META__={{
+              ...__META__,
+              components: { Workspace, View },
+              environment: "client",
+              services: {},
+            }}
+            permissions={__META__.permissions}
+            // With its query, as the server rendered it: URL-driven views (a list's report) hydrate the same.
+            pathname={window.location.pathname + window.location.search}
+          />
+        </ErrorBoundary>
+      </LocationProvider>
+    ),
+    document.getElementById("__[loopar-root]__")!,
   );
 })();

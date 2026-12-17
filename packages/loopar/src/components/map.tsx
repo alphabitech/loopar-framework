@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import loopar from "loopar";
-import { CrosshairIcon, Loader2, LocateFixedIcon, MapPinIcon, MapPinOffIcon, NavigationIcon } from "lucide-react";
+import { CrosshairIcon, Loader2, LocateFixedIcon, MapPinIcon, MapPinOffIcon, NavigationIcon } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";

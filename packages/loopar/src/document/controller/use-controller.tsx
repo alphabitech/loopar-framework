@@ -1,26 +1,19 @@
-import { useEffect, useMemo, useRef } from "react";
+import { onSettled } from "solid-js";
 import { DocumentController } from "./document-controller";
 
 /**
- * One controller instance per mount (stable identity), wired to React:
- * `props` is a live getter. `overrides`
+ * One controller instance per mount, wired to the component: `props` is
+ * the component's own props (live: reading a field tracks it). `overrides`
  * (static controller options: `controller`, `notRequireChanges`,
  * `getFormValues`, `save`...) are assigned once and shadow class methods.
  */
 export function useController(Controller?, props?, overrides?) {
-  const propsRef = useRef(props);
-  propsRef.current = props;
+  const ctrl = Object.assign(new Controller({ get props() { return props; } }), overrides);
 
-  const ctrl = useMemo(() => Object.assign(
-    new Controller({ get props() { return propsRef.current; } }),
-    overrides,
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [Controller]);
-
-  useEffect(() => {
+  onSettled(() => {
     ctrl.mount();
     return () => ctrl.unmount();
-  }, [ctrl]);
+  });
 
   return ctrl;
 }

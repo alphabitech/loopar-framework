@@ -9,7 +9,7 @@ import { fileIcons } from "@@file/defaults";
 import fileManager from "@@file/file-manager";
 
 import {useEffect, useState} from "react";
-import {ImageIcon} from "lucide-react";
+import {ImageIcon} from "@@tools/icons";
 import LazyLoad from 'react-lazy-load';
 import {cn} from "@cn/lib/utils";
 

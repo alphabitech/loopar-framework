@@ -1,42 +1,42 @@
-import { useContext, useEffect, useState } from "react";
+import { createEffect, createMemo, createSignal, useContext, type Accessor } from "solid-js";
 import iconManager from "./icon-manager";
 import { RenderedIcons } from "./rendered-icons";
 
-export function useDynamicIcon(icon?) {
-  const value = icon?.value;
-  const formattedValue = icon?.formattedValue;
-  // Server render: note it, so its SVG goes to the client with the page.
-  useContext(RenderedIcons)?.add(value);
+type IconRef = { value?: string; formattedValue?: string; source?: string; hex?: string } | null | undefined;
 
-  const [svgData, setSvgData] = useState(() =>
-    value ? iconManager.getCached(value) : null
+/**
+ * SVG entry of an icon drawn by name, as an accessor. Synchronous for the
+ * icons the server drew (primed before hydration) and on the server itself;
+ * an icon first needed later is fetched and paints when it arrives.
+ */
+export function useDynamicIcon(icon: Accessor<IconRef>) {
+  const rendered = useContext(RenderedIcons);
+
+  const cached = createMemo(() => {
+    const ref = icon();
+    const value = ref?.value;
+    if (!value) return null;
+    // Server render: note it, so its SVG goes to the client with the page.
+    rendered?.add(value);
+    const result = iconManager.resolve(ref);
+    return result instanceof Promise ? null : result;
+  });
+
+  const [fetched, setFetched] = createSignal<any>(null);
+
+  createEffect(
+    () => ({ ref: icon(), ready: cached() }),
+    ({ ref, ready }) => {
+      if (ready || !ref?.value) return;
+      let cancelled = false;
+      Promise.resolve(iconManager.resolve(ref)).then((entry) => {
+        if (!cancelled && entry) setFetched(() => ({ name: ref.value, entry }));
+      });
+      return () => { cancelled = true; };
+    },
   );
 
-  useEffect(() => {
-    if (!value) {
-      setSvgData(null);
-      return undefined;
-    }
-
-    const result = iconManager.resolve(icon);
-
-    if (result && !(result instanceof Promise)) {
-      setSvgData(result);
-      return undefined;
-    }
-
-    let cancelled = false;
-    Promise.resolve(result).then((entry) => {
-      if (!cancelled && entry) setSvgData(entry);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, formattedValue]);
-
-  return svgData;
+  return () => cached() || (fetched()?.name === icon()?.value ? fetched().entry : null);
 }
 
 export default useDynamicIcon;

@@ -1,5 +1,5 @@
 import fileManager, {getExtention} from "@global/file-manager";
-import { XIcon } from "lucide-react";
+import { XIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
 import { fileIcons } from "./defaults";

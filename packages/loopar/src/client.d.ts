@@ -1,16 +1,18 @@
 /// <reference types="vite/client" />
-import 'react';
+import '@solidjs/web';
 
-// CSS custom properties in style objects (style={{ "--lp-cols": 2 }}).
-declare module 'react' {
-  // `disabled` on any element: the client sets it on wrappers (divs) that
-  // style themselves by [disabled].
-  interface HTMLAttributes<T> {
-    disabled?: boolean;
-  }
+declare module '@solidjs/web' {
+  namespace JSX {
+    // `disabled` on any element: the client sets it on wrappers (divs) that
+    // style themselves by [disabled].
+    interface HTMLAttributes<T> {
+      disabled?: boolean;
+    }
 
-  interface CSSProperties {
-    [key: `--${string}`]: string | number | undefined;
+    // CSS custom properties in style objects (style={{ "--lp-cols": 2 }}).
+    interface CSSProperties {
+      [key: `--${string}`]: string | number | undefined;
+    }
   }
 }
 

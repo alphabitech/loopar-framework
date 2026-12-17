@@ -1,86 +1,76 @@
-import React, {useEffect} from "react";
-import {Link} from "@link";
-import { ChevronDownIcon, ChevronRightIcon } from "@radix-ui/react-icons";
+import { createEffect, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
+import { Link } from "@link";
+import { ChevronDown as ChevronDownIcon, ChevronRight as ChevronRightIcon, Dot as DotFilledIcon } from "@@tools/icons";
 import { usePersist } from "@services/persist-state";
-import {cn} from "@cn/lib/utils";
-import { DotFilledIcon } from "@radix-ui/react-icons";
+import { cn } from "@cn/lib/utils";
 
-export const SideNavItem = (props?) => {
-  const {
-    children,
-    Icon,
-    path,
-    title,
-    active,
-    hasChildren,
-    isChild,
-    solid,
-  } = props;
-
-  const [open, setOpen] = usePersist(path, active, { scope: "workspace" });
-
-  const external = {
-    href: path,
-  };
-
-  const linkProps = path ? external : {};
+export const SideNavItem = (props: {
+  children?: JSX.Element;
+  Icon?: any;
+  path?: string;
+  title?: string;
+  active?: boolean;
+  hasChildren?: boolean;
+  isChild?: boolean;
+  solid?: boolean;
+  class?: string;
+}) => {
+  const [open, setOpen] = usePersist(() => props.path, props.active, { scope: "workspace" });
 
   const handleToggleCollapse = (e?) => {
     e.preventDefault();
     e.stopPropagation();
-    
-    if (!active && path) {
-      window.location.href = path;
+
+    if (!props.active && props.path) {
+      window.location.href = props.path;
     } else {
-      setOpen(!open);
+      setOpen(!open());
     }
-  }
-  
-  useEffect(() => {
-    !open && setOpen(active);
-  }, [active]);
+  };
+
+  // The branch of the active page opens by itself.
+  createEffect(() => props.active, (active) => { if (!open() && active) setOpen(true); }, { defer: true });
 
   return (
     <>
-      <div className="flex items-center w-full">
+      <div class="flex items-center w-full">
         <Link
-          className={cn(
+          class={cn(
             'grow whitespace-nowrap leading-6 flex items-center',
-            isChild && 'border-l-2 rounded-l-none bg-transparent',
-            !solid && 'focus:bg-transparent hover:bg-transparent bg-transparent',
-            hasChildren && 'rounded-r-none'
+            props.isChild && 'border-l-2 rounded-l-none bg-transparent',
+            !props.solid && 'focus:bg-transparent hover:bg-transparent bg-transparent',
+            props.hasChildren && 'rounded-r-none'
           )}
-          to={`${path}`}
-          active={active}
+          to={`${props.path}`}
+          active={props.active}
         >
-          <button
-            {...linkProps}
-            className="flex items-center flex-1"
-          >
-            {Icon && <Icon className="mr-2"/> }
-            {isChild && active && !hasChildren && <DotFilledIcon className="p-0 m-0 w-7 h-7 inline-block -ml-6 pl-[2px] -mr-1"/>}
-            {title}
-          </button>
+          <span class="flex items-center flex-1">
+            <Show when={props.Icon}><Dynamic component={props.Icon} class="mr-2" /></Show>
+            <Show when={props.isChild && props.active && !props.hasChildren}>
+              <DotFilledIcon class="p-0 m-0 w-7 h-7 inline-block -ml-6 pl-[2px] -mr-1" />
+            </Show>
+            {props.title}
+          </span>
         </Link>
-        {hasChildren && (
-          <button 
-            className={cn(
+        <Show when={props.hasChildren}>
+          <button
+            class={cn(
               "px-2 py-1 flex items-center justify-center shrink-0",
-              !solid && 'hover:bg-transparent',
-              active && 'text-primary'
+              !props.solid && 'hover:bg-transparent',
+              props.active && 'text-primary'
             )}
             onClick={handleToggleCollapse}
             type="button"
           >
-            {open ? (
-              <ChevronDownIcon className="transition-transform" />
-            ) : (
-              <ChevronRightIcon className="transition-transform" />
-            )}
+            <Show when={open()} fallback={<ChevronRightIcon class="transition-transform" />}>
+              <ChevronDownIcon class="transition-transform" />
+            </Show>
           </button>
-        )}
+        </Show>
       </div>
-      {open && children}
+      <Show when={open()}>{props.children}</Show>
     </>
   );
 };

@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useDocument, useActions } from '@loopar/document';
-import { UploadIcon, FolderPlusIcon } from 'lucide-react';
+import { UploadIcon, FolderPlusIcon } from '@@tools/icons';
 import { __ } from 'loopar';
 import DeskUI from "@loopar/document/chrome/desk-ui";
 import { useWorkspace } from "@workspace/workspace-context";

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import loopar from "loopar";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
-import { PencilIcon, ExternalLinkIcon } from "lucide-react";
+import { PencilIcon, ExternalLinkIcon } from "@@tools/icons";
 import { ChartView, useChartData } from "./chart-view";
 import { formatNumber } from "./use-desk-element";
 import { __ } from "@global/i18n";

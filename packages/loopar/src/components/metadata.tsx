@@ -14,7 +14,7 @@ import {
   TableRow,
   TableCell,
 } from "@cn/components/ui/table";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 function parsePlainText(text?) {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@link";
 import { Button } from "@cn/components/ui/button";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
-import { MoreHorizontalIcon, PencilIcon, EyeIcon, PrinterIcon, Trash2Icon } from "lucide-react";
+import { MoreHorizontalIcon, PencilIcon, EyeIcon, PrinterIcon, Trash2Icon } from "@@tools/icons";
 import { canOn } from "@context/permissions";
 import { useViewOptions } from "@loopar/document";
 import { cn } from "@cn/lib/utils";

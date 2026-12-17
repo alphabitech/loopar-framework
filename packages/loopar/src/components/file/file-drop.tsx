@@ -3,7 +3,7 @@ import { FileBrowser } from "./file-browser";
 import FilePreview from "./file-preview";
 import FileContainer from "./file-container";
 import fileManager from "./file-manager";
-import { MonitorUpIcon, DatabaseIcon, Globe2Icon, UploadCloudIcon, Trash2Icon, Loader2Icon } from "lucide-react";
+import { MonitorUpIcon, DatabaseIcon, Globe2Icon, UploadCloudIcon, Trash2Icon, Loader2Icon } from "@@tools/icons";
 import loopar from "loopar";
 import { validateFile } from "@@file/defaults";
 import { isEqual } from 'es-toolkit/predicate';

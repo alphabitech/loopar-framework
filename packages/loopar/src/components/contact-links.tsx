@@ -1,4 +1,4 @@
-import { Phone, Mail, MapPin, Globe } from "lucide-react";
+import { Phone, Mail, MapPin, Globe } from "@@tools/icons";
 import SiWhatsapp from "@icons-pack/react-simple-icons/icons/SiWhatsapp.mjs";
 import SiFacebook from "@icons-pack/react-simple-icons/icons/SiFacebook.mjs";
 import SiInstagram from "@icons-pack/react-simple-icons/icons/SiInstagram.mjs";

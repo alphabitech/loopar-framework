@@ -3,7 +3,7 @@
 import * as React from "react"
 import { type DialogProps } from "@radix-ui/react-dialog"
 import { Command as CommandPrimitive } from "cmdk"
-import { Search } from "lucide-react"
+import { Search } from "@@tools/icons"
 
 import { cn } from "@cn/lib/utils"
 import { Dialog, DialogContent } from "@cn/components/ui/dialog"

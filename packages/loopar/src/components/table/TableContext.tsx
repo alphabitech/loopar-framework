@@ -12,7 +12,7 @@ import loopar, {useRealtime} from "loopar";
 import { DropdownListGridActions } from "./DropdownListGridActions";
 import { Checkbox } from "@cn/components/ui/checkbox";
 import { Button } from "@cn/components/ui/button";
-import { TrashIcon } from "lucide-react";
+import { TrashIcon } from "@@tools/icons";
 import Emitter from '@services/emitter/emitter';
 import { useWorkspace } from "@workspace/workspace-context";
 import { LIST_SETTING_ENTITY, normalizeListSettings, formatSort, resolveListColumns } from "@global/list-settings";

@@ -1,6 +1,6 @@
 'use strict';
 
-import { Plus } from "lucide-react";
+import { Plus } from "@@tools/icons";
 import { Link } from "@link";
 import { avatarColor } from "../helper";
 import { Checkbox } from "./Checkbox.tsx";

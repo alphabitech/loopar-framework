@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
-import { GlobeIcon, HouseIcon, LayoutDashboardIcon, LogOutIcon, UserRoundCogIcon } from "lucide-react";
+import { GlobeIcon, HouseIcon, LayoutDashboardIcon, LogOutIcon, UserRoundCogIcon } from "@@tools/icons";
 import { ThemeToggle } from "@workspace/theme-toggle";
 import { Logo } from "../web/src/logo";
 import { __ } from "@global/i18n";

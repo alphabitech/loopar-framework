@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@cn/components/ui/button";
-import { KeyRoundIcon, Trash2Icon } from "lucide-react";
+import { KeyRoundIcon, Trash2Icon } from "@@tools/icons";
 import { debugCall, useDebugData, fmtDateTime, Pill, Panel, Empty, Code, CopyButton, Select, fieldClass } from "./shared.tsx";
 import { cn } from "@cn/lib/utils";
 import { __ } from "loopar";

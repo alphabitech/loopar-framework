@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Modal } from "@dialog";
 import { Button } from "@cn/components/ui/button";
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, InfoIcon, LinkIcon, ExternalLinkIcon, Trash2Icon, CheckIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, InfoIcon, LinkIcon, ExternalLinkIcon, Trash2Icon, CheckIcon } from "@@tools/icons";
 import fileManager from "./file-manager";
 import { FileThumb, fileSize } from "./explorer-shared";
 import { cn } from "@cn/lib/utils";

@@ -1,5 +1,5 @@
 import { Link } from "@link";
-import { ArrowRightIcon } from "@radix-ui/react-icons";
+import { ArrowRight as ArrowRightIcon } from "@@tools/icons";
 import Particles from "@particles";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

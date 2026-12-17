@@ -7,10 +7,8 @@
     "./aliases": "./aliases.ts"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "6.3.0",
-    "oxc-transform-react": "0.156.0",
     "vite": "8.4.4",
     "vite-plugin-compression2": "2.5.3",
-    "vite-plugin-svgr": "5.2.0"
+    "@solidjs/vite-plugin": "3.0.1"
   }
 }

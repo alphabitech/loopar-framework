@@ -3,7 +3,7 @@
 import { ListLayout } from '@loopar/list';
 import { loopar } from 'loopar';
 import { useState } from 'react';
-import { Check, X, Loader2 } from 'lucide-react';
+import { Check, X, Loader2 } from '@@tools/icons';
 import { __ } from "loopar";
 
 const STATUS = { PENDING: 4, APPROVED: 5, REJECTED: 6 };

@@ -1,7 +1,7 @@
 import { withRoot } from "./base/with-root.tsx";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useComponentDefaults } from "./base/ComponentDefaults";
-import { Code, Copy, Check } from "lucide-react";
+import { Code, Copy, Check } from "@@tools/icons";
 import loopar from "loopar";
 import { useDesigner, DesignerContext } from "@context/designer-context";
 import { FormWrapper } from "@form-provider";

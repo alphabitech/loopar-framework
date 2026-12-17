@@ -1,31 +1,25 @@
-import React, { useRef } from 'react';
+import type { JSX } from '@solidjs/web';
 import PersistStateContext from './persist-state-context';
 import { createPersistStateStore } from './persist-state-store';
 
 /**
  * Provides the persist-state store to the tree.
- * @param {Object} props
- * @param {string} props.workspace - Current workspace name (`__META__.name`).
- * @param {Object} [props.cookieManager] - Server cookie manager, present only
- * during SSR.
- * @param {boolean} [props.persistContext] - false for a modal's tree: its
- * entity's state stays in memory instead of replacing the page's.
- * @param {import('react').ReactNode} [props.children]
+ * @param props.workspace - Current workspace name (`__META__.name`).
+ * @param props.cookieManager - Server cookie manager, present only during SSR.
+ * @param props.persistContext - false for a modal's tree: its entity's state
+ * stays in memory instead of replacing the page's.
  */
-export default function PersistStateProvider({ workspace, cookieManager, persistContext = true, children }: Record<string, any>) {
-  const storeRef = useRef(null);
-
-  if (storeRef.current === null) {
-    storeRef.current = createPersistStateStore({
-      workspace,
-      serverManager: cookieManager,
-      persistContext,
-    });
-  }
+export default function PersistStateProvider(props: { workspace?: string; cookieManager?: any; persistContext?: boolean; children?: JSX.Element }) {
+  // One store per tree, created once (per request on the server).
+  const store = createPersistStateStore({
+    workspace: props.workspace,
+    serverManager: props.cookieManager,
+    persistContext: props.persistContext ?? true,
+  });
 
   return (
-    <PersistStateContext.Provider value={storeRef.current}>
-      {children}
-    </PersistStateContext.Provider>
+    <PersistStateContext value={store}>
+      {props.children}
+    </PersistStateContext>
   );
 }

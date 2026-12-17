@@ -2,7 +2,7 @@ import BaseWorkspace from "@workspace/base/base-workspace";
 import { useWorkspace } from "@workspace/workspace-context";
 import { Modal } from "@dialog";
 import { useState } from "react";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 /** Workspaces whose documents are full pages (forms, lists, desk pages). */

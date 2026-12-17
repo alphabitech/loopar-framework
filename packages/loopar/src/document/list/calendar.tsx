@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import loopar from "loopar";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@@tools/icons";
 import { useWorkspace } from "@workspace/workspace-context";
 import { award } from "@context/permissions";
 import { calendarOf } from "./views";

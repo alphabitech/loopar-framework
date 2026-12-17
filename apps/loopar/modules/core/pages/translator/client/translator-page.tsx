@@ -8,7 +8,7 @@ import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";
 import { Textarea } from "@cn/components/ui/textarea";
 import { cn } from "@cn/lib/utils";
-import { LanguagesIcon, SaveIcon, SearchIcon, SparklesIcon, Trash2Icon, LoaderCircleIcon, FileCodeIcon } from "lucide-react";
+import { LanguagesIcon, SaveIcon, SearchIcon, SparklesIcon, Trash2Icon, LoaderCircleIcon, FileCodeIcon } from "@@tools/icons";
 import { languageName } from "@global/i18n";
 import { Pill, Panel, Empty } from "../../../../debug/ui/shared.tsx";
 

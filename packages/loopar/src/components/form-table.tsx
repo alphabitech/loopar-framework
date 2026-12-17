@@ -13,7 +13,7 @@ import { FormWrapper } from "@form-provider";
 import { TableProvider } from "./table/TableContext";
 import { useTable } from "./table/table-context";
 
-import { PlusIcon, Trash2Icon, PencilIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { PlusIcon, Trash2Icon, PencilIcon, ChevronLeftIcon, ChevronRightIcon } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
 import { FormLabel } from "@cn/components/ui/form";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@cn/components/ui/dialog";

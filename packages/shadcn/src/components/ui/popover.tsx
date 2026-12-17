@@ -1,25 +1,28 @@
-"use client"
-
-import * as React from "react"
-import * as PopoverPrimitive from "@radix-ui/react-popover"
+import { omit } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
+import * as PopoverPrimitive from "@kobalte/core/popover"
 import { cn } from "@cn/lib/utils"
 
-const Popover = PopoverPrimitive.Root
+/**
+ * Popover on Kobalte. Placement goes on the root
+ * (`<Popover placement="bottom-start" gutter={4}>`).
+ */
+const Popover = (props: ComponentProps<typeof PopoverPrimitive.Root>) => (
+  <PopoverPrimitive.Root gutter={4} {...props} />
+)
 const PopoverTrigger = PopoverPrimitive.Trigger
+const PopoverAnchor = PopoverPrimitive.Anchor
 
-const PopoverContent = ({ className, align = "center", sideOffset = 4, ...props }: React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>) => (
+const PopoverContent = (props: ComponentProps<typeof PopoverPrimitive.Content> & { class?: string }) => (
   <PopoverPrimitive.Portal>
     <PopoverPrimitive.Content
-      align={align}
-      sideOffset={sideOffset}
-      className={cn(
-        "z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        className
+      class={cn(
+        "z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[expanded]:animate-in data-[closed]:animate-out data-[closed]:fade-out-0 data-[expanded]:fade-in-0 data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95",
+        props.class
       )}
-      {...props}
+      {...omit(props, "class")}
     />
   </PopoverPrimitive.Portal>
 )
-PopoverContent.displayName = PopoverPrimitive.Content.displayName
 
-export { Popover, PopoverTrigger, PopoverContent }
+export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent }

@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { Check, X } from "@@tools/icons";
 import { Link } from "@link";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";

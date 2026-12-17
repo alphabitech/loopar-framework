@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { loopar } from "loopar";
 import fileManager from "@@file/file-manager";
-import { ArrowLeftIcon, Loader2, ExternalLinkIcon } from "lucide-react";
+import { ArrowLeftIcon, Loader2, ExternalLinkIcon } from "@@tools/icons";
 import ImageCarousel from "./image-carousel.tsx";
 import ImageGrid from "./image-grid.tsx";
 import { Preview as MarkdownPreview } from "../markdown/preview.tsx";

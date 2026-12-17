@@ -4,7 +4,7 @@ import loopar, { useRealtime, __ } from "loopar";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
-import { CheckCircle2Icon, CheckIcon, Loader2Icon, TriangleAlertIcon, XCircleIcon, XIcon } from "lucide-react";
+import { CheckCircle2Icon, CheckIcon, Loader2Icon, TriangleAlertIcon, XCircleIcon, XIcon } from "@@tools/icons";
 import { LoopSocket } from "@services/realtime/LoopSocket";
 
 /**

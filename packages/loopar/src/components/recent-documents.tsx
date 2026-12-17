@@ -1,6 +1,6 @@
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
-import { FileTextIcon } from "lucide-react";
+import { FileTextIcon } from "@@tools/icons";
 import { useDeskElement, timeAgo } from "@loopar/components/desk/use-desk-element";
 import { __ } from "@global/i18n";
 

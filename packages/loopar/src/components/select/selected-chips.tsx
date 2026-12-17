@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { X } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 /**

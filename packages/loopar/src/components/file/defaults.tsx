@@ -1,4 +1,4 @@
-import {ImageIcon} from "lucide-react";
+import {ImageIcon} from "@@tools/icons";
 import {
   FaFileZipper, RiFileExcel2Fill, RiFileWord2Fill, BsFillFileEarmarkPdfFill,
   FaFile, FaFileAudio, FaFolder, FaFilePowerpoint, IoVideocamSharp,

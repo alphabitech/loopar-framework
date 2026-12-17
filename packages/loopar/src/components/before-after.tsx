@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronsLeftRight } from "lucide-react";
+import { ChevronsLeftRight } from "@@tools/icons";
 import fileManager from "@@file/file-manager";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

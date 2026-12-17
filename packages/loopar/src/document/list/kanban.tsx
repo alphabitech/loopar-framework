@@ -3,7 +3,7 @@ import loopar from "loopar";
 import {
   DndContext, DragOverlay, PointerSensor, KeyboardSensor, useDraggable, useDroppable, useSensor, useSensors,
 } from "@dnd-kit/core";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { STATE_COLORS, runTransition } from "../form/workflow-bar";

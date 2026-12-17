@@ -1,31 +1,32 @@
-import { useContext, useMemo, useState, useCallback } from "react";
+import { createMemo, createSignal, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { mergeViewOptions, pickViewOptions } from "../controller/view-options";
 import { ViewOptionsContext } from "./view-options-context";
 
 /**
- * Presentation options of an entry as React state. Precedence, low → high:
+ * Presentation options of an entry, reactive. Precedence, low → high:
  * layout defaults < entry defaults + view `config` (`base`) < hook patches (useActions...) < layout props.
  * `has*` flags are opt-out: consumers read `x !== false`.
+ *
+ * The context value exposes `options` as a getter: reading it tracks.
  */
-export function ViewOptionsProvider({ base, children }: Record<string, any>) {
-  const [dynamic, setDynamic] = useState<Record<string, any>>({});
+export function ViewOptionsProvider(props: { base?: Record<string, any>; children?: JSX.Element }) {
+  // Patches come from views while they mount (useActions, useHandlers…).
+  const [dynamic, setDynamic] = createSignal<Record<string, any>>({}, { ownedWrite: true });
 
-  const patch = useCallback((updater?) => {
+  const patch = (updater?) => {
     setDynamic((prev) => (typeof updater === "function" ? updater(prev) : mergeViewOptions(prev, updater)));
-  }, []);
+  };
 
-  const value = useMemo(() => ({ options: mergeViewOptions(base, dynamic), patch }), [base, dynamic, patch]);
+  const options = createMemo(() => mergeViewOptions(props.base, dynamic()));
 
-  return <ViewOptionsContext.Provider value={value}>{children}</ViewOptionsContext.Provider>;
+  return <ViewOptionsContext value={{ get options() { return options(); }, patch }}>{props.children}</ViewOptionsContext>;
 }
 
 /** Adds options for a subtree: `defaults` go under the inherited ones, `options` (layout props) on top. */
-export function ViewOptionsScope({ defaults, options: extra, children }: Record<string, any>) {
+export function ViewOptionsScope(props: { defaults?: Record<string, any>; options?: Record<string, any>; children?: JSX.Element }) {
   const ctx = useContext(ViewOptionsContext);
-  const value = useMemo(
-    () => ({ ...ctx, options: mergeViewOptions(defaults, ctx.options, pickViewOptions(extra)) }),
-    [ctx, defaults, extra]
-  );
+  const options = createMemo(() => mergeViewOptions(props.defaults, ctx.options, pickViewOptions(props.options)));
 
-  return <ViewOptionsContext.Provider value={value}>{children}</ViewOptionsContext.Provider>;
+  return <ViewOptionsContext value={{ get options() { return options(); }, patch: ctx.patch }}>{props.children}</ViewOptionsContext>;
 }

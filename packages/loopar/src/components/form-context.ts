@@ -1,42 +1,39 @@
 /**
  * The form context and its read hooks, apart from `form-provider.tsx` on purpose:
  * Meta (every element, web pages included), inputs and desk chrome only *read*
- * the form, and must not pull react-hook-form + zod into chunks that never
- * mount a FormProvider. Only type imports from react-hook-form here.
+ * the form, and must not pull the form engine + zod into chunks that never
+ * mount a FormProvider. Only type imports of the engine here.
  */
-import { createContext, useContext, useSyncExternalStore } from "react";
-import type { UseFormReturn, FieldValues } from "react-hook-form";
+import { createContext, createSignal, useContext, type Accessor } from "solid-js";
+import type { LooparForm, FieldValues } from "@@tools/form/create-form";
+
+export type { FieldValues };
 
 /** Reference to the document / screen context that receives submit. */
 export interface LooparFormDocRef {
   save?: (values: FieldValues) => void | Promise<void>;
-  Form?: UseFormReturn<FieldValues>;
+  Form?: LooparForm;
   /** In real documents this is often a subset of `FormState` or a custom map. */
   formFields?: unknown;
   /** The document's meta (Entity, data) when the form belongs to a document view. */
   Document?: any;
 }
 
-export type LooparBaseFormContext = UseFormReturn<FieldValues> & {
-  values: FieldValues | undefined;
+export type LooparBaseFormContext = LooparForm & {
   docRef?: LooparFormDocRef | null;
 };
 
-export const BaseFormContext = createContext<LooparBaseFormContext | undefined>(
-  undefined,
-);
+export const BaseFormContext = createContext<LooparBaseFormContext | null>(null);
 
-/** Live form values, or `undefined` outside a form (safe anywhere). */
+/** Live form values (a store: reading a field tracks it), or `undefined` outside a form. */
 export function useFormValues(): FieldValues | undefined {
   return useContext(BaseFormContext)?.values;
 }
 
 export function useFormContext(): LooparBaseFormContext {
   const ctx = useContext(BaseFormContext);
-  if (ctx === undefined) {
-    throw new Error(
-      "useFormContext must be used within FormWrapper / FormProvider.",
-    );
+  if (!ctx) {
+    throw new Error("useFormContext must be used within FormWrapper / FormProvider.");
   }
   return ctx;
 }
@@ -47,15 +44,15 @@ export function useFormContext(): LooparBaseFormContext {
  * document can't read it through the context. They publish their live values
  * on the document's controller, under their key (action or name), and any
  * component of the same document reads them with `useNamedFormValues`.
- * A store per controller: a keystroke re-renders only the readers of that form.
  * ------------------------------------------------------------------------ */
-type NamedForms = { values: Map<string, FieldValues | undefined>; listeners: Set<() => void> };
+type NamedForms = { values: Map<string, FieldValues | undefined>; version: Accessor<number>; bump: () => void };
 const namedForms = new WeakMap<object, NamedForms>();
 
 function namedFormsOf(owner: object): NamedForms {
   let store = namedForms.get(owner);
   if (!store) {
-    store = { values: new Map(), listeners: new Set() };
+    const [version, setVersion] = createSignal(0, { ownedWrite: true });
+    store = { values: new Map(), version, bump: () => setVersion((v) => v + 1) };
     namedForms.set(owner, store);
   }
   return store;
@@ -66,19 +63,15 @@ export function publishFormValues(owner: object | null | undefined, key: string 
   if (!owner || !key) return;
   const store = namedFormsOf(owner);
   store.values.set(key, values);
-  store.listeners.forEach((listener) => listener());
+  store.bump();
 }
 
-/** Live values of the form `key` of the document `owner`, or `undefined` until it mounts. */
-export function useNamedFormValues(owner: object | null | undefined, key: string): FieldValues | undefined {
+/** Live values of the form `key` of the document `owner` (accessor), `undefined` until it mounts. */
+export function useNamedFormValues(owner: object | null | undefined, key: string): Accessor<FieldValues | undefined> {
   const store = owner ? namedFormsOf(owner) : null;
-  return useSyncExternalStore(
-    (listener) => {
-      if (!store) return () => {};
-      store.listeners.add(listener);
-      return () => { store.listeners.delete(listener); };
-    },
-    () => store?.values.get(key),
-    () => undefined,
-  );
+  return () => {
+    if (!store) return undefined;
+    store.version();
+    return store.values.get(key);
+  };
 }

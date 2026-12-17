@@ -1,37 +1,18 @@
-"use client"
+import { omit } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
+import * as ImagePrimitive from "@kobalte/core/image"
+import { cn } from "@cn/lib/utils"
 
-import * as React from "react"
-import * as AvatarPrimitive from "@radix-ui/react-avatar"
-import { cn } from "@cn/lib/utils";
+const Avatar = (props: ComponentProps<typeof ImagePrimitive.Root> & { class?: string }) => (
+  <ImagePrimitive.Root class={cn("relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full", props.class)} {...omit(props, "class")} />
+)
 
-const Avatar = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>) => (
-  <AvatarPrimitive.Root
-    className={cn(
-      "relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full",
-      className
-    )}
-    {...props}
-  />
-);
-Avatar.displayName = AvatarPrimitive.Root.displayName
+const AvatarImage = (props: ComponentProps<typeof ImagePrimitive.Img> & { class?: string }) => (
+  <ImagePrimitive.Img class={cn("aspect-square h-full w-full", props.class)} {...omit(props, "class")} />
+)
 
-const AvatarImage = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>) => (
-  <AvatarPrimitive.Image
-    className={cn("aspect-square h-full w-full", className)}
-    {...props}
-  />
-);
-AvatarImage.displayName = AvatarPrimitive.Image.displayName
-
-const AvatarFallback = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>) => (
-  <AvatarPrimitive.Fallback
-    className={cn(
-      "flex h-full w-full items-center justify-center rounded-full bg-muted",
-      className
-    )}
-    {...props}
-  />
-);
-AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName
+const AvatarFallback = (props: ComponentProps<typeof ImagePrimitive.Fallback> & { class?: string }) => (
+  <ImagePrimitive.Fallback class={cn("flex h-full w-full items-center justify-center rounded-full bg-muted", props.class)} {...omit(props, "class")} />
+)
 
 export { Avatar, AvatarImage, AvatarFallback }

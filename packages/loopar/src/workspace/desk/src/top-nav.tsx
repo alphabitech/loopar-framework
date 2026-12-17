@@ -5,7 +5,7 @@ import { DebugChip } from "./debug-chip"
 import { NotificationBell } from "./notification-bell"
 import { AppCrumb } from "./app-crumb"
 import { DeskLauncher } from "./launcher"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon } from "@@tools/icons"
 
 /** Where the document header puts its breadcrumbs. */
 const DESK_TRAIL_SLOT = "desk-trail"

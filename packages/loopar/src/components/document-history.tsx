@@ -7,7 +7,7 @@ import {
   Plus, Pencil, Trash2, RotateCcw, MessageSquare,
   Check, X, Clock, Send, Loader2, ChevronDown, ChevronUp,
   LogIn, CornerDownRight,
-} from "lucide-react";
+} from "@@tools/icons";
 import { __ } from "@global/i18n";
 import { formatDateTime } from "@global/format";
 

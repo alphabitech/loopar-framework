@@ -2,7 +2,7 @@
 
 import { useForm, FormLayout } from '@loopar/form';
 import { loopar } from 'loopar';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp } from '@@tools/icons';
 import { useState } from 'react';
 import ThemeCustomizer from '../../../../settings/entities/system-settings/client/src/theme';
 import { __ } from "loopar";

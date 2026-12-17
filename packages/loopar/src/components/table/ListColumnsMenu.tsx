@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
-import { Columns3Icon } from "lucide-react";
+import { Columns3Icon } from "@@tools/icons";
 import { useMemo } from "react";
 import { listColumnChoices, resolveListColumns } from "@global/list-settings";
 import { __ } from "@global/i18n";

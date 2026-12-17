@@ -6,7 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
-import { BellIcon } from "lucide-react";
+import { BellIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 import { useWorkspace } from "@workspace/workspace-context";
 

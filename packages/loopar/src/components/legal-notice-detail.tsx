@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { loopar } from "loopar";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@@tools/icons";
 import { Preview as MarkdownPreview } from "./markdown/preview.tsx";
 import { formatDate } from "@global/format";
 

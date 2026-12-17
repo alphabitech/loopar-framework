@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { loopar } from "loopar";
 import fileManager from "@@file/file-manager";
-import { ArrowLeftIcon, Loader2 } from "lucide-react";
+import { ArrowLeftIcon, Loader2 } from "@@tools/icons";
 import { Preview as MarkdownPreview } from "./markdown/preview.tsx";
 import { __ } from "@global/i18n";
 

@@ -1,155 +1,120 @@
-"use client"
-
-import * as React from "react"
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "@radix-ui/react-icons"
-
+import { omit } from "solid-js";
+import type { ComponentProps, JSX } from "@solidjs/web";
+import * as DropdownMenuPrimitive from "@kobalte/core/dropdown-menu"
+import { Check, ChevronRight, Circle } from "@@tools/icons"
 import { cn } from "@cn/lib/utils"
 
-const DropdownMenu = DropdownMenuPrimitive.Root
+/**
+ * Dropdown menu on Kobalte. Placement goes on the root
+ * (`<DropdownMenu placement="bottom-end" gutter={4}>`); the trigger renders
+ * its own button (`as` to render another component).
+ */
+const DropdownMenu = (props: ComponentProps<typeof DropdownMenuPrimitive.Root>) => (
+  <DropdownMenuPrimitive.Root gutter={4} {...props} />
+)
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 const DropdownMenuGroup = DropdownMenuPrimitive.Group
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal
 const DropdownMenuSub = DropdownMenuPrimitive.Sub
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 
-const DropdownMenuSubTrigger = (
-  { className, inset, children, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> & {
-  inset?: boolean
-}) => (
+const DropdownMenuSubTrigger = (props: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & { inset?: boolean; class?: string; children?: JSX.Element }) => (
   <DropdownMenuPrimitive.SubTrigger
-    className={cn(
-      "flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent data-[state=open]:bg-accent",
-      inset && "pl-8",
-      className
+    class={cn(
+      "flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent data-[expanded]:bg-accent",
+      props.inset && "pl-8",
+      props.class
     )}
-    {...props}
+    {...omit(props, "class", "inset", "children")}
   >
-    {children}
-    <ChevronRightIcon className="ml-auto h-4 w-4" />
+    {props.children}
+    <ChevronRight class="ml-auto h-4 w-4" />
   </DropdownMenuPrimitive.SubTrigger>
 )
-DropdownMenuSubTrigger.displayName =
-  DropdownMenuPrimitive.SubTrigger.displayName
 
-const DropdownMenuSubContent = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>) => (
-  <DropdownMenuPrimitive.SubContent
-    className={cn(
-      "z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-      className
-    )}
-    {...props}
-  />
-)
-DropdownMenuSubContent.displayName =
-  DropdownMenuPrimitive.SubContent.displayName
-
-const DropdownMenuContent = ({ className, sideOffset = 4, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>) => (
+const DropdownMenuSubContent = (props: ComponentProps<typeof DropdownMenuPrimitive.SubContent> & { class?: string }) => (
   <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      sideOffset={sideOffset}
-      className={cn(
-        "z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        className
+    <DropdownMenuPrimitive.SubContent
+      class={cn(
+        "z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[expanded]:animate-in data-[closed]:animate-out data-[closed]:fade-out-0 data-[expanded]:fade-in-0 data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95",
+        props.class
       )}
-      {...props}
+      {...omit(props, "class")}
     />
   </DropdownMenuPrimitive.Portal>
 )
-DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
-const DropdownMenuItem = ({ className, inset, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
-  inset?: boolean
-}) => (
+const DropdownMenuContent = (props: ComponentProps<typeof DropdownMenuPrimitive.Content> & { class?: string }) => (
+  <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Content
+      class={cn(
+        "z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[expanded]:animate-in data-[closed]:animate-out data-[closed]:fade-out-0 data-[expanded]:fade-in-0 data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95",
+        props.class
+      )}
+      {...omit(props, "class")}
+    />
+  </DropdownMenuPrimitive.Portal>
+)
+
+const DropdownMenuItem = (props: ComponentProps<typeof DropdownMenuPrimitive.Item> & { inset?: boolean; class?: string }) => (
   <DropdownMenuPrimitive.Item
-    className={cn(
+    class={cn(
       "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-      inset && "pl-8",
-      className
+      props.inset && "pl-8",
+      props.class
     )}
-    {...props}
+    {...omit(props, "class", "inset")}
   />
 )
-DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName
 
-const DropdownMenuCheckboxItem = (
-  { className, children, checked, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem>
-) => (
+const DropdownMenuCheckboxItem = (props: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & { class?: string; children?: JSX.Element }) => (
   <DropdownMenuPrimitive.CheckboxItem
-    className={cn(
+    class={cn(
       "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-      className
+      props.class
     )}
-    checked={checked}
-    {...props}
+    {...omit(props, "class", "children")}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span class="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
-        <CheckIcon className="h-4 w-4" />
+        <Check class="h-4 w-4" />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
-    {children}
+    {props.children}
   </DropdownMenuPrimitive.CheckboxItem>
 )
-DropdownMenuCheckboxItem.displayName =
-  DropdownMenuPrimitive.CheckboxItem.displayName
 
-const DropdownMenuRadioItem = (
-  { className, children, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>
-) => (
+const DropdownMenuRadioItem = (props: ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & { class?: string; children?: JSX.Element }) => (
   <DropdownMenuPrimitive.RadioItem
-    className={cn(
+    class={cn(
       "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-      className
+      props.class
     )}
-    {...props}
+    {...omit(props, "class", "children")}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span class="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
-        <CircleIcon className="h-2 w-2 fill-current" />
+        <Circle class="h-2 w-2 fill-current" />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
-    {children}
+    {props.children}
   </DropdownMenuPrimitive.RadioItem>
 )
-DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName
 
-const DropdownMenuLabel = (
-  { className, inset, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {
-    inset?: boolean
-  }
-) => (
-  <DropdownMenuPrimitive.Label
-    className={cn(
-      "px-2 py-1.5 text-sm font-semibold",
-      inset && "pl-8",
-      className
-    )}
-    {...props}
+const DropdownMenuLabel = (props: ComponentProps<typeof DropdownMenuPrimitive.GroupLabel> & { inset?: boolean; class?: string }) => (
+  <DropdownMenuPrimitive.GroupLabel
+    class={cn("px-2 py-1.5 text-sm font-semibold", props.inset && "pl-8", props.class)}
+    {...omit(props, "class", "inset")}
   />
 )
-DropdownMenuLabel.displayName = DropdownMenuPrimitive.Label.displayName
 
-const DropdownMenuSeparator = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>) => (
-  <DropdownMenuPrimitive.Separator
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
-    {...props}
-  />
+const DropdownMenuSeparator = (props: ComponentProps<typeof DropdownMenuPrimitive.Separator> & { class?: string }) => (
+  <DropdownMenuPrimitive.Separator class={cn("-mx-1 my-1 h-px bg-muted", props.class)} {...omit(props, "class")} />
 )
-DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName
 
-const DropdownMenuShortcut = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement>) => {
-  return (
-    <span
-      className={cn("ml-auto text-xs tracking-widest opacity-60", className)}
-      {...props}
-    />
-  )
-}
-DropdownMenuShortcut.displayName = "DropdownMenuShortcut"
+const DropdownMenuShortcut = (props: ComponentProps<"span">) => (
+  <span class={cn("ml-auto text-xs tracking-widest opacity-60", props.class)} {...omit(props, "class")} />
+)
 
 export {
   DropdownMenu,

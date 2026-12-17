@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useForm, FormLayout } from '@loopar/form';
 import { loopar, __ } from 'loopar';
 import { Button } from '@cn/components/ui/button';
-import { CheckIcon, CopyIcon, Loader2, RefreshCwIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, Loader2, RefreshCwIcon } from '@@tools/icons';
 import type definition from '../calendar.def.ts';
 
 /**

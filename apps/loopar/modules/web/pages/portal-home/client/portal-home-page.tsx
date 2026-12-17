@@ -5,7 +5,7 @@ import { loopar, __ } from 'loopar';
 import { Link } from '@link';
 import { Button, buttonVariants } from '@cn/components/ui/button';
 import { cn } from '@cn/lib/utils';
-import { FileText, KeyRound, LayoutDashboard, RefreshCw, ShieldAlert } from 'lucide-react';
+import { FileText, KeyRound, LayoutDashboard, RefreshCw, ShieldAlert } from '@@tools/icons';
 
 /** Portal page: always opens at the top. */
 export const config = { restoreScroll: false };

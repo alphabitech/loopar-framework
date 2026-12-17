@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import Icon from "@icon";
-import { BrushIcon, ChevronDownIcon, ChevronUpIcon, FileCogIcon, LayoutDashboardIcon, LayoutGridIcon, ListIcon } from "lucide-react";
+import { BrushIcon, ChevronDownIcon, ChevronUpIcon, FileCogIcon, LayoutDashboardIcon, LayoutGridIcon, ListIcon } from "@@tools/icons";
 import { useWorkspace } from "@workspace/workspace-context";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";

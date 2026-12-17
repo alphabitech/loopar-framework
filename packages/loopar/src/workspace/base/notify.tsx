@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Loading, onSettled, Show, createSignal } from "solid-js";
 
 /*
- * Toasts (sonner, ~30 KB) are not part of the first paint: the Toaster loads
- * once the page has hydrated, and a notification raised before it is up waits
- * in `pending` until it is. Server and first client render draw nothing, so
- * the hydration is unaffected.
+ * Toasts (sonner) are not part of the first paint: the Toaster loads once
+ * the page has hydrated, and a notification raised before it is up waits in
+ * `pending` until it is. Server and first client render draw nothing, so the
+ * hydration is unaffected.
  */
 const Toaster = lazy(() => import("@sonner").then((m) => ({ default: m.Toaster })));
 
@@ -21,26 +21,27 @@ function flush() {
 export function notify(show: (toast: any) => void) {
   pending.push(show);
   if (toastFn) return flush();
-  import("sonner").then((m) => { toastFn = m.toast; flush(); }).catch(() => {});
+  import("solid-sonner").then((m) => { toastFn = m.toast; flush(); }).catch(() => {});
 }
 
-function ReadyToaster(props?) {
-  // Runs after <Toaster> itself mounted (it was suspended until its chunk came).
-  useEffect(() => {
+function ReadyToaster(props: { theme?: string }) {
+  // Settles once <Toaster> itself mounted (it was pending until its chunk came).
+  onSettled(() => {
     mounted = true;
     flush();
     return () => { mounted = false; };
-  }, []);
-  return <Toaster {...props} />;
+  });
+  return <Toaster richColors theme={props.theme as any} />;
 }
 
-export function Notify({ theme }: Record<string, any>) {
-  const [show, setShow] = useState(false);
-  useEffect(() => setShow(true), []);
-  if (!show) return null;
+export function Notify(props: { theme?: string }) {
+  const [show, setShow] = createSignal(false);
+  onSettled(() => { setShow(true); });
   return (
-    <Suspense fallback={null}>
-      <ReadyToaster richColors theme={theme} />
-    </Suspense>
+    <Show when={show()}>
+      <Loading fallback={null}>
+        <ReadyToaster theme={props.theme} />
+      </Loading>
+    </Show>
   );
 }

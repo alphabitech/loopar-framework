@@ -1,6 +1,6 @@
-import * as React from "react"
+import { omit } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
 import { cva, type VariantProps } from "class-variance-authority"
-
 import { cn } from "@cn/lib/utils"
 
 const badgeVariants = cva(
@@ -23,14 +23,10 @@ const badgeVariants = cva(
   }
 )
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
+export type BadgeProps = ComponentProps<"div"> & VariantProps<typeof badgeVariants>
 
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
-  )
+function Badge(props: BadgeProps) {
+  return <div class={cn(badgeVariants({ variant: props.variant }), props.class)} {...omit(props, "class", "variant")} />
 }
 
 export { Badge, badgeVariants }

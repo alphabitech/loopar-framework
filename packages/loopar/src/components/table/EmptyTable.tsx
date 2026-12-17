@@ -1,6 +1,6 @@
 import {
   AlertTriangleIcon,
-} from "lucide-react";
+} from "@@tools/icons";
 
 export function EmptyTable({ children }: Record<string, any>) {
   return (

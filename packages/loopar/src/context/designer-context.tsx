@@ -1,5 +1,10 @@
-import { useContext, createContext} from 'react';
+import { createContext, useContext } from 'solid-js';
 
+/**
+ * The designer state an element reads. Every value is a plain field read
+ * through the context object: the designer provides an object whose fields
+ * are getters over its signals, so `designer.designerMode` stays reactive.
+ */
 export const DesignerContext = createContext<any>({
   designerMode: false,
   designerRef: null,

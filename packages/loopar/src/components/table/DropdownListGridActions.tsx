@@ -11,7 +11,7 @@ import {
 } from "@cn/components/ui/dropdown-menu";
 
 import { Checkbox } from "@cn/components/ui/checkbox";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 import { useState } from "react";
 import { ImportDialog } from "./ImportDialog";

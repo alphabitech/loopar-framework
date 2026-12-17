@@ -6,7 +6,7 @@ import { Textarea } from "@cn/components/ui/textarea";
 import { Badge } from "@cn/components/ui/badge";
 import { Switch } from "@cn/components/ui/switch";
 import { cn } from "@cn/lib/utils";
-import { LoaderCircleIcon, SparklesIcon } from "lucide-react";
+import { LoaderCircleIcon, SparklesIcon } from "@@tools/icons";
 import { __, languageName } from "@global/i18n";
 import { contentTexts, parseTranslations, compactTranslations, entryValue, entryState, makeEntry, isMachine } from "@global/i18n-content";
 

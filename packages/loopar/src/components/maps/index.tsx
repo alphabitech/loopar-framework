@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import loopar from "loopar";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@@tools/icons";
 
 const MapCanvas = lazy(() => import("./map-canvas"));
 

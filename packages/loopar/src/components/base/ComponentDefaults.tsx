@@ -3,19 +3,18 @@ import fileManager from "@@file/file-manager";
 import {useDesigner} from "@context/designer-context";
 import { getNodeKey } from "@global/prune-doc-structure";
 
+/**
+ * Helpers every element shares: its sizes and alignment as classes, its
+ * images, and (in the designer) writing its own data or children. They read
+ * the element's props when called, so they follow its current data.
+ */
 export function useComponentDefaults(props?): Record<string, any> {
-  const data: Record<string, any> = props.data || {};
-  const {node} = props;
-  const {updateElement, updateElements, designerMode, updatingFromEditor} = useDesigner();
+  const designer = useDesigner();
+  const data = (): Record<string, any> => props.data || {};
 
-  const getSrc = () => {
-    if (data) {
-      return fileManager.getMappedFiles(data.background_image || props.src);
-    }
-    return [];
-  }
+  const getSrc = () => fileManager.getMappedFiles(data().background_image || props.src);
 
-  const getTextSize = (size = data.size) =>{
+  const getTextSize = (size = data().size) =>{
     return {
       xm: "text-xs",
       sm: "text-sm",
@@ -29,7 +28,7 @@ export function useComponentDefaults(props?): Record<string, any> {
     }[size] || 5;
   }
 
-  const getSize = (size = data.size) => {
+  const getSize = (size = data().size) => {
     return {
       xs: "w-1/12",
       sm: "w-2/12",
@@ -46,7 +45,7 @@ export function useComponentDefaults(props?): Record<string, any> {
     }[size] || "w-1/12";
   }
 
-  const getTextAlign = (align = data.text_align) => {
+  const getTextAlign = (align = data().text_align) => {
     return {
       left: "text-left",
       center: "text-center",
@@ -55,10 +54,10 @@ export function useComponentDefaults(props?): Record<string, any> {
   }
 
   const set = (key?, value?) => {
-    if (!designerMode) return;
-    if (updatingFromEditor === node) return;
+    if (!designer.designerMode) return;
+    if (designer.updatingFromEditor === props.node) return;
 
-    const newData = {...data};
+    const newData = {...data()};
     if (typeof key == "object") {
       Object.keys(key).forEach((k) => {
         newData[k] = key[k];
@@ -68,7 +67,7 @@ export function useComponentDefaults(props?): Record<string, any> {
     }
 
     setTimeout(() => {
-      updateElement(node, JSON.parse(JSON.stringify(newData)), true, false)
+      designer.updateElement(props.node, JSON.parse(JSON.stringify(newData)), true, false)
     }, 100);
   }
 
@@ -94,7 +93,7 @@ export function useComponentDefaults(props?): Record<string, any> {
       });
     }
     
-    updateElements && updateElements(props, removeDuplicates(newElements), null, options);
+    designer.updateElements && designer.updateElements(props, removeDuplicates(newElements), null, options);
   }
 
   return {
@@ -104,7 +103,7 @@ export function useComponentDefaults(props?): Record<string, any> {
     set,
     setElements,
     getSize,
-    data
+    get data() { return data(); }
   }
 }
 

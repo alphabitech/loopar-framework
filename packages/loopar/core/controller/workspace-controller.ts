@@ -341,20 +341,12 @@ export default class WorkspaceController extends AuthController {
     __META__.wsToken = signWorkspaceToken(__META__.name || this.workspace) ?? null;
     __META__.permissions = permissions
     
-    // The SSR render leaves hoistables (<title>/<meta>/<link>, e.g. from SEO)
-    // at the start of the fragment, but hydrateRoot expects them in <head> —
-    // inline they desync the whole tree. Move them to the template's <head>.
-    
-    let fragment = HTML.HTML || "";
-    let hoisted = "";
-    const HOIST_RE = /^\s*(<title>[\s\S]*?<\/title>|<meta\s[^>]*\/?>|<link\s[^>]*\/?>)/;
-    for (let m; (m = fragment.match(HOIST_RE)); ) {
-      hoisted += m[1];
-      fragment = fragment.slice(m[0].length);
-    }
+    // The SSR render returns its <head> part apart (`head`: the hydration
+    // bootstrap, the document's title and SEO tags, image preloads).
+    const fragment = HTML.HTML || "";
 
-    // Head additions, in order: hoisted SSR tags, then the site's structured data.
-    let headTags = hoisted;
+    // Head additions, in order: the render's head, then the site's structured data.
+    let headTags = HTML.head || "";
 
     // The company's structured data (schema.org), on public pages of its site.
     if ((__META__.name || this.workspace) === "web") {

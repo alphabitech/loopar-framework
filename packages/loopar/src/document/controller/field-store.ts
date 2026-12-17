@@ -1,8 +1,11 @@
+import { createSignal } from "solid-js";
+
 /**
  * Per-document registry of rendered fields:
- *   refs — live ref of each rendered field (no re-render).
+ *   refs — live ref of each rendered field (not reactive).
  *   meta — runtime overrides of a field (`hidden`, `onChange`...) as immutable
- *          snapshots with subscribers; `useFieldMeta()` re-renders one field only.
+ *          snapshots: reading one (`getFieldMeta`, `useFieldMeta()`) tracks
+ *          the store, so a change re-runs what read it.
  */
 const capitalize = (s?) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -12,9 +15,12 @@ export function createFieldStore() {
   let meta: Record<string, any> = {};
   let batching = 0;
   let dirty = false;
+  // Writes may come from a view's body (setFieldDf while it renders).
+  const [version, bump] = createSignal(0, { ownedWrite: true });
 
   const emit = () => {
     if (batching) { dirty = true; return; }
+    bump((v) => v + 1);
     for (const l of listeners) l();
   };
 
@@ -34,8 +40,8 @@ export function createFieldStore() {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    getMeta() { return meta; },
-    getFieldMeta(name?) { return meta[name]; },
+    getMeta() { version(); return meta; },
+    getFieldMeta(name?) { version(); return meta[name]; },
 
     setMeta(name?, patch?) {
       if (!name) return;

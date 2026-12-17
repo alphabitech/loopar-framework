@@ -1,4 +1,5 @@
-import React, { useMemo, memo } from "react";
+import { createMemo, Match, Show, Switch } from "solid-js";
+import { useHead } from "@solidjs/web";
 import { elementsDict as baseElementsDict } from "@global/element-definition";
 import { useMetaModule } from "@loopar/components-loader";
 import { useDesigner } from "@context/designer-context";
@@ -13,118 +14,113 @@ import { useElementData } from "../../designer/element-store.ts";
 import { getNodeKey } from "@global/prune-doc-structure";
 import { applyMetaDefaults } from "@@tools/meta-defaults";
 
-export const Meta = memo(function Meta(props: Record<string, any>) {
-  const { meta, parent, parentKey, className } = props;
-
-  if(meta && meta.$$typeof === Symbol.for("react.transitional.element")){
-    return meta;
-  }
-
-  const liveData = useElementData(getNodeKey(meta), meta?.data);
-  const liveMeta = useMemo(
-    () => (liveData && liveData !== meta?.data ? { ...meta, data: liveData } : meta),
-    [meta, liveData]
-  );
-
+/**
+ * One element of a doc_structure: resolves its module, its live data (the
+ * designer's store, runtime overrides of the field, metaFields defaults),
+ * whether it shows (`hidden`, `display_on`) and renders it — through
+ * DesignElement in the designer, MetaRender otherwise.
+ */
+export function Meta(props: { meta: any; parent?: any; parentKey?: any; class?: string }) {
   const designer = useDesigner();
-  const { docRef, Document } = useDocument();
+  const doc = useDocument();
   // Live values for `display_on`: the form when inside one, the document data otherwise.
-  const formValues: Record<string, any> = useFormValues() ?? Document?.data ?? {};
-  const isDesigner = designer.designerMode// && designer.designerModeType != "preview";
-  const metaProps = useBuildMetaProps({ meta: liveMeta, parent, isDesigner });
+  const formValues = useFormValues();
+  const values = (): Record<string, any> => formValues ?? doc.Document?.data ?? {};
+  const isDesigner = () => !!designer.designerMode;
+
+  const liveData = useElementData(() => getNodeKey(props.meta), () => props.meta?.data);
+  const liveMeta = createMemo(() => {
+    const data = liveData();
+    return data && data !== props.meta?.data ? { ...props.meta, data } : props.meta;
+  });
+
+  const metaProps = useBuildMetaProps(liveMeta);
+
+  // Above-the-fold images (an image marked "Load Immediately", a background
+  // marked "Priority") are announced in <head>, so the browser fetches them
+  // before it reaches the element.
+  useHead(() => {
+    const image = !designer.designerMode && metaProps().priorityImage;
+    return image ? { tag: "link", props: { rel: "preload", as: "image", href: image, fetchpriority: "high" }, key: `preload:${image}` } : [];
+  });
   // Runtime overrides of this field (setFieldDf / on): reactive, per field.
-  const fieldMeta = useFieldMeta(docRef?.fields, metaProps.data?.name);
-  
-  const def: Record<string, any> = baseElementsDict[meta.element]?.def || {};
+  const fieldMeta = useFieldMeta(() => doc.docRef?.fields, () => metaProps().data?.name);
 
-  const runtimeData = fieldMeta?.data;
-  const displayOn = runtimeData?.display_on ?? metaProps.data?.display_on;
-  const hiddenFlag = runtimeData?.hidden ?? metaProps.data?.hidden;
+  const def = (): Record<string, any> => baseElementsDict[props.meta.element]?.def || {};
 
-  const display = useMemo(() => {
+  const display = createMemo(() => {
+    const runtimeData = fieldMeta()?.data;
+    const displayOn = runtimeData?.display_on ?? metaProps().data?.display_on;
     if (displayOn) {
+      const v = values();
       const fields = extractFieldNames(displayOn);
-      const values = fields.reduce<Record<string, any>>((acc, field) => {
-        acc[field] = formValues[field];
-        return acc;
-      }, {});
-      return evaluateCondition(displayOn, values);
+      return evaluateCondition(displayOn, Object.fromEntries(fields.map((f) => [f, v[f]])));
     }
+    const hiddenFlag = runtimeData?.hidden ?? metaProps().data?.hidden;
     return ![true, "true", "1", 1].includes(hiddenFlag);
-  }, [displayOn, hiddenFlag, formValues]);
+  });
 
-  // The element's module: suspends in a server-rendered document (the
-  // <Suspense> around each Meta in MetaComponentBase scopes the wait), arrives
-  // progressively in one loaded by navigation (see useMetaModule).
-  // Designer-only elements load only in the designer.
-  const metaModule = useMetaModule(meta.element, isDesigner || def.designerOnly !== true);
-  const Comp = metaModule?.default || metaModule;
+  // The element's module: pending until it is loaded (the <Loading> around
+  // each Meta in MetaComponentBase scopes the wait). Designer-only elements
+  // load only in the designer.
+  const metaModule = useMetaModule(() => props.meta.element, () => isDesigner() || def().designerOnly !== true);
+  const Comp = () => {
+    const m = metaModule();
+    return m?.default || m;
+  };
 
-  if (Comp || meta.element === MARKDOWN) {
-    // Hydrate metaFields defaults here — the common point for SSR, the public
-    // page and the designer — so the base render no longer depends on the
-    // element editor mounting to see values like feature-card's default icon.
-    //
-    // `metaProps` is memoized (useBuildMetaProps) — never mutate it. It used to
-    // be mutated here (data, className, runtime overrides), so each render
-    // started from the previous one's leftovers: a `setFieldDf(name, "disabled"
-    // | "hidden", …)` showed up one render late, and the wrapper below read the
-    // pre-override data (a button could look disabled while being clickable).
-    // Each render now builds its own props: defaults, then runtime overrides.
-    const baseData = applyMetaDefaults(Comp, metaProps.data || {});
-    let data = fieldMeta ? { ...baseData, ...(fieldMeta.data || {}) } : baseData;
+  // Each read builds its props from the source: defaults, then runtime
+  // overrides — never a mutation of the memoized meta props.
+  const data = createMemo(() => {
+    const baseData = applyMetaDefaults(Comp(), metaProps().data || {});
+    const fm = fieldMeta();
+    let d = fm ? { ...baseData, ...(fm.data || {}) } : baseData;
     // `required_on`: required while its condition holds (validation + asterisk).
-    if (!isDesigner && String(data.required_on ?? "").trim()) {
-      data = { ...data, required: evaluateCondition(data.required_on, formValues) ? 1 : data.required };
+    if (!isDesigner() && String(d.required_on ?? "").trim()) {
+      d = { ...d, required: evaluateCondition(d.required_on, values()) ? 1 : d.required };
     }
+    return d;
+  });
 
-    const renderProps = {
-      ...metaProps,
-      ...(fieldMeta || {}),
-      data,
-      className: cn(
+  const renderProps = createMemo(() => {
+    const mp = metaProps();
+    const d = data();
+    return {
+      ...mp,
+      ...(fieldMeta() || {}),
+      data: d,
+      class: cn(
         "relative",
-        def.designerClasses,
-        metaProps.className,
-        meta.className,
-        className,
-        (!isDesigner || !designer.designing) && 'space-y-4 gap-4',
-        (designer.designing && def.droppable) && "pt-4 overflow-y-auto",
-        data?.class
+        def().designerClasses,
+        mp.class,
+        props.meta.class,
+        props.class,
+        (!isDesigner() || !designer.designing) && "space-y-4 gap-4",
+        designer.designing && def().droppable && "pt-4 overflow-y-auto",
+        d?.class,
       ),
     };
+  });
 
-    if (isDesigner && Comp && data.wrapper !== true) {
-      return (
-        <DesignElement
-          Comp={Comp}
-          element={renderProps}
-          parent={parent}
-          parentKey={parentKey}
-          def={def}
-        />
-      )
-    } else if (!data.hidden && display) {
-      const disabled = data.disabled;
-      const Wrapper = disabled ? "div" : React.Fragment;
-      const fragmentProps = disabled ? { className: " opacity-40" } : {};
-
-      return (
-        <Wrapper {...fragmentProps}>
-          <MetaRender
-            Comp={Comp}
-            meta={meta}
-            parent={parent}
-            parentKey={parentKey}
-            docRef={docRef}
-            data={data}
-            threshold={0.1}
-            metaProps={renderProps}
-          />
-        </Wrapper>
-      )
-    }
-  } else {
-    return null;
-  }
-});
+  return (
+    <Show when={Comp() || props.meta.element === MARKDOWN}>
+      <Switch>
+        <Match when={isDesigner() && Comp() && data().wrapper !== true}>
+          <DesignElement Comp={Comp()} element={renderProps()} parent={props.parent} parentKey={props.parentKey} def={def()} />
+        </Match>
+        <Match when={!data().hidden && display()}>
+          <Show
+            when={data().disabled}
+            fallback={
+              <MetaRender Comp={Comp()} meta={props.meta} parent={props.parent} parentKey={props.parentKey} docRef={doc.docRef} data={data()} threshold={0.1} metaProps={renderProps()} />
+            }
+          >
+            <div class="opacity-40">
+              <MetaRender Comp={Comp()} meta={props.meta} parent={props.parent} parentKey={props.parentKey} docRef={doc.docRef} data={data()} threshold={0.1} metaProps={renderProps()} />
+            </div>
+          </Show>
+        </Match>
+      </Switch>
+    </Show>
+  );
+}

@@ -1,7 +1,11 @@
+import { Show } from "solid-js";
 import { DynamicIcon } from "../icon";
 
 /** An icon by name (lucide or simple-icons): drawn from its SVG, see DynamicIcon. */
-export function BaseIcon({ icon, className }: Record<string, any>) {
-  if (!icon) return null;
-  return <DynamicIcon icon={{ value: icon }} className={className} />;
+export function BaseIcon(props: { icon?: string; class?: string }) {
+  return (
+    <Show when={props.icon}>
+      <DynamicIcon icon={{ value: props.icon }} class={props.class} />
+    </Show>
+  );
 }

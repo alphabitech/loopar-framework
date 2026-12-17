@@ -1,5 +1,6 @@
-import * as React from "react"
-import { Slot } from "@radix-ui/react-slot"
+import { omit } from "solid-js";
+import type { ComponentProps, JSX, ValidComponent } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@cn/lib/utils"
 
@@ -42,21 +43,22 @@ const buttonVariants = cva(
   }
 )
 
-export interface ButtonProps
-  extends React.ComponentProps<"button">,
-    VariantProps<typeof buttonVariants> {
-  asChild?: boolean
-}
+export type ButtonProps = ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    /** Render as another tag or component (`as="a"`, `as={Link}`), keeping the button's look. */
+    as?: ValidComponent
+    children?: JSX.Element
+  }
 
-const Button = ({ className, variant, size, asChild = false, ...props }: ButtonProps) => {
-  const Comp = asChild ? Slot : "button"
+const Button = (props: ButtonProps) => {
+  const rest = omit(props, "class", "variant", "size", "as")
   return (
-    <Comp
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
+    <Dynamic
+      component={props.as ?? "button"}
+      class={cn(buttonVariants({ variant: props.variant, size: props.size, className: props.class }))}
+      {...rest}
     />
   )
 }
-Button.displayName = "Button"
 
 export { Button, buttonVariants }

@@ -1,5 +1,5 @@
 import { Button } from "@cn/components/ui/button";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "@@tools/icons";
 import { useId } from "react";
 import { useTable } from "./table-context"
 import { __ } from "@global/i18n";

@@ -13,7 +13,7 @@ import {
   DatabaseBackupIcon, DownloadIcon, UploadIcon, RotateCcwIcon, Trash2Icon, RefreshCwIcon, SettingsIcon,
   LockIcon, ServerIcon, CloudIcon, LoaderCircleIcon, TriangleAlertIcon, CheckCircle2Icon, LinkIcon,
   ListIcon, GitForkIcon, MapPinIcon, XIcon,
-} from "lucide-react";
+} from "@@tools/icons";
 import { Pill, Panel, Empty, fmtDateTime, fieldClass } from "../../../../debug/ui/shared.tsx";
 import { __ } from "loopar";
 

@@ -1,3 +1,6 @@
+import { omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
 import { useDocument } from "./document-context";
 import { ViewOptionsScope } from "./view-options";
 import { pickViewOptions } from "../controller/view-options";
@@ -7,17 +10,19 @@ import { pickViewOptions } from "../controller/view-options";
  * The body gets `ctrl` and `children`; every other prop is a view option scoped to this subtree.
  * `defaults` are the layout's own baseline, below everything else (entry, config, hooks, props).
  */
-export function defineLayout(name?, Body?, defaults?) {
-  function Layout({ children, ...props }: Record<string, any>) {
-    const { ctrl } = useDocument();
-    if (!ctrl) return children ?? null;   // standalone view
+export function defineLayout(name?: string, Body?: (props: { ctrl: any; children?: JSX.Element }) => JSX.Element, defaults?: Record<string, any>) {
+  function Layout(props: Record<string, any>) {
+    const doc = useDocument();
+    const options = () => pickViewOptions(omit(props, "children"));
 
-    const options = pickViewOptions(props);
-    const body = <Body ctrl={ctrl}>{children}</Body>;
-    return defaults || Object.keys(options).length
-      ? <ViewOptionsScope defaults={defaults} options={options}>{body}</ViewOptionsScope>
-      : body;
+    return (
+      <Show when={doc.ctrl} fallback={props.children ?? null /* standalone view */}>
+        <ViewOptionsScope defaults={defaults} options={options()}>
+          <Dynamic component={Body} ctrl={doc.ctrl}>{props.children}</Dynamic>
+        </ViewOptionsScope>
+      </Show>
+    );
   }
-  Layout.displayName = name;
+  (Layout as any).displayName = name;
   return Layout;
 }

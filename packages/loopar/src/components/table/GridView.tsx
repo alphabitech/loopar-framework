@@ -7,7 +7,7 @@ import { Checkbox } from "@cn/components/ui/checkbox";
 import { Card } from "@cn/components/ui/card";
 import { cn } from "@cn/lib/utils";
 import { DynamicIcon } from "@icon-input";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "@@tools/icons";
 
 import { useTable } from "./table-context";
 import { recordLink } from "./record-link.ts";

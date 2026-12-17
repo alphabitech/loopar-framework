@@ -18,7 +18,7 @@ import {
 
 import BaseTimePicker from "@@date/time-picker";
 
-import { Clock } from "lucide-react";
+import { Clock } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 const toHHmm = (val?) => {

@@ -1,6 +1,6 @@
 import BaseWorkspace from "@workspace/base/base-workspace";
 import { useWorkspace } from "@workspace/workspace-context";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon } from "@@tools/icons";
 
 /**
  * The modal's mini-workspace rendered in place (no dialog around it): a

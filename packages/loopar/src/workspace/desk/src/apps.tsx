@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { LayoutGridIcon } from "lucide-react";
+import { LayoutGridIcon } from "@@tools/icons";
 import Icon from "@icon";
 
 import { APP_HOME, useDeskContext, useSaveDeskContext } from "./desk-context";

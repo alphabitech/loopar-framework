@@ -9,7 +9,10 @@ import { versionWatch } from "@@tools/version/version-watch";
 import animation from "./loopar/animation.ts";
 import { __, currentLanguage } from "@global/i18n";
 import { ClientDatabase } from "./loopar/ClientDatabase.ts";
-import { isValidElement } from "react";
+
+/** Rendered JSX (a DOM node, a list of them or a lazy child), not an options object. */
+const isRendered = (value: unknown) =>
+  (typeof Node !== "undefined" && value instanceof Node) || Array.isArray(value) || typeof value === "function";
 
 const ALERT_TYPES = ["info", "success", "warning", "error"];
 const ALERT_TITLES = { info: "Information", success: "Done", warning: "Warning", error: "Error" };
@@ -85,7 +88,7 @@ class Loopar {
     dialog.id ??= `prompt-${++promptSeq}`;
     dialog.open = true;
     dialog.type = "prompt";
-    dialog.content = <></>
+    dialog.content = null
     this.emit('dialog', dialog);
   }
 
@@ -121,7 +124,7 @@ class Loopar {
    */
   alert(message?, options?) {
     const opts = typeof options === "function" ? { ok: options } : { ...(options || {}) };
-    const dialog = typeof message === "object" && message !== null && !isValidElement(message)
+    const dialog = typeof message === "object" && message !== null && !isRendered(message)
       ? { ...message, ...opts }
       : { content: message, ...opts };
 

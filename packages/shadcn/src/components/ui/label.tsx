@@ -1,21 +1,14 @@
-"use client"
-
-import * as React from "react"
-import * as LabelPrimitive from "@radix-ui/react-label"
-import { cva, type VariantProps } from "class-variance-authority"
+import { omit } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
+import { cva } from "class-variance-authority"
 import { cn } from "@cn/lib/utils"
 
 const labelVariants = cva(
   "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
 )
 
-const Label = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
-  VariantProps<typeof labelVariants>) => (
-  <LabelPrimitive.Root
-    className={cn(labelVariants(), className)}
-    {...props}
-  />
+const Label = (props: ComponentProps<"label">) => (
+  <label class={cn(labelVariants(), props.class)} {...omit(props, "class")} />
 )
-Label.displayName = LabelPrimitive.Root.displayName
 
 export { Label }

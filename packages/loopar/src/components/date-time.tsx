@@ -19,7 +19,7 @@ import {
 } from "@cn/components/ui/popover"
 
 import TimePicker from "@@date/time-picker";
-import { CalendarIcon, TimerIcon } from "lucide-react";
+import { CalendarIcon, TimerIcon } from "@@tools/icons";
 import { Tabs as BaseTabs, TabsContent, TabsList, TabsTrigger } from "@cn/components/ui/tabs";
 import { __ } from "@global/i18n";
 

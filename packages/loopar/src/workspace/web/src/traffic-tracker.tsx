@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createEffect } from "solid-js";
 
 const HEARTBEAT_MS = 15000;
 const IDLE_MS = 30000;
@@ -78,10 +78,9 @@ function sendPing(viewId?, activeMs?, scrollDepth?, { beacon = false }: Record<s
   }).catch(() => {});
 }
 
-export function TrafficTracker({ page }: Record<string, any>) {
-  const ref = useRef(null);
-
-  useEffect(() => {
+/** Page views and engagement (active time, scroll depth) of the website's pages. */
+export function TrafficTracker(props: { page?: string }) {
+  createEffect(() => props.page, (page) => {
     if (typeof window === "undefined" || !page) return;
     if (optedOut()) return;
 
@@ -95,7 +94,6 @@ export function TrafficTracker({ page }: Record<string, any>) {
       lastActivity: Date.now(),
       stopped: false,
     };
-    ref.current = s;
 
     fetch(ENDPOINT("track"), {
       method: "POST",
@@ -177,7 +175,7 @@ export function TrafficTracker({ page }: Record<string, any>) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
     };
-  }, [page]);
+  });
 
   return null;
 }

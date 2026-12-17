@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { createMemo, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Dynamic } from "@solidjs/web";
 import { useWorkspace } from "@workspace/workspace-context";
-import { useShallowStable } from "./base/use-shallow-stable";
 import { DocumentProvider, DefaultView } from "./base/provider";
 import { DocumentController } from "./controller/document-controller";
 import { useController } from "./controller/use-controller";
@@ -22,7 +23,7 @@ import { pickViewOptions, pickControllerOverrides, mergeViewOptions } from "./co
  * list or print machinery (react-hook-form, zod, kanban, icon picker...).
  * `loadEntry(kind)` resolves a kind before its first render — AppSourceLoader
  * awaits it on the server and on the client — so <Entry> renders synchronously:
- * no Suspense, the SSR markup and the hydration render stay identical.
+ * no <Loading>, the SSR markup and the hydration render stay identical.
  */
 const kindModules = {
   form:      () => import("./form"),
@@ -87,9 +88,9 @@ async function resolveEntry(kind?) {
 /**
  * Resolved kinds. Static per build, so one cache per process.
  *
- * Development: an HMR update that reaches this module (it is not a Fast Refresh
- * boundary — it exports `entries` and `loadEntry`) re-runs it, and React Refresh
- * re-renders the mounted <Entry> with the new run. With a fresh, empty cache
+ * Development: an HMR update that reaches this module (it is not a refresh
+ * boundary — it exports `entries` and `loadEntry`) re-runs it, and the
+ * mounted <Entry> renders again with the new run. With a fresh, empty cache
  * that render threw "rendered before loadEntry resolved it" and blanked the page
  * until a reload. The cache lives in `import.meta.hot.data`, so it survives the
  * re-run; its kinds are then resolved again with the updated modules.
@@ -108,54 +109,49 @@ export async function loadEntry(kind?) {
   return loaded[kind];
 }
 
-export function Entry({ kind, children, mapDocument, ...props }: Record<string, any>) {
+export function Entry(props: Record<string, any>) {
+  const kind = props.kind;
   if (!entries[kind]) throw unknownKind(kind);
   const entry = loaded[kind];
   if (!entry) throw new Error(`Document entry "${kind}" rendered before loadEntry("${kind}") resolved it`);
 
-  const ctrl = useEntryController(entry, mapDocument, props);
-  const { workspace } = useWorkspace();
-  const options = useShallowStable(mergeViewOptions(
+  const ctrl = useEntryController(entry, props);
+  const workspace = useWorkspace();
+  const options = createMemo(() => mergeViewOptions(
     pickViewOptions(entry.defaults),
-    workspace === "portal" ? PORTAL_DEFAULTS : null,
+    workspace.workspace === "portal" ? PORTAL_DEFAULTS : null,
     pickViewOptions(props),
   ));
 
-  // `ctrl` keeps its identity for the whole mount (props is a live getter):
-  // a refresh only changes `ctrl.Document`. Passing it as a prop is what lets
-  // the layers below see the new one — the React Compiler caches these
-  // elements by their props, and `ctrl` alone never changes (the form kept
-  // the old values until a full reload).
-  const Document = ctrl.Document;
-
+  // `ctrl` keeps its identity for the whole mount (its props are live): a
+  // refresh only changes `ctrl.Document`, which the layers below read.
   return (
-    <DocumentProvider ctrl={ctrl} Document={Document} layout={entry.layout} options={options}>
-      <Middleware entry={entry} ctrl={ctrl} Document={Document}>
-        {children ?? <DefaultView />}
+    <DocumentProvider ctrl={ctrl} Document={ctrl.Document} layout={entry.layout} options={options()}>
+      <Middleware entry={entry} ctrl={ctrl} Document={ctrl.Document}>
+        {props.children ?? <DefaultView />}
       </Middleware>
     </DocumentProvider>
   );
 }
 
 /** The kind's logic layer, above the view (FormProvider | ListProvider | none). */
-function Middleware({ entry, ctrl, Document, children }: Record<string, any>) {
-  const { Provider } = entry;
-  return Provider ? <Provider ctrl={ctrl} Document={Document} {...entry.form}>{children}</Provider> : children;
+function Middleware(props: { entry: any; ctrl: any; Document: any; children?: JSX.Element }) {
+  const Provider = props.entry.Provider;
+  return Provider
+    ? <Dynamic component={Provider} ctrl={props.ctrl} Document={props.Document} {...props.entry.form}>{props.children}</Dynamic>
+    : props.children;
 }
 
-function useEntryController(entry?, mapDocument?, props?) {
-  const Document = useMemo(
-    () => (mapDocument ? mapDocument(props.Document) : props.Document),
-    [mapDocument, props.Document]
-  );
-  const ctrlProps = Document === props.Document ? props : { ...props, Document };
+function useEntryController(entry?, props?) {
+  // The controller reads the Document through its props: mapped when the
+  // view's config maps it (`mapDocument`).
+  const Document = createMemo(() => (props.mapDocument ? props.mapDocument(props.Document) : props.Document));
+  const ctrlProps = new Proxy(props, {
+    get: (target, key) => (key === "Document" ? Document() : target[key]),
+  });
 
   // Static config → resolved once per mount.
-  const overrides = useMemo(
-    () => ({ ...pickControllerOverrides(entry.defaults), ...pickControllerOverrides(props) }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
+  const overrides = { ...pickControllerOverrides(entry.defaults), ...pickControllerOverrides(omit(props, "children")) };
 
   return useController(entry.Controller, ctrlProps, overrides);
 }

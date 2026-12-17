@@ -1,127 +1,100 @@
+import { For, onSettled, Show } from "solid-js";
 import { SideNavItem } from "./side-nav-item";
 import { menuPath } from "./main-nav";
 import { useWorkspace } from "@workspace/workspace-context";
-import React, {useMemo} from "react";
 import { cn } from "@cn/lib/utils";
-import { Cross1Icon } from "@radix-ui/react-icons";
-import { Item } from "@radix-ui/react-context-menu";
+import { X as Cross1Icon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 const getActive = (item?, activePage?) => {
   if (item.page == activePage) return true;
-
   for (const i of item.items) {
-    if(getActive(i, activePage)){
-      return true;
-    }
+    if (getActive(i, activePage)) return true;
   }
-
   return false;
-}
+};
 
-const MenuItemTree = ({item, isChild = false}: Record<string, any>={item:Item, isChild:Boolean}) => {
-  const { webApp, activePage } = useWorkspace();
-  const menuItems = useMemo(() => webApp.menu_items, [webApp.menu_items]);
-  
+const MenuItemTree = (props: { item: any; isChild?: boolean }) => {
+  const workspace = useWorkspace();
+
   const getParentLink = (parentLink?) => {
-    const parent = menuItems.find(item => item.link == parentLink);
-
-    if (parent && parent.parent_menu) {
-      return getParentLink(parent.parent_menu);
-    }
-
+    const parent = (workspace.webApp.menu_items || []).find(item => item.link == parentLink);
+    if (parent && parent.parent_menu) return getParentLink(parent.parent_menu);
     return parent?.link;
-  }
+  };
 
   const getLink = (item?) => {
     const parentLink = getParentLink(item.parent_menu);
     return parentLink ? `/${menuPath(parentLink)}/${menuPath(item.link)}` : `/${menuPath(item.link)}`;
-  }
+  };
 
-  const treeIsActive = getActive(item, activePage);
+  const treeIsActive = () => getActive(props.item, workspace.activePage);
 
   return (
-    <>
-      <SideNavItem
-        path={getLink(item)}
-        title={__(item.link)}
-        className={`rounded-md pl-0 pt-0`}
-        active={treeIsActive}
-        hasChildren={item.items.length > 0}
-        isChild={isChild}
-        solid={webApp.solid}
-      >
-        <div className={cn("pl-3", !treeIsActive && "hidden")}>
-          {item.items.filter(item => item.router_only != 1).sort((a, b) => a.id - b.id).map((subItem) => (
-            <MenuItemTree key={subItem.page} item={subItem} isChild={true}/>
-          ))}
-        </div>
-      </SideNavItem>
-    </>
+    <SideNavItem
+      path={getLink(props.item)}
+      title={__(props.item.link)}
+      class="rounded-md pl-0 pt-0"
+      active={treeIsActive()}
+      hasChildren={props.item.items.length > 0}
+      isChild={props.isChild ?? false}
+      solid={workspace.webApp.solid}
+    >
+      <div class={cn("pl-3", !treeIsActive() && "hidden")}>
+        <For each={props.item.items.filter(item => item.router_only != 1).sort((a, b) => a.id - b.id)}>
+          {(subItem) => <MenuItemTree item={subItem} isChild={true} />}
+        </For>
+      </div>
+    </SideNavItem>
   );
 };
 
-const SideNavRender = ({ menu }: Record<string, any>) => {
-  return (
-    <div className="w-full">
-      {menu.filter(item => item.router_only != 1).map((item) => (
-        <MenuItemTree key={item.page} item={item}/>
-      ))}
-    </div>
-  );
-}
+const SideNavRender = (props: { menu: any[] }) => (
+  <div class="w-full">
+    <For each={props.menu.filter(item => item.router_only != 1)}>
+      {(item) => <MenuItemTree item={item} />}
+    </For>
+  </div>
+);
 
-export function SideNav({sideMenuItems}: Record<string, any>) {
-  const { openNav, setOpenNav, toogleSidebarNav, activeParentMenu, webApp } = useWorkspace();
-  const baseClassName = `inset-0 z-50 overflow-y-auto bg-popover/90 border-r ${openNav ? 'w-web-sidebar-width px-2' : 'w-0'}`
+export function SideNav(props: { sideMenuItems: any[]; childMenu?: any[] }) {
+  const workspace = useWorkspace();
+  const baseClassName = () => `inset-0 z-50 overflow-y-auto bg-popover/90 border-r ${workspace.openNav ? 'w-web-sidebar-width px-2' : 'w-0'}`;
 
-  if (typeof window !== "undefined") {
-    window.addEventListener("keydown", (e) => {
-      if (e.ctrlKey && e.key === "k") {
-        toogleSidebarNav()
-      }
-      if (e.key === "Escape") {
-        setOpenNav()
-      }
-    })
-  }
+  onSettled(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === "k") workspace.toogleSidebarNav();
+      if (e.key === "Escape") workspace.setOpenNav(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
-  const childMenuItems = sideMenuItems.find(item => item.page === activeParentMenu)?.items || [];
+  const childMenuItems = () => props.sideMenuItems.find(item => item.page === workspace.activeParentMenu)?.items || [];
 
   return (
     <>
-      <div className={cn("fixed", baseClassName, "lg:hidden")}>
-        <>
-          {openNav && (
-            <>
-              <div
-                className="fixed inset-0 backdrop-blur-sm"
-                onClick={() => setOpenNav(false)}
-              />
-              <button
-                type="button"
-                className="absolute right-5 top-1 z-10 flex h-8 w-8 items-center justify-center text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300"
-                tab-index="0"
-                onClick={() => setOpenNav(false)}
-              >
-                <span className="sr-only">{__("Close navigation")}</span>
-                <Cross1Icon />
-              </button>
-            </>
-          )}
-          <div className="relative lg:text-sm lg:leading-6 pt-10 w-full">
-            <SideNavRender menu={sideMenuItems} />
-          </div>
-        </>
-      </div>
-      <div className={cn("relative col-start-1 row-start-1 max-lg:hidden", childMenuItems.length === 0 && "hidden")}>
-        <div className="absolute inset-0">
-          <div
-            className={"sticky top-web-header-height bottom-web-header-height left-0 max-h-[calc(100dvh-(var(--spacing)*14.25))] w-2xs overflow-y-auto p-2"}
+      <div class={cn("fixed", baseClassName(), "lg:hidden")}>
+        <Show when={workspace.openNav}>
+          <div class="fixed inset-0 backdrop-blur-sm" onClick={() => workspace.setOpenNav(false)} />
+          <button
+            type="button"
+            class="absolute right-5 top-1 z-10 flex h-8 w-8 items-center justify-center text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300"
+            tabindex="0"
+            onClick={() => workspace.setOpenNav(false)}
           >
-            <>
-              <SideNavRender menu={childMenuItems} />
-            </>
+            <span class="sr-only">{__("Close navigation")}</span>
+            <Cross1Icon />
+          </button>
+        </Show>
+        <div class="relative lg:text-sm lg:leading-6 pt-10 w-full">
+          <SideNavRender menu={props.sideMenuItems} />
+        </div>
+      </div>
+      <div class={cn("relative col-start-1 row-start-1 max-lg:hidden", childMenuItems().length === 0 && "hidden")}>
+        <div class="absolute inset-0">
+          <div class="sticky top-web-header-height bottom-web-header-height left-0 max-h-[calc(100dvh-(var(--spacing)*14.25))] w-2xs overflow-y-auto p-2">
+            <SideNavRender menu={childMenuItems()} />
           </div>
         </div>
       </div>

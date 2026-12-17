@@ -7,7 +7,7 @@ import { Input } from "@cn/components/ui/input";
 import { Textarea } from "@cn/components/ui/textarea";
 import { Badge } from "@cn/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@cn/components/ui/dialog";
-import { LanguagesIcon, LoaderCircleIcon, SparklesIcon } from "lucide-react";
+import { LanguagesIcon, LoaderCircleIcon, SparklesIcon } from "@@tools/icons";
 import { WEBSITE_BUILDERS, translationTargets } from "../translation/translations-panel";
 import loopar from "loopar";
 import { __, currentLanguage, languageName } from "@global/i18n";

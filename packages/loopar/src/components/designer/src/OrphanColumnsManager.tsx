@@ -11,7 +11,7 @@ import {
   Info,
   Clock,
   ShieldOff,
-} from "lucide-react";
+} from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 const COLUMN_STATES = {

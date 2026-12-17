@@ -11,7 +11,7 @@ import {
   FolderIcon, FolderPlusIcon, UploadIcon, HardDriveIcon, PackageIcon, ChevronRightIcon, ChevronLeftIcon,
   LayoutGridIcon, ListIcon, SearchIcon, XIcon, MoreHorizontalIcon, EyeIcon, InfoIcon, FolderInputIcon,
   LinkIcon, DownloadIcon, Trash2Icon, PencilIcon, ArrowUpDownIcon, UploadCloudIcon, LockIcon, CheckIcon, Loader2Icon,
-} from "lucide-react";
+} from "@@tools/icons";
 import { usePersist } from "@services/persist-state";
 import { award } from "@context/permissions";
 import { formatDateTime } from "@global/format";

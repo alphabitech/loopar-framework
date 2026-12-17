@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import loopar, { useRealtime } from "loopar";
-import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2, PrinterIcon, SigmaIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, Loader2, PrinterIcon, SigmaIcon } from "@@tools/icons";
 import { Link } from "@link";
 import { Button } from "@cn/components/ui/button";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@cn/components/ui/select";

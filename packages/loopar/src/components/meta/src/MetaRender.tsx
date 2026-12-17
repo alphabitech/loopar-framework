@@ -1,6 +1,5 @@
-import React from "react";
-import { useRef, useEffect } from "react";
-import { __META_COMPONENTS__ } from "@loopar/components-loader";
+import { onSettled, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
 import PureHTMLBlock from "@pure-html-block";
@@ -30,17 +29,17 @@ const revealVars = (from: Record<string, any> = {}) => {
  *    as it is painted — before any JS, so the hero shows at first paint.
  *  - After hydration, an element that is off screen is set back to its
  *    starting point (data-reveal="hidden", unseen) and transitions in when
- *    it scrolls into view (data-reveal="shown"), as before. The attribute is
- *    set on the DOM node, not through props: no re-render, works for any
- *    element that forwards its ref, and stays out of hydration.
+ *    it scrolls into view (data-reveal="shown"). The attribute is set on
+ *    the DOM node: works for any element that forwards its ref, and stays
+ *    out of hydration.
  */
-export const MetaRender = ({ meta, metaProps, Comp, docRef, parent, data, threshold = 0.1 }: Record<string, any>) => {
-  const animation = data.animation ? Animations[data.animation] : null;
-  const elementRef = useRef(null);
+export const MetaRender = (props: Record<string, any>) => {
+  const animation = () => (props.data.animation ? Animations[props.data.animation] : null);
+  let element: any = null;
 
-  useEffect(() => {
-    const el = elementRef.current;
-    if (!animation || !el?.setAttribute || typeof IntersectionObserver === "undefined") return;
+  onSettled(() => {
+    const el = element;
+    if (!animation() || !el?.setAttribute || typeof IntersectionObserver === "undefined") return;
     let first = true;
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -52,63 +51,71 @@ export const MetaRender = ({ meta, metaProps, Comp, docRef, parent, data, thresh
         }
         el.setAttribute("data-reveal", entry.isIntersecting ? "shown" : "hidden");
       },
-      { threshold }
+      { threshold: props.threshold ?? 0.1 },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [!!animation]);
+  });
 
-  let className = metaProps.className;
-  let style: Record<string, any> = metaProps.style || {};
+  const className = () => (animation() ? cn(props.metaProps.class, "lp-reveal", props.data.class) : props.metaProps.class);
 
-  if (animation) {
-    className = cn(className, "lp-reveal", data.class);
-    style = {
-      ...style || {},
-      ...revealVars(animation.from),
-      "--lp-delay": `${Number(data?.animation_delay) || 0}ms`,
-      "--lp-dur": `${Number(data?.animation_duration) || 700}ms`,
+  const style = () => {
+    const base: Record<string, any> = props.metaProps.style || {};
+    const a = animation();
+    if (!a) return base;
+    return {
+      ...base,
+      ...revealVars(a.from),
+      "--lp-delay": `${Number(props.data?.animation_delay) || 0}ms`,
+      "--lp-dur": `${Number(props.data?.animation_duration) || 700}ms`,
     };
-  }
+  };
 
   // Custom attributes (data-*, aria-*…) travel as top-level props; every
   // element forwards them to its root through rootProps().
-  const attributes = sanitizeAttributes(data.attributes);
+  const attributes = () => sanitizeAttributes(props.data.attributes);
 
-  if (meta.element === MARKDOWN) {
-    return <PureHTMLBlock
-      element={meta}
-      {...loopar.utils.renderizableProps(metaProps)}
-      {...attributes}
-      data={data}
-      className={className}
-      style={style}
+  const ref = (el: any) => {
+    if (el) element = el;
+    props.docRef?.fields?.registerRef(props.data.name, el);
+    if (props.parent && props.parent !== props.docRef) props.parent.fields?.registerRef(props.data.name, el);
+  };
+
+  const visibility = () => VISIBLE_ON[props.data.visible_on];
+
+  const rendered = () => (
+    <Dynamic
+      component={props.Comp}
+      {...props.metaProps}
+      {...attributes()}
+      class={className()}
+      style={style()}
+      value={props.data.value}
+      ref={ref}
     />
-  }
-
-  if (!Comp) return null;
-
-  // `contents` keeps the wrapper out of the layout (grids, flex rows); the
-  // breakpoint class only toggles it between contents and none.
-  const VisibilityWrapper = VISIBLE_ON[data.visible_on] ? "div" : React.Fragment;
-  const visibilityProps = VISIBLE_ON[data.visible_on] ? { className: VISIBLE_ON[data.visible_on] } : {};
+  );
 
   return (
-    <VisibilityWrapper {...visibilityProps}>
-    <Comp
-      {...metaProps}
-      {...attributes}
-      className={className}
-      style={style}
-      value={data.value}
-      ref={ref => {
-        if (ref) {
-          elementRef.current = ref;
-        }
-        docRef?.fields?.registerRef(data.name, ref);
-        if (parent && parent !== docRef) parent.fields?.registerRef(data.name, ref);
-      }}
-    />
-    </VisibilityWrapper>
+    <Show
+      when={props.meta.element !== MARKDOWN}
+      fallback={
+        <PureHTMLBlock
+          element={props.meta}
+          {...loopar.utils.renderizableProps(props.metaProps)}
+          {...attributes()}
+          data={props.data}
+          class={className()}
+          style={style()}
+        />
+      }
+    >
+      <Show when={props.Comp}>
+        {/* `contents` keeps the wrapper out of the layout (grids, flex rows); the
+            breakpoint class only toggles it between contents and none. */}
+        <Show when={visibility()} fallback={rendered()}>
+          <div class={visibility()}>{rendered()}</div>
+        </Show>
+      </Show>
+    </Show>
   );
-}
+};

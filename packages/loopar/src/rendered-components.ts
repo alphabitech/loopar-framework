@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext } from "solid-js";
 
 /**
  * Leaf module (imports nothing from the app) so the context keeps its identity
@@ -10,4 +10,5 @@ import { createContext } from "react";
  * it). Sent to the client as `__REQUIRE_COMPONENTS__` so hydration starts with
  * them already loaded. Only an optimisation: a missing one just suspends.
  */
-export const RenderedComponents = createContext<any>(null);
+export const RenderedComponents = createContext<Set<string> | null>(null);
+

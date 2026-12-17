@@ -4,7 +4,7 @@ import loopar, { __ } from "loopar";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@cn/lib/utils";
 import { DynamicIcon } from "@icon";
-import { FolderDownIcon, Trash2Icon } from "lucide-react";
+import { FolderDownIcon, Trash2Icon } from "@@tools/icons";
 
 /**
  * Dependency graph of the apps on this server, from each app's `requires`

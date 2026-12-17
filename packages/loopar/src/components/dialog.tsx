@@ -2,7 +2,7 @@ import React, { useRef, useId , useEffect, useState} from "react";
 import { EntryModal } from "@loopar/entry-modal-host";
 import loopar from "loopar";
 import {Button} from "@cn/components/ui/button";
-import { AlertCircle, AlertTriangle, CheckCircle2, InfoIcon, HelpCircle } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, InfoIcon, HelpCircle } from "@@tools/icons";
 import { cn } from "@cn/lib/utils"
 import { SlideButton } from "./button";
 

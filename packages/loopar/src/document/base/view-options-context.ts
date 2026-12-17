@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext } from "solid-js";
 
 /**
  * Leaf module (imports nothing from the app) so the context keeps its identity

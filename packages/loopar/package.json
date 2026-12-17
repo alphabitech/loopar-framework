@@ -40,6 +40,7 @@
     "tailwind-env": "workspace:*",
     "types-env": "workspace:*",
     "ua-parser-js": "2.0.10",
-    "vite-env": "workspace:*"
+    "vite-env": "workspace:*",
+    "solid-env": "workspace:*"
   }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";

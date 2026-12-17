@@ -7,7 +7,7 @@ import {
 } from "@cn/components/ui/dropdown-menu";
 import { Button } from "@cn/components/ui/button";
 import { Link } from "@link";
-import { ChevronDownIcon, MoreHorizontalIcon } from "lucide-react";
+import { ChevronDownIcon, MoreHorizontalIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
 

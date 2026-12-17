@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppBar } from "./app-bar";
 import { SidePanelContext } from "./side-panel";
 import { PageTrail } from "./trail";
-import { XIcon } from "lucide-react";
+import { XIcon } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
 import { useDocument, useViewOptions } from "@loopar/document";
 import { usePersist } from "@services/persist-state";

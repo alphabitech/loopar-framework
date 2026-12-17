@@ -1,6 +1,6 @@
 import { useViewOptions } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
-import { Plug } from "lucide-react";
+import { Plug } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 export default function MetaSlot(props?) {

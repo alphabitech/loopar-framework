@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import {ImageIcon} from "lucide-react";
+import {ImageIcon} from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import fileManager from "@@file/file-manager";
 import { rootProps } from "./base/root-props.ts";

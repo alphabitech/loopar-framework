@@ -39,7 +39,7 @@ import {
   PinIcon,
   TagIcon,
   PackageIcon,
-} from 'lucide-react';
+} from '@@tools/icons';
 import { AppDependencies } from './app-dependencies';
 import { openJobProgress, useJobEvents, isActiveJob, shouldPoll } from '@@components/job-progress';
 import { __ } from "loopar";

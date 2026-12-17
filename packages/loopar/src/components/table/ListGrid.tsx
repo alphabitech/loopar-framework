@@ -15,7 +15,7 @@ import BaseTable from "./BaseTable.tsx"
 import {useMemo} from "react";
 import {DynamicIcon} from "@icon-input";
 
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "@@tools/icons";
 import { TableSearch } from "./TableSearch";
 import { RowMenu } from "./RowMenu.tsx";
 import { cn } from "@cn/lib/utils";

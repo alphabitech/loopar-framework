@@ -10,7 +10,7 @@ import { rootProps } from "./base/root-props.ts";
 import { entityPicker } from "./base/entity-pickers.ts";
 import { filterField } from "@loopar/components/desk/use-desk-element";
 import { __ } from "@global/i18n";
-import { Loader2, PlusIcon } from "lucide-react";
+import { Loader2, PlusIcon } from "@@tools/icons";
 
 const humanize = (name?) => loopar.utils.Capitalize(String(name || "").replaceAll("_", " "));
 

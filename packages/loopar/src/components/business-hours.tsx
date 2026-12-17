@@ -1,4 +1,4 @@
-import { Clock } from "lucide-react";
+import { Clock } from "@@tools/icons";
 import { useDesigner } from "@context/designer-context";
 import { parseLines, rootProps } from "./base/content-lines.ts";
 

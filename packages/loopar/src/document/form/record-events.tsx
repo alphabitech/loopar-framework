@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import loopar from "loopar";
 import { Link } from "@link";
-import { CalendarPlusIcon, Loader2, MapPinIcon } from "lucide-react";
+import { CalendarPlusIcon, Loader2, MapPinIcon } from "@@tools/icons";
 import { award } from "@context/permissions";
 import { __ } from "@global/i18n";
 

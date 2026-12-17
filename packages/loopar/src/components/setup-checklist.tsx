@@ -1,6 +1,6 @@
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
-import { CircleCheckIcon, CircleIcon, ArrowRightIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, ArrowRightIcon } from "@@tools/icons";
 import { useDeskElement } from "@loopar/components/desk/use-desk-element";
 import { __ } from "@global/i18n";
 

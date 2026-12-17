@@ -7,7 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
-import { BugIcon } from "lucide-react";
+import { BugIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 /**

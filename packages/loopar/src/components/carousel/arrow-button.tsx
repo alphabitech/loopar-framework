@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "@@tools/icons";
 
 /**
  * Navigation arrow shared by slides/gallery/lightbox. `variant` tweaks

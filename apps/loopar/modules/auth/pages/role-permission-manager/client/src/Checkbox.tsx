@@ -1,4 +1,4 @@
-import { Minus, X, UserRound, Building2 } from "lucide-react";
+import { Minus, X, UserRound, Building2 } from "@@tools/icons";
 
 /**
  * One grid cell.

@@ -6,7 +6,7 @@ import {
 } from "@cn/components/ui/dropdown-menu"
 
 import { Link } from "@link"
-import { User2Icon, UserRoundCogIcon, LogOutIcon, Globe2Icon } from "lucide-react"
+import { User2Icon, UserRoundCogIcon, LogOutIcon, Globe2Icon } from "@@tools/icons"
 import { __ } from "@global/i18n";
 import { useWorkspace } from "@workspace/workspace-context";
 

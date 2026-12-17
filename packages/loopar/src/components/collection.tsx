@@ -1,7 +1,7 @@
 import { withRoot } from "./base/with-root.tsx";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { loopar } from "loopar";
-import { ChevronLeftIcon, ChevronRightIcon, Loader2 } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, Loader2 } from "@@tools/icons";
 
 import DefaultCard from "./collection/default-card.tsx";
 import { __ } from "@global/i18n";

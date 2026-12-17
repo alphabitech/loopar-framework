@@ -19,7 +19,7 @@ import {
   PrinterIcon,
   SlidersHorizontalIcon,
   TextCursorInputIcon,
-} from 'lucide-react';
+} from '@@tools/icons';
 import { __ } from "loopar";
 
 /** Avatar icon per document type (what the card opens). */

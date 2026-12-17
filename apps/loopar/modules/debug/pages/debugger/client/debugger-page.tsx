@@ -5,7 +5,7 @@ import { useDocument } from "@loopar/document";
 import { PageLayout } from "@loopar/page";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
-import { BugIcon, PauseIcon, PlayIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { BugIcon, PauseIcon, PlayIcon, RefreshCwIcon, Trash2Icon } from "@@tools/icons";
 import { Pill, fmtDuration } from "../../../ui/shared.tsx";
 import { RequestsPanel, RequestDetail, clearBuffer } from "../../../ui/requests.tsx";
 import { DatabasePanel, LogsPanel, ErrorsPanel, StatusPanel } from "../../../ui/panels.tsx";

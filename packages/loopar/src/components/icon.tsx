@@ -1,64 +1,47 @@
-import { memo } from "react";
+import { Show } from "solid-js";
 import { useComponentDefaults } from "./base/ComponentDefaults";
-import { loopar } from "loopar";
 import { cn } from "@cn/lib/utils";
 import { useDynamicIcon } from "@services/icon-manager";
 
 const isSimpleIcon = (name?) => /^Si[A-Z]/.test(name ?? '');
 
-const IconPlaceholder = memo(({ className }: Record<string, any>) => (
-  <div className={cn(className, "opacity-0")} aria-hidden="true">
-    <svg viewBox="0 0 24 24" className="w-full h-full" xmlns="http://www.w3.org/2000/svg" />
-  </div>
-));
+/**
+ * An icon by name (lucide or simple-icons), drawn from its SVG. Simple icons
+ * take the brand color on request (`useBrandColor`) or a given one.
+ */
+export const DynamicIcon = (props: { icon?: { value?: string; formattedValue?: string }; class?: string; useBrandColor?: boolean; brandColor?: string }) => {
+  const svgData = useDynamicIcon(() => props.icon);
 
-IconPlaceholder.displayName = 'IconPlaceholder';
-
-export const DynamicIcon = ({ icon, className, useBrandColor = false, brandColor }: Record<string, any>) => {
-  const svgData = useDynamicIcon(icon);
-  const value = icon?.value;
-
-  if (!value) return <div className={className} />;
-
-  if (svgData?.svg) {
-    const isSimple = svgData.source === 'simple-icons' || isSimpleIcon(value);
+  const markup = () => {
+    const value = props.icon?.value;
+    const data = svgData();
+    if (!value || !data?.svg) return null;
+    const isSimple = data.source === 'simple-icons' || isSimpleIcon(value);
     if (isSimple) {
-      const fill = brandColor
-        ?? (useBrandColor && svgData.hex ? `#${svgData.hex}` : 'currentColor');
-      const processed = svgData.svg.replace(
-        '<svg ',
-        `<svg class="${className || ''} simple-icon" style="fill:${fill};" `
-      );
-      return <span dangerouslySetInnerHTML={{ __html: processed }} />;
+      const fill = props.brandColor ?? (props.useBrandColor && data.hex ? `#${data.hex}` : 'currentColor');
+      return data.svg.replace('<svg ', `<svg class="${props.class || ''} simple-icon" style="fill:${fill};" `);
     }
-    const processed = svgData.svg.replace(
-      /class="[^"]*"/,
-      `class="${className || ''} lucide-icon"`
-    );
-    return <span dangerouslySetInnerHTML={{ __html: processed }} />;
-  }
+    return data.svg.replace(/class="[^"]*"/, `class="${props.class || ''} lucide-icon"`);
+  };
 
-  return <div className={className} />;
+  return (
+    <Show when={markup()} fallback={<div class={props.class} />}>
+      <span innerHTML={markup()} />
+    </Show>
+  );
 };
 
 const MetaIcon = (props?) => {
-  const newProps = loopar.utils.renderizableProps(props);
-  const { getSize } = useComponentDefaults(props);
-  const data: Record<string, any> = props.data || {};
-  const iconName = data?.icon || 'HelpCircle';
-  const rounded = data?.rounded ? "rounded-full" : "rounded-md";
-  const size = getSize();
-
-  const containerClassName = cn("p-0", size, newProps.className, rounded);
-  const iconClassName = "w-full h-full";
+  const defaults = useComponentDefaults(props);
+  const data = (): Record<string, any> => props.data || {};
 
   return (
     <DynamicIcon
-      icon={{value: data.icon}}
-      className={containerClassName}
-      useBrandColor={data.useBrandColor ?? false}
+      icon={{ value: data().icon }}
+      class={cn("p-0", defaults.getSize(), props.class, data().rounded ? "rounded-full" : "rounded-md")}
+      useBrandColor={data().useBrandColor ?? false}
     />
-  )
+  );
 };
 
 MetaIcon.displayName = 'MetaIcon';

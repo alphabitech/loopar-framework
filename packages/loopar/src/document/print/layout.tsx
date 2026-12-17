@@ -9,7 +9,7 @@ import { PrintHeader, PrintStructure } from "./structure";
 import { PrintRecordProvider, indexFields } from "./record";
 import { LetterheadBlock, LetterheadFooter } from "./letterhead";
 import { usePersist } from "@services/persist-state";
-import { PrinterIcon } from "lucide-react";
+import { PrinterIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 export const PAPER_SIZES = {

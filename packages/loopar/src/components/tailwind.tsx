@@ -6,7 +6,7 @@ import {
   FormLabel,
 } from "@cn/components/ui/form";
 import { Textarea } from "@cn/components/ui/textarea";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "@@tools/icons";
 import loopar from "loopar"
 import { __ } from "@global/i18n";
 

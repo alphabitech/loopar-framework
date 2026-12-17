@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { BrushIcon, EyeIcon, XIcon, SaveIcon, HandGrab, Undo2, Redo2, Plus, ListTree, SlidersHorizontal, Maximize2 } from "lucide-react";
+import { BrushIcon, EyeIcon, XIcon, SaveIcon, HandGrab, Undo2, Redo2, Plus, ListTree, SlidersHorizontal, Maximize2 } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { Navigator } from "./navigator";
 import { useDesigner } from "@context/designer-context";

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { buttonVariants } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { Profile } from "./UserSecction.tsx";
@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
-import { LayoutDashboardIcon, LogOutIcon, PanelsTopLeftIcon, UserRoundCogIcon } from "lucide-react";
+import { LayoutDashboardIcon, LogOutIcon, PanelsTopLeftIcon, UserRoundCogIcon } from "@@tools/icons";
 import { MainNav, MenuItems } from "./main-nav";
 import { Logo } from "./logo";
 import { ThemeToggle } from "@workspace/theme-toggle";
@@ -18,11 +18,12 @@ import { useWorkspace } from "@workspace/workspace-context";
 import { AnnouncementBar, useAnnouncementScroll } from "./announcement-bar";
 import { __ } from "@global/i18n";
 
-function UserMenu({ onOpenLogin, onOpenProfile }: Record<string, any>) {
+function UserMenu(props: { onOpenProfile?: () => void }) {
   // `user` is reactive (WorkspaceProvider refreshes it on `auth:changed`), so
   // the menu flips between Sign in / avatar after a modal login with no reload.
-  const {user: me, __META__} = useWorkspace();
-  const webApp = __META__.web_app;
+  const workspace = useWorkspace();
+  const webApp = () => workspace.__META__.web_app;
+  const me = () => workspace.user;
 
   const handleLogout = () => {
     fetch("/auth/logout", {
@@ -32,193 +33,164 @@ function UserMenu({ onOpenLogin, onOpenProfile }: Record<string, any>) {
     }).finally(() => window.location.reload());
   };
 
-  if(!webApp.show_user_section) return;
-
-  if (!me) {
-    return (
-      <Link
-        to="/auth/login"
-        inModal
-        className={`${buttonVariants({ size: "sm", variant: "ghost" })} hover:text-primary`}
-      >
-        {__("Sign in")}
-      </Link>
-    );
-  }
-
-  const initial = (me.name || me.email || "?").trim().charAt(0).toUpperCase();
-  const isWeb = me.user_type === "Web";
+  const initial = () => (me().name || me().email || "?").trim().charAt(0).toUpperCase();
+  const isWeb = () => me().user_type === "Web";
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          className={`${buttonVariants({ size: "icon", variant: "ghost" })} cursor-pointer rounded-full overflow-hidden`}
-          aria-label={__("User menu")}
-        >
-          {me.profilePicture ? (
-            <img
-              src={me.profilePicture}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="h-8 w-8 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold">
-              {initial}
-            </span>
-          )}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <div className="border-b px-3 py-2">
-          <div className="truncate text-sm font-medium">{me.name}</div>
-          {me.email ? <div className="truncate text-xs text-muted-foreground">{me.email}</div> : null}
-        </div>
-        <div className="grid grid-cols-1 p-1">
-          {/* Other workspaces: full page loads, each has its own chrome. */}
-          <a href="/portal" className={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
-            <PanelsTopLeftIcon className="mr-2 h-4 w-4" /> {__("Portal")}
-          </a>
-          {!isWeb && (
-            <a href="/desk" className={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
-              <LayoutDashboardIcon className="mr-2 h-4 w-4" /> {__("Desk")}
-            </a>
-          )}
-          {!isWeb && (
-            <button
-              onClick={onOpenProfile}
-              className={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}
-            >
-              <UserRoundCogIcon className="mr-2 h-4 w-4" /> {__("Profile")}
-            </button>
-          )}
-          <button
-            onClick={handleLogout}
-            className={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}
+    <Show when={webApp().show_user_section}>
+      <Show
+        when={me()}
+        fallback={
+          <Link to="/auth/login" inModal class={`${buttonVariants({ size: "sm", variant: "ghost" })} hover:text-primary`}>
+            {__("Sign in")}
+          </Link>
+        }
+      >
+        <DropdownMenu placement="bottom-end">
+          <DropdownMenuTrigger
+            class={`${buttonVariants({ size: "icon", variant: "ghost" })} cursor-pointer rounded-full overflow-hidden`}
+            aria-label={__("User menu")}
           >
-            <LogOutIcon className="mr-2 h-4 w-4" /> {__("Log Out")}
-          </button>
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <Show
+              when={me().profilePicture}
+              fallback={
+                <span class="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold">
+                  {initial()}
+                </span>
+              }
+            >
+              <img src={me().profilePicture} alt="" referrerpolicy="no-referrer" class="h-8 w-8 rounded-full object-cover" />
+            </Show>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent class="w-56">
+            <div class="border-b px-3 py-2">
+              <div class="truncate text-sm font-medium">{me().name}</div>
+              <Show when={me().email}><div class="truncate text-xs text-muted-foreground">{me().email}</div></Show>
+            </div>
+            <div class="grid grid-cols-1 p-1">
+              {/* Other workspaces: full page loads, each has its own chrome. */}
+              <a href="/portal" class={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
+                <PanelsTopLeftIcon class="mr-2 h-4 w-4" /> {__("Portal")}
+              </a>
+              <Show when={!isWeb()}>
+                <a href="/desk" class={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
+                  <LayoutDashboardIcon class="mr-2 h-4 w-4" /> {__("Desk")}
+                </a>
+                <button onClick={() => props.onOpenProfile?.()} class={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
+                  <UserRoundCogIcon class="mr-2 h-4 w-4" /> {__("Profile")}
+                </button>
+              </Show>
+              <button onClick={handleLogout} class={`${buttonVariants({ size: "sm", variant: "ghost" })} justify-start`}>
+                <LogOutIcon class="mr-2 h-4 w-4" /> {__("Log Out")}
+              </button>
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </Show>
+    </Show>
   );
 }
 
-function MenuActions({ menuActions = [], onOpenLogin, onOpenProfile }: Record<string, any>) {
+function MenuActions(props: { menuActions?: any[]; onOpenProfile?: () => void }) {
+  const classVariant = buttonVariants({ size: "icon", variant: "ghost" }).replaceAll("text-primary", "");
+
   return (
-    <nav className="flex items-center space-x-1">
-      {menuActions.map((action, i) => {
-        const classVariant = buttonVariants({
-          size: "icon",
-          variant: "ghost",
-        }).replaceAll("text-primary", "");
-        // Only other sites open in a new tab; site pages stay in this one.
-        const external = /^(https?:)?\/\//i.test(action.action || "");
-        const target = external ? { target: "_blank", rel: "noreferrer" } : {};
-        const key = (action.action || "") + i;
+    <nav class="flex items-center space-x-1">
+      <For each={props.menuActions || []}>
+        {(action) => {
+          // Only other sites open in a new tab; site pages stay in this one.
+          const external = /^(https?:)?\/\//i.test(action.action || "");
+          const target = external ? { target: "_blank", rel: "noreferrer" } : {};
 
-        // With a button text: a button on wide screens, the icon on small ones.
-        if (action.label) {
+          // With a button text: a button on wide screens, the icon on small ones.
           return (
-            <span key={key} className="contents">
-              <a href={action.action} {...target} className={cn(buttonVariants({ size: "sm" }), "hidden lg:inline-flex mr-2")}>
-                {__(action.label)}
-              </a>
-              <a href={action.action} {...target} className="hover:text-primary lg:hidden" aria-label={__(action.label)}>
-                <div className={`${classVariant} hover:text-primary`}>
-                  <BaseIcon icon={action.icon} className="h-5 w-5" />
-                </div>
-              </a>
-            </span>
+            <Show
+              when={action.label}
+              fallback={
+                <a href={action.action} {...target} class="hover:text-primary">
+                  <div class={`${classVariant} hover:text-primary`}>
+                    <BaseIcon icon={action.icon} class="h-5 w-5" />
+                    <span class="sr-only">{action.action}</span>
+                  </div>
+                </a>
+              }
+            >
+              <span class="contents">
+                <a href={action.action} {...target} class={cn(buttonVariants({ size: "sm" }), "hidden lg:inline-flex mr-2")}>
+                  {__(action.label)}
+                </a>
+                <a href={action.action} {...target} class="hover:text-primary lg:hidden" aria-label={__(action.label)}>
+                  <div class={`${classVariant} hover:text-primary`}>
+                    <BaseIcon icon={action.icon} class="h-5 w-5" />
+                  </div>
+                </a>
+              </span>
+            </Show>
           );
-        }
-
-        return (
-          <a
-            key={key}
-            href={action.action}
-            {...target}
-            className="hover:text-primary"
-          >
-            <div className={`${classVariant} hover:text-primary`}>
-              <BaseIcon icon={action.icon} className="h-5 w-5" />
-              <span className="sr-only">{action.action}</span>
-            </div>
-          </a>
-        );
-      })}
+        }}
+      </For>
       <LanguageSwitcher />
       <ThemeToggle />
-      <UserMenu onOpenLogin={onOpenLogin} onOpenProfile={onOpenProfile} />
+      <UserMenu onOpenProfile={props.onOpenProfile} />
     </nav>
   );
 }
 
-export function TopNav({ menuActions, announcement = null, onCloseAnnouncement }: Record<string, any>) {
-  const { webApp } = useWorkspace();
-  const [updatingProfile, setUpdatingProfile] = useState(false);
-  const logoPosition = ["left", "center", "right"].includes(webApp.logo_position)
-    ? webApp.logo_position
-    : "left";
+export function TopNav(props: { menuActions?: any[]; announcement?: any; onCloseAnnouncement?: () => void }) {
+  const workspace = useWorkspace();
+  const [updatingProfile, setUpdatingProfile] = createSignal(false);
+  const logoPosition = () =>
+    ["left", "center", "right"].includes(workspace.webApp.logo_position) ? workspace.webApp.logo_position : "left";
 
-  const actionProps = {
-    menuActions,
-    onOpenProfile: () => setUpdatingProfile(true),
-  };
+  const actions = () => <MenuActions menuActions={props.menuActions} onOpenProfile={() => setUpdatingProfile(true)} />;
 
   // Past the top of the page the header slides up by the bar's height.
-  const scrolled = useAnnouncementScroll(!!announcement);
+  const scrolled = useAnnouncementScroll();
 
   return (
     <header
-      className="fixed top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm transition-transform duration-300"
-      style={announcement && scrolled ? { transform: "translateY(calc(-1 * var(--web-announcement-height)))" } : undefined}
+      class="fixed top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm transition-transform duration-300"
+      style={props.announcement && scrolled() ? { transform: "translateY(calc(-1 * var(--web-announcement-height)))" } : undefined}
     >
-      {announcement && <AnnouncementBar announcement={announcement} onClose={onCloseAnnouncement} />}
-      {updatingProfile && <Profile onClose={() => setUpdatingProfile(false)} />}
-      <div className="flex items-center px-2 h-web-header-height">
-        <div className="flex lg:hidden flex-1 items-center">
+      <Show when={props.announcement}>
+        <AnnouncementBar announcement={props.announcement} onClose={props.onCloseAnnouncement} />
+      </Show>
+      <Show when={updatingProfile()}>
+        <Profile onClose={() => setUpdatingProfile(false)} />
+      </Show>
+      <div class="flex items-center px-2 h-web-header-height">
+        <div class="flex lg:hidden flex-1 items-center">
           <MainNav />
-          <div className="ml-auto flex items-center space-x-4">
-            <MenuActions {...actionProps} />
-          </div>
+          <div class="ml-auto flex items-center space-x-4">{actions()}</div>
         </div>
 
-        <div className="hidden lg:flex w-full items-center">
-
-          {logoPosition === "left" && (
-            <>
+        <div class="hidden lg:flex w-full items-center">
+          <Switch>
+            <Match when={logoPosition() === "left"}>
               <Logo variant="desktop" />
-              <MenuItems className="ml-2" />
-              <div className="ml-auto">
-                <MenuActions {...actionProps} />
-              </div>
-            </>
-          )}
-
-          {logoPosition === "right" && (
-            <>
+              <MenuItems class="ml-2" />
+              <div class="ml-auto">{actions()}</div>
+            </Match>
+            <Match when={logoPosition() === "right"}>
               <MenuItems />
-              <div className="ml-auto flex items-center space-x-4">
-                <MenuActions {...actionProps} />
+              <div class="ml-auto flex items-center space-x-4">
+                {actions()}
                 <Logo variant="desktop" />
               </div>
-            </>
-          )}
-
-          {logoPosition === "center" && (
-            <div className="grid grid-cols-3 w-full items-center">
-              <MenuItems half="first" className="justify-end" />
-              <div className="flex items-center justify-center">
-                <Logo variant="desktop" size="lg" />
+            </Match>
+            <Match when={logoPosition() === "center"}>
+              <div class="grid grid-cols-3 w-full items-center">
+                <MenuItems half="first" class="justify-end" />
+                <div class="flex items-center justify-center">
+                  <Logo variant="desktop" size="lg" />
+                </div>
+                <div class="flex items-center justify-between">
+                  <MenuItems half="second" />
+                  {actions()}
+                </div>
               </div>
-              <div className="flex items-center justify-between">
-                <MenuItems half="second" />
-                <MenuActions {...actionProps} />
-              </div>
-            </div>
-          )}
+            </Match>
+          </Switch>
         </div>
       </div>
     </header>

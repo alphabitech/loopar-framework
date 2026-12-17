@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import {Button} from "@cn/components/ui/button";
 import {useDocument} from "@loopar/document";
 import { useViewOptions } from "@loopar/document";
-import { ChevronRight, Check } from "lucide-react";
+import { ChevronRight, Check } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
 import { VARIANTS } from "./base/ComponentDefaults";

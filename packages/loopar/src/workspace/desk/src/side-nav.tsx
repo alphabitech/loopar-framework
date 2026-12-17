@@ -2,7 +2,7 @@
 
 import { useWorkspace } from "@workspace/workspace-context";
 import { useEffect, useRef } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 import { useLocation } from "react-router";
 import { useActiveApp, useRevealActive } from "./apps";

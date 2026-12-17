@@ -1,6 +1,6 @@
+import { createContext } from 'solid-js';
 
-import React from 'react';
-
-const CookiesContext = React.createContext<any>({});
+/** The cookie manager of the tree: the client one, or the request's on the server. */
+const CookiesContext = createContext<any>({});
 
 export default CookiesContext;

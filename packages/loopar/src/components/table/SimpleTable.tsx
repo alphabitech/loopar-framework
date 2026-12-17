@@ -15,7 +15,7 @@ import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dn
 import { EmptyTable } from "./EmptyTable";
 import { __ } from "@global/i18n";
 import { cn } from "@cn/lib/utils";
-import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "@@tools/icons";
 import { formatNumber, formatCurrency } from "@global/format";
 
 const MIN_COLUMN_WIDTH = 60;

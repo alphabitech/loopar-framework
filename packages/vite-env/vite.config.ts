@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react';
+import solid from '@solidjs/vite-plugin';
 import { readdirSync, readFileSync } from 'fs';
 import { clientAliases, real } from './aliases.ts';
 import { createRequire } from 'module';
@@ -7,18 +7,9 @@ import { resolve } from 'pathe';
 import { compression, defineAlgorithm } from 'vite-plugin-compression2';
 import { constants } from 'zlib';
 import tailwindcss from '@tailwindcss/vite';
-import svgr from 'vite-plugin-svgr';
 import { looparApps } from './loopar-apps.ts';
 
 const framework = process.cwd();
-
-// React Compiler (automatic memoization) through oxc, when `oxc-transform-react`
-// is installed; without it the build stays as before. REACT_COMPILER=0 turns it off.
-const hasReactCompiler = (() => {
-  if (process.env.REACT_COMPILER === '0') return false;
-  // Resolved from here (vite-env, where @vitejs/plugin-react lives), as the plugin itself does.
-  try { createRequire(import.meta.url).resolve('oxc-transform-react'); return true; } catch { return false; }
-})();
 
 const loopar = real(resolve(framework, 'node_modules/loopar'));
 
@@ -92,7 +83,7 @@ export default defineConfig(({ command }) => {
   return {
     resolve: {
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.d.ts'],
-      dedupe: ['react', 'react-dom', '@codemirror/state', '@codemirror/view', '@codemirror/language', 'lexical'],
+      dedupe: ['solid-js', '@solidjs/web', '@codemirror/state', '@codemirror/view', '@codemirror/language'],
       alias: clientAliases(framework),
     },
 
@@ -100,10 +91,8 @@ export default defineConfig(({ command }) => {
       cssFirst(),
       looparApps(),
       tailwindcss(),
-      react({
-        ...(hasReactCompiler && { compiler: true }),
-      }),
-      svgr(),
+      // Solid's compiler (Rust, on OXC) for .jsx/.tsx; SSR output for the server build.
+      solid({ ssr: true }),
 
       !isDev && !isWatch && compressionAlgorithms.length > 0 && compression({
         algorithms: compressionAlgorithms,
@@ -115,15 +104,15 @@ export default defineConfig(({ command }) => {
 
     optimizeDeps: {
       include: [
-        "react",
-        "react-dom",
-        "lucide-react",
+        "solid-js",
+        "@solidjs/web",
       ],
     },
     
     ssr: {
       external: true,
-      noExternal: ['lucide-react', ...appLibraries()],
+      // Solid's packages resolve their `solid`/server export conditions only when bundled.
+      noExternal: ['solid-js', '@solidjs/web', '@kobalte/core', 'solid-sonner', ...appLibraries()],
     },
 
     build: {
@@ -152,23 +141,20 @@ export default defineConfig(({ command }) => {
           chunkFileNames: 'assets/[hash].js',
           assetFileNames: 'assets/[hash].[ext]',
           // Two groups (rolldown `codeSplitting`, which replaced manualChunks):
-          //  - react: one stable vendor chunk, as before.
-          //  - lucide icons: before, every icon any part of Loopar imports went
-          //    into one chunk that every page loaded (~31 KB gzipped of mostly
-          //    desk icons on a public page). `entriesAware` groups the icons by
-          //    the chunks that actually use them (a website gets its few, the
-          //    desk its own), and the merge threshold folds tiny groups into a
-          //    neighbor so it doesn't go back to one file per icon.
+          //  - solid: one stable vendor chunk (the runtime every page needs).
+          //  - lucide icons: grouped by the chunks that actually use them (a
+          //    website gets its few, the desk its own); the merge threshold
+          //    folds tiny groups into a neighbor instead of one file per icon.
           codeSplitting: {
             groups: [
               {
-                name: 'react-vendor',
-                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                name: 'solid-vendor',
+                test: /[\\/]node_modules[\\/](solid-js|@solidjs[\\/](web|signals))[\\/]/,
                 priority: 2,
               },
               {
                 name: 'icons',
-                test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+                test: /[\\/]node_modules[\\/]lucide[\\/]/,
                 priority: 1,
                 entriesAware: true,
                 entriesAwareMergeThreshold: 8 * 1024,

@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { Droppable } from "@droppable";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon } from "@@tools/icons";
 import { usePersist } from "@services/persist-state";
 import { useDesigner } from "@context/designer-context";
 import { useDocument } from "@loopar/document";

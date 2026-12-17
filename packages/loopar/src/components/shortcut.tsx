@@ -2,7 +2,7 @@ import loopar from "loopar";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import Icon from "@icon";
-import { SquareArrowOutUpRightIcon } from "lucide-react";
+import { SquareArrowOutUpRightIcon } from "@@tools/icons";
 import { useDeskElement, deskLink, formatNumber, filterField } from "@loopar/components/desk/use-desk-element";
 import { entityPicker } from "./base/entity-pickers.ts";
 

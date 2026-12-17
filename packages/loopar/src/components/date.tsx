@@ -18,7 +18,7 @@ import {
   PopoverTrigger,
 } from "@cn/components/ui/popover"
 
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 export default function DatePicker(props?) {

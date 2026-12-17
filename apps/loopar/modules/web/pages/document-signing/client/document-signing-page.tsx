@@ -6,7 +6,7 @@ import { Button } from '@cn/components/ui/button';
 import { Input } from '@cn/components/ui/input';
 import { Textarea } from '@cn/components/ui/textarea';
 import { cn } from '@cn/lib/utils';
-import { CheckCircle2, FileSignature, Loader2, Printer, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, FileSignature, Loader2, Printer, ShieldCheck, XCircle } from '@@tools/icons';
 import { __ } from "loopar";
 import { PrintSheet } from '@loopar/print';
 

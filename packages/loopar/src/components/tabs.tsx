@@ -6,7 +6,7 @@ import { useDesigner } from "@context/designer-context";
 import { useEffect, useMemo, useId } from "react";
 import {usePersist} from "@services/persist-state";
 import { Droppable } from "@droppable";
-import { Trash2Icon, PlusIcon } from "lucide-react";
+import { Trash2Icon, PlusIcon } from "@@tools/icons";
 import {Button} from "@cn/components/ui/button";
 import { getNodeKey } from "@global/prune-doc-structure";
 import React from "react";

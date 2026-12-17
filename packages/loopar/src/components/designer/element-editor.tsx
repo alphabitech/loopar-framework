@@ -5,7 +5,7 @@ import { elementsDict } from "@global/element-definition";
 import {MetaComponent} from "@@meta/meta-component";
 import { Separator } from "@cn/components/ui/separator";
 import { Input } from "@cn/components/ui/input";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "@@tools/icons";
 import { getMetaFields } from "@@tools/meta-fields";
 import { DesignerContext, useDesigner } from "@context/designer-context";
 import { FormWrapper } from "@form-provider";

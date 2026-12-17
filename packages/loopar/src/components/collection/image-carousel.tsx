@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "@@tools/icons";
 import fileManager from "@@file/file-manager";
 import CarouselBase from "../carousel/carousel.tsx";
 import { __ } from "@global/i18n";

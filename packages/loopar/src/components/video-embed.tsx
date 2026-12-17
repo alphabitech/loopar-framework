@@ -1,6 +1,6 @@
 import { rootProps } from "./base/root-props.ts";
 import { useMemo, useState } from "react";
-import { MonitorPlay, Play } from "lucide-react";
+import { MonitorPlay, Play } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";
 

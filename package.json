@@ -2,7 +2,7 @@
   "name": "loopar-framework",
   "version": "8.0.0",
   "private": true,
-  "description": "Loopar — multi-tenant low-code framework. Single-core model: one tenant-less process (the generator) serves every tenant in-process.",
+  "description": "Loopar \u2014 multi-tenant low-code framework. Single-core model: one tenant-less process (the generator) serves every tenant in-process.",
   "license": "MIT",
   "repository": "github:alphabitech/loopar-framework",
   "type": "module",
@@ -47,7 +47,8 @@
     "guard": "bun bin/guard/layers.ts",
     "typecheck": "bun packages/loopar/bin/types/aliases.ts && bun node_modules/typescript/bin/tsc -p tsconfig.server.json && bun node_modules/typescript/bin/tsc -p tsconfig.client.json",
     "types:aliases": "bun packages/loopar/bin/types/aliases.ts",
-    "types:globals": "bun packages/loopar/bin/types/globals.ts"
+    "types:globals": "bun packages/loopar/bin/types/globals.ts",
+    "types:icons": "bun packages/loopar/bin/types/icons.ts"
   },
   "overrides": {
     "mdast-util-to-markdown": "2.2.0"

@@ -1,15 +1,15 @@
 import loopar from "loopar";
 import { scrollMemory } from "@@tools/router/scroll-memory";
-import { lazy, Suspense } from "react";
+import { lazy, Loading } from "solid-js";
 // History and comments are not part of most pages and every page loads this
-// controller: loaded when a record actually shows them. On SSR React waits
-// for it; on the client the server HTML stays until the chunk is in.
+// controller: loaded when a record actually shows them. On SSR the render
+// waits for it; on the client the server HTML stays until the chunk is in.
 const DocumentHistory = lazy(() => import("../../components/document-history.tsx"));
 import { createFieldStore } from "./field-store";
 import { award } from "@context/permissions";
 
 /**
- * Controller of an entry (plain JS, no React): structure lookup, field store,
+ * Controller of an entry (plain JS, no UI framework): structure lookup, field store,
  * document history, scroll placement. `env` = { props (live) }.
  * Instantiated once per mount by `useController`; reachable as `useDocument().ctrl`.
  */
@@ -129,8 +129,8 @@ export class DocumentController {
     if (!award(documentType, "view")) return null;
 
     return (
-      <section className={panel ? "w-full" : "mt-10 pt-6 border-t border-border w-full max-w-3xl"}>
-        <Suspense fallback={null}>
+      <section class={panel ? "w-full" : "mt-10 pt-6 border-t border-border w-full max-w-3xl"}>
+        <Loading fallback={null}>
           <DocumentHistory
             document={documentType}
             documentName={documentName}
@@ -139,7 +139,7 @@ export class DocumentController {
             requireLogin={loopar.utils.trueValue(entity.require_login_to_comment)}
             canModerate
           />
-        </Suspense>
+        </Loading>
       </section>
     );
   }

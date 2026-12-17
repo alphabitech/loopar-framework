@@ -1,3 +1,4 @@
+import { For, Show } from "solid-js";
 import { buttonVariants } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import {
@@ -6,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
-import { CheckIcon, GlobeIcon } from "lucide-react";
+import { CheckIcon, GlobeIcon } from "@@tools/icons";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __, currentLanguage, languageName, localizePath } from "@global/i18n";
 
@@ -16,38 +17,47 @@ import { __, currentLanguage, languageName, localizePath } from "@global/i18n";
  * dictionary loads before hydration, so changing language is a full load.
  * Hidden on sites that publish a single language.
  */
-export function LanguageSwitcher({ className }: Record<string, any>) {
-  const { __META__ } = useWorkspace();
-  const site = __META__?.site_languages;
-  if (!site || (site.languages || []).length < 2) return null;
+export function LanguageSwitcher(props: { class?: string }) {
+  const workspace = useWorkspace();
+  const site = () => workspace.__META__?.site_languages;
 
   const active = currentLanguage();
-  const alternates = new Map<string, string>((site.alternates || []).map((a) => [a.language, a.href]));
   const hrefOf = (code?) => {
-    if (typeof window === "undefined") return alternates.get(code) || "/";
+    if (typeof window === "undefined") {
+      const alternates = new Map<string, string>((site().alternates || []).map((a) => [a.language, a.href]));
+      return alternates.get(code) || "/";
+    }
     const { pathname, search, hash } = window.location;
-    return localizePath(pathname, code, site) + search + hash;
+    return localizePath(pathname, code, site()) + search + hash;
   };
 
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger
-        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-1 px-2", className)}
-        aria-label={__("Language")}
-      >
-        <GlobeIcon className="h-4 w-4" />
-        <span className="text-xs font-semibold uppercase">{active.split("-")[0]}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {site.languages.map((code: string) => (
-          <DropdownMenuItem key={code} asChild>
-            <a href={hrefOf(code)} hrefLang={code} lang={code} className="flex items-center justify-between gap-6">
-              {languageName(code)}
-              {code === active && <CheckIcon className="h-4 w-4" />}
-            </a>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Show when={site() && (site().languages || []).length >= 2}>
+      <DropdownMenu modal={false} placement="bottom-end">
+        <DropdownMenuTrigger
+          class={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-1 px-2", props.class)}
+          aria-label={__("Language")}
+        >
+          <GlobeIcon class="h-4 w-4" />
+          <span class="text-xs font-semibold uppercase">{active.split("-")[0]}</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <For each={site().languages}>
+            {(code: string) => (
+              <DropdownMenuItem
+                as="a"
+                href={hrefOf(code)}
+                hreflang={code}
+                lang={code}
+                class="flex items-center justify-between gap-6"
+              >
+                {languageName(code)}
+                <Show when={code === active}><CheckIcon class="h-4 w-4" /></Show>
+              </DropdownMenuItem>
+            )}
+          </For>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Show>
   );
 }

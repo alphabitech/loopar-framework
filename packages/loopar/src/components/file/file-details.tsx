@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Modal } from "@dialog";
 import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";
-import { CopyIcon, DownloadIcon, FolderInputIcon, Trash2Icon, FolderIcon, HardDriveIcon, ExternalLinkIcon, CopyPlusIcon, RefreshCwIcon } from "lucide-react";
+import { CopyIcon, DownloadIcon, FolderInputIcon, Trash2Icon, FolderIcon, HardDriveIcon, ExternalLinkIcon, CopyPlusIcon, RefreshCwIcon } from "@@tools/icons";
 import { formatDateTime } from "@global/format";
 import { FileThumb, fileSize, absoluteUrl } from "./explorer-shared";
 import { cn } from "@cn/lib/utils";

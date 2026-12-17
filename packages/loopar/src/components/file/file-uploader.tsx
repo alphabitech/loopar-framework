@@ -3,7 +3,7 @@ import loopar from "loopar";
 import FileInput from "@file-input";
 import { FormWrapper } from "@form-provider";
 import { Button } from "@cn/components/ui/button";
-import { UploadIcon } from "lucide-react";
+import { UploadIcon } from "@@tools/icons";
 import { useState } from "react";
 import { __ } from "@global/i18n";
 

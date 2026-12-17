@@ -2,7 +2,7 @@
 
 import { useForm, FormLayout } from '@loopar/form';
 import { loopar } from 'loopar';
-import { Play } from 'lucide-react';
+import { Play } from '@@tools/icons';
 import { __ } from "loopar";
 import type definition from '../scheduled-job.def.ts';
 

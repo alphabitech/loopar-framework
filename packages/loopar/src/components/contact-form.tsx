@@ -7,7 +7,7 @@ import { useCaptcha, CaptchaSlot } from './captcha-widget';
 import { Entity } from "../loader.tsx";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
-import { SendHorizonalIcon } from "lucide-react";
+import { SendHorizonalIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 
 export const SendButton = ({ captcha, getBotFields, onSent, onError, children }: Record<string, any>) => {

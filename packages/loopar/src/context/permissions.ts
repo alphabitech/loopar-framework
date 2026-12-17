@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, createSignal, useContext } from "solid-js";
 
 /*
  * The current user's permissions on this page: module state shared by the
@@ -22,6 +22,10 @@ let _userId = null;
 let _ready = false;
 
 const OWNER_FIELD = '__created_by__';
+
+// Bumped when the sets are refreshed (permissionsChanged): every check reads
+// it, so whatever a check decided (a button, a menu entry) is decided again.
+const [version, bump] = createSignal(0);
 
 /** Public keys arrive packed as `[[docs], [actions]]` pairs (PermissionManager `compactKeys`). */
 function expandKeys(groups?) {
@@ -49,6 +53,7 @@ const normAct = a => String(a ?? '').toLowerCase();
  * the server ('portal' over 'own').
  */
 function permissionScope(document?, action?) {
+  version();
   const doc = normDoc(document);
   const act = normAct(action);
   const key = `${doc}:${act}`;
@@ -107,6 +112,7 @@ export function initPermissions(permissions?, userId?) {
 /** Replaces the sets with a fresh read from the server (permissionsChanged). */
 export function refreshPermissionSets(permissions?) {
   initSets(permissions);
+  bump((v) => v + 1);
 }
 
 export const AuthContext = createContext<any>(null);

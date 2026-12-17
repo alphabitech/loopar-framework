@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
 import { ActionButton, normalizeActions } from "../chrome/toolbar";

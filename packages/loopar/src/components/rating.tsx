@@ -1,7 +1,7 @@
 import { useState } from "react";
 import BaseInput, { useBaseInput } from "@base-input";
 import loopar from "loopar";
-import { Star } from "lucide-react";
+import { Star } from "@@tools/icons";
 import { FormControl, FormDescription, FormLabel } from "@cn/components/ui/form";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

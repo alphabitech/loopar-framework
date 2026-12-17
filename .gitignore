@@ -215,3 +215,4 @@ _to_delete/
 # 🔒 Edge certificates (core/edge): private keys — never in git
 # -----------------------------------
 /certs/
+/.release-tag

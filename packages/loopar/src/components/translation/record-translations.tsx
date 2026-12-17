@@ -6,7 +6,7 @@ import { Button } from "@cn/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@cn/components/ui/dialog";
 import { useWorkspace } from "@workspace/workspace-context";
 import { cn } from "@cn/lib/utils";
-import { LanguagesIcon } from "lucide-react";
+import { LanguagesIcon } from "@@tools/icons";
 import { __, languageName } from "@global/i18n";
 import { parseTranslations, entryState, isMachine } from "@global/i18n-content";
 import { TranslationsPanel, translationTargets, panelLanguages, NoLanguages } from "./translations-panel";

@@ -1,4 +1,5 @@
-import { ErrorBoundary as Boundary} from "react-error-boundary";
+import { Errored } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { __ } from "@global/i18n";
 
 const formatComponentStack = (componentStack?) => {
@@ -14,30 +15,30 @@ const formatComponentStack = (componentStack?) => {
   return formattedStackLines.join("\n");
 }
 
-function fallbackRender({ error, resetErrorBoundary }: Record<string, any>) {
+function fallbackRender(error: any) {
   console.error(error);
   if(process.env.NODE_ENV === 'production') {
     return (
       <div
-        className='flex justify-center items-center flex-col min-h-screen bg-background'
+        class='flex justify-center items-center flex-col min-h-screen bg-background'
       >
-        <h1 className='text-[20vw] m-0 text-red-500'>{__("Error")}</h1>
-        <span className='text-2xl m-0'>{__("Something went wrong! Please try again later")}</span>
-        <hr className='w-[50%] mt-10'/>
-        <span className='text-4xl mt-4'>{__("Loopar")}</span>
+        <h1 class='text-[20vw] m-0 text-red-500'>{__("Error")}</h1>
+        <span class='text-2xl m-0'>{__("Something went wrong! Please try again later")}</span>
+        <hr class='w-[50%] mt-10'/>
+        <span class='text-4xl mt-4'>{__("Loopar")}</span>
       </div>
     );
   }
   return (
-    <div className='bg-background p-4 rounded-md monospace pre-wrap'>
+    <div class='bg-background p-4 rounded-md monospace pre-wrap'>
       <h4>{__("Browser error detected:")}</h4>
-      <details style={{ whiteSpace: 'pre-wrap' }}>
-        <p className='text-red-700'>{__("Error")}</p>
-        <p className='text-red-500'>
+      <details style={{ "white-space": 'pre-wrap' }}>
+        <p class='text-red-700'>{__("Error")}</p>
+        <p class='text-red-500'>
         {error.message}
         </p>
         <br />
-        <p className='text-red-400'>
+        <p class='text-red-400'>
         {formatComponentStack(error.stack)}
         </p>
       </details>
@@ -45,15 +46,11 @@ function fallbackRender({ error, resetErrorBoundary }: Record<string, any>) {
   );
 }
 
-export function ErrorBoundary(props?) {
+/** Last-resort boundary of the app: what failed, instead of a blank page. */
+export function ErrorBoundary(props: { children?: JSX.Element }) {
   return (
-    <Boundary
-      fallbackRender={fallbackRender}
-      onReset={(details) => {
-        // Reset the state of your app so the error doesn't happen again
-      }}
-    >
+    <Errored fallback={(err) => fallbackRender(err())}>
       {props.children}
-    </Boundary>
-  )
+    </Errored>
+  );
 }

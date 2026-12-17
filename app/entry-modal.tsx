@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { createMemo } from "solid-js";
 import App from "./App.tsx";
 import { ModalWorkspace } from "@workspace/modal/modal-workspace";
 import { PanelWorkspace } from "@workspace/modal/panel-workspace";
@@ -6,44 +6,40 @@ import { getWorkspaceName } from "@global/router-utils";
 import { provideEntryModal, provideEntryPanel } from "@loopar/entry-modal-host";
 
 /**
- * A modal renders a mini-workspace. It CANNOT nest a second <Router> (react
- * router forbids it), so it navigates via local in-memory state instead: the
- * secondary WorkspaceProvider drives its own `pathname` and its links are
+ * A modal renders a mini-workspace that navigates via local in-memory state:
+ * the secondary WorkspaceProvider drives its own `pathname` and its links are
  * intercepted by context (see Link). `primary={false}` keeps it from touching
  * the singleton / socket / session. The workspace is derived from the initial
  * path so hosted docs route as their real workspace (e.g. `auth`), not "modal".
  */
-export function EntryModal(props?){
+export function EntryModal(props?) {
   return <Entry {...props} Workspace={ModalWorkspace} />;
 }
 
 /** The same mini-workspace in place, without a dialog (a side panel). */
-export function EntryPanel(props?){
+export function EntryPanel(props?) {
   return <Entry {...props} Workspace={PanelWorkspace} />;
 }
 
-function Entry({ __META__, View, initialPath, onClose, onSaved, Workspace }: Record<string, any>){
-  const path = initialPath || (typeof window !== "undefined" ? window.location.pathname : "/");
-  const workspace = getWorkspaceName(path);
+function Entry(props: Record<string, any>) {
+  const path = () => props.initialPath || (typeof window !== "undefined" ? window.location.pathname : "/");
 
-  // Stable while its inputs are: a parent that re-renders often (a call's room)
-  // must not boot the mini-workspace again on every render.
-  const meta = useMemo(() => ({
-    ...(__META__ || {}),
-    name: workspace,
-    components: {Workspace, View},
+  const meta = createMemo(() => ({
+    ...(props.__META__ || {}),
+    name: getWorkspaceName(path()),
+    components: { Workspace: props.Workspace, View: props.View },
     environment: "client",
-    services: {}
-  }), [__META__, workspace, Workspace, View]);
+    services: {},
+  }));
 
   return (
     <App
-      __META__={meta}
-      permissions={__META__?.permissions}
-      pathname={path}
+      __META__={meta() as any}
+      permissions={props.__META__?.permissions}
+      pathname={path()}
       primary={false}
-      onClose={onClose}
-      onSaved={onSaved}
+      onClose={props.onClose}
+      onSaved={props.onSaved}
     />
   );
 }

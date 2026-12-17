@@ -250,6 +250,12 @@
       "@drag-and-drop-context": [
         "./packages/loopar/src/components/droppable/drag-and-drop-context.ts"
       ],
+      "@droppable-container": [
+        "./packages/loopar/src/components/droppable/droppable-container.tsx"
+      ],
+      "@droppable-design": [
+        "./packages/loopar/src/components/droppable/droppable-design.tsx"
+      ],
       "@droppable": [
         "./packages/loopar/src/components/droppable/droppable.tsx"
       ],

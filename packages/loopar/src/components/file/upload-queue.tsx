@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import loopar from "loopar";
 import { Button } from "@cn/components/ui/button";
-import { CheckCircle2Icon, AlertCircleIcon, RotateCwIcon, XIcon, ChevronDownIcon, ChevronUpIcon, Loader2Icon } from "lucide-react";
+import { CheckCircle2Icon, AlertCircleIcon, RotateCwIcon, XIcon, ChevronDownIcon, ChevronUpIcon, Loader2Icon } from "@@tools/icons";
 import { fileSize, iconOf } from "./explorer-shared";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

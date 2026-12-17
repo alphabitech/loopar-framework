@@ -1,8 +1,8 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext } from "solid-js";
 
 /*
  * The workspace context object and useWorkspace, apart from WorkspaceProvider
- * (workspace-provider.jsx). That module is not a Fast Refresh boundary and
+ * (workspace-provider.tsx). That module is not a refresh boundary and
  * sits under many imports (components-loader globs every component), so an
  * HMR update of almost any component used to re-run it: a NEW context object,
  * which every re-run consumer then read without a provider above it — an

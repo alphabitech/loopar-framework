@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
+import { createContext, createSignal, useContext, type Accessor } from "solid-js";
 import { getNodeKey } from "@global/prune-doc-structure";
 
 export class ElementStore {
@@ -61,24 +61,29 @@ export class ElementStore {
   }
 }
 
-export const ElementStoreContext = createContext<any>(null);
+export const ElementStoreContext = createContext<ElementStore | null>(null);
 
-const noopUnsubscribe = () => {};
-
-export function useElementData(key?, fallback?) {
+/**
+ * Live data of a designed element (the designer edits it in place), as an
+ * accessor; `fallback()` while the store has none. Outside the designer
+ * there is no store: the fallback is the data.
+ */
+export function useElementData(key: Accessor<string | null | undefined>, fallback: Accessor<any>): Accessor<any> {
   const store = useContext(ElementStoreContext);
-  const fallbackRef = useRef(fallback);
-  fallbackRef.current = fallback;
+  if (!store) return fallback;
 
-  const subscribe = useCallback(
-    (listener?) => (store && key ? store.subscribe(key, listener) : noopUnsubscribe),
-    [store, key]
-  );
+  const [version, setVersion] = createSignal(0, { ownedWrite: true });
+  let unsubscribe: (() => void) | null = null;
+  let subscribedKey: string | null = null;
 
-  const getSnapshot = useCallback(
-    () => (store && key ? store.get(key) : null) ?? fallbackRef.current,
-    [store, key]
-  );
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return () => {
+    const k = key();
+    if (k !== subscribedKey) {
+      unsubscribe?.();
+      subscribedKey = k ?? null;
+      unsubscribe = k ? store.subscribe(k, () => setVersion((v) => v + 1)) : null;
+    }
+    version();
+    return (k ? store.get(k) : null) ?? fallback();
+  };
 }

@@ -1,8 +1,11 @@
-import { useEffect, useState, useCallback, useMemo, useRef, useTransition } from "react"
+import { createEffect, createMemo, createSignal, For, onSettled, untrack } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { loopar } from "loopar";
-import { useLocation } from 'react-router';
+import { useLocation } from "@@tools/router/location";
 import { useCookies } from "@services/cookie";
 import { usePersist, usePersistContext } from "@services/persist-state";
+import PersistStateContext from "@services/persist-state/persist-state-context";
+import { useContext } from "solid-js";
 import { documentLoaders } from "../document-loaders";
 import { DocumentComponentsLoader } from "@loopar/components-loader";
 import { ProgressiveLoad } from "@loopar/progressive-load";
@@ -82,221 +85,182 @@ function moduleOfDocument(Document?: Record<string, any> | null): string | null 
   return (activeParentMenu !== "Module" ? Document?.meta?.module || entity?.module : null) || null;
 }
 
-export function WorkspaceProvider({
-  children,
-  defaultTheme = "system",
-  storageKey = "vite-ui-theme",
-  sourceStorageKey = "vite-ui-theme-source",
-  ...props
-}: Record<string, any>) {
+export function WorkspaceProvider(props: Record<string, any>) {
+  const storageKey = props.storageKey ?? "vite-ui-theme";
+  const sourceStorageKey = props.sourceStorageKey ?? "vite-ui-theme-source";
   const [storedTheme, setStoredTheme] = useCookies(storageKey);
   const [storedSource, setStoredSource] = useCookies(sourceStorageKey);
 
-  const setTheme = useCallback((value?) => {
+  const setTheme = (value?) => {
     setStoredTheme(value);
     setStoredSource("manual");
-  }, [setStoredTheme, setStoredSource]);
+  };
 
-  const __META__: Record<string, any> = props.__META__ || {}
-  const __WORKSPACE_NAME__ = __META__.name || "desk"
+  // Read once: a workspace provider serves one workspace for its whole life.
+  const __META__: Record<string, any> = untrack(() => props.__META__) || {};
+  const __WORKSPACE_NAME__ = __META__.name || "desk";
+  const initialDocuments: Record<string, any> = untrack(() => props.Documents) || {};
 
-  const [Documents, setDocuments] = useState(props.Documents || {});
-  const [loaded, setLoaded] = useState(false);
-  const [activePage, setActivePage] = useState(props.activePage || "");
+  const [Documents, setDocuments] = createSignal<Record<string, any>>(initialDocuments);
+  const [activePage, setActivePage] = createSignal(untrack(() => props.activePage) || "");
   // From the active document right away (SSR and the first client render
-  // agree): set only in the effect below, it was null on load, and the app
-  // rail showed the stored app until it jumped to the document's own.
-  const [activeModule, setActiveModule] = useState(() =>
-    moduleOfDocument((Object.values(props.Documents || {}).find((d: any) => d?.active) as any)?.Document));
-  const [refreshFlag, setRefreshFlag] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  // agree): the app rail shows the document's own app from the start.
+  const [activeModule, setActiveModule] = createSignal(
+    moduleOfDocument((Object.values(initialDocuments).find((d: any) => d?.active) as any)?.Document));
+  const [isPending, setPending] = createSignal(false);
   const {award} = useAuth();
-
-  const [pathname, setPathname] = useState(
-    props.pathname || (typeof window !== "undefined" ? window.location.pathname + window.location.search : "")
-  );
-
-  // Reactive session: seeded from SSR, refreshed in place on auth changes.
-  const [user, setUser] = useState(__META__.user || null);
 
   // A secondary provider (modal mini-workspace) reuses render + navigation,
   // but only the PRIMARY touches global singletons (workspace bind, session,
   // socket, window.__user__).
-  const primary = props.primary !== false;
-  const onClose = props.onClose;
+  const primary = untrack(() => props.primary) !== false;
+  const onClose = (...args) => props.onClose?.(...args);
   // Modal-only: notifies the modal's opener that a form inside it saved a
   // document (BaseForm.save calls it with the document name). Same threading
   // path as onClose: EntryModal → App → here → View.
-  const onSaved = props.onSaved;
-  const seeded = Object.keys(props.Documents || {}).length > 0;
+  const onSaved = (...args) => props.onSaved?.(...args);
+  const seeded = Object.keys(initialDocuments).length > 0;
 
-  // Singleton binds — only the provider knows the active workspace and
-  // session, so only it pushes them into `loopar`.
-  useEffect(() => {
-    if (!primary) return;
+  const location = primary ? useLocation() : null;
+  const [localPath, setLocalPath] = createSignal(
+    untrack(() => props.pathname) || (typeof window !== "undefined" ? window.location.pathname + window.location.search : "")
+  );
+  // Only the primary follows the browser URL; a modal drives its pathname locally.
+  const pathname = createMemo(() => {
+    if (!primary) return localPath();
+    const l = location();
+    return l.pathname + l.search;
+  });
+
+  // Reactive session: seeded from SSR, refreshed in place on auth changes.
+  const [user, setUser] = createSignal(__META__.user || null);
+
+  if (primary) {
+    // Singleton binds — only the provider knows the active workspace and
+    // session, so only it pushes them into `loopar`.
     loopar._bindWorkspace(__WORKSPACE_NAME__);
-  }, [__WORKSPACE_NAME__, primary]);
+    createEffect(user, (u) => {
+      loopar._bindSession(u);
+      // useRealtime({ ignoreSelf }) compares payload.user vs window.__user__.
+      if (typeof window !== "undefined") window.__user__ = u?.userId || u?.name || null;
+    });
 
-  useEffect(() => {
-    if (!primary) return;
-    loopar._bindSession(user);
-  }, [user, primary]);
-  useEffect(() => {
-    if (!primary) return;
-    const onAuthChanged = () => { fetchSession().then(setUser); };
-    Emitter.on("auth:changed", onAuthChanged);
-    return () => { Emitter.off("auth:changed", onAuthChanged); };
-  }, [primary]);
-
-  // Realtime: connect to this tenant's namespace (`__META__.site`); identity
-  // comes from the httpOnly JWT. Without this call nothing ever connects and
-  // useRealtime()'s onReady callbacks queue forever.
-  useEffect(() => {
-    if (!primary) return;
-    const site = __META__.site;
-    if (!site) return;
-    LoopSocket.connect(site);
-  }, [__META__.site, primary]);
-
-  // useRealtime({ ignoreSelf }) compares payload.user vs window.__user__;
-  // keep it in sync with the session.
-  useEffect(() => {
-    if (!primary) return;
-    if (typeof window !== "undefined") {
-      window.__user__ = user?.userId || user?.name || null;
-    }
-  }, [user, primary]);
+    onSettled(() => {
+      const onAuthChanged = () => { fetchSession().then((u) => setUser(u)); };
+      Emitter.on("auth:changed", onAuthChanged);
+      // Realtime: connect to this tenant's namespace (`__META__.site`); identity
+      // comes from the httpOnly JWT. Without this nothing ever connects and
+      // useRealtime()'s onReady callbacks queue forever.
+      if (__META__.site) LoopSocket.connect(__META__.site);
+      return () => { Emitter.off("auth:changed", onAuthChanged); };
+    });
+  }
 
   // Seeded with the server-rendered document: the first navigation on the same
   // path (a list search, paging) then fetches data only and keeps the view
   // mounted instead of swapping it for a fresh one (inputs lost their focus).
-  const metaCacheRef = useRef(null);
-  if (metaCacheRef.current === null) {
-    metaCacheRef.current = {};
-    for (const doc of Object.values(props.Documents || {})) {
-      const instance = doc?.Document?.instance;
-      if (instance && doc.key) metaCacheRef.current[instance] = { key: doc.key, name: doc.Document?.name, Document: doc.Document };
-    }
+  let metaCache: Record<string, any> = {};
+  for (const doc of Object.values(initialDocuments)) {
+    const instance = doc?.Document?.instance;
+    if (instance && doc.key) metaCache[instance] = { key: doc.key, name: doc.Document?.name, Document: doc.Document };
   }
-  const lastFetchedPath = useRef(null);
-  const fetchIdRef = useRef(0);
+  let lastFetchedPath: string | null = seeded ? untrack(pathname) : null;
+  let fetchId = 0;
   // Documents requested ahead of a click (link hover/focus/touch): url → { at, promise }.
-  const prefetchRef = useRef(new Map<any, any>());
-  const isInitialMount = useRef(true);
+  const prefetchCache = new Map<any, any>();
 
-  const location = useLocation();
-  useEffect(() => {
-    // Only the primary follows the browser URL; a modal drives its pathname locally.
-    if (!primary) return;
-    const newPath = location.pathname + location.search;
-    setPathname(newPath);
-  }, [location.pathname, location.search, primary]);
-
-  // Navigation for consumers: primary → the real URL/router; a modal advances
+  // Navigation for consumers: primary → the real URL; a modal advances
   // its own in-memory path, never touching the browser URL.
-  const navigate = useCallback((to?, options?) => {
+  const navigate = (to?, options?) => {
     if (primary) return loopar.navigate(to, options);
-    setPathname(typeof to === "string" ? to : String(to ?? ""));
-  }, [primary]);
+    setLocalPath(typeof to === "string" ? to : String(to ?? ""));
+  };
 
-  const memoizedActiveView = useMemo(() => {
-    // `inModal` lets a View skip full-page behaviour (e.g. URL normalizing,
-    // which from a modal would navigate the base page away).
-    return Object.values(Documents)
-      .filter(doc => doc.active)
-      .map(doc => {
-        const { View } = doc;
+  const activeDocuments = createMemo(() => Object.values(Documents()).filter((doc: any) => doc.active));
+
+  /**
+   * The active document's view. Keyed by the document's key: the same
+   * document again (a list search, paging, a refresh) keeps its view mounted
+   * (state, focus) and only its Document changes.
+   * `inModal` lets a View skip full-page behaviour (e.g. URL normalizing,
+   * which from a modal would navigate the base page away).
+   */
+  const ActiveView = () => (
+    <For each={activeDocuments()} keyed={(doc: any) => doc.key}>
+      {(doc) => (
         // A document loaded by navigation fills in progressively; the one the
-        // server rendered hydrates as rendered (see useMetaModule).
-        return View && (
-          <ProgressiveLoad.Provider value={!!doc.progressive} key={doc.key}>
-            <View Document={doc.Document} inModal={!primary} onClose={onClose} onSaved={onSaved} />
-          </ProgressiveLoad.Provider>
-        );
-      });
-  }, [Documents, primary, onClose, onSaved]);
+        // server rendered hydrates as rendered.
+        <ProgressiveLoad value={!!doc().progressive}>
+          <Dynamic component={doc().View} Document={doc().Document} inModal={!primary} onClose={onClose} onSaved={onSaved} />
+        </ProgressiveLoad>
+      )}
+    </For>
+  );
 
   const [openNav, setOpenNav] = usePersist(__WORKSPACE_NAME__, undefined, { scope: "workspace" });
-  const ActiveView = useMemo(() => memoizedActiveView, [memoizedActiveView, refreshFlag]);
 
-  const handleSetOpenNav = useCallback((newOpenNav?) => {
-    setOpenNav(newOpenNav);
-  }, [setOpenNav]);
+  if (typeof window !== "undefined") {
+    onSettled(() => {
+      const detect = () => window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const stored = storedTheme();
+      if (!stored || stored === "system") {
+        setStoredTheme(detect());
+        setStoredSource("auto");
+      } else if (!storedSource()) {
+        setStoredSource("manual");
+      }
+    });
 
-  const handleToogleSidebarNav = useCallback(() => {
-    setOpenNav(prev => !prev);
-  }, [setOpenNav]);
+    // Follow the system's scheme while the theme was detected, not chosen.
+    createEffect(storedSource, (source) => {
+      if (source !== "auto") return;
+      const mql = window.matchMedia("(prefers-color-scheme: dark)");
+      const handler = (e?) => setStoredTheme(e.matches ? "dark" : "light");
+      mql.addEventListener("change", handler);
+      return () => mql.removeEventListener("change", handler);
+    });
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const detect = () =>
-      window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-
-    if (!storedTheme || storedTheme === "system") {
-      setStoredTheme(detect());
-      setStoredSource("auto");
-      return;
-    }
-
-    if (!storedSource) {
-      setStoredSource("manual");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (storedSource !== "auto") return;
-
-    const mql = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = (e?) => setStoredTheme(e.matches ? "dark" : "light");
-
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, [storedSource, setStoredTheme]);
-  
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const resolved =
-      storedTheme === "light" || storedTheme === "dark"
-        ? storedTheme
-        : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-
-    const root = window.document.documentElement;
-    root.classList.remove("light", "dark");
-    root.classList.add(resolved);
-  }, [storedTheme, pathname]);
+    createEffect(
+      () => ({ theme: storedTheme(), path: pathname() }),
+      ({ theme }) => {
+        const resolved = theme === "light" || theme === "dark"
+          ? theme
+          : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        const root = window.document.documentElement;
+        root.classList.remove("light", "dark");
+        root.classList.add(resolved);
+      },
+    );
+  }
 
   // A fetch is "current" while no newer navigation/refresh has started.
   // Checked AFTER every async step (fetch, then the lazy view import): a slow
   // chunk of an older document must never land on top of a newer one — that
   // rendered a previous page under the current URL.
-  const isCurrentFetch = (fetchId?) => fetchId === undefined || fetchId === fetchIdRef.current;
+  const isCurrentFetch = (id?) => id === undefined || id === fetchId;
 
   // One atomic swap: deactivate everything and activate `entry` in the SAME
-  // state update (two separate transitions could interleave between
-  // concurrent loads and leave two views active, or the wrong one).
-  const activateDocument = useCallback((entry?) => {
-    startTransition(() => {
-      setDocuments(prevDocuments => {
-        const next: Record<string, any> = {};
-        // The same document again (same key: a list search, paging, a refresh)
-        // updates its slot and keeps its View component, so React keeps the
-        // view mounted (state, focus) instead of remounting it. The server-
-        // rendered document sits under another map key with its own View.
-        let slot = entry.key;
-        for (const [k, doc] of Object.entries(prevDocuments)) {
-          if (doc.key === entry.key) slot = k;
-          next[k] = doc.active ? { ...doc, active: false } : doc;
-        }
-        const previous = prevDocuments[slot];
-        next[slot] = { ...entry, ...(previous?.View ? { View: previous.View } : {}), active: true };
-        return next;
-      });
+  // update (two separate updates could interleave between concurrent loads
+  // and leave two views active, or the wrong one).
+  const activateDocument = (entry?) => {
+    setDocuments(prevDocuments => {
+      const next: Record<string, any> = {};
+      // The same document again (same key: a list search, paging, a refresh)
+      // updates its slot and keeps its View component, so the view stays
+      // mounted (state, focus) instead of remounting. The server-rendered
+      // document sits under another map key with its own View.
+      let slot = entry.key;
+      for (const [k, doc] of Object.entries(prevDocuments)) {
+        if (doc.key === entry.key) slot = k;
+        next[k] = doc.active ? { ...doc, active: false } : doc;
+      }
+      const previous = prevDocuments[slot];
+      next[slot] = { ...entry, ...(previous?.View ? { View: previous.View } : {}), active: true };
+      return next;
     });
-  }, []);
+  };
 
-  const goToErrorView = useCallback((e?, fetchId?) => {
+  const goToErrorView = (e?, id?) => {
     const Document = {
       key: "error-view",
       entryPoint: "error-view",
@@ -311,57 +275,48 @@ export function WorkspaceProvider({
     };
 
     documentLoaders().AppSourceLoader(Document).then((Module) => {
-      if (!isCurrentFetch(fetchId)) return;
+      if (!isCurrentFetch(id)) return;
       navTrace('render-error', { code: Document.data.code, message: e.message });
-      activateDocument({
-        View: Module.default,
-        key: Document.key,
-        Document,
-      });
+      activateDocument({ View: Module.default, key: Document.key, Document });
     });
-  }, [activateDocument]);
+  };
 
-  const loadDocument = useCallback((__META__?, Module?) => {
+  const loadDocument = (meta?, Module?) => {
     try {
-      activateDocument({ View: Module.default, ...__META__, progressive: true });
+      activateDocument({ View: Module.default, ...meta, progressive: true });
     } catch (err) {
       goToErrorView(err);
     }
-  }, [activateDocument, goToErrorView]);
+  };
 
-  const setDocument = useCallback((r?, fetchId?, path?) => {
-    const cache = metaCacheRef.current;
-    let __META__: Record<string, any> = {};
+  const setDocument = (r?, id?, path?) => {
+    let meta: Record<string, any> = {};
 
-    if (cache[r.instance]) {
-      const cached = cache[r.instance];
+    if (metaCache[r.instance]) {
+      const cached = metaCache[r.instance];
       cached.Document = { ...cached.Document, ...r };
       // The meta is cached per view (path), the slot is per record: another
       // record of the same form (User A → User B, a renamed record) gets its
       // own slot, so its form mounts with its values instead of keeping the
       // previous record's. The same record (refresh, list paging) keeps it.
       const key = r.name == null || r.name === cached.name ? cached.key : `${cached.key}:${r.name}`;
-      __META__ = { ...cached, key };
+      meta = { ...cached, key };
     } else {
-      __META__ = {
-        key: r.key,
-        name: r.name,
-        Document: r,
-      }
-      cache[r.instance] = __META__
+      meta = { key: r.key, name: r.name, Document: r };
+      metaCache[r.instance] = meta;
     }
 
     // Only the view's code is awaited: its elements load as they render, so the
     // page fills in top to bottom instead of waiting for all of them.
-    documentLoaders().AppSourceLoader(__META__.Document).then((Module) => {
-      if (!isCurrentFetch(fetchId)) {
-        navTrace('stale-document-dropped', { path, key: __META__.key });
+    documentLoaders().AppSourceLoader(meta.Document).then((Module) => {
+      if (!isCurrentFetch(id)) {
+        navTrace('stale-document-dropped', { path, key: meta.key });
         return;
       }
-      navTrace('render', { path, key: __META__.key, entity: __META__.Document?.Entity?.name });
-      loadDocument(__META__, Module);
-    }).catch(e => goToErrorView(e, fetchId));
-  }, [loadDocument, goToErrorView]);
+      navTrace('render', { path, key: meta.key, entity: meta.Document?.Entity?.name });
+      loadDocument(meta, Module);
+    }).catch(e => goToErrorView(e, id));
+  };
 
   // Transient server states (tenant restarting / re-initializing, app being
   // (re)installed) answer 502/503/504: retry the SAME navigation quietly a few
@@ -369,9 +324,9 @@ export function WorkspaceProvider({
   const RETRYABLE = [502, 503, 504];
   const MAX_RETRIES = 6;
 
-  const fetchDocument = useCallback((url?, { attempt = 0, forceMeta = false, freeze }: Record<string, any> = {}) => {
-    // Works off the path string alone (router location for the base,
-    // in-memory path for a modal) — one code path, no second <Router>.
+  const fetchDocument = (url?, { attempt = 0, forceMeta = false, freeze }: Record<string, any> = {}): Promise<any> => {
+    // Works off the path string alone (browser location for the base,
+    // in-memory path for a modal) — one code path.
     const raw = String(url ?? '');
     if (raw.includes('#')) return Promise.resolve();
 
@@ -396,18 +351,20 @@ export function WorkspaceProvider({
       return new Promise(() => {}); // page is unloading
     }
 
-    const currentFetchId = ++fetchIdRef.current;
-    const preloadedMeta = !forceMeta && !!metaCacheRef.current[loopar.utils.urlInstance({ pathname: targetPath })];
+    const currentFetchId = ++fetchId;
+    const preloadedMeta = !forceMeta && !!metaCache[loopar.utils.urlInstance({ pathname: targetPath })];
 
     // The ONLY request that names a workspace (as a parameter) — RPCs never send one.
     const queryParams = Object.fromEntries(new URLSearchParams(targetSearch));
 
     // A response requested on hover is this navigation's, if still fresh. The
     // rest of the prefetched pages belong to the page being left.
-    const prefetched = attempt === 0 && !forceMeta ? takePrefetch(prefetchRef.current, raw) : null;
-    prefetchRef.current.clear();
+    const prefetched = attempt === 0 && !forceMeta ? takePrefetch(prefetchCache, raw) : null;
+    prefetchCache.clear();
 
+    setPending(true);
     return new Promise<void>((resolve) => {
+      const done = () => { if (currentFetchId === fetchId) setPending(false); resolve(); };
       const request = (handlers?) => loopar.fetchDocument(targetPath, {
         workspace: __WORKSPACE_NAME__,
         query: { ...queryParams, preloaded: preloadedMeta },
@@ -420,22 +377,22 @@ export function WorkspaceProvider({
 
       const handlers = {
         success: r => {
-          if (currentFetchId !== fetchIdRef.current) return resolve();
+          if (currentFetchId !== fetchId) return resolve();
 
           // We asked for data only (meta cached) but the response carries no
           // meta we hold → ask once more for the full meta instead of
           // rendering a keyless/partial document.
-          if (preloadedMeta && r && !r.key && !metaCacheRef.current[r.instance]) {
+          if (preloadedMeta && r && !r.key && !metaCache[r.instance]) {
             navTrace('meta-cache-miss', { path: raw, instance: r.instance });
-            return resolve(fetchDocument(url, { attempt, forceMeta: true, freeze }) as Promise<any>);
+            return resolve(fetchDocument(url, { attempt, forceMeta: true, freeze }));
           }
 
-          lastFetchedPath.current = raw;
+          lastFetchedPath = raw;
           setDocument(r, currentFetchId, raw);
-          resolve();
+          done();
         },
         error: e => {
-          if (currentFetchId !== fetchIdRef.current) return resolve();
+          if (currentFetchId !== fetchId) return resolve();
 
           const code = Number(e?.code || e?.status);
           if (RETRYABLE.includes(code) && attempt < MAX_RETRIES) {
@@ -443,8 +400,8 @@ export function WorkspaceProvider({
             navTrace('retry', { path: raw, code, attempt: attempt + 1, delay });
             setTimeout(() => {
               // A newer navigation started meanwhile → it owns the view now.
-              if (currentFetchId !== fetchIdRef.current) return resolve();
-              resolve(fetchDocument(url, { attempt: attempt + 1, forceMeta, freeze }) as Promise<any>);
+              if (currentFetchId !== fetchId) return resolve();
+              resolve(fetchDocument(url, { attempt: attempt + 1, forceMeta, freeze }));
             }, delay);
             return;
           }
@@ -460,9 +417,9 @@ export function WorkspaceProvider({
             return resolve();
           }
 
-          lastFetchedPath.current = raw;
+          lastFetchedPath = raw;
           goToErrorView(e, currentFetchId);
-          resolve();
+          done();
         }
       };
 
@@ -471,26 +428,24 @@ export function WorkspaceProvider({
       // A failed prefetch says nothing about now: ask again.
       prefetched.then(res => (res.ok ? handlers.success(res.data) : request(handlers)));
     });
-  }, [setDocument, goToErrorView, __WORKSPACE_NAME__, primary]);
+  };
 
   /**
    * Request a page before it is clicked (link hover, focus, touch), so the
    * click finds the document — and the code of its view — already here. Same
    * request a navigation makes; kept PREFETCH_TTL_MS, then asked again.
    */
-  const prefetch = useCallback((url?) => {
+  const prefetch = (url?) => {
     if (!primary || versionWatch.isOutdated) return;
     const raw = String(url ?? '');
-    if (!isPrefetchable(raw, __WORKSPACE_NAME__) || raw === pathname) return;
+    if (!isPrefetchable(raw, __WORKSPACE_NAME__) || raw === untrack(pathname)) return;
     const [rawPath, rawSearch = ''] = raw.split('?');
     if (leavesWorkspace(rawPath, __WORKSPACE_NAME__)) return;
 
-    const cache = prefetchRef.current;
-    const hit = cache.get(raw);
+    const hit = prefetchCache.get(raw);
     if (hit && Date.now() - hit.at < PREFETCH_TTL_MS) return;
 
-    const meta = metaCacheRef.current;
-    const preloadedMeta = !!meta[loopar.utils.urlInstance({ pathname: rawPath })];
+    const preloadedMeta = !!metaCache[loopar.utils.urlInstance({ pathname: rawPath })];
     const promise = new Promise((resolve) => {
       loopar.fetchDocument(rawPath, {
         workspace: __WORKSPACE_NAME__,
@@ -504,155 +459,110 @@ export function WorkspaceProvider({
           if (!r || r.redirect || r.refresh) return resolve({ ok: false });
           resolve({ ok: true, data: r });
           // Download the view's code too; nothing is rendered or cached here.
-          const known = r?.instance && meta[r.instance];
+          const known = r?.instance && metaCache[r.instance];
           const warm = known ? { ...known, Document: { ...known.Document, ...r } } : { key: r?.key, Document: r };
           if (warm.key) Promise.all([documentLoaders().AppSourceLoader(warm.Document), DocumentComponentsLoader(warm)]).catch(() => {});
         },
         error: () => resolve({ ok: false }),
       });
     });
-    cache.set(raw, { at: Date.now(), promise });
-  }, [primary, pathname, __WORKSPACE_NAME__]);
+    prefetchCache.set(raw, { at: Date.now(), promise });
+  };
 
   /**
    * Re-fetch the active document. force:true clears the meta cache so the
    * server returns full meta — fields, permissions, actions (`loopar.reload()`);
    * default keeps it and gets lightweight data + shallow merge (`loopar.refresh()`).
    */
-  const refresh = useCallback((opts: Record<string, any> = {}) => {
-    prefetchRef.current.clear();
-    if (opts.force) metaCacheRef.current = {};
-    fetchDocument(pathname, { freeze: opts.freeze }).then(() => {
-      setRefreshFlag(prev => !prev);
-    });
-  }, [pathname, fetchDocument]);
+  const refresh = (opts: Record<string, any> = {}) => {
+    prefetchCache.clear();
+    if (opts.force) metaCache = {};
+    return fetchDocument(untrack(pathname), { freeze: opts.freeze });
+  };
 
-  const getActiveDocument = useCallback(() => {
-    return (Object.values(Documents).find(Document => Document.active) || {}).Document
-  }, [Documents]);
+  const activeDocument = createMemo(() => (activeDocuments()[0] as any)?.Document);
 
   // Persisted UI state belongs to the active entity (its list view, designer
-  // mode, panels…): another entity starts from the defaults. Named while
-  // rendering, before the documents below read their state (SSR included).
-  // A website's pages have no entity of their own: the page is the context.
-  const activeEntity = getActiveDocument()?.Entity?.name || null;
-  usePersistContext(__WORKSPACE_NAME__ === "web" ? pathname : activeEntity);
+  // mode, panels…): another entity starts from the defaults. Named before the
+  // documents below read their state (SSR included). A website's pages have
+  // no entity of their own: the page is the context.
+  const persistStore = useContext(PersistStateContext);
+  usePersistContext(__WORKSPACE_NAME__ === "web" ? untrack(pathname) : untrack(activeDocument)?.Entity?.name || null);
+  createEffect(
+    () => (__WORKSPACE_NAME__ === "web" ? pathname() : activeDocument()?.Entity?.name || null),
+    (ctx) => persistStore?.setContext?.(ctx),
+  );
 
-  const getActiveParentMenu = useCallback(() => {
-    const Document = getActiveDocument();
+  const activeParentMenu = () => {
+    const Document = activeDocument();
     return Document?.activeParentMenu || Document?.Entity?.name;
-  }, [getActiveDocument]);
+  };
 
   // Until hydrated, the theme must be the server's (no cookie → "dark", see
   // WorkspaceController.render): reading the system preference in the first
-  // client render mismatched the server HTML. The mount effect above then
-  // stores the detected theme.
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
+  // client render mismatched the server HTML.
+  const [hydrated, setHydrated] = createSignal(false);
+  onSettled(() => { setHydrated(true); });
 
-  const getTheme = useCallback(() => {
-    if (storedTheme === "light" || storedTheme === "dark") return storedTheme;
+  const theme = createMemo(() => {
+    const stored = storedTheme();
+    if (stored === "light" || stored === "dark") return stored;
 
     const cookieTheme = loopar.cookie.get(storageKey);
     if (cookieTheme === "light" || cookieTheme === "dark") return cookieTheme;
 
-    if (hydrated) {
+    if (hydrated()) {
       return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }
     return "dark";
-  }, [storedTheme, storageKey, hydrated]);
+  });
 
-  useEffect(() => {
-    setTimeout(() => {
-      setLoaded(true);
-    }, 100);
-    
-    if (!lastFetchedPath.current && seeded) {
-      lastFetchedPath.current = pathname;
-    }
-  }, []);
+  // Navigation: a new path is fetched (the first one is the server's, when seeded).
+  createEffect(pathname, (path) => {
+    if (lastFetchedPath === path) return;
+    fetchDocument(path);
+    if (__WORKSPACE_NAME__ === "web") setOpenNav(false);
+  });
 
-  useEffect(() => {
-    if (!loaded) return;
-
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      if (seeded) return;   // not seeded (modal) → fall through and fetch the initial path
-    }
-
-    if (lastFetchedPath.current === pathname) return;
-
-    fetchDocument(pathname);
-
-    if (__WORKSPACE_NAME__ === "web") {
-      setOpenNav(false);
-    }
-  }, [pathname, loaded, fetchDocument, __WORKSPACE_NAME__]);
-
-  useEffect(() => {
-    const Document = getActiveDocument();
+  createEffect(activeDocument, (Document) => {
     if (!Document) return;
-
     const entity: Record<string, any> = Document.Entity || {};
-    const activeParentMenu = Document.activeParentMenu || entity?.name;
-    const moduleName = moduleOfDocument(Document);
-
-    if (activeParentMenu) {
+    if (Document.activeParentMenu || entity?.name) {
       const activeDocumentName = entity?.name;
-      if (activeDocumentName && activeDocumentName !== activePage) {
-        setActivePage(activeDocumentName);
-      }
+      if (activeDocumentName && activeDocumentName !== untrack(activePage)) setActivePage(activeDocumentName);
     }
+    setActiveModule(moduleOfDocument(Document));
+  });
 
-    setActiveModule(moduleName);
-  }, [ActiveView, getActiveDocument, activePage]);
-
-  const value = useMemo(() => ({
-    theme: getTheme(),
+  const value = {
+    get theme() { return theme(); },
     __META__,
     setTheme,
-    openNav,
-    setOpenNav: handleSetOpenNav,
-    toogleSidebarNav: handleToogleSidebarNav,
-    menuItems: props.menuItems,
-    activeParentMenu: getActiveParentMenu(),
+    get openNav() { return openNav(); },
+    setOpenNav: (next?) => setOpenNav(next),
+    toogleSidebarNav: () => setOpenNav(prev => !prev),
+    get menuItems() { return props.menuItems; },
+    get activeParentMenu() { return activeParentMenu(); },
     ENVIRONMENT: __META__.environment || props.ENVIRONMENT,
     ActiveView,
-    activePage,
-    activeModule,
+    get hasActiveView() { return activeDocuments().length > 0; },
+    get activePage() { return activePage(); },
+    get activeModule() { return activeModule(); },
     refresh,
-    isPending,
+    get isPending() { return isPending(); },
     workspace: __WORKSPACE_NAME__,
-    pathname,
+    get pathname() { return pathname(); },
     award,
-    user,
+    get user() { return user(); },
     navigate,
     prefetch,
     isModal: !primary,
-    onClose
-  }), [
-    getTheme,
-    __META__,
-    setTheme,
-    openNav,
-    handleSetOpenNav,
-    handleToogleSidebarNav,
-    props.menuItems,
-    getActiveParentMenu,
-    ActiveView,
-    activePage,
-    activeModule,
-    refresh,
-    isPending,
-    pathname,
-    award,
-    user,
-    prefetch
-  ]);
+    onClose,
+  };
 
   return (
-    <WorkspaceProviderContext.Provider value={value}>
-      {children}
-    </WorkspaceProviderContext.Provider>
-  )
+    <WorkspaceProviderContext value={value}>
+      {props.children}
+    </WorkspaceProviderContext>
+  );
 }

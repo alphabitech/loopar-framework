@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@cn/lib/utils";
-import { AlertTriangleIcon, CopyIcon, DatabaseIcon, RepeatIcon, TimerIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, CopyIcon, DatabaseIcon, RepeatIcon, TimerIcon, XIcon } from "@@tools/icons";
 import {
   debugCall, useDebugData, useDebugStream, prependRows, fmtTime, fmtDateTime, fmtMs, statusTone, durationTone,
   Pill, Panel, Empty, KeyValues, Select, fieldClass,

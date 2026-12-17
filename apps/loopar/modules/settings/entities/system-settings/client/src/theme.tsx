@@ -1,5 +1,5 @@
 import { Button } from "@cn/components/ui/button";
-import { CheckCircle, Palette, Droplet, Building2 } from "lucide-react";
+import { CheckCircle, Palette, Droplet, Building2 } from "@@tools/icons";
 import { themes } from "@global/themes";
 import { titleize } from "inflection";
 import BaseInput, { useBaseInput } from "@base-input";

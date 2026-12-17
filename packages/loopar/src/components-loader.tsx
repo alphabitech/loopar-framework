@@ -1,7 +1,6 @@
 const __META_COMPONENTS__: Record<string, any> = {};
-import { use, useContext, useEffect, useState } from "react";
+import { createMemo, useContext } from "solid-js";
 import { RenderedComponents } from "./rendered-components";
-import { ProgressiveLoad } from "./progressive-load";
 import loopar from "loopar";
 import {MetaComponents} from "@global/require-components";
 import { registerElements } from "@global/element-definition";
@@ -53,8 +52,10 @@ function getComponent(component?) {
     moduleImport().then((c) => {
       const promises = [];
 
-      if (c?.default?.prototype?.requires && typeof window !== "undefined") {
-        const requires = c.default.prototype.requires;
+      // An element may declare what it needs before it renders:
+      // `Comp.requires = { css: [...], js: [...], modules: [...] }`.
+      const requires = c?.default?.requires;
+      if (requires && !Array.isArray(requires) && typeof window !== "undefined") {
 
         if (requires.css) {
           for (const css of requires.css) {
@@ -92,39 +93,6 @@ async function ComponentsLoader(components?, callback?) {
   return Promise.all(promises).then(callback);
 }
 
-/**
- * One thenable per element, reused across renders (`use()` needs a stable one).
- * Already-loaded modules get a thenable marked fulfilled, which `use()` reads
- * synchronously — so `use()` is called on every render, never skipped after a
- * suspend (React requires that).
- */
-const inflight: Record<string, any> = {};
-const fulfilled = (value?) => Object.assign(Promise.resolve(value), { status: "fulfilled", value });
-
-function loadMetaModule(name?) {
-  if (inflight[name]) return inflight[name];
-
-  const cached = __META_COMPONENTS__[name];
-  if (cached && !cached.__loadFailed) return (inflight[name] = fulfilled(cached));
-
-  const pending = getComponent(name).then((value: any) => {
-    if (!value?.__loadFailed || typeof window !== "undefined") return value;
-    // Server: a failed import is not kept (the next render imports again, so a
-    // transient failure such as a release swap doesn't stick for the life of
-    // the process) and is thrown, so React leaves this element's boundary for
-    // the client to render. The client keeps the error placeholder.
-    delete inflight[name];
-    throw value.error || new Error(`Failed to load component "${name}"`);
-  });
-  // Handlers return nothing: returning `pending` itself would adopt its
-  // rejection and leave an unhandled rejection behind.
-  pending.then(
-    (value) => { Object.assign(pending, { status: "fulfilled", value }); },
-    (reason) => { Object.assign(pending, { status: "rejected", reason }); },
-  );
-  return (inflight[name] = pending);
-}
-
 /** The element's module if it is already loaded (not a failed one). */
 const loadedModule = (name?) => {
   const cached = name ? __META_COMPONENTS__[name] : null;
@@ -132,50 +100,46 @@ const loadedModule = (name?) => {
 };
 
 /**
- * The element's module. Three cases:
- *   - server render, and the client document the server rendered (hydration):
- *     suspends until it is loaded (`use()`). Callers sit inside a <Suspense>:
- *     on the server React waits for it, on the client hydration keeps the
- *     server HTML of that boundary until it arrives. The client preloads what
- *     the server rendered (__REQUIRE_COMPONENTS__), so this rarely waits.
- *   - a document the client loaded by navigation (ProgressiveLoad): never
- *     suspends. A missing module renders nothing, is loaded, and the element
- *     paints when it arrives — the page fills in top to bottom.
+ * The element's module, as an accessor of a memo. Already loaded → the module
+ * at once; else the memo is pending until it arrives: the <Loading> around
+ * each element (MetaComponentBase) scopes the wait. On the server the render
+ * waits for it; hydration adopts what the server answered (the client
+ * preloads what the server rendered, __REQUIRE_COMPONENTS__, so it is there);
+ * a document loaded by navigation fills in element by element.
+ *
+ * Only resolved modules are cached (`__META_COMPONENTS__`): a promise made
+ * inside the compute is never kept, since hydration runs computes once with
+ * a Promise that never settles.
+ *
  * `load: false` (designer-only elements outside the designer) → null.
  */
-function useMetaModule(name?, load = true): any {
+function useMetaModule(name: () => string | null | undefined, load: () => boolean = () => true) {
   const rendered = useContext(RenderedComponents);
-  const progressive = useContext(ProgressiveLoad);
-  const wanted = load && name ? name : null;
-  // { name, value }: the element type can change under the same component (designer).
-  const [state, setState] = useState(() => ({ name: wanted, value: loadedModule(wanted) }));
 
-  useEffect(() => {
-    if (!wanted || !progressive) return;
+  const module = createMemo(() => {
+    const wanted = load() && name() ? name() : null;
+    if (!wanted) return null;
+    rendered?.add(wanted);
     const ready = loadedModule(wanted);
-    if (ready) {
-      if (state.name !== wanted || state.value !== ready) setState({ name: wanted, value: ready });
-      return;
-    }
-    let alive = true;
-    // Failures resolve too (an error placeholder module), never reject.
-    getComponent(wanted).then((value) => { if (alive) setState({ name: wanted, value }); });
-    return () => { alive = false; };
-  }, [wanted, progressive]);
+    if (ready) return ready;
+    return getComponent(wanted).then((value: any) => {
+      if (!value?.__loadFailed || typeof window !== "undefined") return value;
+      // Server: a failed import is not kept (the next render imports again, so a
+      // transient failure such as a release swap doesn't stick for the life of
+      // the process) and is thrown, so <Errored> leaves this element for the
+      // client to render. The client keeps the error placeholder.
+      delete __META_COMPONENTS__[wanted];
+      throw value.error || new Error(`Failed to load component "${wanted}"`);
+    });
+  });
 
-  if (!wanted) return null;
-  if (progressive) {
-    return (state.name === wanted ? state.value : null) || loadedModule(wanted);
-  }
-
-  rendered?.add(wanted);
-  return use(loadMetaModule(wanted));
+  return module;
 }
 
 /**
  * Client navigation: load the new document's elements before it is shown, so
- * the page swaps in complete instead of suspending per element (React 19
- * throttles Suspense reveals ~300ms). Best effort — anything missed suspends.
+ * the page swaps in complete instead of filling in per element. Best effort —
+ * anything missed is loaded by its own <Loading>.
  */
 async function DocumentComponentsLoader(__META__?) {
   try {

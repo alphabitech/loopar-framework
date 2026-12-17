@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { PlusIcon, Maximize2Icon, Loader2 } from "lucide-react";
+import { PlusIcon, Maximize2Icon, Loader2 } from "@@tools/icons";
 import { Droppable } from "@droppable";
 import { Button } from "@cn/components/ui/button";
 import { getSlideThumbnail } from "./utils.ts";

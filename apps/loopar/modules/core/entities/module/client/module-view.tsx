@@ -2,7 +2,7 @@
 
 import { useLocation } from 'react-router';
 import { useDocument, HeaderTabs } from "@loopar/document";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "@@tools/icons";
 import EntityList from "../../entity/client/entity-list";
 import { __ } from "loopar";
 

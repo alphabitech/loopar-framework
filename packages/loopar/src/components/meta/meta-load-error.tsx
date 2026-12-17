@@ -1,31 +1,32 @@
 import { __ } from "@global/i18n";
-export const MetaLoadError = ({ element, error }: Record<string, any>) => {
+export const MetaLoadError = (props: { element?: string; error?: any }) => {
   const isDev = process.env.NODE_ENV !== "production";
-  const detail = isDev && error?.message ? String(error.message) : null;
+  const element = () => props.element;
+  const detail = () => (isDev && props.error?.message ? String(props.error.message) : null);
 
   return (
-    <div className="my-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-left">
-      <div className="mb-1 flex items-center gap-2">
-        <span className="inline-block h-1.5 w-1.5 rounded-full bg-destructive" />
-        <span className="font-mono text-xs tracking-wide text-destructive">
-          {__("COMPONENT FAILED")}{element ? ` · ${element}` : ""}
+    <div class="my-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-left">
+      <div class="mb-1 flex items-center gap-2">
+        <span class="inline-block h-1.5 w-1.5 rounded-full bg-destructive" />
+        <span class="font-mono text-xs tracking-wide text-destructive">
+          {__("COMPONENT FAILED")}{element() ? ` · ${element()}` : ""}
         </span>
       </div>
-      <p className="text-sm text-muted-foreground">
+      <p class="text-sm text-muted-foreground">
         {__("The component")}{" "}
-        {element ? (
-          <code className="font-mono text-foreground">{element}</code>
+        {element() ? (
+          <code class="font-mono text-foreground">{element()}</code>
         ) : (
           "requested here"
         )}{" "}
         {__("could not be loaded.")}
       </p>
-      {detail ? (
+      {detail() ? (
         <pre
-          className="mt-2 overflow-auto rounded-md border border-destructive/20 bg-muted/40 p-2 font-mono text-xs leading-relaxed text-muted-foreground"
-          style={{ whiteSpace: "pre-wrap", maxHeight: "30vh" }}
+          class="mt-2 overflow-auto rounded-md border border-destructive/20 bg-muted/40 p-2 font-mono text-xs leading-relaxed text-muted-foreground"
+          style={{ "white-space": "pre-wrap", "max-height": "30vh" }}
         >
-          {detail}
+          {detail()}
         </pre>
       ) : null}
     </div>

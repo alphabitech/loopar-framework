@@ -2,7 +2,7 @@ import {Link} from "@link";
 import { useWorkspace } from "@workspace/workspace-context";
 import { usePersist } from "@services/persist-state";
 import { useEffect } from "react";
-import {ChevronRightIcon} from "lucide-react"
+import {ChevronRightIcon} from "@@tools/icons"
 import Icon from "@icon";
 
 import { useLocation } from 'react-router';

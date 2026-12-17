@@ -1,5 +1,5 @@
 import { memo, useCallback } from "react";
-import { PencilIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, Trash2Icon } from "@@tools/icons";
 import { cn } from "@cn/lib/utils";
 import { useDesigner } from "@context/designer-context";
 import { getNodeKey } from "@global/prune-doc-structure";

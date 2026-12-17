@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useForm, FormLayout } from '@loopar/form';
 import loopar from 'loopar';
-import { ArrowRightLeft, ExternalLink } from 'lucide-react';
+import { ArrowRightLeft, ExternalLink } from '@@tools/icons';
 import type definition from '../contact-message.def.ts';
 
 /**

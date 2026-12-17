@@ -1,77 +1,40 @@
-import * as React from "react"
+import { omit } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
 import { cn } from "@cn/lib/utils"
 
-const Table = ({ className, ...props }: React.ComponentProps<"table">) => (
-  <div className="relative w-full overflow-auto">
-    <table
-      className={cn("w-full caption-bottom text-sm", className)}
-      {...props}
-    />
+const Table = (props: ComponentProps<"table">) => (
+  <div class="relative w-full overflow-auto">
+    <table class={cn("w-full caption-bottom text-sm", props.class)} {...omit(props, "class")} />
   </div>
 )
-Table.displayName = "Table"
 
-const TableHeader = ({ className, ...props }: React.ComponentProps<"thead">) => (
-  <thead className={cn("[&_tr]:border-b", className)} {...props} />
+const TableHeader = (props: ComponentProps<"thead">) => (
+  <thead class={cn("[&_tr]:border-b", props.class)} {...omit(props, "class")} />
 )
-TableHeader.displayName = "TableHeader"
 
-const TableBody = ({ className, ...props }: React.ComponentProps<"tbody">) => (
-  <tbody
-    className={cn("[&_tr:last-child]:border-0", className)}
-    {...props}
-  />
+const TableBody = (props: ComponentProps<"tbody">) => (
+  <tbody class={cn("[&_tr:last-child]:border-0", props.class)} {...omit(props, "class")} />
 )
-TableBody.displayName = "TableBody"
 
-const TableFooter = ({ className, ...props }: React.ComponentProps<"tfoot">) => (
-  <tfoot
-    className={cn(
-      "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-      className
-    )}
-    {...props}
-  />
+const TableFooter = (props: ComponentProps<"tfoot">) => (
+  <tfoot class={cn("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", props.class)} {...omit(props, "class")} />
 )
-TableFooter.displayName = "TableFooter"
 
-const TableRow = ({ className, ...props }: React.ComponentProps<"tr">) => (
-  <tr
-    className={cn(
-      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
-      className
-    )}
-    {...props}
-  />
+const TableRow = (props: ComponentProps<"tr">) => (
+  <tr class={cn("border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted", props.class)} {...omit(props, "class")} />
 )
-TableRow.displayName = "TableRow"
 
-const TableHead = ({ className, ...props }: React.ComponentProps<"th">) => (
-  <th
-    className={cn(
-      "h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
-      className
-    )}
-    {...props}
-  />
+const TableHead = (props: ComponentProps<"th">) => (
+  <th class={cn("h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0", props.class)} {...omit(props, "class")} />
 )
-TableHead.displayName = "TableHead"
 
-const TableCell = ({ className, ...props }: React.ComponentProps<"td">) => (
-  <td
-    className={cn("p-4 align-middle [&:has([role=checkbox])]:pr-0", className)}
-    {...props}
-  />
+const TableCell = (props: ComponentProps<"td">) => (
+  <td class={cn("p-4 align-middle [&:has([role=checkbox])]:pr-0", props.class)} {...omit(props, "class")} />
 )
-TableCell.displayName = "TableCell"
 
-const TableCaption = ({ className, ...props }: React.ComponentProps<"caption">) => (
-  <caption
-    className={cn("mt-4 text-sm text-muted-foreground", className)}
-    {...props}
-  />
+const TableCaption = (props: ComponentProps<"caption">) => (
+  <caption class={cn("mt-4 text-sm text-muted-foreground", props.class)} {...omit(props, "class")} />
 )
-TableCaption.displayName = "TableCaption"
 
 export {
   Table,

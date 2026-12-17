@@ -11,7 +11,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import "./calendar-board.css";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon, Loader2, UserIcon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon, Loader2, UserIcon } from "@@tools/icons";
 import { Button } from "@cn/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,

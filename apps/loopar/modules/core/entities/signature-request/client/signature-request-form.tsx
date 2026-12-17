@@ -4,7 +4,7 @@ import { useForm, FormLayout } from '@loopar/form';
 import { useDocument } from '@loopar/document';
 import { loopar } from 'loopar';
 import { Button } from '@cn/components/ui/button';
-import { Ban, Copy, ExternalLink, Send } from 'lucide-react';
+import { Ban, Copy, ExternalLink, Send } from '@@tools/icons';
 import { __ } from "loopar";
 import type definition from '../signature-request.def.ts';
 

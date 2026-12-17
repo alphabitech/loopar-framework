@@ -4,7 +4,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Input } from "@cn/components/ui/input";
 import { Button } from "@cn/components/ui/button";
 import { Checkbox } from "@cn/components/ui/checkbox";
-import { ListFilterIcon, PlusIcon, XIcon } from "lucide-react";
+import { ListFilterIcon, PlusIcon, XIcon } from "@@tools/icons";
 import { useWorkspace } from "@workspace/workspace-context";
 import { parseFilterKey, filterKey, OPS_BY_KIND, RANGE_SEPARATOR } from "@global/list-filters";
 import { parseOptionLines } from "@global/select-options";

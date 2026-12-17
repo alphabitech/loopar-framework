@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import loopar from "loopar";
 import { Select } from "./select/base-select.tsx";
 import { FormDescription } from "@cn/components/ui/form";
-import { PlusIcon, ListIcon } from "lucide-react";
+import { PlusIcon, ListIcon } from "@@tools/icons";
 import { __ } from "@global/i18n";
 import { useWorkspace } from "@workspace/workspace-context";
 import { EntryModal } from "@loopar/entry-modal-host";

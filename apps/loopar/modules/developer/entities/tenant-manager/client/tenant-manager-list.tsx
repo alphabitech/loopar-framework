@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@cn/components/ui/dropdown-menu";
-import { Settings2Icon, EllipsisIcon, HardDrive, RefreshCw, Hammer, PackageIcon, RocketIcon, ChevronDown, RotateCcw, Trash2, DatabaseIcon } from 'lucide-react';
+import { Settings2Icon, EllipsisIcon, HardDrive, RefreshCw, Hammer, PackageIcon, RocketIcon, ChevronDown, RotateCcw, Trash2, DatabaseIcon } from '@@tools/icons';
 
 import {cn} from "@cn/lib/utils";
 

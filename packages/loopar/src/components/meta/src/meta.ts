@@ -3,8 +3,7 @@ import { elementsDict } from "@global/element-definition";
 
 import fileManager from "@global/file-manager";
 import {loopar} from "loopar";
-import {useMemo} from "react";
-import { preload } from "react-dom";
+import { createMemo, type Accessor } from "solid-js";
 
 import { useDesigner } from "@context/designer-context";
 
@@ -35,10 +34,8 @@ const parseCssText = (css?) => {
     const value = rest.join(":").trim();
     if (!prop || !value) continue;
 
-    const reactKey = prop.startsWith("--")
-      ? prop
-      : prop.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-    out[reactKey] = value;
+    // Style objects use CSS property names (`background-color`), as the DOM does.
+    out[prop.startsWith("--") ? prop : prop.toLowerCase()] = value;
   }
   return Object.keys(out).length > 0 ? out : null;
 };
@@ -69,8 +66,8 @@ export function prepareMeta(metaProps?) {
   if (data.background_color) {
     const color = loopar.utils.objToRGBA(data.background_color);
     if (color) {
-      backgroundColor.backgroundColor = color;
-      backgroundColor.backgroundBlendMode = data.background_blend_mode || 'normal';
+      backgroundColor["background-color"] = color;
+      backgroundColor["background-blend-mode"] = data.background_blend_mode || 'normal';
     }
   }
 
@@ -79,10 +76,10 @@ export function prepareMeta(metaProps?) {
     if (src.length > 0) {
       const imageUrl = src[0].src || "/uploads/empty-image.svg";
       const backgroundImage = {
-        backgroundImage: `url("${imageUrl}")`,
-        backgroundSize: data.background_size || "cover",
-        backgroundPosition: data.background_position || "center",
-        backgroundRepeat: data.background_repeat || "no-repeat",
+        "background-image": `url("${imageUrl}")`,
+        "background-size": data.background_size || "cover",
+        "background-position": data.background_position || "center",
+        "background-repeat": data.background_repeat || "no-repeat",
         ...backgroundColor,
       };
 
@@ -117,21 +114,17 @@ export function prepareMeta(metaProps?) {
   return out;
 }
 
-export const useBuildMetaProps = (props?) => {
-  const { designerMode } = useDesigner();
+/**
+ * The element's render props (styles, background, image) from its meta, as
+ * a memo. In the designer the element also gets its default name and label.
+ */
+export const useBuildMetaProps = (meta: Accessor<any>) => {
+  const designer = useDesigner();
 
-  const mp = useMemo(() => {
-    const mp = prepareMeta(props.meta);
-    if (designerMode) {
-      return designElementProps(mp);
-    }
- 
-    return mp;
-  }, [designerMode, props.meta]);
-
-  if (mp.priorityImage && !designerMode) preload(mp.priorityImage, { as: "image", fetchPriority: "high" });
-
-  return mp;
+  return createMemo(() => {
+    const mp = prepareMeta(meta());
+    return designer.designerMode ? designElementProps(mp) : mp;
+  });
 };
 
 export { evaluateCondition, extractFieldNames } from "@global/condition";

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@cn/compo
 import {
   ComponentIcon, FileTextIcon, HistoryIcon, HouseIcon, LayoutDashboardIcon,
   ListIcon, Loader2Icon, PlusIcon, SearchIcon, Settings2Icon,
-} from "lucide-react";
+} from "@@tools/icons";
 import { useWorkspace } from "@workspace/workspace-context";
 import { useSearchIndex } from "./search-index";
 import { useDeskContext } from "./desk-context";

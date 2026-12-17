@@ -1,3 +1,5 @@
+import { omit } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { rootProps } from "./root-props.ts";
 
 /**
@@ -7,10 +9,9 @@ import { rootProps } from "./root-props.ts";
  */
 export function withRoot(Component?) {
   function Rooted(props?) {
-    const { className, style, ...rest } = props;
     return (
       <div {...rootProps(props)}>
-        <Component {...rest} />
+        <Dynamic component={Component} {...omit(props, "class", "style", "ref")} />
       </div>
     );
   }

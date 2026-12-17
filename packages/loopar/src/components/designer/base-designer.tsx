@@ -1,5 +1,5 @@
 import loopar from "loopar";
-import { BrushIcon, BracesIcon, EyeIcon, SparkleIcon, HandGrab, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "lucide-react";
+import { BrushIcon, BracesIcon, EyeIcon, SparkleIcon, HandGrab, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "@@tools/icons";
 import { TranslationsTab, useHasTranslations } from "./translations-tab";
 import { SeoTab, useHasSeo } from "./seo-tab";
 import { BaseFormContext } from "@form-context";
@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { DesignerContext, useDesigner } from "@context/designer-context";
 import MetaComponent from "@meta-component";
 import { PreviewModal, guardInteractions } from "./preview-frame";
-import { Maximize2 } from "lucide-react";
+import { Maximize2 } from "@@tools/icons";
 import {Button} from "@cn/components/ui/button";
 import Tab from "@tab";
 import Tabs from "@tabs";

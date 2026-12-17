@@ -3,7 +3,7 @@ import { ELEMENT_GROUPS, paletteDefinition } from "@global/element-definition";
 import { useDocument } from "@loopar/document";
 import { useWorkspace } from "@workspace/workspace-context";
 import { Input } from "@cn/components/ui/input";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@@tools/icons";
 import loopar from "loopar";
 import { useId, useMemo, useState } from "react";
 import { __ } from "@global/i18n";
