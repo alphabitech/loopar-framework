@@ -169,6 +169,11 @@ and hydrated. There is no React: no hooks, no `className`, no virtual DOM.
 - A component runs once. Read `props.x` where it is used (in JSX or inside a
   function); never destructure props, or the value freezes. Defaults and
   splits go through `merge` / `omit` from `solid-js`.
+- A value read once on purpose (a seed for local state, the controller of
+  the mount, metadata the designer remounts on change) is read with
+  `untrack(() => props.x)`: it says so, and keeps `STRICT_READ_UNTRACKED`
+  warnings for the reads that should have been live. In an effect's apply,
+  take values from the compute's result, or `untrack` the imperative call.
 - State is signals: `createSignal(v, { ownedWrite: true })` when the component
   writes it. A write is not visible to a read in the same tick: keep a plain
   mirror variable when a handler needs the value it just wrote.
