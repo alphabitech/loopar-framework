@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import loopar from 'loopar';
 import MetaComponent from '@meta-component';
 import { Button } from '@cn/components/ui/button';
-import { CheckIcon } from 'lucide-react';
+import { CheckIcon } from '@@tools/icons';
 import { cn } from '@cn/lib/utils';
 import { useForm } from '@loopar/form';
 import { __ } from "loopar";
@@ -51,60 +51,57 @@ function fieldNames(element?, acc = []) {
   return acc;
 }
 
+type Step = { key: string; label: string; description: string; element: any; fields: string[] };
+
 /**
  * Progress through the wizard. sm+: numbered steps with labels (completed ones
  * jump back). Phones: "Step n of N" over a segmented bar.
  */
-function Stepper({ steps, current, onSelect }: Record<string, any>) {
+function Stepper(props: { steps: Step[]; current: number; onSelect: (index: number) => void }) {
   return (
-    <nav aria-label={__("Installation steps")} className="mb-8">
-      <div className="sm:hidden space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {__("Step")} {current + 1} {__("of")} {steps.length}
+    <nav aria-label={__("Installation steps")} class="mb-8">
+      <div class="space-y-2 sm:hidden">
+        <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {__("Step")} {props.current + 1} {__("of")} {props.steps.length}
         </p>
-        <div className="flex gap-1.5">
-          {steps.map((step, index) => (
-            <span
-              key={step.key}
-              className={cn("h-1.5 flex-1 rounded-full", index <= current ? "bg-primary" : "bg-muted")}
-            />
-          ))}
+        <div class="flex gap-1.5">
+          <For each={props.steps}>{(_, index) => (
+            <span class={cn("h-1.5 flex-1 rounded-full", index() <= props.current ? "bg-primary" : "bg-muted")} />
+          )}</For>
         </div>
       </div>
 
-      <ol className="hidden sm:flex items-center gap-3">
-        {steps.map((step, index) => {
-          const done = index < current;
-          const active = index === current;
+      <ol class="hidden items-center gap-3 sm:flex">
+        <For each={props.steps}>{(step, index) => {
+          const done = () => index() < props.current;
+          const active = () => index() === props.current;
           return (
-            <li key={step.key} className="flex items-center gap-3 flex-1 last:flex-none">
+            <li class="flex flex-1 items-center gap-3 last:flex-none">
               <button
                 type="button"
-                disabled={!done}
-                aria-current={active ? "step" : undefined}
-                onClick={() => done && onSelect(index)}
-                className={cn("flex items-center gap-2 text-sm", done ? "cursor-pointer" : "cursor-default")}
+                disabled={!done()}
+                aria-current={active() ? "step" : undefined}
+                onClick={() => done() && props.onSelect(index())}
+                class={cn("flex items-center gap-2 text-sm", done() ? "cursor-pointer" : "cursor-default")}
               >
                 <span
-                  className={cn(
+                  class={cn(
                     "flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium transition-colors",
-                    active && "border-primary bg-primary text-primary-foreground",
-                    done && "border-primary text-primary",
-                    !active && !done && "text-muted-foreground"
+                    active() && "border-primary bg-primary text-primary-foreground",
+                    done() && "border-primary text-primary",
+                    !active() && !done() && "text-muted-foreground",
                   )}
                 >
-                  {done ? <CheckIcon className="size-4" /> : index + 1}
+                  <Show when={done()} fallback={index() + 1}><CheckIcon class="size-4" /></Show>
                 </span>
-                <span className={cn("whitespace-nowrap", active ? "font-medium" : "text-muted-foreground")}>
-                  {step.label}
-                </span>
+                <span class={cn("whitespace-nowrap", active() ? "font-medium" : "text-muted-foreground")}>{step.label}</span>
               </button>
-              {index < steps.length - 1 && (
-                <span className={cn("h-px flex-1 transition-colors", done ? "bg-primary" : "bg-border")} />
-              )}
+              <Show when={index() < props.steps.length - 1}>
+                <span class={cn("h-px flex-1 transition-colors", done() ? "bg-primary" : "bg-border")} />
+              </Show>
             </li>
           );
-        })}
+        }}</For>
       </ol>
     </nav>
   );
@@ -118,56 +115,53 @@ function Stepper({ steps, current, onSelect }: Record<string, any>) {
  * administrator in one atomic action.
  */
 export default function InstallerForm() {
-  const { ctrl, getValue, setValue, getFormValues, send } = useForm<typeof definition>();
-  const data: Record<string, any> = ctrl.Document?.data || {};
+  const form = useForm<typeof definition>();
+  const ctrl = form.ctrl;
+  const data = (): Record<string, any> => ctrl.Document?.data || {};
 
-  const steps = useMemo(
-    () => (ctrl.__STRUCTURE__ || []).map((element, index) => ({
-      key: element.node || element.data?.key || index,
-      label: element.data?.label || `Step ${index + 1}`,
-      description: element.data?.description || "",
-      element,
-      fields: fieldNames(element),
-    })),
-    [ctrl.__STRUCTURE__]
-  );
+  const steps = createMemo<Step[]>(() => (ctrl.__STRUCTURE__ || []).map((element, index) => ({
+    key: element.node || element.data?.key || String(index),
+    label: element.data?.label || `Step ${index + 1}`,
+    description: element.data?.description || "",
+    element,
+    fields: fieldNames(element),
+  })));
 
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = createSignal(0, { ownedWrite: true });
   // A db.config that already reaches its server (provisioned tenants) can be
   // kept: the step shows it instead of asking for credentials again.
-  const [keepConnection, setKeepConnection] = useState(!!Number(data.connection_ready));
-  const [busy, setBusy] = useState(false);
+  const [keepConnection, setKeepConnection] = createSignal(!!Number(data().connection_ready), { ownedWrite: true });
+  const [busy, setBusy] = createSignal(false, { ownedWrite: true });
   // The install runs as a background job (System/install answers at once).
-  const [job, setJob] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const nonceRef = useRef(null);
+  const [job, setJob] = createSignal<any>(null, { ownedWrite: true });
+  const [failed, setFailed] = createSignal(false, { ownedWrite: true });
+  let nonce: string | null = null;
 
-  useEffect(() => {
+  onSettled(() => {
     const { time_zone, language } = browserDefaults();
-    if (time_zone && !getValue?.('time_zone')) setValue?.('time_zone', time_zone);
-    if (language && !getValue?.('language')) setValue?.('language', language);
-  }, []);
+    if (time_zone && !form.getValue?.('time_zone')) form.setValue?.('time_zone', time_zone);
+    if (language && !form.getValue?.('language')) form.setValue?.('language', language);
+  });
 
-  const isDatabaseStep = (index?) => steps[index]?.fields.includes('db_dialect');
-  const isLast = current === steps.length - 1;
+  const isDatabaseStep = (index: number) => steps()[index]?.fields.includes('db_dialect');
+  const isLast = () => current() === steps().length - 1;
 
   const testConnection = async () => {
-    const values = getFormValues();
-    const body = Object.fromEntries(
-      Object.entries(values).filter(([key, value]) => key.startsWith('db_') && value != null)
-    );
+    const values = form.getFormValues();
+    const body = Object.fromEntries(Object.entries(values).filter(([key, value]) => key.startsWith('db_') && value != null));
     await loopar.call('System', 'testConnection', { body, freeze: true });
   };
 
   const next = async () => {
-    const step = steps[current];
-    const skipFields = isDatabaseStep(current) && keepConnection;
+    const index = current();
+    const step = steps()[index];
+    const skipFields = isDatabaseStep(index) && keepConnection();
     if (!skipFields && !(await ctrl.Form.trigger(step.fields))) return;
 
     setBusy(true);
     try {
-      if (isDatabaseStep(current) && !keepConnection) await testConnection();
-      setCurrent(current + 1);
+      if (isDatabaseStep(index) && !keepConnection()) await testConnection();
+      setCurrent(index + 1);
     } catch {
       // The request layer already showed the error; stay on this step.
     } finally {
@@ -176,16 +170,16 @@ export default function InstallerForm() {
   };
 
   const install = async () => {
-    if (!(await ctrl.Form.trigger(steps[current].fields))) return;
+    if (!(await ctrl.Form.trigger(steps()[current()].fields))) return;
     setBusy(true);
     setFailed(false);
     try {
       // Kept only in this browser; the server stores its hash.
-      nonceRef.current = randomNonce();
-      const response = await send({
+      nonce = randomNonce();
+      const response = await form.send({
         action: 'install',
-        query: { app_name: 'loopar', connection: keepConnection ? 'current' : 'new' },
-        extra: { login_nonce: nonceRef.current },
+        query: { app_name: 'loopar', connection: keepConnection() ? 'current' : 'new' },
+        extra: { login_nonce: nonce },
       });
       if (response?.job) setJob(response.job);
     } catch {
@@ -195,92 +189,92 @@ export default function InstallerForm() {
     }
   };
 
-  const engine = ENGINE_LABELS[data.db_dialect] || data.db_dialect;
-  const server = data.db_dialect === 'sqlite'
+  const engine = () => ENGINE_LABELS[data().db_dialect] || data().db_dialect;
+  const server = () => (data().db_dialect === 'sqlite'
     ? 'local file'
-    : [data.db_host, data.db_port].filter(Boolean).join(':');
+    : [data().db_host, data().db_port].filter(Boolean).join(':'));
 
   // Installing: the job's progress replaces the steps. No user exists yet,
   // so it is read from System/job (polling), not from realtime.
-  if (job) {
-    return (
-      <div className="w-full space-y-6">
-        <header className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">{failed ? __("The installation failed") : __("Installing your workspace")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {failed ? __("Nothing is lost: check the log, go back and try again.") : __("This can take a few minutes. Keep this page open.")}
-          </p>
-        </header>
-        <JobProgress
-          job={job}
-          entity="System"
-          realtime={false}
-          closable={false}
-          onEnd={(ended) => {
-            if (ended.state === 'completed') {
-              setTimeout(() => enterWorkspace(ended, nonceRef.current), 1200);
-            } else {
-              setFailed(true);
-            }
-          }}
-        />
-        {failed && (
-          <div className="flex justify-end">
-            <Button type="button" variant="outline" onClick={() => { setJob(null); setFailed(false); }}>
-              {__("Back to the installer")}
-            </Button>
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className="w-full">
-      <Stepper steps={steps} current={current} onSelect={setCurrent} />
-
-      {steps.map((step, index) => (
-        <section key={step.key} className={cn("space-y-6", index !== current && "hidden")}>
-          <header className="space-y-1">
-            <h2 className="text-xl font-semibold tracking-tight">{step.label}</h2>
-            {step.description && <p className="text-sm text-muted-foreground">{step.description}</p>}
+    <Show
+      when={!job()}
+      fallback={
+        <div class="w-full space-y-6">
+          <header class="space-y-1">
+            <h2 class="text-xl font-semibold tracking-tight">{failed() ? __("The installation failed") : __("Installing your workspace")}</h2>
+            <p class="text-sm text-muted-foreground">
+              {failed() ? __("Nothing is lost: check the log, go back and try again.") : __("This can take a few minutes. Keep this page open.")}
+            </p>
           </header>
-          {isDatabaseStep(index) && keepConnection ? (
-            <div className="rounded-lg border bg-muted/40 p-4 space-y-3">
-              <p className="text-sm">
-                {__("This workspace already has a database connection:")} <strong>{engine}</strong>
-                {server ? <> {__("on")} <strong>{server}</strong></> : null}.
-              </p>
-              <Button type="button" variant="outline" size="sm" onClick={() => setKeepConnection(false)}>
-                {__("Use another connection")}
+          <JobProgress
+            job={job()}
+            entity="System"
+            realtime={false}
+            closable={false}
+            onEnd={(ended) => {
+              if (ended.state === 'completed') setTimeout(() => enterWorkspace(ended, nonce), 1200);
+              else setFailed(true);
+            }}
+          />
+          <Show when={failed()}>
+            <div class="flex justify-end">
+              <Button type="button" variant="outline" onClick={() => { setJob(null); setFailed(false); }}>
+                {__("Back to the installer")}
               </Button>
             </div>
-          ) : (
-            <MetaComponent elements={step.element.elements} parent={ctrl} />
-          )}
-        </section>
-      ))}
+          </Show>
+        </div>
+      }
+    >
+      <div class="w-full">
+        <Stepper steps={steps()} current={current()} onSelect={setCurrent} />
 
-      <div className="mt-8 flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-between">
-        <Button
-          type="button"
-          variant="ghost"
-          className={cn(current === 0 && "invisible")}
-          disabled={current === 0 || busy}
-          onClick={() => setCurrent(current - 1)}
-        >
-          {__("Back")}
-        </Button>
-        {isLast ? (
-          <Button type="button" variant="destructive" disabled={busy} onClick={install}>
-            {__("Install")}
+        <For each={steps()}>{(step, index) => (
+          <section class={cn("space-y-6", index() !== current() && "hidden")}>
+            <header class="space-y-1">
+              <h2 class="text-xl font-semibold tracking-tight">{step.label}</h2>
+              <Show when={step.description}><p class="text-sm text-muted-foreground">{step.description}</p></Show>
+            </header>
+            <Show
+              when={isDatabaseStep(index()) && keepConnection()}
+              fallback={<MetaComponent elements={step.element.elements} parent={ctrl} />}
+            >
+              <div class="space-y-3 rounded-lg border bg-muted/40 p-4">
+                <p class="text-sm">
+                  {__("This workspace already has a database connection:")} <strong>{engine()}</strong>
+                  <Show when={server()}> {__("on")} <strong>{server()}</strong></Show>.
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => setKeepConnection(false)}>
+                  {__("Use another connection")}
+                </Button>
+              </div>
+            </Show>
+          </section>
+        )}</For>
+
+        <div class="mt-8 flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-between">
+          <Button
+            type="button"
+            variant="ghost"
+            class={cn(current() === 0 && "invisible")}
+            disabled={current() === 0 || busy()}
+            onClick={() => setCurrent(current() - 1)}
+          >
+            {__("Back")}
           </Button>
-        ) : (
-          <Button type="button" disabled={busy} onClick={next}>
-            {isDatabaseStep(current) && !keepConnection ? 'Test connection and continue' : 'Continue'}
-          </Button>
-        )}
+          <Show
+            when={isLast()}
+            fallback={
+              <Button type="button" disabled={busy()} onClick={next}>
+                {isDatabaseStep(current()) && !keepConnection() ? __('Test connection and continue') : __('Continue')}
+              </Button>
+            }
+          >
+            <Button type="button" variant="destructive" disabled={busy()} onClick={install}>{__("Install")}</Button>
+          </Show>
+        </div>
       </div>
-    </div>
+    </Show>
   );
 }

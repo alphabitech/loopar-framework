@@ -1,11 +1,11 @@
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { Button } from "@cn/components/ui/button";
 import { CheckCircle, Palette, Droplet, Building2 } from "@@tools/icons";
 import { themes } from "@global/themes";
 import { titleize } from "inflection";
-import BaseInput, { useBaseInput } from "@base-input";
-import { useState, useEffect, useMemo } from "react";
+import { useBaseInput } from "@base-input";
 import { previewDarkBackground, generateThemeCSS, isNeutralTheme, normalizeBrand, themeBaseColor, CUSTOM_THEME, COMPANY_THEME } from "@global/theme-generator";
-import {loopar} from "loopar";
+import { loopar } from "loopar";
 import { __ } from "loopar";
 
 function getColorMetrics(hex?) {
@@ -39,48 +39,33 @@ function getColorMetrics(hex?) {
   return { h, s };
 }
 
-const ColorPreviewDisplay = ({ previewColor, mode, text }: Record<string, any>) => (
-  <div className="space-y-2">
-    <span className="text-xs text-muted-foreground">{text}</span>
-    <div 
-      className="w-full h-16 rounded-md flex items-center justify-center border border-border transition-colors duration-300"
-      style={{ backgroundColor: previewColor }}
+const ColorPreviewDisplay = (props: { previewColor: string; mode: string; text: string }) => (
+  <div class="space-y-2">
+    <span class="text-xs text-muted-foreground">{props.text}</span>
+    <div
+      class="flex h-16 w-full items-center justify-center rounded-md border border-border transition-colors duration-300"
+      style={{ "background-color": props.previewColor }}
     >
-      <span className="text-white text-xs font-medium px-3 py-1 bg-black/30 rounded">
-        {previewColor}
-      </span>
+      <span class="rounded bg-black/30 px-3 py-1 text-xs font-medium text-white">{props.previewColor}</span>
     </div>
-    <p className="text-xs text-muted-foreground leading-relaxed">
-      {mode === 'auto' 
-        ? '💡 Auto mode derives the background from your theme color.'
-        : '🎨 Custom mode uses your base color. Intensity controls darkness in both modes.'
-      }
+    <p class="text-xs leading-relaxed text-muted-foreground">
+      {props.mode === "auto"
+        ? "💡 Auto mode derives the background from your theme color."
+        : "🎨 Custom mode uses your base color. Intensity controls darkness in both modes."}
     </p>
   </div>
 );
 
-const ThemeColorSelector = ({ color, twcolor, text, onSelect, active }: Record<string, any>) => {  
-  const handleClick = (e?) => {
-    e.preventDefault();
-    onSelect(color);
-  }
-  
-  return (
-    <Button
-      variant="ghost"
-      className={`w-full inline-flex items-center justify-start gap-2 ${
-        active === color ? 'bg-primary/50 text-white' : 'text-primary'
-      }`}
-      onClick={handleClick}
-      key={color}
-    >
-      <span className={`${twcolor} w-5 h-5 rounded-full flex items-center justify-center`}>
-        {active === color && <CheckCircle className="w-4 h-4 text-white" />}
-      </span>
-      {text}
-    </Button>
-  );
-}
+const activeClass = (on: boolean) => `w-full inline-flex items-center justify-start gap-2 ${on ? "bg-primary/50 text-white" : "text-primary"}`;
+
+const ThemeColorSelector = (props: { color: string; twcolor: string; text: string; onSelect: (color: string) => void; active: string }) => (
+  <Button variant="ghost" class={activeClass(props.active === props.color)} onClick={(e) => { e.preventDefault(); props.onSelect(props.color); }}>
+    <span class={`${props.twcolor} flex h-5 w-5 items-center justify-center rounded-full`}>
+      <Show when={props.active === props.color}><CheckCircle class="h-4 w-4 text-white" /></Show>
+    </span>
+    {props.text}
+  </Button>
+);
 
 const BRAND_FIELDS = [
   { field: "primary", label: "Primary", hint: "Buttons, links and highlights.", fallback: "#000000" },
@@ -89,303 +74,236 @@ const BRAND_FIELDS = [
   { field: "foreground", label: "Text", hint: "Text color in light mode. Optional." },
 ];
 
-const ColorField = ({ label, hint, value, fallback, onChange }: Record<string, any>) => (
-  <div className="space-y-1">
-    <label className="text-xs text-muted-foreground">{label}</label>
-    <div className="flex gap-2 items-center">
+const ColorField = (props: { label: string; hint: string; value?: string; fallback?: string; onChange: (value: string) => void }) => (
+  <div class="space-y-1">
+    <label class="text-xs text-muted-foreground">{props.label}</label>
+    <div class="flex items-center gap-2">
       <input
         type="color"
-        value={value || fallback || "#ffffff"}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-10 h-10 rounded cursor-pointer border border-border"
-        title={label}
+        value={props.value || props.fallback || "#ffffff"}
+        onInput={(e) => props.onChange(e.currentTarget.value)}
+        class="h-10 w-10 cursor-pointer rounded border border-border"
+        title={props.label}
       />
       <input
         type="text"
-        value={value || ""}
-        onChange={(e) => onChange(e.target.value)}
-        className="flex-1 px-3 py-2 bg-background border border-border rounded text-sm font-mono"
-        placeholder={fallback || "Default"}
+        value={props.value || ""}
+        onInput={(e) => props.onChange(e.currentTarget.value)}
+        class="flex-1 rounded border border-border bg-background px-3 py-2 font-mono text-sm"
+        placeholder={props.fallback || "Default"}
       />
-      {value && !fallback ? (
-        <Button variant="ghost" size="sm" onClick={(e) => { e.preventDefault(); onChange(""); }}>{__("Clear")}</Button>
-      ) : null}
+      <Show when={props.value && !props.fallback}>
+        <Button variant="ghost" size="sm" onClick={(e) => { e.preventDefault(); props.onChange(""); }}>{__("Clear")}</Button>
+      </Show>
     </div>
-    <p className="text-xs text-muted-foreground">{hint}</p>
+    <p class="text-xs text-muted-foreground">{props.hint}</p>
   </div>
 );
 
 /** Brand colors of the custom theme (the site's own palette). */
-const BrandColorsConfig = ({ value, onChange }: Record<string, any>) => {
-  const brand: Record<string, any> = value || {};
-  const set = (key?, color?) => onChange({ ...brand, [key]: color });
-  const valid = !!normalizeBrand(brand);
+const BrandColorsConfig = (props: { value: Record<string, any>; onChange: (brand: Record<string, any>) => void }) => {
+  const brand = () => props.value || {};
+  const set = (key: string, color: string) => props.onChange({ ...brand(), [key]: color });
 
   return (
-    <div className="space-y-4 p-4 border border-border rounded-lg bg-muted/30">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <Palette className="w-4 h-4" />
+    <div class="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+      <div class="flex items-center gap-2 text-sm font-medium">
+        <Palette class="h-4 w-4" />
         <span>{__("Brand Colors")}</span>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {BRAND_FIELDS.map(f => (
-          <ColorField key={f.field} label={f.label} hint={f.hint} fallback={f.fallback} value={brand[f.field]} onChange={(color) => set(f.field, color)} />
-        ))}
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <For each={BRAND_FIELDS}>{(f) => (
+          <ColorField label={f.label} hint={f.hint} fallback={f.fallback} value={brand()[f.field]} onChange={(color) => set(f.field, color)} />
+        )}</For>
       </div>
-      {!valid ? (
-        <p className="text-xs text-destructive">{__("Enter the primary color as a hex value (for example #164a36).")}</p>
-      ) : null}
+      <Show when={!normalizeBrand(brand())}>
+        <p class="text-xs text-destructive">{__("Enter the primary color as a hex value (for example #164a36).")}</p>
+      </Show>
     </div>
   );
 };
 
-const DarkBackgroundConfig = ({ theme, brand, value, onChange }: Record<string, any>) => {
-  const [mode, setMode] = useState(value?.darkMode || 'auto');
-  const [intensity, setIntensity] = useState(value?.darkIntensity || 0.15);
-  const [customColor, setCustomColor] = useState(value?.darkCustomColor || '#0a0a0a');
+type DarkConfig = { darkMode: string; darkIntensity: number; darkCustomColor: string };
 
-  const autoColor = previewDarkBackground(theme, intensity, 'auto', '#0a0a0a', brand);
-  const inputColor = mode === 'auto' ? autoColor : customColor;
-  const previewColor = previewDarkBackground(theme, intensity, mode, customColor, brand);
+const DarkBackgroundConfig = (props: { theme: string; brand: any; value: DarkConfig; onChange: (config: DarkConfig) => void }) => {
+  const [mode, setMode] = createSignal(untrack(() => props.value?.darkMode || "auto"), { ownedWrite: true });
+  const [intensity, setIntensity] = createSignal(untrack(() => props.value?.darkIntensity || 0.15), { ownedWrite: true });
+  const [customColor, setCustomColor] = createSignal(untrack(() => props.value?.darkCustomColor || "#0a0a0a"), { ownedWrite: true });
 
-  useEffect(() => {
-    onChange({
-      darkMode: mode,
-      darkIntensity: intensity,
-      darkCustomColor: customColor
-    });
-  }, [mode, intensity, customColor]);
+  const autoColor = () => previewDarkBackground(props.theme, intensity(), "auto", "#0a0a0a", props.brand);
+  const inputColor = () => (mode() === "auto" ? autoColor() : customColor());
+  const previewColor = () => previewDarkBackground(props.theme, intensity(), mode(), customColor(), props.brand);
 
-  const handleModeChange = (newMode?) => {
-    if (newMode === 'custom') {
-      setCustomColor(autoColor);
-    }
-    setMode(newMode);
+  createEffect(
+    () => ({ darkMode: mode(), darkIntensity: intensity(), darkCustomColor: customColor() }),
+    (config) => { props.onChange(config); },
+  );
+
+  const handleModeChange = (next: string) => {
+    if (next === "custom") setCustomColor(autoColor());
+    setMode(next);
   };
 
+  const dim = () => (mode() === "auto" ? "opacity-70 cursor-not-allowed" : "");
+
   return (
-    <div className="space-y-4 mt-4 p-4 border border-border rounded-lg bg-muted/30">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <Droplet className="w-4 h-4" />
+    <div class="mt-4 space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+      <div class="flex items-center gap-2 text-sm font-medium">
+        <Droplet class="h-4 w-4" />
         <span>{__("Dark Background Configuration")}</span>
       </div>
 
-      <div className="flex justify-start">
-        <div className="flex gap-2 w-full max-w-xs">
-          <Button
-            variant={mode === 'auto' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => handleModeChange('auto')}
-            className="flex-1"
-          >
-            {__("Auto")}
-          </Button>
-          <Button
-            variant={mode === 'custom' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => handleModeChange('custom')}
-            className="flex-1"
-          >
-            {__("Custom")}
-          </Button>
+      <div class="flex justify-start">
+        <div class="flex w-full max-w-xs gap-2">
+          <Button variant={mode() === "auto" ? "default" : "outline"} size="sm" onClick={() => handleModeChange("auto")} class="flex-1">{__("Auto")}</Button>
+          <Button variant={mode() === "custom" ? "default" : "outline"} size="sm" onClick={() => handleModeChange("custom")} class="flex-1">{__("Custom")}</Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-xs text-muted-foreground">
-              {mode === 'auto' ? 'Auto Color (read-only)' : 'Custom Base Color'}
-            </label>
-            <div className="flex gap-2 items-center">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <label class="text-xs text-muted-foreground">{mode() === "auto" ? "Auto Color (read-only)" : "Custom Base Color"}</label>
+            <div class="flex items-center gap-2">
               <input
                 type="color"
-                value={inputColor}
-                onChange={(e) => setCustomColor(e.target.value)}
-                disabled={mode === 'auto'}
-                className={`w-10 h-10 rounded cursor-pointer border border-border ${
-                  mode === 'auto' ? 'opacity-70 cursor-not-allowed' : ''
-                }`}
+                value={inputColor()}
+                onInput={(e) => setCustomColor(e.currentTarget.value)}
+                disabled={mode() === "auto"}
+                class={`h-10 w-10 cursor-pointer rounded border border-border ${dim()}`}
                 title={__("Color Picker")}
               />
               <input
                 type="text"
-                value={inputColor}
-                onChange={(e) => setCustomColor(e.target.value)}
-                disabled={mode === 'auto'}
-                className={`flex-1 px-3 py-2 bg-background border border-border rounded text-sm font-mono ${
-                  mode === 'auto' ? 'opacity-70 cursor-not-allowed' : ''
-                }`}
+                value={inputColor()}
+                onInput={(e) => setCustomColor(e.currentTarget.value)}
+                disabled={mode() === "auto"}
+                class={`flex-1 rounded border border-border bg-background px-3 py-2 font-mono text-sm ${dim()}`}
                 placeholder="#0a0a0a"
               />
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-muted-foreground">{__("Intensity")}</span>
-              <span className="font-medium">{Math.round(intensity * 100)}%</span>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-muted-foreground">{__("Intensity")}</span>
+              <span class="font-medium">{Math.round(intensity() * 100)}%</span>
             </div>
             <input
               type="range"
               min="0"
               max="1"
               step="0.05"
-              value={intensity}
-              onChange={(e) => setIntensity(parseFloat(e.target.value))}
-              className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer"
+              value={intensity()}
+              onInput={(e) => setIntensity(parseFloat(e.currentTarget.value))}
+              class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-secondary"
             />
-            <div className="flex justify-between text-xs text-muted-foreground">
+            <div class="flex justify-between text-xs text-muted-foreground">
               <span>{__("Lighter")}</span>
               <span>{__("Darker")}</span>
             </div>
           </div>
         </div>
 
-        <ColorPreviewDisplay 
-          previewColor={previewColor} 
-          mode={mode} 
-          text="Preview:"
-        />
+        <ColorPreviewDisplay previewColor={previewColor()} mode={mode()} text="Preview:" />
       </div>
     </div>
   );
-}
+};
 
-export function ThemeSelector({ value, onChange }: Record<string, any>) {
-  const [selectedTheme, setSelectedTheme] = useState(value?.theme || 'slate');
-  const [darkConfig, setDarkConfig] = useState({
-    darkMode: value?.darkMode || 'auto',
-    darkIntensity: value?.darkIntensity || 0.95,
-    darkCustomColor: value?.darkCustomColor || '#0a0a0a'
-  });
-  const [includeTitles, setIncludeTitles] = useState(value?.includeTitles !== false);
+export function ThemeSelector(props: { value: Record<string, any>; onChange: (config: Record<string, any>) => void }) {
+  const initial = untrack(() => props.value || {});
+  const [selectedTheme, setSelectedTheme] = createSignal<string>(initial.theme || "slate", { ownedWrite: true });
+  const [darkConfig, setDarkConfig] = createSignal<DarkConfig>({
+    darkMode: initial.darkMode || "auto",
+    darkIntensity: initial.darkIntensity || 0.95,
+    darkCustomColor: initial.darkCustomColor || "#0a0a0a",
+  }, { ownedWrite: true });
+  const [includeTitles, setIncludeTitles] = createSignal(initial.includeTitles !== false, { ownedWrite: true });
   // A new custom palette starts from the color of the theme in use, not from an arbitrary one.
-  const [brand, setBrand] = useState(value?.brand || { primary: themeBaseColor(value?.theme || 'slate') });
-  const isCustom = selectedTheme === CUSTOM_THEME;
-  const isCompany = selectedTheme === COMPANY_THEME;
+  const [brand, setBrand] = createSignal<Record<string, any>>(initial.brand || { primary: themeBaseColor(initial.theme || "slate") }, { ownedWrite: true });
+  const isCustom = () => selectedTheme() === CUSTOM_THEME;
+  const isCompany = () => selectedTheme() === COMPANY_THEME;
   // Brand colors of the Company (for the preview only: the server reads them on save).
-  const [companyBrand, setCompanyBrand] = useState(undefined);
+  const [companyBrand, setCompanyBrand] = createSignal<any>(undefined, { ownedWrite: true });
 
-  useEffect(() => {
-    if (!isCompany || companyBrand !== undefined) return;
+  createEffect(isCompany, (company) => {
+    if (!company || untrack(companyBrand) !== undefined) return;
     loopar.call("Company", "brand", { freeze: false, notifyError: false })
       .then((r) => setCompanyBrand(normalizeBrand(r?.brand) || null))
       .catch(() => setCompanyBrand(null));
-  }, [isCompany]);
+  });
 
-  useEffect(() => {
-    onChange({
-      theme: selectedTheme,
-      ...darkConfig,
-      includeTitles,
-      ...(isCustom ? { brand } : {}),
-      ...(isCompany && companyBrand ? { brand: companyBrand } : {}),
-    });
-  }, [selectedTheme, darkConfig, includeTitles, brand, companyBrand]);
+  createEffect(
+    () => ({
+      theme: selectedTheme(),
+      ...darkConfig(),
+      includeTitles: includeTitles(),
+      ...(isCustom() ? { brand: brand() } : {}),
+      ...(isCompany() && companyBrand() ? { brand: companyBrand() } : {}),
+    }),
+    (config) => { props.onChange(config); },
+  );
 
-  const handleThemeSelect = (themeName?) => {
-    if (themeName === CUSTOM_THEME && !normalizeBrand(brand)) {
-      setBrand({ ...brand, primary: themeBaseColor(selectedTheme) });
-    }
-    setSelectedTheme(themeName);
+  const handleThemeSelect = (name: string) => {
+    if (name === CUSTOM_THEME && !normalizeBrand(brand())) setBrand({ ...brand(), primary: themeBaseColor(selectedTheme()) });
+    setSelectedTheme(name);
   };
 
-  const handleDarkConfigChange = (config?) => {
-    setDarkConfig(config);
-  };
-
-  const sortedThemeGroups = useMemo(() => {
+  const groups = (() => {
     const neutrals = [];
     const chromatics = [];
-
-    themes.forEach(theme => {
+    themes.forEach((theme) => {
       const { h, s } = getColorMetrics(theme.color);
-      
-      if (isNeutralTheme(theme.name, theme.color)) {
-        neutrals.push({ ...theme, hue: h, saturation: s });
-      } else {
-        chromatics.push({ ...theme, hue: h, saturation: s });
-      }
+      if (isNeutralTheme(theme.name, theme.color)) neutrals.push({ ...theme, hue: h, saturation: s });
+      else chromatics.push({ ...theme, hue: h, saturation: s });
     });
-
-    chromatics.forEach(theme => {
-      theme.sortHue = theme.hue > 300 ? theme.hue : theme.hue + 360;
-    });
-    
+    chromatics.forEach((theme) => { theme.sortHue = theme.hue > 300 ? theme.hue : theme.hue + 360; });
     chromatics.sort((a, b) => a.sortHue - b.sortHue);
-    
-    const neutralOrder = ['stone', 'neutral', 'zinc', 'gray', 'slate'];
+    const neutralOrder = ["stone", "neutral", "zinc", "gray", "slate"];
     neutrals.sort((a, b) => neutralOrder.indexOf(a.name) - neutralOrder.indexOf(b.name));
-
     return [
-      { id: 'colors', label: 'Colors', items: chromatics },
-      { id: 'neutrals', label: 'Neutrals', items: neutrals }
-    ];
-  }, []);
+      { id: "colors", label: "Colors", items: chromatics },
+      { id: "neutrals", label: "Neutrals", items: neutrals },
+    ].filter((g) => g.items.length > 0);
+  })();
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 text-sm font-medium">
-          <Palette className="w-4 h-4" />
+    <div class="space-y-4">
+      <div class="space-y-3">
+        <div class="flex items-center gap-2 text-sm font-medium">
+          <Palette class="h-4 w-4" />
           <span>{__("Theme Color Palette")}</span>
         </div>
-        
-        <div className="space-y-4 border border-border rounded-md p-4">
-          {sortedThemeGroups.map((group) => (
-            group.items.length > 0 && (
-              <div key={group.id} className="space-y-2">
-                <h3 className="text-xs uppercase tracking-wider font-semibold text-muted-foreground opacity-70">
-                  {group.label}
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-                  {group.items.map(theme => (
-                    <ThemeColorSelector
-                      key={theme.name}
-                      color={theme.name}
-                      twcolor={theme.twcolor}
-                      text={titleize(theme.name)}
-                      onSelect={handleThemeSelect}
-                      active={selectedTheme}
-                    />
-                  ))}
-                </div>
-                {group.id === 'colors' && sortedThemeGroups[1].items.length > 0 && (
-                   <div className="h-2" />
-                )}
+
+        <div class="space-y-4 rounded-md border border-border p-4">
+          <For each={groups}>{(group) => (
+            <div class="space-y-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground opacity-70">{group.label}</h3>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                <For each={group.items}>{(theme) => (
+                  <ThemeColorSelector color={theme.name} twcolor={theme.twcolor} text={titleize(theme.name)} onSelect={handleThemeSelect} active={selectedTheme()} />
+                )}</For>
               </div>
-            )
-          ))}
-          <div className="space-y-2">
-            <h3 className="text-xs uppercase tracking-wider font-semibold text-muted-foreground opacity-70">
-              {__("Brand")}
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-              <Button
-                variant="ghost"
-                className={`w-full inline-flex items-center justify-start gap-2 ${isCustom ? 'bg-primary/50 text-white' : 'text-primary'}`}
-                onClick={(e) => { e.preventDefault(); handleThemeSelect(CUSTOM_THEME); }}
-              >
-                <span
-                  className="w-5 h-5 rounded-full flex items-center justify-center border border-border"
-                  style={{ backgroundColor: normalizeBrand(brand)?.primary || "transparent" }}
-                >
-                  {isCustom && <CheckCircle className="w-4 h-4 text-white" />}
+            </div>
+          )}</For>
+          <div class="space-y-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground opacity-70">{__("Brand")}</h3>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <Button variant="ghost" class={activeClass(isCustom())} onClick={(e) => { e.preventDefault(); handleThemeSelect(CUSTOM_THEME); }}>
+                <span class="flex h-5 w-5 items-center justify-center rounded-full border border-border" style={{ "background-color": normalizeBrand(brand())?.primary || "transparent" }}>
+                  <Show when={isCustom()}><CheckCircle class="h-4 w-4 text-white" /></Show>
                 </span>
                 {__("Custom")}
               </Button>
               <Button
                 variant="ghost"
                 title={__("Built from the brand color set in Company")}
-                className={`w-full inline-flex items-center justify-start gap-2 ${isCompany ? 'bg-primary/50 text-white' : 'text-primary'}`}
+                class={activeClass(isCompany())}
                 onClick={(e) => { e.preventDefault(); handleThemeSelect(COMPANY_THEME); }}
               >
-                <span
-                  className="w-5 h-5 rounded-full flex items-center justify-center border border-border"
-                  style={{ backgroundColor: companyBrand?.primary || "transparent" }}
-                >
-                  {isCompany ? <CheckCircle className="w-4 h-4 text-white" /> : <Building2 className="w-3 h-3" />}
+                <span class="flex h-5 w-5 items-center justify-center rounded-full border border-border" style={{ "background-color": companyBrand()?.primary || "transparent" }}>
+                  <Show when={isCompany()} fallback={<Building2 class="h-3 w-3" />}><CheckCircle class="h-4 w-4 text-white" /></Show>
                 </span>
                 {__("Company brand")}
               </Button>
@@ -394,45 +312,44 @@ export function ThemeSelector({ value, onChange }: Record<string, any>) {
         </div>
       </div>
 
-      {isCustom ? <BrandColorsConfig value={brand} onChange={setBrand} /> : null}
-      {isCompany ? (
-        <p className="text-sm text-muted-foreground border border-border rounded-md p-3">
-          {companyBrand === null
+      <Show when={isCustom()}><BrandColorsConfig value={brand()} onChange={setBrand} /></Show>
+      <Show when={isCompany()}>
+        <p class="rounded-md border border-border p-3 text-sm text-muted-foreground">
+          {companyBrand() === null
             ? "Company has no brand color yet. Set it in Company → Brand; until then the slate palette is used."
             : "Follows the brand color of Company. Changing it there updates this theme."}
         </p>
-      ) : null}
+      </Show>
 
       <DarkBackgroundConfig
-        theme={isCompany ? (companyBrand ? CUSTOM_THEME : 'slate') : selectedTheme}
-        brand={isCustom ? brand : isCompany ? companyBrand : null}
-        value={darkConfig}
-        onChange={handleDarkConfigChange}
+        theme={isCompany() ? (companyBrand() ? CUSTOM_THEME : "slate") : selectedTheme()}
+        brand={isCustom() ? brand() : isCompany() ? companyBrand() : null}
+        value={darkConfig()}
+        onChange={setDarkConfig}
       />
 
-      <div className="flex items-center gap-3 p-4 border border-border rounded-lg bg-muted/30">
+      <div class="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
         <input
           type="checkbox"
           id="includeTitles"
-          checked={includeTitles}
-          onChange={(e) => setIncludeTitles(e.target.checked)}
-          className="w-4 h-4 rounded border-border"
+          checked={includeTitles()}
+          onChange={(e) => setIncludeTitles(e.currentTarget.checked)}
+          class="h-4 w-4 rounded border-border"
         />
-        <label htmlFor="includeTitles" className="text-sm cursor-pointer">
-          {__("Include title gradients (h1-h6)")}
-        </label>
+        <label for="includeTitles" class="cursor-pointer text-sm">{__("Include title gradients (h1-h6)")}</label>
       </div>
     </div>
   );
 }
 
+/** The site theme (System Settings / App): palette, brand colors, dark background; previewed live. */
 export default function ThemeCustomizer(props?) {
   const { renderInput } = useBaseInput(props);
 
-  function applyThemeCSS(themeConfig?) {
+  function applyThemeCSS(themeConfig: Record<string, any>) {
     // The Company brand previews as the custom palette it resolves to.
     const previewTheme = themeConfig.theme === COMPANY_THEME
-      ? (normalizeBrand(themeConfig.brand) ? CUSTOM_THEME : 'slate')
+      ? (normalizeBrand(themeConfig.brand) ? CUSTOM_THEME : "slate")
       : themeConfig.theme;
     const css = generateThemeCSS(previewTheme, {
       darkMode: themeConfig.darkMode,
@@ -440,40 +357,28 @@ export default function ThemeCustomizer(props?) {
       darkCustomColor: themeConfig.darkCustomColor,
       includeTitles: themeConfig.includeTitles,
       brand: themeConfig.brand,
-      minify: true
+      minify: true,
     });
-    
-    let styleElement = document.getElementById('loopar-theme-styles');
-    
+
+    let styleElement = document.getElementById("loopar-theme-styles");
     if (!styleElement) {
-      styleElement = document.createElement('style');
-      styleElement.id = 'loopar-theme-styles';
+      styleElement = document.createElement("style");
+      styleElement.id = "loopar-theme-styles";
       document.head.appendChild(styleElement);
     }
-    
     styleElement.textContent = css;
-    
     return css;
   }
-  
-  return renderInput(field => {
-    const handleChange = (themeConfig?) => {
+
+  return renderInput((field) => {
+    const handleChange = (themeConfig: Record<string, any>) => {
       applyThemeCSS(themeConfig);
-      field.onChange({
-        target: {
-          value: JSON.stringify(themeConfig)
-        }
-      });
+      field.onChange({ target: { value: JSON.stringify(themeConfig) } });
     };
 
-    const currentValue = loopar.utils.JSONparse(field.value, {});
-
     return (
-      <div className="w-full">
-        <ThemeSelector 
-          value={currentValue}
-          onChange={handleChange}
-        />
+      <div class="w-full">
+        <ThemeSelector value={untrack(() => loopar.utils.JSONparse(field.value, {}))} onChange={handleChange} />
       </div>
     );
   });

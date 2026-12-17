@@ -1,6 +1,4 @@
-'use strict';
-
-import { useEffect, useState } from 'react';
+import { createEffect, createSignal } from 'solid-js';
 import { useForm, FormLayout } from '@loopar/form';
 import loopar from 'loopar';
 import { ArrowRightLeft, ExternalLink } from '@@tools/icons';
@@ -13,33 +11,40 @@ import type definition from '../contact-message.def.ts';
  */
 export default function ContactMessageForm() {
   const { getValue } = useForm<typeof definition>();
-  const name = getValue('name');
-  const status = getValue('status');
-  const convertedDocument = getValue('converted_document');
-  const convertedName = getValue('converted_name');
-  const [targets, setTargets] = useState([]);
+  const name = () => getValue('name');
+  const status = () => getValue('status');
+  const convertedDocument = () => getValue('converted_document');
+  const convertedName = () => getValue('converted_name');
+  const [targets, setTargets] = createSignal<any[]>([], { ownedWrite: true });
 
-  useEffect(() => {
-    if (!name || convertedName) return;
-    loopar.call('Contact Message', 'leadTargets', { query: { name }, freeze: false })
-      .then((r) => setTargets(r?.targets || []))
-      .catch(() => setTargets([]));
-  }, [name, convertedName]);
+  createEffect(
+    () => [name(), convertedName()] as const,
+    ([n, converted]) => {
+      if (!n || converted) return;
+      loopar.call('Contact Message', 'leadTargets', { query: { name: n }, freeze: false })
+        .then((r) => setTargets(r?.targets || []))
+        .catch(() => setTargets([]));
+    },
+  );
 
-  const convert = (target?) => (e?) => {
+  const convert = (target: any) => (e?) => {
     e?.preventDefault?.();
     loopar.confirm(`Convert this message to ${target.label.toLowerCase()}?`, () =>
       loopar.call('Contact Message', 'convertToLead', {
-        query: { name }, body: { app: target.app },
+        query: { name: name() }, body: { app: target.app },
         success: (r?) => r?.navigate && loopar.navigate(r.navigate),
       }));
   };
 
-  const actions: Record<string, any> = {};
-  if (convertedDocument && convertedName) {
-    actions.converted = { label: `Open ${convertedDocument}`, icon: ExternalLink, to: `/desk/${convertedDocument}/update?name=${encodeURIComponent(convertedName)}`, group: 'open' };
-  } else if (name && status !== 'Spam') {
-    for (const t of targets) actions[`lead_${t.app}`] = { label: `Convert to ${t.label}`, icon: ArrowRightLeft, onClick: convert(t) };
-  }
-  return <FormLayout actions={actions} />;
+  const actions = () => {
+    const list: Record<string, any> = {};
+    if (convertedDocument() && convertedName()) {
+      list.converted = { label: `Open ${convertedDocument()}`, icon: ExternalLink, to: `/desk/${convertedDocument()}/update?name=${encodeURIComponent(convertedName())}`, group: 'open' };
+    } else if (name() && status() !== 'Spam') {
+      for (const t of targets()) list[`lead_${t.app}`] = { label: `Convert to ${t.label}`, icon: ArrowRightLeft, onClick: convert(t) };
+    }
+    return list;
+  };
+
+  return <FormLayout actions={actions()} />;
 }

@@ -1,9 +1,7 @@
-'use strict';
-
+import { createSignal, Show, untrack } from 'solid-js';
 import { useForm, FormLayout } from '@loopar/form';
 import { loopar } from 'loopar';
 import { ArrowUp } from '@@tools/icons';
-import { useState } from 'react';
 import ThemeCustomizer from '../../../../settings/entities/system-settings/client/src/theme';
 import { __ } from "loopar";
 import type definition from '../app.def.ts';
@@ -15,17 +13,18 @@ import type definition from '../app.def.ts';
  */
 function AppThemeSlot(props?) {
   const { getValue, setValue } = useForm<typeof definition>();
-  const [own, setOwn] = useState(() => !!loopar.utils.JSONparse(getValue('theme'), {})?.theme);
+  const [own, setOwn] = createSignal(untrack(() => !!loopar.utils.JSONparse(getValue('theme'), {})?.theme), { ownedWrite: true });
 
   return (
-    <div className="space-y-3">
-      <label className="flex items-center gap-2 text-sm">
+    <div class="space-y-3">
+      <label class="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
-          checked={own}
+          checked={own()}
           onChange={(e) => {
-            setOwn(e.target.checked);
-            if (!e.target.checked) {
+            const on = e.currentTarget.checked;
+            setOwn(on);
+            if (!on) {
               setValue('theme', '');
               document.getElementById('loopar-theme-styles')?.remove(); // drop the live preview
             }
@@ -33,7 +32,7 @@ function AppThemeSlot(props?) {
         />
         {__("Own theme for this app's sites (otherwise the System Settings theme applies)")}
       </label>
-      {own && <ThemeCustomizer {...props} />}
+      <Show when={own()}><ThemeCustomizer {...props} /></Show>
     </div>
   );
 }
@@ -43,7 +42,7 @@ const SLOTS = { theme: AppThemeSlot };
 export default function AppForm() {
   const { getValue, setValue } = useForm<typeof definition>();
 
-  const incrementVersion = (type?) => ({
+  const incrementVersion = (type: string) => ({
     label: `Increment ${type}`,
     icon: ArrowUp,
     group: 'version',
