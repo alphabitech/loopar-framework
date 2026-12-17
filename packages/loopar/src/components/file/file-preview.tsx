@@ -26,7 +26,7 @@ export default function FilePreview(props: { file: any; onDelete?: ((file: any) 
             {props.file.name.replace(/\.[^/.]+$/, "")}
           </h3>
           <p class="flex flex-row items-center justify-between text-xs text-muted-foreground">
-            <span>{Array.isArray(size()) ? size().join(" ") : size()}</span>
+            <span>{((v: any) => (Array.isArray(v) ? v.join(" ") : v))(size())}</span>
             <span>.{getExtention(props.file.name)}</span>
           </p>
         </div>

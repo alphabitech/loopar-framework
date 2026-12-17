@@ -1,8 +1,7 @@
-'use strict';
-
 import { ListLayout, useList } from '@loopar/list';
 import loopar from "loopar";
-import { useEffect, useRef, useState } from "react";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 
 import { Card } from '@cn/components/ui/card';
 import {
@@ -11,8 +10,8 @@ import {
 import { cn } from "@cn/lib/utils";
 
 import { titleize } from "inflection";
-import {Link} from "@link"
-import {Button} from "@cn/components/ui/button";
+import { Link } from "@link";
+import { Button } from "@cn/components/ui/button";
 import { DynamicIcon } from "@icon";
 import {
   PlusIcon,
@@ -57,51 +56,53 @@ const fieldClass = "w-full rounded border border-border bg-background px-2 py-1.
  * Publish form. The dialog's OK button reads `state`, which this component
  * keeps in sync (the dialog API has no form-value channel).
  */
-function PublishForm({ appName, accounts, state }: Record<string, any>) {
-  const initial = accounts[0];
-  const [account, setAccount] = useState(initial.name);
-  const current = accounts.find(a => a.name === account) || initial;
-  const [owner, setOwner] = useState(current.username);
-  const [repo, setRepo] = useState(appName);
-  const [isPrivate, setIsPrivate] = useState(true);
+function PublishForm(props: { appName: string; accounts: any[]; state: Record<string, any> }) {
+  const initial = props.accounts[0];
+  const [account, setAccount] = createSignal<string>(initial.name, { ownedWrite: true });
+  const current = () => props.accounts.find((a) => a.name === account()) || initial;
+  const [owner, setOwner] = createSignal<string>(initial.username, { ownedWrite: true });
+  const [repo, setRepo] = createSignal<string>(props.appName, { ownedWrite: true });
+  const [isPrivate, setIsPrivate] = createSignal(true, { ownedWrite: true });
 
-  Object.assign(state, { account, owner, repo, private: isPrivate ? 1 : 0 });
+  const sync = () => Object.assign(props.state, { account: account(), owner: owner(), repo: repo(), private: isPrivate() ? 1 : 0 });
+  sync();
+  const set = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); queueMicrotask(sync); };
 
-  const owners = current.owners.length ? current.owners : [current.username];
+  const owners = () => (current().owners.length ? current().owners : [current().username]);
 
   return (
-    <div className="space-y-3 text-left">
-      <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">{__("Git account")}</span>
-        <select className={fieldClass} value={account} onChange={(e) => {
-          const next = accounts.find(a => a.name === e.target.value);
-          setAccount(e.target.value);
-          setOwner(next?.username || '');
+    <div class="space-y-3 text-left">
+      <label class="block space-y-1">
+        <span class="text-xs text-muted-foreground">{__("Git account")}</span>
+        <select class={fieldClass} value={account()} onChange={(e) => {
+          const next = props.accounts.find((a) => a.name === e.currentTarget.value);
+          set(setAccount)(e.currentTarget.value);
+          set(setOwner)(next?.username || '');
         }}>
-          {accounts.map(a => (
-            <option key={a.name} value={a.name}>{a.name}{a.is_default ? ' (default)' : ''}</option>
-          ))}
+          <For each={props.accounts}>{(a) => (
+            <option value={a.name} selected={a.name === account()}>{a.name}{a.is_default ? ' (default)' : ''}</option>
+          )}</For>
         </select>
       </label>
-      <div className="flex items-end gap-2">
-        <label className="block flex-1 space-y-1">
-          <span className="text-xs text-muted-foreground">{__("Owner")}</span>
-          <select className={fieldClass} value={owner} onChange={(e) => setOwner(e.target.value)}>
-            {owners.map(o => <option key={o} value={o}>{o}</option>)}
+      <div class="flex items-end gap-2">
+        <label class="block flex-1 space-y-1">
+          <span class="text-xs text-muted-foreground">{__("Owner")}</span>
+          <select class={fieldClass} value={owner()} onChange={(e) => set(setOwner)(e.currentTarget.value)}>
+            <For each={owners()}>{(o: string) => <option value={o} selected={o === owner()}>{o}</option>}</For>
           </select>
         </label>
-        <span className="pb-2 text-muted-foreground">/</span>
-        <label className="block flex-1 space-y-1">
-          <span className="text-xs text-muted-foreground">{__("Repository")}</span>
-          <input className={fieldClass} value={repo} onChange={(e) => setRepo(e.target.value)} />
+        <span class="pb-2 text-muted-foreground">/</span>
+        <label class="block flex-1 space-y-1">
+          <span class="text-xs text-muted-foreground">{__("Repository")}</span>
+          <input class={fieldClass} value={repo()} onInput={(e) => set(setRepo)(e.currentTarget.value)} />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={isPrivate()} onChange={(e) => set(setIsPrivate)(e.currentTarget.checked)} />
         {__("Private (only used when the repository is created)")}
       </label>
-      <p className="text-xs text-muted-foreground">
-        {__("If")} <code>{owner}/{repo}</code> {__("doesn't exist it will be created, then the app is committed and pushed.")}
+      <p class="text-xs text-muted-foreground">
+        {__("If")} <code>{owner()}/{repo()}</code> {__("doesn't exist it will be created, then the app is committed and pushed.")}
       </p>
     </div>
   );
@@ -126,39 +127,40 @@ const TONES = {
   violet: 'bg-violet-500/10 text-violet-400 ring-violet-500/25',
 };
 
-function Pill({ tone = 'neutral', dot = false, className = '', children }: Record<string, any>) {
+function Pill(props: { tone?: string; dot?: boolean; class?: string; children?: any }) {
   return (
-    <span className={cn(
+    <span class={cn(
       'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset',
-      TONES[tone], className
+      TONES[props.tone || 'neutral'], props.class
     )}>
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-      {children}
+      <Show when={props.dot}><span class="h-1.5 w-1.5 rounded-full bg-current" /></Show>
+      {props.children}
     </span>
   );
 }
 
+const SEGMENT_TONES = {
+  blue: 'bg-blue-500/10 text-blue-400',
+  amber: 'bg-amber-500/10 text-amber-500',
+  yellow: 'bg-yellow-500/10 text-yellow-500',
+  violet: 'bg-violet-500/10 text-violet-400',
+};
+
 /** One segment of the git button group; tinted when it has pending work. */
-function GitSegment({ icon: Icon, label, title, onClick, active, tone = 'blue' }: Record<string, any>) {
-  const activeCls = {
-    blue: 'bg-blue-500/10 text-blue-400',
-    amber: 'bg-amber-500/10 text-amber-500',
-    yellow: 'bg-yellow-500/10 text-yellow-500',
-    violet: 'bg-violet-500/10 text-violet-400',
-  }[tone];
+function GitSegment(props: { icon: any; label: string; title: string; onClick: () => void; active?: boolean; tone?: string }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      className={cn(
+      onClick={() => props.onClick()}
+      title={props.title}
+      aria-label={props.title}
+      class={cn(
         'inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium transition-colors hover:bg-accent hover:text-foreground',
-        active ? activeCls : 'text-muted-foreground'
+        props.active ? SEGMENT_TONES[props.tone || 'blue'] : 'text-muted-foreground'
       )}
     >
-      <Icon className="h-3.5 w-3.5" />
-      <span className="hidden @[21rem]:inline">{label}</span>
+      <Dynamic component={props.icon} class="h-3.5 w-3.5" />
+      <span class="hidden @[21rem]:inline">{props.label}</span>
     </button>
   );
 }
@@ -171,20 +173,23 @@ function shortRemote(url?) {
 }
 
 /** The app's own icon on its color, or its initials. */
-function AppIcon({ app, color, className = "h-11 w-11" }: Record<string, any>) {
+function AppIcon(props: { app: any; color: string; class?: string }) {
   return (
     <div
-      className={cn("flex flex-shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-1 ring-inset ring-white/10", className)}
-      style={{ backgroundColor: color }}
+      class={cn("flex flex-shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-1 ring-inset ring-white/10", props.class ?? "h-11 w-11")}
+      style={{ "background-color": props.color }}
     >
-      {app.icon
-        ? <DynamicIcon icon={{ value: app.icon }} className="h-6 w-6" />
-        : <span className="text-base font-semibold">{loopar.utils.avatar(app.name)}</span>}
+      <Show when={props.app.icon} fallback={<span class="text-base font-semibold">{loopar.utils.avatar(props.app.name)}</span>}>
+        <DynamicIcon icon={{ value: props.app.icon }} class="h-6 w-6" />
+      </Show>
     </div>
   );
 }
 
-function AppCard({app, action}: Record<string, any>) {
+/** A card per app: its rows are plain records (a refresh brings new ones), so the derived values are plain too. */
+function AppCard(props: { app: any; action: typeof sendAppAction }) {
+  const app = props.app;
+  const action = props.action;
   const color = loopar.bgColor(app.name);
   const isFramework = !!app.is_framework;
   const isInstalled = !!(app.installed || isFramework);
@@ -258,229 +263,227 @@ function AppCard({app, action}: Record<string, any>) {
     // Not installed here: the folder itself can go (server owner's tenant; the server checks every other site).
     !app.installed && !isFramework && !mismatch && canDo('remove') && { key: 'remove', label: __('Remove from server'), icon: Trash2Icon, onSelect: () => action(app.name, 'remove', true) },
     app.installed && !isFramework && { key: 'uninstall', label: __('Uninstall'), icon: Trash2Icon, onSelect: () => action(app.name, 'uninstall') },
-  ].filter(Boolean);
+  ].filter(Boolean) as any[];
 
   return (
     <Card
-      className="@container group relative flex h-full min-w-0 flex-col overflow-hidden border-[color:var(--app-border)] shadow-sm transition-[border-color,box-shadow] hover:border-[color:var(--app-border-hover)] hover:shadow-md"
+      class="@container group relative flex h-full min-w-0 flex-col overflow-hidden border-[color:var(--app-border)] shadow-sm transition-[border-color,box-shadow] hover:border-[color:var(--app-border-hover)] hover:shadow-md"
       style={{ '--app-border': loopar.bgColor(app.name, 0.45), '--app-border-hover': loopar.bgColor(app.name, 0.8) }}
     >
       {/* App-colored accent: a top strip plus a faint wash behind the header, so each card reads as its own unit. */}
-      <div aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: color }} />
+      <div aria-hidden="true" class="absolute inset-x-0 top-0 h-1" style={{ "background-color": color }} />
 
       <div
-        className="flex items-start gap-3 px-4 pb-2 pt-4"
-        style={{ backgroundImage: `linear-gradient(to bottom, ${loopar.bgColor(app.name, 0.12)}, transparent)` }}
+        class="flex items-start gap-3 px-4 pb-2 pt-4"
+        style={{ "background-image": `linear-gradient(to bottom, ${loopar.bgColor(app.name, 0.12)}, transparent)` }}
       >
         <AppIcon app={app} color={color} />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h3 className="truncate text-lg font-semibold leading-tight tracking-tight">{app.name}</h3>
-            {isFramework && (
-              <span title={__("Framework")} className="flex-shrink-0 text-violet-400"><InfinityIcon className="h-4 w-4" /></span>
-            )}
-            {!!app.is_template && <Pill tone="blue" className="flex-shrink-0">{__("Template")}</Pill>}
+        <div class="min-w-0 flex-1">
+          <div class="flex min-w-0 items-center gap-2">
+            <h3 class="truncate text-lg font-semibold leading-tight tracking-tight">{app.name}</h3>
+            <Show when={isFramework}>
+              <span title={__("Framework")} class="flex-shrink-0 text-violet-400"><InfinityIcon class="h-4 w-4" /></span>
+            </Show>
+            <Show when={!!app.is_template}><Pill tone="blue" class="flex-shrink-0">{__("Template")}</Pill></Show>
           </div>
-          <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground" title={app.description || undefined}>
-            {app.description || <span className="italic opacity-60">{__("No description")}</span>}
+          <p class="mt-0.5 line-clamp-1 text-sm text-muted-foreground" title={app.description || undefined}>
+            {app.description || <span class="italic opacity-60">{__("No description")}</span>}
           </p>
         </div>
-        {stateBadge && <Pill tone={stateBadge.tone} dot className="flex-shrink-0">{stateBadge.label}</Pill>}
+        <Show when={stateBadge}><Pill tone={stateBadge.tone} dot class="flex-shrink-0">{stateBadge.label}</Pill></Show>
       </div>
 
       {/* One line of facts: version, install state, branch, remote, sync. */}
-      <div className="flex min-w-0 items-center gap-2 px-4 pb-3 text-xs text-muted-foreground">
-        <span className="flex-shrink-0 font-mono">v{app.version || '—'}</span>
-        {needsUpdate && (
-          <span className="flex-shrink-0 font-mono text-orange-500" title={__("Installed version in the database")}>
+      <div class="flex min-w-0 items-center gap-2 px-4 pb-3 text-xs text-muted-foreground">
+        <span class="flex-shrink-0 font-mono">v{app.version || '—'}</span>
+        <Show when={needsUpdate}>
+          <span class="flex-shrink-0 font-mono text-orange-500" title={__("Installed version in the database")}>
             db {app.installed_version}
           </span>
-        )}
-        {isInstalled && !needsUpdate && (
-          <span className="inline-flex flex-shrink-0 items-center gap-1 text-emerald-500">
-            <CheckCircle2Icon className="h-3 w-3" />{__("Installed")}
+        </Show>
+        <Show when={isInstalled && !needsUpdate}>
+          <span class="inline-flex flex-shrink-0 items-center gap-1 text-emerald-500">
+            <CheckCircle2Icon class="h-3 w-3" />{__("Installed")}
           </span>
-        )}
-        {hasLibs && !mismatch && (
-          <span title={libsTitle} className={cn('inline-flex flex-shrink-0 items-center gap-1',
+        </Show>
+        <Show when={hasLibs && !mismatch}>
+          <span title={libsTitle} class={cn('inline-flex flex-shrink-0 items-center gap-1',
             libs.state === 'ok' ? 'text-muted-foreground' : libs.state === 'stale' ? 'text-orange-500' : 'text-amber-500')}>
-            <PackageIcon className="h-3 w-3" />{libs.libraries?.length || 0}
-            {libsPending && <span>{libs.state === 'missing' ? __('not installed') : __('outdated')}</span>}
+            <PackageIcon class="h-3 w-3" />{libs.libraries?.length || 0}
+            <Show when={libsPending}><span>{libs.state === 'missing' ? __('not installed') : __('outdated')}</span></Show>
           </span>
-        )}
-        {hasGitDir && !mismatch && (
-          <>
-            <span className="text-border">•</span>
-            {pinned ? (
-              <span className="inline-flex flex-shrink-0 items-center gap-1 font-mono text-violet-400" title={`${__("Pinned to")} ${source.tag || source.short}`}>
-                <PinIcon className="h-3 w-3" />{source.tag || source.short}
-              </span>
-            ) : branch && (
-              <span className="inline-flex flex-shrink-0 items-center gap-1 font-mono text-foreground/80">
-                <GitBranchIcon className="h-3 w-3" />{branch}
-              </span>
-            )}
-            {remoteHref ? (
-              <a href={remoteHref} target="_blank" rel="noreferrer" className="min-w-0 truncate hover:text-foreground hover:underline" title={app.remote_url}>
-                {remoteLabel}
-              </a>
-            ) : (
-              <span className="min-w-0 truncate">{remoteLabel}</span>
-            )}
-            {status && (
-              <span className="ml-auto flex flex-shrink-0 items-center gap-2 font-mono text-[11px]">
-                {hasRemote && status.upstream === false && <span className="text-amber-500">{__("no upstream")}</span>}
-                {tracksUpstream && (
-                  <>
-                    <span className={ahead > 0 ? 'text-blue-400' : ''} title={__("Commits ahead")}>↑{ahead}</span>
-                    <span className={behind > 0 ? 'text-yellow-500' : ''} title={__("Commits behind")}>↓{behind}</span>
-                  </>
-                )}
-              </span>
-            )}
-          </>
-        )}
+        </Show>
+        <Show when={hasGitDir && !mismatch}>
+          <span class="text-border">•</span>
+          <Show
+            when={pinned}
+            fallback={
+              <Show when={branch}>
+                <span class="inline-flex flex-shrink-0 items-center gap-1 font-mono text-foreground/80">
+                  <GitBranchIcon class="h-3 w-3" />{branch}
+                </span>
+              </Show>
+            }
+          >
+            <span class="inline-flex flex-shrink-0 items-center gap-1 font-mono text-violet-400" title={`${__("Pinned to")} ${source.tag || source.short}`}>
+              <PinIcon class="h-3 w-3" />{source.tag || source.short}
+            </span>
+          </Show>
+          <Show when={remoteHref} fallback={<span class="min-w-0 truncate">{remoteLabel}</span>}>
+            <a href={remoteHref} target="_blank" rel="noreferrer" class="min-w-0 truncate hover:text-foreground hover:underline" title={app.remote_url}>
+              {remoteLabel}
+            </a>
+          </Show>
+          <Show when={status}>
+            <span class="ml-auto flex flex-shrink-0 items-center gap-2 font-mono text-[11px]">
+              <Show when={hasRemote && status.upstream === false}><span class="text-amber-500">{__("no upstream")}</span></Show>
+              <Show when={tracksUpstream}>
+                <span class={ahead > 0 ? 'text-blue-400' : ''} title={__("Commits ahead")}>↑{ahead}</span>
+                <span class={behind > 0 ? 'text-yellow-500' : ''} title={__("Commits behind")}>↓{behind}</span>
+              </Show>
+            </span>
+          </Show>
+        </Show>
       </div>
 
-      {mismatch && (
-        <div className="mx-4 mb-3 flex gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-500 ring-1 ring-inset ring-amber-500/20">
-          <TriangleAlertIcon className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-          <p className="min-w-0 break-words">
-            {__("Folder")} <code className="font-mono">apps/{app.folder}</code> {__("must be renamed to")} <code className="font-mono">apps/{app.name}</code> {__("to manage this app.")}
+      <Show when={mismatch}>
+        <div class="mx-4 mb-3 flex gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-500 ring-1 ring-inset ring-amber-500/20">
+          <TriangleAlertIcon class="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+          <p class="min-w-0 break-words">
+            {__("Folder")} <code class="font-mono">apps/{app.folder}</code> {__("must be renamed to")} <code class="font-mono">apps/{app.name}</code> {__("to manage this app.")}
           </p>
         </div>
-      )}
+      </Show>
 
-      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2">
-        {!!app.template_host && !mismatch && canDo('publishDemo') && (
-          <Button size="sm" variant="primeblue" className="h-8" onClick={() => publishDemo(app)}
+      <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2">
+        <Show when={!!app.template_host && !mismatch && canDo('publishDemo')}>
+          <Button size="sm" variant="primeblue" class="h-8" onClick={() => publishDemo(app)}
             title={__("Install this template here (if needed) and serve it on its own domain")}>
-            <LayoutTemplateIcon className="mr-1.5 h-4 w-4" /> {__("Publish demo")}
+            <LayoutTemplateIcon class="mr-1.5 h-4 w-4" /> {__("Publish demo")}
           </Button>
-        )}
-        {libsPending && canLibraries && !mismatch && (
-          <Button size="sm" variant="secondary" className="h-8" onClick={() => action(app.name, 'libraries')} title={libsTitle}>
-            <PackageIcon className="mr-1.5 h-4 w-4" /> {libs.state === 'missing' ? __("Install libraries") : __("Update libraries")}
+        </Show>
+        <Show when={libsPending && canLibraries && !mismatch}>
+          <Button size="sm" variant="secondary" class="h-8" onClick={() => action(app.name, 'libraries')} title={libsTitle}>
+            <PackageIcon class="mr-1.5 h-4 w-4" /> {libs.state === 'missing' ? __("Install libraries") : __("Update libraries")}
           </Button>
-        )}
-        {!isInstalled && !mismatch && !app.template_locked && (
-          <Button size="sm" variant={app.is_template ? 'secondary' : 'primeblue'} className="h-8" onClick={() => action(app.name, 'install')}
+        </Show>
+        <Show when={!isInstalled && !mismatch && !app.template_locked}>
+          <Button size="sm" variant={app.is_template ? 'secondary' : 'primeblue'} class="h-8" onClick={() => action(app.name, 'install')}
             title={libsBlocked || (app.is_template ? __('Install the template itself (development only: to edit the template)') : undefined)}>
-            <FolderDownIcon className="mr-1.5 h-4 w-4" /> {__("Install")}
+            <FolderDownIcon class="mr-1.5 h-4 w-4" /> {__("Install")}
           </Button>
-        )}
-        {needsUpdate && !mismatch && (
+        </Show>
+        <Show when={needsUpdate && !mismatch}>
           <Button
             size="sm"
-            className={cn('h-8 text-white', isRollback ? 'bg-yellow-600 hover:bg-yellow-600/80' : 'bg-orange-500 hover:bg-orange-500/80')}
+            class={cn('h-8 text-white', isRollback ? 'bg-yellow-600 hover:bg-yellow-600/80' : 'bg-orange-500 hover:bg-orange-500/80')}
             onClick={() => action(app.name, 'reinstall')}
             title={libsBlocked || (isRollback
               ? `Rollback DB to ${app.version} (currently ${app.installed_version})`
               : `Update DB to ${app.version} (currently ${app.installed_version})`)}
           >
-            {isRollback
-              ? <><RotateCcwIcon className="mr-1.5 h-4 w-4" /> {__("Rollback")}</>
-              : <><RefreshCcwDotIcon className="mr-1.5 h-4 w-4" /> {__("Update")}</>}
+            <Show when={isRollback} fallback={<><RefreshCcwDotIcon class="mr-1.5 h-4 w-4" /> {__("Update")}</>}>
+              <RotateCcwIcon class="mr-1.5 h-4 w-4" /> {__("Rollback")}
+            </Show>
           </Button>
-        )}
+        </Show>
 
-        {pinned && canSwitchVersion && !mismatch && (
-          <Button size="sm" variant="ghost" className="h-8 text-violet-400 hover:bg-violet-500/10 hover:text-violet-300"
+        <Show when={pinned && canSwitchVersion && !mismatch}>
+          <Button size="sm" variant="ghost" class="h-8 text-violet-400 hover:bg-violet-500/10 hover:text-violet-300"
             title={__("Move the code back to the latest version")} onClick={() => switchVersion(app, 'latest')}>
-            <ArrowUpFromLineIcon className="mr-1.5 h-4 w-4" /> {__("Latest")}
+            <ArrowUpFromLineIcon class="mr-1.5 h-4 w-4" /> {__("Latest")}
           </Button>
-        )}
+        </Show>
 
-        {repoMode === 'full' && (canPull || canCommit || canPush) && (
-          <div className="inline-flex divide-x divide-border overflow-hidden rounded-md ring-1 ring-inset ring-border">
-            {canPull && <GitSegment icon={ArrowDownToLineIcon} label={__("Pull")} tone="yellow" active={behind > 0}
+        <Show when={repoMode === 'full' && (canPull || canCommit || canPush)}>
+          <div class="inline-flex divide-x divide-border overflow-hidden rounded-md ring-1 ring-inset ring-border">
+            <Show when={canPull}><GitSegment icon={ArrowDownToLineIcon} label={__("Pull")} tone="yellow" active={behind > 0}
               title={isFramework ? 'Pull framework from remote' : 'Pull from remote'}
-              onClick={() => action(app.name, 'pull')} />}
-            {canCommit && <GitSegment icon={GitCommitHorizontalIcon} label={__("Commit")} tone="amber" active={isDirty}
+              onClick={() => action(app.name, 'pull')} /></Show>
+            <Show when={canCommit}><GitSegment icon={GitCommitHorizontalIcon} label={__("Commit")} tone="amber" active={isDirty}
               title={isFramework ? 'Commit framework changes' : 'Commit local changes'}
-              onClick={() => action(app.name, 'commit')} />}
-            {canPush && <GitSegment icon={ArrowUpFromLineIcon} label={__("Push")} tone="blue" active={ahead > 0}
+              onClick={() => action(app.name, 'commit')} /></Show>
+            <Show when={canPush}><GitSegment icon={ArrowUpFromLineIcon} label={__("Push")} tone="blue" active={ahead > 0}
               title={isFramework ? 'Push framework to remote' : 'Push to remote'}
-              onClick={() => action(app.name, 'push')} />}
+              onClick={() => action(app.name, 'push')} /></Show>
           </div>
-        )}
+        </Show>
 
-        {repoMode === 'local' && (canCommit || canPublish) && (
-          <div className="inline-flex divide-x divide-border overflow-hidden rounded-md ring-1 ring-inset ring-border">
-            {canCommit && <GitSegment icon={GitCommitHorizontalIcon} label={__("Commit")} tone="amber" active={isDirty}
-              title={__("Commit local changes")} onClick={() => action(app.name, 'commit')} />}
-            {canPublish && <GitSegment icon={CloudUploadIcon} label={__("Publish")} tone="violet" active
-              title={__("Connect to a remote and push existing history")} onClick={() => action(app.name, 'publish')} />}
+        <Show when={repoMode === 'local' && (canCommit || canPublish)}>
+          <div class="inline-flex divide-x divide-border overflow-hidden rounded-md ring-1 ring-inset ring-border">
+            <Show when={canCommit}><GitSegment icon={GitCommitHorizontalIcon} label={__("Commit")} tone="amber" active={isDirty}
+              title={__("Commit local changes")} onClick={() => action(app.name, 'commit')} /></Show>
+            <Show when={canPublish}><GitSegment icon={CloudUploadIcon} label={__("Publish")} tone="violet" active
+              title={__("Connect to a remote and push existing history")} onClick={() => action(app.name, 'publish')} /></Show>
           </div>
-        )}
+        </Show>
 
-        {repoMode === 'none' && canPublish && (
-          <Button size="sm" variant="ghost" className="h-8 text-violet-400 hover:bg-violet-500/10 hover:text-violet-300"
+        <Show when={repoMode === 'none' && canPublish}>
+          <Button size="sm" variant="ghost" class="h-8 text-violet-400 hover:bg-violet-500/10 hover:text-violet-300"
             title={__("Initialize git, link to a remote, and push the initial commit")}
             onClick={() => action(app.name, 'publish')}>
-            <CloudUploadIcon className="mr-1.5 h-4 w-4" /> {__("Publish")}
+            <CloudUploadIcon class="mr-1.5 h-4 w-4" /> {__("Publish")}
           </Button>
-        )}
+        </Show>
 
-        <div className="ml-auto flex items-center gap-0.5">
-          {isInstalled && (
+        <div class="ml-auto flex items-center gap-0.5">
+          <Show when={isInstalled}>
             <Link
               variant="ghost"
               inModal
               onSaved={() => loopar.refresh()}
               to={`/desk/App/update?name=${encodeURIComponent(app.name)}`}
               title={__("Edit")}
-              className="h-8 w-8 justify-center p-0 text-muted-foreground hover:text-foreground"
+              class="h-8 w-8 justify-center p-0 text-muted-foreground hover:text-foreground"
             >
-              <PencilIcon className="h-4 w-4" />
+              <PencilIcon class="h-4 w-4" />
             </Link>
-          )}
-          {menu.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  title={__("More")}
-                  aria-label={__("More")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                  <MoreHorizontalIcon className="h-4 w-4" />
-                </button>
+          </Show>
+          <Show when={menu.length > 0}>
+            <DropdownMenu placement="bottom-end">
+              <DropdownMenuTrigger
+                as="button"
+                type="button"
+                title={__("More")}
+                aria-label={__("More")}
+                class="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <MoreHorizontalIcon class="h-4 w-4" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {menu.map((m) => (
-                  <DropdownMenuItem key={m.key} onSelect={m.onSelect}
-                    className={cn("gap-2 [&_svg]:size-4", m.tone !== 'default' && "text-destructive focus:text-destructive")}>
-                    <m.icon />{m.label}
+              <DropdownMenuContent>
+                <For each={menu}>{(m) => (
+                  <DropdownMenuItem onSelect={m.onSelect}
+                    class={cn("gap-2 [&_svg]:size-4", m.tone !== 'default' && "text-destructive focus:text-destructive")}>
+                    <Dynamic component={m.icon} />{m.label}
                   </DropdownMenuItem>
-                ))}
+                )}</For>
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
+          </Show>
         </div>
       </div>
     </Card>
-  )
+  );
 }
 
 /**
  * Publish-demo form (same pattern as PublishForm: the dialog's OK reads `state`).
  * Template host tenant only: the template itself is the demo, served on its domain.
  */
-function PublishDemoForm({ app, state }: Record<string, any>) {
-  const [domain, setDomain] = useState(app.default_demo_domain || '');
-
-  Object.assign(state, { domain: domain.trim().toLowerCase() });
+function PublishDemoForm(props: { app: any; state: Record<string, any> }) {
+  const [domain, setDomain] = createSignal<string>(props.app.default_demo_domain || '', { ownedWrite: true });
+  const sync = (value: string) => Object.assign(props.state, { domain: value.trim().toLowerCase() });
+  sync(domain());
 
   return (
-    <div className="space-y-3 text-left">
-      <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">{__("Domain")}</span>
-        <input className={fieldClass} value={domain} onChange={(e) => setDomain(e.target.value)} />
+    <div class="space-y-3 text-left">
+      <label class="block space-y-1">
+        <span class="text-xs text-muted-foreground">{__("Domain")}</span>
+        <input class={fieldClass} value={domain()} onInput={(e) => { setDomain(e.currentTarget.value); sync(e.currentTarget.value); }} />
       </label>
-      <p className="text-xs text-muted-foreground">
-        {app.installed ? <><code>{app.name}</code> {__("is installed here;")} </> : <><code>{app.name}</code> {__("(and the apps it requires) is installed here;")} </>}
-        {__("it is served on")} <code>{domain || '…'}</code>{__(", added to this tenant's Domains (it must point to this server). Updating the template updates the demo.")}
+      <p class="text-xs text-muted-foreground">
+        <code>{props.app.name}</code> {props.app.installed ? __("is installed here;") : __("(and the apps it requires) is installed here;")}{" "}
+        {__("it is served on")} <code>{domain() || '…'}</code>{__(", added to this tenant's Domains (it must point to this server). Updating the template updates the demo.")}
       </p>
     </div>
   );
@@ -491,7 +494,7 @@ function publishDemo(app?) {
   loopar.dialog({
     type: "confirm",
     title: `Publish demo of ${app.name}`,
-    content: <PublishDemoForm app={app} state={state} />,
+    content: () => <PublishDemoForm app={app} state={state} />,
     size: "md",
     ok: () => {
       if (!/^[a-z0-9.-]+\.[a-z]{2,}$|^[a-z0-9.-]+\.localhost$/.test(state.domain || '')) {
@@ -532,63 +535,62 @@ const shortDate = (iso?) => {
  * a new installer version): where the code is, what this site was installed
  * from, and a way to move the code to any of them.
  */
-function VersionsList({ data, onPick }: Record<string, any>) {
-  const { versions = [], head, installed, can_switch: canSwitch } = data;
+function VersionsList(props: { data: any; onPick: (target: string) => void }) {
+  const { versions = [], head, installed, can_switch: canSwitch } = props.data;
   const sameVersion = (v?) => installed && (installed.commit ? installed.commit === v.commit : installed.version === v.version);
 
   return (
-    <div className="space-y-3 text-left">
-      <div className="space-y-1 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+    <div class="space-y-3 text-left">
+      <div class="space-y-1 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         <div>
           {__("Code on this server")}:{' '}
           {head
             ? head.pinned
-              ? <span className="font-mono text-violet-400">{__("pinned to")} {head.tag || head.short}</span>
-              : <span className="font-mono text-foreground/80">{head.branch} ({head.short}){head.tag ? ` · ${head.tag}` : ''}</span>
-            : <span className="italic">{__("unknown")}</span>}
+              ? <span class="font-mono text-violet-400">{__("pinned to")} {head.tag || head.short}</span>
+              : <span class="font-mono text-foreground/80">{head.branch} ({head.short}){head.tag ? ` · ${head.tag}` : ''}</span>
+            : <span class="italic">{__("unknown")}</span>}
         </div>
         <div>
           {__("This site's database")}:{' '}
           {installed
-            ? <span className="font-mono text-foreground/80">v{installed.version}{installed.commit ? ` (${installed.commit.slice(0, 7)})` : ''}</span>
-            : <span className="italic">{__("no recorded source yet (recorded from its next install or update)")}</span>}
+            ? <span class="font-mono text-foreground/80">v{installed.version}{installed.commit ? ` (${installed.commit.slice(0, 7)})` : ''}</span>
+            : <span class="italic">{__("no recorded source yet (recorded from its next install or update)")}</span>}
         </div>
       </div>
 
-      {head?.pinned && canSwitch && (
-        <Button size="sm" variant="secondary" className="w-full" onClick={() => onPick('latest')}>
-          <ArrowUpFromLineIcon className="mr-1.5 h-4 w-4" /> {__("Return to the latest version")}
+      <Show when={head?.pinned && canSwitch}>
+        <Button size="sm" variant="secondary" class="w-full" onClick={() => props.onPick('latest')}>
+          <ArrowUpFromLineIcon class="mr-1.5 h-4 w-4" /> {__("Return to the latest version")}
         </Button>
-      )}
+      </Show>
 
-      {versions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {__("No versions yet. A version is tagged when a commit ships a new installer version.")}
-        </p>
-      ) : (
-        <div className="max-h-80 divide-y divide-border overflow-y-auto rounded-md ring-1 ring-inset ring-border">
-          {versions.map((v) => {
+      <Show
+        when={versions.length}
+        fallback={<p class="text-sm text-muted-foreground">{__("No versions yet. A version is tagged when a commit ships a new installer version.")}</p>}
+      >
+        <div class="max-h-80 divide-y divide-border overflow-y-auto rounded-md ring-1 ring-inset ring-border">
+          <For each={versions}>{(v: any) => {
             const isCode = head?.commit === v.commit;
             return (
-              <div key={v.tag} className="flex items-center gap-3 px-3 py-2 text-sm">
-                <TagIcon className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-                <span className="font-mono font-medium">v{v.version}</span>
-                <span className="font-mono text-xs text-muted-foreground">{v.short}</span>
-                <span className="text-xs text-muted-foreground">{shortDate(v.date)}</span>
-                <span className="ml-auto flex items-center gap-1.5">
-                  {isCode && <Pill tone="violet">{__("code")}</Pill>}
-                  {sameVersion(v) && <Pill tone="green">{__("this site")}</Pill>}
-                  {!isCode && canSwitch && (
-                    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => onPick(v.tag)}>
+              <div class="flex items-center gap-3 px-3 py-2 text-sm">
+                <TagIcon class="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+                <span class="font-mono font-medium">v{v.version}</span>
+                <span class="font-mono text-xs text-muted-foreground">{v.short}</span>
+                <span class="text-xs text-muted-foreground">{shortDate(v.date)}</span>
+                <span class="ml-auto flex items-center gap-1.5">
+                  <Show when={isCode}><Pill tone="violet">{__("code")}</Pill></Show>
+                  <Show when={sameVersion(v)}><Pill tone="green">{__("this site")}</Pill></Show>
+                  <Show when={!isCode && canSwitch}>
+                    <Button size="sm" variant="ghost" class="h-7 px-2 text-xs" onClick={() => props.onPick(v.tag)}>
                       {__("Use")}
                     </Button>
-                  )}
+                  </Show>
                 </span>
               </div>
             );
-          })}
+          }}</For>
         </div>
-      )}
+      </Show>
     </div>
   );
 }
@@ -601,7 +603,7 @@ function openVersions(app?) {
         id,
         type: "info",
         title: `${__("Versions")} · ${app.name}`,
-        content: <VersionsList data={data} onPick={(target) => {
+        content: () => <VersionsList data={data} onPick={(target) => {
           loopar.closeDialog(id);
           switchVersion(app, target);
         }} />,
@@ -787,7 +789,7 @@ function sendAppAction(appName?, action?, optsOrSlide: boolean | Record<string, 
       loopar.dialog({
         type: "confirm",
         title: `Publish ${appName}`,
-        content: <PublishForm appName={appName} accounts={accounts} state={state} />,
+        content: () => <PublishForm appName={appName} accounts={accounts} state={state} />,
         size: "md",
         ok: () => {
           if (!state.repo || !state.repo.trim()) return loopar.throw('Repository name is required');
@@ -870,16 +872,16 @@ let trackStarted = null;
  * (toast; the list refreshes, or the page reloads after a framework update).
  */
 function ActiveJobs() {
-  const [jobs, setJobs] = useState([]);
-  const handled = useRef(new Set<any>());
-  const lastEvent = useRef(0);
-  const jobsRef = useRef(jobs);
-  jobsRef.current = jobs;
+  const [jobs, setJobs] = createSignal<any[]>([], { ownedWrite: true });
+  const handled = new Set<string>();
+  let lastEvent = 0;
+  let current: any[] = [];
+  const setCurrent = (next: any[]) => { current = next; setJobs(next); };
 
   // Once per job, whichever reports the end first (realtime or a poll).
   const onEnded = (job?) => {
-    if (!job?.id || handled.current.has(job.id)) return;
-    handled.current.add(job.id);
+    if (!job?.id || handled.has(job.id)) return;
+    handled.add(job.id);
     if (job.state === 'completed') {
       loopar.notify(`${job.title}: ${__("done")}`, 'success');
       if (job.result?.reload) return setTimeout(() => window.location.reload(), 1200);
@@ -895,72 +897,71 @@ function ActiveJobs() {
 
   const track = (job?) => {
     if (!job?.id) return;
-    setJobs((prev) => {
-      const rest = prev.filter((j) => j.id !== job.id);
-      return isActiveJob(job) ? [...rest, job] : rest;
-    });
+    const rest = current.filter((j) => j.id !== job.id);
+    setCurrent(isActiveJob(job) ? [...rest, job] : rest);
     if (!isActiveJob(job)) onEnded(job);
   };
 
-  useEffect(() => {
+  onSettled(() => {
     const read = () => loopar.call('App Manager', 'jobs', { freeze: false, notifyError: false })
       .then((r) => {
         const active = r?.jobs || [];
         // A job we were showing that is no longer active ended: ask how.
-        for (const gone of jobsRef.current.filter((j) => !active.some((a) => a.id === j.id))) {
+        for (const gone of current.filter((j) => !active.some((a) => a.id === j.id))) {
           loopar.call('App Manager', 'job', { query: { id: gone.id }, freeze: false, notifyError: false })
             .then((res) => res?.job && track(res.job))
             .catch(() => track({ ...gone, state: 'failed', error: __("interrupted: the server restarted while it ran") }));
         }
-        setJobs(active);
+        setCurrent(active);
       })
       .catch(() => {});
     read();
     // Safety net for realtime: while something runs, re-read when the socket
     // is down, or after a long silence when it is up.
     const timer = setInterval(() => {
-      if (jobsRef.current.length && shouldPoll(lastEvent.current)) read();
+      if (current.length && shouldPoll(lastEvent)) read();
     }, 3000);
-    return () => clearInterval(timer);
-  }, []);
+    // A job started from a card shows in the strip at once (no realtime needed).
+    trackStarted = track;
+    return () => {
+      clearInterval(timer);
+      if (trackStarted === track) trackStarted = null;
+    };
+  });
 
   useJobEvents((event) => {
-    lastEvent.current = Date.now();
+    lastEvent = Date.now();
     track(event);
   });
-  // A job started from a card shows in the strip at once (no realtime needed).
-  useEffect(() => {
-    trackStarted = track;
-    return () => { if (trackStarted === track) trackStarted = null; };
-  });
-
-  if (!jobs.length) return null;
 
   return (
-    // Sticky under the top bar: the running job stays in sight while scrolling the cards.
-    <div className="sticky top-[calc(var(--spacing-header-height)+0.5rem)] z-30 mb-4 space-y-2">
-      {jobs.map((job) => {
-        const { done = 0, total = 0 }: Record<string, any> = job.progress || {};
-        const percent = job.percent ?? (total ? Math.round((done / total) * 100) : null);
-        return (
-          <button
-            key={job.id}
-            type="button"
-            onClick={() => openJobProgress(job, { entity: 'App Manager' })}
-            className="relative flex w-full items-center gap-3 overflow-hidden rounded-lg border border-primary/30 bg-background/95 px-3 py-2 text-left text-sm shadow-md backdrop-blur transition-colors hover:bg-accent"
-          >
-            {percent != null && (
-              <span aria-hidden className="absolute inset-y-0 left-0 bg-primary/10 transition-[width] duration-500" style={{ width: `${percent}%` }} />
-            )}
-            <Loader2Icon className="relative h-4 w-4 flex-shrink-0 animate-spin text-primary" />
-            <span className="relative flex-shrink-0 font-medium">{job.title}</span>
-            <span className="relative min-w-0 flex-1 truncate text-muted-foreground">{job.step}</span>
-            {percent != null && <span className="relative flex-shrink-0 font-mono text-xs text-muted-foreground">{percent}%</span>}
-            <span className="relative flex-shrink-0 text-xs text-primary">{__("View")}</span>
-          </button>
-        );
-      })}
-    </div>
+    <Show when={jobs().length}>
+      {/* Sticky under the top bar: the running job stays in sight while scrolling the cards. */}
+      <div class="sticky top-[calc(var(--spacing-header-height)+0.5rem)] z-30 mb-4 space-y-2">
+        <For each={jobs()}>{(job: any) => {
+          const percent = () => {
+            const { done = 0, total = 0 }: Record<string, any> = job.progress || {};
+            return job.percent ?? (total ? Math.round((done / total) * 100) : null);
+          };
+          return (
+            <button
+              type="button"
+              onClick={() => openJobProgress(job, { entity: 'App Manager' })}
+              class="relative flex w-full items-center gap-3 overflow-hidden rounded-lg border border-primary/30 bg-background/95 px-3 py-2 text-left text-sm shadow-md backdrop-blur transition-colors hover:bg-accent"
+            >
+              <Show when={percent() != null}>
+                <span aria-hidden="true" class="absolute inset-y-0 left-0 bg-primary/10 transition-[width] duration-500" style={{ width: `${percent()}%` }} />
+              </Show>
+              <Loader2Icon class="relative h-4 w-4 flex-shrink-0 animate-spin text-primary" />
+              <span class="relative flex-shrink-0 font-medium">{job.title}</span>
+              <span class="relative min-w-0 flex-1 truncate text-muted-foreground">{job.step}</span>
+              <Show when={percent() != null}><span class="relative flex-shrink-0 font-mono text-xs text-muted-foreground">{percent()}%</span></Show>
+              <span class="relative flex-shrink-0 text-xs text-primary">{__("View")}</span>
+            </button>
+          );
+        }}</For>
+      </div>
+    </Show>
   );
 }
 
@@ -983,7 +984,7 @@ export const config = {
   openRecords: false,
   customViews: {
     Dependencies: {
-      icon: <NetworkIcon />,
+      icon: () => <NetworkIcon />,
       label: () => __("Dependencies"),
       render: (ctrl?) => <AppDependencies ctrl={ctrl} onAction={sendAppAction} />,
     },
@@ -999,13 +1000,13 @@ const PENDING_REASON = { pull: 'pulled', version: 'version changed', libraries: 
  * for every site); it goes away when a full build succeeds.
  */
 function BuildPendingBanner() {
-  const { ctrl } = useList();
-  const pending = ctrl?.Document?.build_pending || [];
-  const [running, setRunning] = useState(null);
+  const list = useList();
+  const pending = (): any[] => list.ctrl?.Document?.build_pending || [];
+  const [running, setRunning] = createSignal<any>(null, { ownedWrite: true });
   const allowed = canDo('build');
 
   // A full build already running when the page opens (started earlier, or from the Tenant Manager).
-  useEffect(() => {
+  onSettled(() => {
     if (!allowed) return;
     loopar.call('App Manager', 'buildPending', { freeze: false, notifyError: false })
       .then((r) => {
@@ -1015,72 +1016,79 @@ function BuildPendingBanner() {
         }
       })
       .catch(() => {});
-  }, [allowed]);
+  });
 
   // A full build that ends (from here or the Tenant Manager): read the list again.
   useJobEvents((event) => {
     // Full builds only (an app's libraries install is a 'build' job too).
     if (event?.kind !== 'build' || event?.meta?.scope !== 'all') return;
-    if (isActiveJob(event)) return setRunning(event);
+    if (isActiveJob(event)) return setRunning(() => event);
     setRunning(null);
     if (event.state === 'completed') loopar.refresh({ freeze: false });
   });
-
-  if (!allowed || (!pending.length && !running)) return null;
 
   const build = () => {
     loopar.call('App Manager', 'build', { freeze: false })
       .then((r) => {
         if (!r?.job) return;
-        setRunning(r.job);
+        setRunning(() => r.job);
         openJobProgress(r.job, { entity: 'App Manager' });
       })
       .catch(() => {}); // error already toasted by http.jsx
   };
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm ring-1 ring-inset ring-amber-500/25">
-      <TriangleAlertIcon className="h-4 w-4 flex-shrink-0 text-amber-500" />
-      <div className="min-w-0 flex-1">
-        <span className="font-medium text-amber-500">{__("Needs a build")}</span>
-        {pending.length > 0 && (
-          <span className="text-muted-foreground">
-            {' · '}{pending.map((p) => `${p.app} (${__(PENDING_REASON[p.reason] || p.reason)})`).join(', ')}
-          </span>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {__("Bring in every app first, then build once: the build applies them to every site on this server.")}
-        </p>
+    <Show when={allowed && (pending().length || running())}>
+      <div class="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm ring-1 ring-inset ring-amber-500/25">
+        <TriangleAlertIcon class="h-4 w-4 flex-shrink-0 text-amber-500" />
+        <div class="min-w-0 flex-1">
+          <span class="font-medium text-amber-500">{__("Needs a build")}</span>
+          <Show when={pending().length > 0}>
+            <span class="text-muted-foreground">
+              {' · '}{pending().map((p) => `${p.app} (${__(PENDING_REASON[p.reason] || p.reason)})`).join(', ')}
+            </span>
+          </Show>
+          <p class="text-xs text-muted-foreground">
+            {__("Bring in every app first, then build once: the build applies them to every site on this server.")}
+          </p>
+        </div>
+        <Show
+          when={running()}
+          fallback={
+            <Button size="sm" class="h-8 bg-amber-500 text-white hover:bg-amber-500/80" onClick={build}>
+              <RefreshCcwDotIcon class="mr-1.5 h-4 w-4" /> {__("Build now")}
+            </Button>
+          }
+        >
+          <Button size="sm" variant="secondary" class="h-8" onClick={() => openJobProgress(running(), { entity: 'App Manager' })}>
+            <Loader2Icon class="mr-1.5 h-4 w-4 animate-spin" /> {__("Building…")}
+          </Button>
+        </Show>
       </div>
-      {running ? (
-        <Button size="sm" variant="secondary" className="h-8" onClick={() => openJobProgress(running, { entity: 'App Manager' })}>
-          <Loader2Icon className="mr-1.5 h-4 w-4 animate-spin" /> {__("Building…")}
-        </Button>
-      ) : (
-        <Button size="sm" className="h-8 bg-amber-500 text-white hover:bg-amber-500/80" onClick={build}>
-          <RefreshCcwDotIcon className="mr-1.5 h-4 w-4" /> {__("Build now")}
-        </Button>
-      )}
-    </div>
+    </Show>
   );
 }
 
 /** On a tenant that isn't the control plane: where code work happens instead. */
 function ControlPlaneNote() {
-  const { ctrl } = useList();
-  if (canDo('pull')) return null;
-  const planes = ctrl?.Document?.control_plane || [];
+  const list = useList();
+  const planes = (): any[] => list.ctrl?.Document?.control_plane || [];
   return (
-    <div className="mb-4 flex items-start gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground ring-1 ring-inset ring-border">
-      <InfinityIcon className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-violet-400" />
-      <p className="min-w-0">
-        {__("Code work (git, versions, Get App) runs on the control plane, for every site on this server")}
-        {planes.length > 0 && <>: {planes.map((p, i) => (
-          <span key={p.name}>{i > 0 && ', '}<a className="font-mono text-foreground/80 hover:underline" href={`//${p.domain}/desk/App%20Manager/list`}>{p.domain}</a></span>
-        ))}</>}
-        {'. '}{__("Here you install, update or uninstall the apps for this site.")}
-      </p>
-    </div>
+    <Show when={!canDo('pull')}>
+      <div class="mb-4 flex items-start gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground ring-1 ring-inset ring-border">
+        <InfinityIcon class="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-violet-400" />
+        <p class="min-w-0">
+          {__("Code work (git, versions, Get App) runs on the control plane, for every site on this server")}
+          <Show when={planes().length > 0}>
+            {": "}
+            <For each={planes()}>{(p: any, i) => (
+              <span>{i() > 0 && ', '}<a class="font-mono text-foreground/80 hover:underline" href={`//${p.domain}/desk/App%20Manager/list`}>{p.domain}</a></span>
+            )}</For>
+          </Show>
+          {'. '}{__("Here you install, update or uninstall the apps for this site.")}
+        </p>
+      </div>
+    </Show>
   );
 }
 

@@ -81,7 +81,8 @@ function plainTags() {
   });
 }
 
-const processor = unified()
+// The plugins come from several unified majors: their chained types do not line up.
+const processor = (unified() as any)
   .use(remarkParse)
   .use(remarkAlert)
   .use(remarkMdxHtml)

@@ -113,7 +113,7 @@ function testsBadge(): Badge {
   return c.fail ? { text: `${c.fail}✗`, tone: "fail" } : { text: `${c.pass}✓`, tone: "ok" };
 }
 
-function railItems() {
+function railItems(): { label: string; badges: Badge[]; view: string; action: string }[] {
   return [
     { label: "SERVER", badges: [serverBadge(), coreBadge()], view: "server", action: "tab-server" },
     { label: "TENANTS", badges: [state.rows.length ? { text: String(state.rows.length), tone: "info" } : null], view: "tenants", action: "tab-tenants" },

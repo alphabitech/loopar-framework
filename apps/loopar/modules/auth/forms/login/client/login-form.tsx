@@ -3,7 +3,7 @@ import { useDocument, useHandlers } from '@loopar/document';
 import { useForm, BareLayout } from '@loopar/form';
 import { useNavigate } from '@@tools/router/location';
 import loopar from 'loopar';
-import { Button } from '@cn/components/ui/button';
+import { Button, buttonVariants } from '@cn/components/ui/button';
 import { Input } from '@cn/components/ui/input';
 import { cn } from '@cn/lib/utils';
 import { SystemHeader } from '@workspace/system/system-shell';
@@ -159,13 +159,12 @@ function OAuthButtons(props: Record<string, any>) {
         </Show>
         <For each={providers()}>
           {(p) => (
-            <Button
-              as="a"
-              variant="outline"
+            <a
               href={`/auth/oauth?provider=${encodeURIComponent(p.provider)}`}
               onClick={(e) => start(e, p.provider)}
               aria-disabled={connecting() ? "true" : "false"}
               class={cn(
+                buttonVariants({ variant: "outline" }),
                 "w-full gap-2.5",
                 connecting() && "pointer-events-none",
                 connecting() && connecting() !== p.provider && "opacity-50"
@@ -177,7 +176,7 @@ function OAuthButtons(props: Record<string, any>) {
                   ? `${__("Connecting to")} ${p.label}…`
                   : `${__("Continue with")} ${p.label}`}
               </span>
-            </Button>
+            </a>
           )}
         </For>
       </div>

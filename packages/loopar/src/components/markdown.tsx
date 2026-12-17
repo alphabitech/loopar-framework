@@ -134,7 +134,7 @@ export default function MarkdownEditor(props?) {
               />
             }
           >
-            <RichText value={current} readonly={props.readOnly} placeholder={props.placeholder} onChange={write} />
+            <RichText value={current} readOnly={props.readOnly} placeholder={props.placeholder} onChange={write} />
           </Show>
         </div>
       </div>

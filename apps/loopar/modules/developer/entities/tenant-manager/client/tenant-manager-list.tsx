@@ -1,18 +1,13 @@
-
-'use strict';
-
 import { ListLayout } from '@loopar/list';
 import loopar, { useRealtime } from "loopar";
 import DragToggle from "./DragToggle.tsx";
 import { TenantManagerListContext } from "./tenant-manager-context";
-import { useState, useEffect, useRef, useMemo, useContext } from "react";
+import { createEffect, createSignal, For, onSettled, Show, useContext } from "solid-js";
 
-import {
-  Avatar,
-} from "@cn/components/ui/avatar"
+import { Avatar } from "@cn/components/ui/avatar";
 
-import {Link} from "@link"
-import {Button, buttonVariants} from "@cn/components/ui/button";
+import { Link } from "@link";
+import { Button, buttonVariants } from "@cn/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -22,52 +17,52 @@ import {
 } from "@cn/components/ui/dropdown-menu";
 import { Settings2Icon, EllipsisIcon, HardDrive, RefreshCw, Hammer, PackageIcon, RocketIcon, ChevronDown, RotateCcw, Trash2, DatabaseIcon } from '@@tools/icons';
 
-import {cn} from "@cn/lib/utils";
+import { cn } from "@cn/lib/utils";
 
 import { useDialogContext } from "@dialog-context";
-import { useTable } from "@@table/table-context"
+import { useTable } from "@@table/table-context";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "loopar";
 
-const tenantStatus = (row?, site?) => {
-  return row.status != "online" || site == row.name;
-}
+const tenantStatus = (row?, site?) => row.status != "online" || site == row.name;
 
-
-const TenantManagerListProvider = ({children}: Record<string, any>) => {
-  const [updateRows=[], setUpdateRows] = useState([]);
+function TenantManagerListProvider(props: { children?: any }) {
+  const [updateRows, setUpdateRows] = createSignal<string[]>([], { ownedWrite: true });
   // tenant → its running migration job ({ type, step, … }), followed by polling.
-  const [migrations, setMigrations] = useState<Record<string, any>>({});
+  const [migrations, setMigrations] = createSignal<Record<string, any>>({}, { ownedWrite: true });
 
-  const follow = (name?, job?) => setMigrations(prev => ({ ...prev, [name]: job }));
+  const follow = (name: string, job: any) => setMigrations((prev) => ({ ...prev, [name]: job }));
 
-  useEffect(() => {
-    const running = Object.entries(migrations).filter(([, job]) => job && !job.finishedAt);
-    if (!running.length) return;
-    const timer = setInterval(() => {
-      for (const [name] of running) {
-        loopar.call("Tenant Manager", "migrationStatus", {
-          query: { name },
-          freeze: false,
-          success: (res?) => {
-            const job = res?.job;
-            if (!job?.finishedAt) return follow(name, job);
-            setMigrations(prev => { const next = { ...prev }; delete next[name]; return next; });
-            migrationFinished(name, job);
-            loopar.refresh();
-          },
-          error: () => {},
-        });
-      }
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [migrations]);
+  createEffect(
+    () => Object.entries(migrations()).filter(([, job]) => job && !job.finishedAt).map(([name]) => name).join("|"),
+    (key) => {
+      if (!key) return;
+      const running = key.split("|");
+      const timer = setInterval(() => {
+        for (const name of running) {
+          loopar.call("Tenant Manager", "migrationStatus", {
+            query: { name },
+            freeze: false,
+            success: (res?) => {
+              const job = res?.job;
+              if (!job?.finishedAt) return follow(name, job);
+              setMigrations((prev) => { const next = { ...prev }; delete next[name]; return next; });
+              migrationFinished(name, job);
+              loopar.refresh();
+            },
+            error: () => {},
+          });
+        }
+      }, 2000);
+      return () => clearInterval(timer);
+    },
+  );
 
   return (
-    <TenantManagerListContext.Provider value={{updateRows, setUpdateRows, migrations, follow}}>
-      {children}
-    </TenantManagerListContext.Provider>
-  )
+    <TenantManagerListContext value={{ updateRows, setUpdateRows, migrations, follow }}>
+      {props.children}
+    </TenantManagerListContext>
+  );
 }
 
 const tenantBaseUrl = (row?) => {
@@ -112,68 +107,66 @@ const migrationStepLabel = (job?) => {
   return __("Starting…");
 };
 
-const NameRender = ({row}: Record<string, any>) => {
-  const {inDialog} = useDialogContext();
-  const { migrations = {} }: Record<string, any> = useContext(TenantManagerListContext) || {};
-  const job = migrations[row.name];
-  const {toggleRowSelect} = useTable();
-  const { __META__ } = useWorkspace();
-  const disabled = tenantStatus(row, __META__?.site);
-
-  const to = `${tenantBaseUrl(row)}/desk`;
+function NameRender(props: { row: any }) {
+  const dialog = useDialogContext();
+  const ctx = useContext(TenantManagerListContext);
+  const table = useTable();
+  const workspace = useWorkspace();
+  const row = () => props.row;
+  const job = () => ctx?.migrations?.()?.[row().name];
+  const disabled = () => tenantStatus(row(), workspace.__META__?.site);
+  const to = () => `${tenantBaseUrl(row())}/desk`;
 
   return (
-    <a 
-      className={cn(
+    <a
+      class={cn(
         // Same look the desk Link gave this row (inline-flex + link variant).
-        "justify-normal cursor-pointer p-2",
+        "cursor-pointer justify-normal p-2",
         buttonVariants({ variant: "link" }).replaceAll("text-primary", ""),
         "justify-start",
-        disabled && "opacity-50 "
+        disabled() && "opacity-50"
       )}
-      href={to}
+      href={to()}
       onClick={(e) => {
         e.preventDefault();
-        if (inDialog) return toggleRowSelect(row);
-        openTenant(row);
+        if (dialog.inDialog) return table.toggleRowSelect(row());
+        openTenant(row());
       }}
     >
       <Avatar>
         <div>
           <HardDrive
-            className={
-              cn(
-                `w-8 h-8 transition-all ease-in duration-300 hover:scale-105 aspect-square`,
-                row.status == "online" ? "text-green-500/70" : "text-red-500/70"
-              )
-            }
+            class={cn(
+              "aspect-square h-8 w-8 transition-all duration-300 ease-in hover:scale-105",
+              row().status == "online" ? "text-green-500/70" : "text-red-500/70"
+            )}
           />
         </div>
       </Avatar>
-      <div className='flex flex-col items-start p-0 pl-3'>
-        <span className='flex items-center gap-2'>
-          {row.name.toUpperCase()}
-          {!!Number(row.control_plane) && (
-            <span className='rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary'>
+      <div class="flex flex-col items-start p-0 pl-3">
+        <span class="flex items-center gap-2">
+          {row().name.toUpperCase()}
+          <Show when={!!Number(row().control_plane)}>
+            <span class="rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary">
               {__("Control plane")}
             </span>
-          )}
+          </Show>
         </span>
-        <span className='text-gray-500'>{to}</span>
-        {(row.db || job) && (
-          <span className='flex items-center gap-1 text-xs text-muted-foreground'>
-            <DatabaseIcon className="h-3 w-3" />
-            {ENGINE_LABELS[row.db] || row.db}
-            {job && (
-              <span className='animate-pulse text-amber-500'>
-                · {job.type === "migration test" ? __("Testing migration") : __("Migrating")}: {migrationStepLabel(job)}
+        <span class="text-gray-500">{to()}</span>
+        <Show when={row().db || job()}>
+          <span class="flex items-center gap-1 text-xs text-muted-foreground">
+            <DatabaseIcon class="h-3 w-3" />
+            {ENGINE_LABELS[row().db] || row().db}
+            <Show when={job()}>
+              <span class="animate-pulse text-amber-500">
+                · {job().type === "migration test" ? __("Testing migration") : __("Migrating")}: {migrationStepLabel(job())}
               </span>
-            )}
+            </Show>
           </span>
-        )}
+        </Show>
       </div>
     </a>
-  )
+  );
 }
 
 const sendAction = (action?, name?, confirm=true, onComplete?) => {
@@ -228,87 +221,73 @@ const dangerAction = (action?, name?, setUpdateRows?) => {
       if ((value || "").trim() !== name) {
         return loopar.notify({ message: `${title} cancelled: the name did not match.`, type: "warning" });
       }
-      setUpdateRows(prev => [...prev, name]);
+      setUpdateRows((prev) => [...prev, name]);
       sendAction(action, name, false, () => {
-        setUpdateRows(prev => prev.filter(n => n != name));
+        setUpdateRows((prev) => prev.filter((n) => n != name));
       });
     },
   });
 };
 
-const Buttons = ({row}: Record<string, any>) => {
-  const {inDialog} = useDialogContext();
-  const {updateRows, setUpdateRows, migrations = {}, follow} = useContext(TenantManagerListContext);
-
-  const loading = updateRows.includes(row.name) || !!migrations[row.name];
-  if(inDialog) {
-    return null
-  }
-
-  const status = row.status;
+function Buttons(props: { row: any }) {
+  const dialog = useDialogContext();
+  const ctx = useContext(TenantManagerListContext);
+  const row = () => props.row;
+  const loading = () => ctx.updateRows().includes(row().name) || !!ctx.migrations()[row().name];
 
   return (
-    <div className="flex flex-row items-center gap-0">
-      <Button
-        variant="outline"
-        title={__("Restart — re-initializes the tenant (fresh re-init, picks up code/env changes)")}
-        disabled={status != "online" || loading}
-        onClick={(e) => {
-          e.preventDefault();
-          setUpdateRows(prev => [...prev, row.name]);
-          sendAction("restart", row.name, true, () => {
-            setUpdateRows(prev => prev.filter(name => name != row.name));
-          });
-        }}
-      >
-        <RefreshCw className={`text-blue-500/70 ${loading && "animate-spin"}`} />
-      </Button>
-      <Link
-        to={`update?name=${row.name}&app=${row.app}`}
-      >
-        <Button variant="outline">
-          <Settings2Icon className="text-blue-500" />
+    <Show when={!dialog.inDialog}>
+      <div class="flex flex-row items-center gap-0">
+        <Button
+          variant="outline"
+          title={__("Restart — re-initializes the tenant (fresh re-init, picks up code/env changes)")}
+          disabled={row().status != "online" || loading()}
+          onClick={(e) => {
+            e.preventDefault();
+            ctx.setUpdateRows((prev) => [...prev, row().name]);
+            sendAction("restart", row().name, true, () => {
+              ctx.setUpdateRows((prev) => prev.filter((name) => name != row().name));
+            });
+          }}
+        >
+          <RefreshCw class={cn("text-blue-500/70", loading() && "animate-spin")} />
         </Button>
-      </Link>
-      <DangerMenu row={row} loading={loading} setUpdateRows={setUpdateRows} follow={follow} />
-    </div>
+        <Link to={`update?name=${row().name}&app=${row().app}`} variant="outline" title={__("Settings")}>
+          <Settings2Icon class="text-blue-500" />
+        </Link>
+        <DangerMenu row={row()} loading={loading()} setUpdateRows={ctx.setUpdateRows} follow={ctx.follow} />
+      </div>
+    </Show>
   );
 }
 
-
-const DangerMenu = ({ row, loading, setUpdateRows, follow }: Record<string, any>) => {
-  const { __META__ } = useWorkspace();
-  const isSelf = row.name === __META__?.site;
+function DangerMenu(props: { row: any; loading: boolean; setUpdateRows: any; follow: any }) {
+  const workspace = useWorkspace();
+  const isSelf = () => props.row.name === workspace.__META__?.site;
   // Control-plane tenants and the current workspace: the server refuses to reset/delete them.
-  const locked = !!Number(row.control_plane) || isSelf;
+  const locked = () => !!Number(props.row.control_plane) || isSelf();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          disabled={loading}
-          title={__("Database, reset or delete")}
-        >
-          <EllipsisIcon />
-        </Button>
+    <DropdownMenu placement="bottom-end">
+      <DropdownMenuTrigger as={Button} variant="outline" disabled={props.loading} title={__("Database, reset or delete")}>
+        <EllipsisIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent class="w-60">
         {/* The workspace serving this page can't close itself mid-migration. */}
-        <DropdownMenuItem disabled={isSelf} onClick={() => migrateDatabase(row, follow)}>
-          <DatabaseIcon className="mr-2 h-4 w-4 text-blue-500" /> {__("Migrate database…")}
+        <DropdownMenuItem disabled={isSelf()} onSelect={() => migrateDatabase(props.row, props.follow)}>
+          <DatabaseIcon class="mr-2 h-4 w-4 text-blue-500" /> {__("Migrate database…")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={locked} onClick={() => dangerAction("reset", row.name, setUpdateRows)}>
-          <RotateCcw className="mr-2 h-4 w-4 text-amber-500" /> {__("Reset (drop database)")}
+        <DropdownMenuItem disabled={locked()} onSelect={() => dangerAction("reset", props.row.name, props.setUpdateRows)}>
+          <RotateCcw class="mr-2 h-4 w-4 text-amber-500" /> {__("Reset (drop database)")}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={locked} onClick={() => dangerAction("destroy", row.name, setUpdateRows)} className="text-red-500">
-          <Trash2 className="mr-2 h-4 w-4" /> {__("Delete tenant")}
+        <DropdownMenuItem disabled={locked()} onSelect={() => dangerAction("destroy", props.row.name, props.setUpdateRows)} class="text-red-500">
+          <Trash2 class="mr-2 h-4 w-4" /> {__("Delete tenant")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
-};
+}
 
 const fieldClass = "w-full rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground";
 const DEFAULT_PORTS = { postgres: "5432", mysql: "3306", mariadb: "3306" };
@@ -317,67 +296,72 @@ const DEFAULT_PORTS = { postgres: "5432", mysql: "3306", mariadb: "3306" };
  * Target of a migration. The dialog's buttons read `state`, which this
  * component keeps in sync (the dialog API has no form-value channel).
  */
-function MigrateDatabaseForm({ row, state }: Record<string, any>) {
-  const [values, setValues] = useState({
-    db_dialect: "postgres", db_host: "localhost", db_port: "", db_user: "", db_password: "", db_name: "",
-  });
-  const [check, setCheck] = useState(null); // null | 'testing' | { ok, error }
-  Object.assign(state, values);
+function MigrateDatabaseForm(props: { row: any; state: Record<string, any> }) {
+  const initial = { db_dialect: "postgres", db_host: "localhost", db_port: "", db_user: "", db_password: "", db_name: "" };
+  const [values, setValues] = createSignal<Record<string, string>>(initial, { ownedWrite: true });
+  const [check, setCheck] = createSignal<any>(null, { ownedWrite: true }); // null | 'testing' | { ok, error }
+  let current = initial;
+  Object.assign(props.state, current);
 
-  const set = (key?) => (e) => { setCheck(null); setValues(v => ({ ...v, [key]: e.target.value })); };
+  const set = (key: string) => (e: Event & { currentTarget: HTMLInputElement | HTMLSelectElement }) => {
+    setCheck(null);
+    current = { ...current, [key]: e.currentTarget.value };
+    Object.assign(props.state, current);
+    setValues(current);
+  };
 
-  const testConnection = (e?) => {
+  const testConnection = (e: MouseEvent) => {
     e.preventDefault();
     setCheck("testing");
     loopar.call("Tenant Manager", "testDbConnection", {
-      query: { name: row.name },
-      body: values,
+      query: { name: props.row.name },
+      body: current,
       freeze: false,
       success: (res?) => setCheck({ ok: !!res?.ok, error: res?.error }),
       error: (message?) => setCheck({ ok: false, error: message?.message || String(message) }),
     });
   };
 
-  const field = (key?, label?, props: Record<string, any> = {}) => (
-    <label className="block space-y-1">
-      <span className="text-xs text-muted-foreground">{__(label)}</span>
-      <input className={fieldClass} value={values[key]} onChange={set(key)} {...props} />
+  const Field = (p: { name: string; label: string; type?: string; placeholder?: string; autocomplete?: string }) => (
+    <label class="block space-y-1">
+      <span class="text-xs text-muted-foreground">{__(p.label)}</span>
+      <input class={fieldClass} value={values()[p.name]} onInput={set(p.name)} type={p.type} placeholder={p.placeholder} autocomplete={p.autocomplete} />
     </label>
   );
 
   return (
-    <div className="space-y-3 text-left">
-      <p className="text-sm">
-        {__("Moves")} <strong>{row.name}</strong> {__("from")} <strong>{ENGINE_LABELS[row.db] || row.db}</strong> {__("to a new, empty database. Its current database is kept as it is.")}
+    <div class="space-y-3 text-left">
+      <p class="text-sm">
+        {__("Moves")} <strong>{props.row.name}</strong> {__("from")} <strong>{ENGINE_LABELS[props.row.db] || props.row.db}</strong> {__("to a new, empty database. Its current database is kept as it is.")}
       </p>
-      <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">{__("Engine")}</span>
-        <select className={fieldClass} value={values.db_dialect} onChange={set("db_dialect")}>
+      <label class="block space-y-1">
+        <span class="text-xs text-muted-foreground">{__("Engine")}</span>
+        <select class={fieldClass} value={values().db_dialect} onChange={set("db_dialect")}>
           <option value="postgres">PostgreSQL</option>
           <option value="mysql">MySQL</option>
           <option value="mariadb">MariaDB</option>
         </select>
       </label>
-      <div className="grid grid-cols-3 gap-2">
-        <div className="col-span-2">{field("db_host", "Host")}</div>
-        {field("db_port", "Port", { placeholder: DEFAULT_PORTS[values.db_dialect] })}
+      <div class="grid grid-cols-3 gap-2">
+        <div class="col-span-2"><Field name="db_host" label="Host" /></div>
+        <Field name="db_port" label="Port" placeholder={DEFAULT_PORTS[values().db_dialect]} />
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {field("db_user", "User", { autoComplete: "off" })}
-        {field("db_password", "Password", { type: "password", autoComplete: "new-password" })}
+      <div class="grid grid-cols-2 gap-2">
+        <Field name="db_user" label="User" autocomplete="off" />
+        <Field name="db_password" label="Password" type="password" autocomplete="new-password" />
       </div>
-      {field("db_name", "Database", { placeholder: __("Generated (db_…)") })}
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="sm" onClick={testConnection} disabled={check === "testing"}>
-          {check === "testing" ? __("Testing…") : __("Test connection")}
+      <Field name="db_name" label="Database" placeholder={__("Generated (db_…)")} />
+      <div class="flex items-center gap-3">
+        <Button variant="outline" size="sm" onClick={testConnection} disabled={check() === "testing"}>
+          {check() === "testing" ? __("Testing…") : __("Test connection")}
         </Button>
-        {check && check !== "testing" && (
-          <span className={cn("text-xs", check.ok ? "text-green-600" : "text-red-500")}>
-            {check.ok ? __("The server can be reached.") : check.error}
+        <Show when={check() && check() !== "testing"}>
+          <span class={cn("text-xs", check().ok ? "text-green-600" : "text-red-500")}>
+            {check().ok ? __("The server can be reached.") : check().error}
           </span>
-        )}
+        </Show>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p class="text-xs text-muted-foreground">
         {__("Test migration copies everything into the target, checks it and drops the copy: the tenant keeps working. Migrate takes a backup first, closes the tenant for maintenance while its records are copied, then opens it on the new database.")}
       </p>
     </div>
@@ -402,7 +386,7 @@ function migrateDatabase(row?, follow?) {
   loopar.dialog({
     type: "confirm",
     title: `${__("Migrate database of")} ${row.name}`,
-    content: <MigrateDatabaseForm row={row} state={state} />,
+    content: () => <MigrateDatabaseForm row={row} state={state} />,
     size: "md",
     buttons: [
       { name: "cancel", text: "Cancel", variant: "secondary", dismiss: true, onClick: () => {} },
@@ -434,7 +418,7 @@ function migrationFinished(name?, job?) {
       type: "success",
     });
     if (r.warnings?.length) {
-      loopar.dialog({ type: "info", title: `${name}: ${__("notes")}`, content: <IssueList lines={r.warnings} />, size: "lg" });
+      loopar.dialog({ type: "info", title: `${name}: ${__("notes")}`, content: () => <IssueList lines={r.warnings} />, size: "lg" });
     }
     return;
   }
@@ -442,7 +426,7 @@ function migrationFinished(name?, job?) {
     loopar.dialog({
       type: "error",
       title: `${name}: ${test ? __("migration test failed") : __("migration failed")}`,
-      content: <IssueList message={job.error} issues={job.issues} />,
+      content: () => <IssueList message={job.error} issues={job.issues} />,
       size: "lg",
     });
     return;
@@ -450,28 +434,28 @@ function migrationFinished(name?, job?) {
   loopar.notify({ message: `${name}: ${job.error || __("the migration failed")}`, type: "error" });
 }
 
-function IssueList({ message, issues = [], lines = [] }: Record<string, any>) {
+function IssueList(props: { message?: string; issues?: any[]; lines?: string[] }) {
   return (
-    <div className="space-y-2 text-left text-sm">
-      {message && <p>{message}</p>}
-      {!!issues.length && (
-        <div className="max-h-80 overflow-auto rounded border border-border">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/50 text-left">
-              <tr><th className="p-1.5">{__("Table")}</th><th className="p-1.5">{__("Field")}</th><th className="p-1.5">{__("Record")}</th><th className="p-1.5">{__("Value")}</th><th className="p-1.5">{__("Problem")}</th></tr>
+    <div class="space-y-2 text-left text-sm">
+      <Show when={props.message}><p>{props.message}</p></Show>
+      <Show when={props.issues?.length}>
+        <div class="max-h-80 overflow-auto rounded border border-border">
+          <table class="w-full text-xs">
+            <thead class="bg-muted/50 text-left">
+              <tr><th class="p-1.5">{__("Table")}</th><th class="p-1.5">{__("Field")}</th><th class="p-1.5">{__("Record")}</th><th class="p-1.5">{__("Value")}</th><th class="p-1.5">{__("Problem")}</th></tr>
             </thead>
             <tbody>
-              {issues.map((i, n) => (
-                <tr key={n} className="border-t border-border">
-                  <td className="p-1.5">{i.table}</td><td className="p-1.5">{i.column}</td><td className="p-1.5">{String(i.row ?? "")}</td>
-                  <td className="p-1.5 font-mono">{i.value}</td><td className="p-1.5">{i.problem}</td>
+              <For each={props.issues}>{(i: any) => (
+                <tr class="border-t border-border">
+                  <td class="p-1.5">{i.table}</td><td class="p-1.5">{i.column}</td><td class="p-1.5">{String(i.row ?? "")}</td>
+                  <td class="p-1.5 font-mono">{i.value}</td><td class="p-1.5">{i.problem}</td>
                 </tr>
-              ))}
+              )}</For>
             </tbody>
           </table>
         </div>
-      )}
-      {lines.map((l, n) => <p key={n} className="text-xs text-muted-foreground">{l}</p>)}
+      </Show>
+      <For each={props.lines || []}>{(l) => <p class="text-xs text-muted-foreground">{l}</p>}</For>
     </div>
   );
 }
@@ -480,14 +464,14 @@ function IssueList({ message, issues = [], lines = [] }: Record<string, any>) {
 // build/staging — fast). The dropdown offers the same, plus a full rebuild +
 // deploy (compressed, from scratch). Both are self-contained deploys — neither
 // is a step that needs the other.
-const DeployButton = () => {
-  const [build, setBuild] = useState<Record<string, any>>({ state: 'idle' });
-  const notifiedRef = useRef(new Set<any>());
+function DeployButton() {
+  const [build, setBuild] = createSignal<Record<string, any>>({ state: 'idle' }, { ownedWrite: true });
+  const notified = new Set<string>();
 
   const notifyResult = (job?) => {
     if (!job || (job.state !== 'completed' && job.state !== 'failed')) return;
-    if (!job.id || notifiedRef.current.has(job.id)) return;
-    notifiedRef.current.add(job.id);
+    if (!job.id || notified.has(job.id)) return;
+    notified.add(job.id);
 
     const what = job.scope === 'activate' ? 'Deploy' : 'Build';
     if (job.state === 'completed') {
@@ -501,9 +485,8 @@ const DeployButton = () => {
   };
 
   // Sync from an actionBuildStatus response. Used on mount and as a polling
-  // fallback: if the realtime socket drops mid-build (e.g. the dev server
-  // chokes while a deploy floods build/releases with files), the completion
-  // event is lost and the button would hang on "Deploying…" forever.
+  // fallback: if the realtime socket drops mid-build, the completion event is
+  // lost and the button would hang on "Deploying…" forever.
   const applyStatus = (res?, { notify = true }: Record<string, any> = {}) => {
     if (!res || typeof res !== 'object') return;
     const b = res.build;
@@ -511,25 +494,21 @@ const DeployButton = () => {
       setBuild(b);
       return;
     }
-    const last = Array.isArray(res.history)
-      ? res.history.find((h) => h.scope !== 'install')
-      : null;
+    const last = Array.isArray(res.history) ? res.history.find((h) => h.scope !== 'install') : null;
     if (last) {
       if (notify) notifyResult(last);
-      else if (last.id) notifiedRef.current.add(last.id);
+      else if (last.id) notified.add(last.id);
     }
     setBuild({ state: 'idle' });
   };
 
-  useEffect(() => {
-    let mounted = true;
+  onSettled(() => {
     loopar.call("Tenant Manager", "buildStatus", {
       freeze: false,
-      success: (res?) => { if (mounted) applyStatus(res, { notify: false }); },
+      success: (res?) => applyStatus(res, { notify: false }),
       error: () => {},
     });
-    return () => { mounted = false; };
-  }, []);
+  });
 
   useRealtime("buildStatus", (payload) => {
     if (!payload?.build) return;
@@ -540,8 +519,8 @@ const DeployButton = () => {
   });
 
   // Polling fallback while a job runs — heals missed realtime events.
-  useEffect(() => {
-    if (build.state !== 'running') return;
+  createEffect(() => build().state === 'running', (running) => {
+    if (!running) return;
     const timer = setInterval(() => {
       loopar.call("Tenant Manager", "buildStatus", {
         freeze: false,
@@ -550,12 +529,12 @@ const DeployButton = () => {
       });
     }, 5000);
     return () => clearInterval(timer);
-  }, [build.state]);
+  });
 
-  const isRunning = build.state === 'running';
-  const isBuilding = isRunning && build.scope !== 'activate';
+  const isRunning = () => build().state === 'running';
+  const isBuilding = () => isRunning() && build().scope !== 'activate';
 
-  const post = (action?, scope?) => {
+  const post = (action: string, scope: string) => {
     setBuild({ state: 'running', scope, startedAt: Date.now() });
     loopar.call("Tenant Manager", action, {
       freeze: false,
@@ -565,72 +544,59 @@ const DeployButton = () => {
   };
 
   const deployStaging = () => {
-    if (isRunning) return;
-    loopar.confirm(
-      "Deploy the latest build (from staging) and reload production tenants?",
-      () => post('activate', 'activate')
-    );
+    if (isRunning()) return;
+    loopar.confirm("Deploy the latest build (from staging) and reload production tenants?", () => post('activate', 'activate'));
   };
 
   const fullRebuild = () => {
-    if (isRunning) return;
-    loopar.confirm(
-      "Full rebuild (compressed) and deploy? Slower — rebuilds everything from scratch.",
-      () => post('build', 'all')
-    );
+    if (isRunning()) return;
+    loopar.confirm("Full rebuild (compressed) and deploy? Slower — rebuilds everything from scratch.", () => post('build', 'all'));
   };
 
-  const variant = isRunning ? "outline" : "primeblue";
-  const label = isRunning ? (isBuilding ? 'Building…' : 'Deploying…') : 'Deploy';
+  const variant = () => (isRunning() ? "outline" : "primeblue");
+  const label = () => (isRunning() ? (isBuilding() ? 'Building…' : 'Deploying…') : 'Deploy');
 
   return (
-    <div className="flex items-center">
+    <div class="flex items-center">
       <Button
-        variant={variant}
+        variant={variant()}
         onClick={deployStaging}
-        disabled={isRunning}
-        className="rounded-r-none"
+        disabled={isRunning()}
+        class="rounded-r-none"
         title={__("Deploy the latest watcher build (from staging) and reload tenants")}
       >
-        <RocketIcon className={`mr-2 ${isRunning ? "animate-pulse" : ""}`} />
-        {label}
+        <RocketIcon class={cn("mr-2", isRunning() && "animate-pulse")} />
+        {label()}
       </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant={variant}
-            disabled={isRunning}
-            className="rounded-l-none border-l border-white/20 px-2"
-            title={__("Deploy options")}
-          >
-            <ChevronDown className="h-4 w-4" />
-          </Button>
+      <DropdownMenu placement="bottom-end">
+        <DropdownMenuTrigger as={Button} variant={variant()} disabled={isRunning()} class="rounded-l-none border-l border-white/20 px-2" title={__("Deploy options")}>
+          <ChevronDown class="h-4 w-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuItem onClick={deployStaging}>
-            <RocketIcon className="mr-2 h-4 w-4" /> {__("Deploy (from staging — fast)")}
+        <DropdownMenuContent class="w-60">
+          <DropdownMenuItem onSelect={deployStaging}>
+            <RocketIcon class="mr-2 h-4 w-4" /> {__("Deploy (from staging — fast)")}
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={fullRebuild}>
-            <Hammer className="mr-2 h-4 w-4" /> {__("Full rebuild & deploy")}
+          <DropdownMenuItem onSelect={fullRebuild}>
+            <Hammer class="mr-2 h-4 w-4" /> {__("Full rebuild & deploy")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
   );
-};
+}
 
-const InstallButton = () => {
-  const [running, setRunning] = useState(false);
-  const notifiedRef = useRef(new Set<any>());
+function InstallButton() {
+  const [running, setRunning] = createSignal(false, { ownedWrite: true });
+  const notified = new Set<string>();
 
   const notifyResult = (job?) => {
     if (!job || job.scope !== 'install') return;
-    if (!job.id || notifiedRef.current.has(job.id)) return;
+    if (!job.id || notified.has(job.id)) return;
     if (job.state === 'completed') {
-      notifiedRef.current.add(job.id);
+      notified.add(job.id);
       loopar.notify({ message: "Dependencies installed. You can build now.", type: "success" });
     } else if (job.state === 'failed') {
-      notifiedRef.current.add(job.id);
+      notified.add(job.id);
       loopar.notify({
         message: `Install failed${job.exitCode != null ? ` (exit ${job.exitCode})` : ''}. Check server logs.`,
         type: "error",
@@ -647,17 +613,15 @@ const InstallButton = () => {
 
   // Polling fallback — same rationale as DeployButton: don't hang on
   // "Installing…" if the completion event is missed.
-  useEffect(() => {
-    if (!running) return;
+  createEffect(running, (on) => {
+    if (!on) return;
     const timer = setInterval(() => {
       loopar.call("Tenant Manager", "buildStatus", {
         freeze: false,
         success: (res?) => {
           const b = res?.build;
           if (b && b.state === 'running' && b.scope === 'install') return; // still going
-          const last = Array.isArray(res?.history)
-            ? res.history.find((h) => h.scope === 'install')
-            : null;
+          const last = Array.isArray(res?.history) ? res.history.find((h) => h.scope === 'install') : null;
           if (last) notifyResult(last);
           setRunning(false);
         },
@@ -665,11 +629,11 @@ const InstallButton = () => {
       });
     }, 5000);
     return () => clearInterval(timer);
-  }, [running]);
+  });
 
-  const onClick = (e?) => {
+  const onClick = (e: MouseEvent) => {
     e.preventDefault();
-    if (running) return;
+    if (running()) return;
     loopar.confirm(
       "Run 'bun install' now? Installs new/updated dependencies from the lockfile. Run this when libraries changed, before building.",
       () => {
@@ -685,34 +649,30 @@ const InstallButton = () => {
 
   return (
     <Button
-      variant={running ? "outline" : "secondary"}
+      variant={running() ? "outline" : "secondary"}
       onClick={onClick}
-      disabled={running}
+      disabled={running()}
       title={__("Install dependencies (bun install) — run when libraries changed, before building")}
     >
-      <PackageIcon className={`mr-2 ${running ? "animate-pulse" : ""}`} />
-      {running ? "Installing…" : "Install"}
+      <PackageIcon class={cn("mr-2", running() && "animate-pulse")} />
+      {running() ? "Installing…" : "Install"}
     </Button>
   );
-};
+}
 
-const CoreModeToggle = () => {
-  const [mode, setMode] = useState(null);
-  const [busy, setBusy] = useState(false);
+function CoreModeToggle() {
+  const [mode, setMode] = createSignal<string | null>(null, { ownedWrite: true });
+  const [busy, setBusy] = createSignal(false, { ownedWrite: true });
 
-  useEffect(() => {
-    let mounted = true;
+  onSettled(() => {
     loopar.call("Tenant Manager", "coreStatus", {
       freeze: false,
-      success: (res?) => { if (mounted) setMode(res?.mode || 'development'); },
+      success: (res?) => setMode(res?.mode || 'development'),
       error: () => {},
     });
-    return () => { mounted = false; };
-  }, []);
+  });
 
-  if (mode === null) return null;
-
-  const flip = (isProd?, revert?) => {
+  const flip = (isProd: boolean, revert?: () => void) => {
     const target = isProd ? 'production' : 'development';
     loopar.confirm(
       `Switch the CORE to ${target} and restart? Every tenant disconnects for a moment.` +
@@ -721,12 +681,12 @@ const CoreModeToggle = () => {
         setBusy(true);
         loopar.call("Tenant Manager", isProd ? "coreProd" : "coreDev", {
           freeze: false,
-          success: () => { 
-            setMode(target); 
+          success: () => {
+            setMode(target);
             setTimeout(() => {
-              setBusy(false); setBusy(false); 
-              window.location.reload()
-            }, 2000)
+              setBusy(false);
+              window.location.reload();
+            }, 2000);
           },
           error: (msg?) => { setBusy(false); revert?.(); loopar.throw(msg); },
         });
@@ -736,95 +696,72 @@ const CoreModeToggle = () => {
   };
 
   return (
-    <DragToggle
-      value={mode === 'production'}
-      site="__core__"
-      disabled={busy}
-      onChange={flip}
-      offLabel="Dev"
-      onLabel="Prod"
-      offColor="amber"
-      onColor="blue"
-      className="h-10"
-    />
+    <Show when={mode() !== null}>
+      <DragToggle
+        value={mode() === 'production'}
+        site="__core__"
+        disabled={busy()}
+        onChange={flip}
+        offLabel="Dev"
+        onLabel="Prod"
+        offColor="amber"
+        onColor="blue"
+        class="h-10"
+      />
+    </Show>
   );
-};
+}
 
 const ACTIONS = {
   // Controls with their own state and dialogs: custom toolbar entries.
-  coremode: { render: <CoreModeToggle /> },
-  install: { render: <InstallButton /> },
-  deploy: { render: <DeployButton /> },
+  coremode: { render: () => <CoreModeToggle /> },
+  install: { render: () => <InstallButton /> },
+  deploy: { render: () => <DeployButton /> },
 };
 
 export const config = { onlyList: true };
 
-const TenantManagerList = () => {
-  const { updateRows, setUpdateRows } = useContext(TenantManagerListContext);
+function TenantManagerList() {
+  const ctx = useContext(TenantManagerListContext);
 
-  const columns = useMemo(() => (baseColumns) => [
+  const columns = (baseColumns: any[]) => [
     {
-      data: {
-        name: "name:"
-      },
-      render: row => (
-        <NameRender row={row} />
-      ),
+      data: { name: "name:" },
+      render: (row) => <NameRender row={row} />,
     },
     {
-      data: {
-        name: "status:",
-        label: "Status"
-      },
-      headProps: {
-        className: "w-10 p-2 text-center",
-      },
-      cellProps: {
-        className: "w-10 p-2 text-center",
-      },
-      render: row => {
-        const status = row.status;
-      
-        return (
-          <DragToggle
-            value={status=="online"}
-            site={row.name}
-            disabled={updateRows.includes(row.name)}
-            onChange={(isOnline, revert) => {
-              setUpdateRows(prev => [...prev, row.name]);
-              sendAction(isOnline ? "start" : "stop", row.name, false, (ok) => {
-                if (!ok) revert?.();
-                setUpdateRows(prev => prev.filter(name => name != row.name))
-              });
-            }}
-          />
-        )
-      }
+      data: { name: "status:", label: "Status" },
+      headProps: { class: "w-10 p-2 text-center" },
+      cellProps: { class: "w-10 p-2 text-center" },
+      render: (row) => (
+        <DragToggle
+          value={row.status == "online"}
+          site={row.name}
+          onChange={(isOnline, revert) => {
+            ctx.setUpdateRows((prev) => [...prev, row.name]);
+            sendAction(isOnline ? "start" : "stop", row.name, false, (ok) => {
+              if (!ok) revert?.();
+              ctx.setUpdateRows((prev) => prev.filter((name) => name != row.name));
+            });
+          }}
+        />
+      ),
     },
     ...baseColumns,
     {
-      data: {
-        label: () => <EllipsisIcon className="w-full"/>,
-        name: "actions",
-      },
-      headProps: {
-        className: "w-10 p-2 text-center",
-      },
-      render: row => (
-        <Buttons row={row} />
-      ),
-    }
-], [updateRows, setUpdateRows]);
+      data: { label: () => <EllipsisIcon class="w-full" />, name: "actions" },
+      headProps: { class: "w-10 p-2 text-center" },
+      render: (row) => <Buttons row={row} />,
+    },
+  ];
 
   return <ListLayout actions={ACTIONS} columns={columns} />;
-};
+}
 
-const TenantManagerMiddleware = () => {
+export default function TenantManagerMiddleware() {
   return (
     <TenantManagerListProvider>
       <TenantManagerList />
     </TenantManagerListProvider>
-  )
+  );
 }
-
-export default TenantManagerMiddleware;
