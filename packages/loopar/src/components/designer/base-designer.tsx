@@ -24,6 +24,7 @@ const MarkdownPreview = lazy(() => import('../markdown/preview.tsx'));
 import {elementsNames, documentContextName} from "@global/element-definition";
 import {OrphanColumnsManager} from "./src/OrphanColumnsManager.tsx"
 import { ElementStore, ElementStoreContext } from "./element-store.ts";
+import { createHistoryFlags, useHistoryFlags } from "./history-flags.ts";
 import { getNodeKey, pruneDocStructure } from "@global/prune-doc-structure";
 import Emitter from "@services/emitter/emitter";
 import { __ } from "@global/i18n";
@@ -147,6 +148,30 @@ const DesignerButton = () => {
   return <><EyeIcon className="mr-2" /> {__("Preview")}</>
 }
 
+const UnsavedBadge = ({ flags }: Record<string, any>) => {
+  const { unsaved } = useHistoryFlags(flags);
+  return unsaved ? (
+    <div className="mt-1 flex items-center gap-1.5 text-xs text-amber-600">
+      <span className="h-2 w-2 rounded-full bg-amber-500" />
+      <span>{__("Unsaved changes")}</span>
+    </div>
+  ) : null;
+};
+
+const UndoRedoButtons = ({ flags, undo, redo }: Record<string, any>) => {
+  const { canUndo, canRedo } = useHistoryFlags(flags);
+  return (
+    <>
+      <Button variant="secondary" title={__("Undo (Ctrl+Z)")} disabled={!canUndo} onClick={undo}>
+        <Undo2/>
+      </Button>
+      <Button variant="secondary" title={__("Redo (Ctrl+Shift+Z)")} disabled={!canRedo} onClick={redo}>
+        <Redo2/>
+      </Button>
+    </>
+  );
+};
+
 export const BaseDesigner = (props?) => {
   const {data, node, metaComponents} = props;
   const [activeId] = useState(null);
@@ -223,20 +248,22 @@ export const BaseDesigner = (props?) => {
   }
 
   // Draft UX state — client-only, both start false so SSR and the first client
-  // render agree. `hasUnsavedChanges` drives the "unsaved" badge; `draftConflict`
+  // render agree. `historyFlags.unsaved` drives the "unsaved" badge; `draftConflict`
   // surfaces a stale draft whose base no longer matches the server.
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [historyFlags] = useState(() => createHistoryFlags({
+    canUndo: historyRef.current.index > 0,
+    canRedo: historyRef.current.index < historyRef.current.stack.length - 1,
+    unsaved: false,
+  }));
+  const setHasUnsavedChanges = useCallback((unsaved?) => historyFlags.set({ unsaved: !!unsaved }), [historyFlags]);
   const [draftConflict, setDraftConflict] = useState(false);
   const conflictDraftRef = useRef(null);
   const draftHandledRef = useRef(false);
 
-  const [canUndo, setCanUndo] = useState(() => historyRef.current.index > 0);
-  const [canRedo, setCanRedo] = useState(() => historyRef.current.index < historyRef.current.stack.length - 1);
   const syncHistory = useCallback(() => {
     const h = historyRef.current;
-    setCanUndo(h.index > 0);
-    setCanRedo(h.index < h.stack.length - 1);
-  }, []);
+    historyFlags.set({ canUndo: h.index > 0, canRedo: h.index < h.stack.length - 1 });
+  }, [historyFlags]);
 
   const stateRef = useRef<Record<string, any>>({});
   stateRef.current.localMetaComponents = localMetaComponents;
@@ -978,8 +1005,7 @@ export const BaseDesigner = (props?) => {
     setDragEnable,
     undo,
     redo,
-    canUndo,
-    canRedo,
+    historyFlags,
   }), [
     isDesigner,
     designerModeType,
@@ -990,8 +1016,7 @@ export const BaseDesigner = (props?) => {
     designing,
     undo,
     redo,
-    canUndo,
-    canRedo,
+    historyFlags,
     handleEditElement,
     handleDeleteElement,
     activeId,
@@ -1027,20 +1052,10 @@ export const BaseDesigner = (props?) => {
                   <button type="button" className="underline" onClick={() => applyDraft(conflictDraftRef.current)}>{__("Restore anyway")}</button>
                   <button type="button" className="underline" onClick={discardDraft}>{__("Discard")}</button>
                 </div>
-              ) : hasUnsavedChanges ? (
-                <div className="mt-1 flex items-center gap-1.5 text-xs text-amber-600">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  <span>{__("Unsaved changes")}</span>
-                </div>
-              ) : null}
+              ) : <UnsavedBadge flags={historyFlags} />}
             </div>
             <div className="space-x-1">
-              <Button variant="secondary" title={__("Undo (Ctrl+Z)")} disabled={!canUndo} onClick={undo}>
-                <Undo2/>
-              </Button>
-              <Button variant="secondary" title={__("Redo (Ctrl+Shift+Z)")} disabled={!canRedo} onClick={redo}>
-                <Redo2/>
-              </Button>
+              <UndoRedoButtons flags={historyFlags} undo={undo} redo={redo} />
               {/* <Button
                 className={dragEnabled ? 'bg-red-500' : 'bg-secondary'}
                 onClick={() => {

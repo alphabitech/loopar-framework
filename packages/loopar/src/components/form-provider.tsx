@@ -369,21 +369,34 @@ export const FormProvider = ({
     return ctx;
   }, [form, docRef, valuesSource]);
 
+  // The callback is read through a ref: callers pass it inline.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // The form's subtree is kept while its inputs are the same. The provider
+  // renders when the form's state changes (dirty, errors, submitting): a new
+  // react-hook-form context then rendered every field's label, control and
+  // message. They follow their own field's state (useFormField subscribes
+  // with useFormState), so they need not render with the provider.
+  const formTree = useMemo(() => (
+    <Form {...form}>
+      <FormValuesWatcher
+        form={form}
+        docRef={docRef}
+        STRUCTURE={STRUCTURE}
+        formulaScope={formulaScope}
+        onChangeRef={onChangeRef}
+        valuesSource={valuesSource}
+      >
+        {children}
+      </FormValuesWatcher>
+    </Form>
+  ), [form, docRef, STRUCTURE, formulaScope, valuesSource, children]);
+
   return (
     <BaseFormContext.Provider value={contextValue}>
       <FormValuesSourceContext.Provider value={valuesSource}>
-        <Form {...form}>
-          <FormValuesWatcher
-            form={form}
-            docRef={docRef}
-            STRUCTURE={STRUCTURE}
-            formulaScope={formulaScope}
-            onChange={onChange}
-            valuesSource={valuesSource}
-          >
-            {children}
-          </FormValuesWatcher>
-        </Form>
+        {formTree}
       </FormValuesSourceContext.Provider>
     </BaseFormContext.Provider>
   );
@@ -395,15 +408,13 @@ export const FormProvider = ({
  * the values store and FormValuesContext, runs the formulas and the draft
  * autosave, and calls `onChange`.
  */
-function FormValuesWatcher({ form, docRef, STRUCTURE, formulaScope, onChange, valuesSource, children }: Record<string, any>) {
+function FormValuesWatcher({ form, docRef, STRUCTURE, formulaScope, onChangeRef, valuesSource, children }: Record<string, any>) {
   const watchedValues = useWatch({ control: form.control });
   useLayoutEffect(() => { valuesSource.set(watchedValues); }, [valuesSource, watchedValues]);
 
   // Called when the values change, not when the callback does: callers pass
   // it inline (a new function every render), and a call with unchanged values
   // would hand back stale ones over what was set meanwhile.
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   useEffect(() => {
     onChangeRef.current?.(watchedValues);
   }, [watchedValues]);

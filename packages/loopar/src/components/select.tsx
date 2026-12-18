@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import loopar from "loopar";
 import { Select } from "./select/base-select.tsx";
 import { FormDescription } from "@cn/components/ui/form";
-import { useFormValues } from "@form-context";
+import { useFormValuesOf } from "@form-context";
 import { useDocument } from "@loopar/document";
 import { multipleValues } from "@global/element-definition";
 import { parseStaticOptions, optionsForParent } from "./select/options.ts";
@@ -48,12 +48,15 @@ function useRecordOptions(enabled?, field?, parentValue?) {
 
 export default function MetaSelect(props?) {
   const { renderInput, data } = useBaseInput(props);
-  const formValues: Record<string, any> = useFormValues() ?? {};
   const multiple = loopar.utils.trueValue(data.multiple);
   const max = parseInt(data.max_items, 10) || 0;
   const fromRecord = !!data.options_from;
   const parentField = fromRecord ? data.options_from : data.parent;
-  const parentValue = parentField ? formValues[parentField] : undefined;
+  // Only the field the options depend on: the select renders when it changes,
+  // not with every keystroke of the form.
+  const parentFields = useMemo(() => (parentField ? [parentField] : []), [parentField]);
+  const parentValues = useFormValuesOf(parentFields);
+  const parentValue = parentField ? parentValues?.[parentField] : undefined;
   const recordOptions = useRecordOptions(fromRecord, data.name, parentValue);
 
   const allOptions = useMemo(

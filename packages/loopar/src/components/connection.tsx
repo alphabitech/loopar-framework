@@ -10,7 +10,7 @@ import { useWorkspace } from "@workspace/workspace-context";
 import { EntryModal } from "@loopar/entry-modal-host";
 import { makeUrl } from "./link.tsx";
 import { useDocument } from "@loopar/document";
-import { useFormValues } from "@form-context";
+import { useFormValuesOf } from "@form-context";
 import { multipleValues } from "@global/element-definition";
 import { ChoiceList } from "./select/choice-list.tsx";
 import { SelectedChips, multipleMetaFields } from "./select/selected-chips.tsx";
@@ -38,14 +38,17 @@ export default function MetaConnection(props?) {
   const { award } = useWorkspace();
   const { Document: ownerDocument } = useDocument();
   const sourceEntity = ownerDocument?.Entity?.name;
-  const formValues: Record<string, any> = useFormValues() ?? {};
   const linkTitles = ownerDocument?.linkTitles;
 
   const entity = String(data.options || "").split(/\r?\n/)[0].trim();
   const multiple = loopar.utils.trueValue(data.multiple);
   const checkboxes = multiple && data.display === "checkboxes";
   const max = parseInt(data.max_items, 10) || 0;
-  const parentValue = data.parent ? formValues[data.parent] : undefined;
+  // Only the parent field: the connection renders when it changes, not with
+  // every keystroke of the form.
+  const parentFields = useMemo(() => (data.parent ? [data.parent] : []), [data.parent]);
+  const parentValues = useFormValuesOf(parentFields);
+  const parentValue = data.parent ? parentValues?.[data.parent] : undefined;
   const waitingParent = !!data.parent && (parentValue === undefined || parentValue === null || parentValue === "");
 
   const [rows, setRows] = useState([]);

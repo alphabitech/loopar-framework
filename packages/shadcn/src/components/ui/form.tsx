@@ -8,6 +8,7 @@ import {
   type FieldValues,
   FormProvider,
   useFormContext,
+  useFormState,
 } from "react-hook-form"
 
 import { cn } from "@cn/lib/utils"
@@ -47,7 +48,10 @@ const FormField = <
 const useFormField = () => {
   const fieldContext = React.useContext(FormFieldContext)
   const itemContext = React.useContext(FormItemContext)
-  const { getFieldState, formState } = useFormContext()
+  const { getFieldState } = useFormContext()
+  // This field's state only: its label and message render when it changes,
+  // not with every change of the form's state.
+  const formState = useFormState({ name: fieldContext.name })
 
   const fieldState = getFieldState(fieldContext.name, formState)
 

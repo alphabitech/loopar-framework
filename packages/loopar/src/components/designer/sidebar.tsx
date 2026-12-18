@@ -10,6 +10,7 @@ import {Separator} from "@cn/components/ui/separator";
 import {useDocument, useReserveSidePanel} from "@loopar/document";
 import { getNodeKey } from "@global/prune-doc-structure";
 import { __ } from "@global/i18n";
+import { useHistoryFlags } from "./history-flags.ts";
 
 function Button({...props}: Record<string, any>){
   return (
@@ -23,7 +24,8 @@ export const Sidebar = memo(() => {
   const { handleSetSidebarOpen, sidebarOpen, docRef } = useDocument();
   // Fixed on the right: the desk layout keeps room for it and hides the record panel.
   useReserveSidePanel();
-  const { handleChangeMode, designerModeType, updatingElement, dragEnabled, setDragEnable, undo, redo, canUndo, canRedo, sidebarView, setSidebarView, previewInline, openPreview } = useDesigner();
+  const { handleChangeMode, designerModeType, updatingElement, dragEnabled, setDragEnable, undo, redo, historyFlags, sidebarView, setSidebarView, previewInline, openPreview } = useDesigner();
+  const { canUndo, canRedo } = useHistoryFlags(historyFlags);
 
   const preferred = sidebarView ?? (designerModeType === "editor" ? "properties" : "elements");
   const view = preferred === "properties" && !updatingElement ? "elements" : preferred;

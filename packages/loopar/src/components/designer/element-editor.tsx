@@ -14,9 +14,9 @@ import { __ } from "@global/i18n";
 import { ElementLanguages } from "./element-languages";
 import { useDocument } from "@loopar/document";
 import { getNodeKey } from "@global/prune-doc-structure";
-import { BaseFormContext, FormValuesContext, FormValuesSourceContext, deriveFormValuesSource, useFormValues, viewFormContext } from "@form-context";
+import { BaseFormContext, FormValuesContext, FormValuesSourceContext, deriveFormValuesSource, useFormValues, useFormValuesOf, viewFormContext } from "@form-context";
 import { ElementEditorContext } from "@context/element-editor-context";
-import { evaluateCondition } from "@global/condition";
+import { evaluateCondition, extractFieldNames } from "@global/condition";
 
 /**
  * The editor's fields are named `elementKey + prop`; conditions and pickers
@@ -43,7 +43,10 @@ function UnprefixedValues({ prefix, children }: Record<string, any>) {
 
 /** Hidden (never unmounted, its value is kept) while `displayOn` is false. */
 function EditorField({ displayOn, className = "", children }: Record<string, any>) {
-  const values: Record<string, any> = useFormValues() || {};
+  // Only the props its condition reads: a keystroke in another field does not
+  // render it (the editor has dozens of fields).
+  const fields = useMemo(() => (displayOn ? extractFieldNames(displayOn) : []), [displayOn]);
+  const values: Record<string, any> = useFormValuesOf(fields) || {};
   const visible = !displayOn || evaluateCondition(displayOn, values);
   return <div className={visible ? className : "hidden"}>{children}</div>;
 }
@@ -187,11 +190,17 @@ export function ElementEditor() {
     return formFields;
   }, [metaFieldsData, dontHaveMetaElements, data, elementKey]);
 
+  // The editor's form is rebuilt (new key) for another element and when the
+  // designer reloads this one (undo/redo, a change made elsewhere): its first
+  // values are what the designer already has, not an edit. Reset the baseline
+  // with it, or that first onChange was saved as a new edit — a new history
+  // entry that dropped the redo stack right after an undo.
+  const formKey = `${elementKey}${updatingElement.__version__ ?? ""}`;
   const prevData = useRef(__FORM_FIELDS__);
-  const editingKey = useRef(elementKey);
+  const editingKey = useRef(formKey);
 
-  if (editingKey.current !== elementKey) {
-    editingKey.current = elementKey;
+  if (editingKey.current !== formKey) {
+    editingKey.current = formKey;
     prevData.current = __FORM_FIELDS__;
   }
 
@@ -256,7 +265,7 @@ export function ElementEditor() {
       value={{}}
     >
       <FormWrapper
-        key={`${elementKey}${updatingElement.__version__ ?? ""}`}
+        key={formKey}
         __DATA__={__FORM_FIELDS__}
         onChange={saveData}
         formRef={formRef}
