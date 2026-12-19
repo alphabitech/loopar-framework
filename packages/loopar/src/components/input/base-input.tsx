@@ -22,8 +22,6 @@ const inputReducer = (state?, action?) => {
       return { ...state, isInvalid: action.payload };
     case 'SET_FIELD_VALUE':
       return { ...state, fieldValue: action.payload };
-    case 'SET_IS_UPDATING':
-      return { ...state, isUpdating: action.payload };
     case 'RESET':
       return { ...state, ...action.payload };
     default:
@@ -81,7 +79,6 @@ export const useBaseInput = (props?): any => {
     data: getInitialData(),
     isInvalid: false,
     fieldValue: undefined,
-    isUpdating: false
   };
 
   const [state, dispatch] = useReducer(inputReducer, initialState);
@@ -164,7 +161,7 @@ export const useBaseInput = (props?): any => {
   }, [onChange, onChanged]);
 
   useEffect(() => {
-    if (designerMode || state.fieldValue === undefined || state.isUpdating) {
+    if (designerMode || state.fieldValue === undefined) {
       if (!onChange) return;
     }
     
@@ -180,19 +177,17 @@ export const useBaseInput = (props?): any => {
   }, [
     state.fieldValue, 
     designerMode, 
-    state.isUpdating,
     state.data.hidden, 
     parentHidden, 
     validate,
     onChange
   ]);
 
+  // Every change counts: there used to be an "updating" flag, set until the
+  // next frame, that dropped any change arriving in between — fast typing, or
+  // an editor reporting twice in a frame, lost text.
   const handleInputChange = useCallback((event?) => {
-    if (designerMode || state.isUpdating) return;
-
-    if (!onChange) {
-      dispatch({ type: 'SET_IS_UPDATING', payload: true });
-    }
+    if (designerMode) return;
 
     const newValue = extractValue(event);
 
@@ -200,11 +195,7 @@ export const useBaseInput = (props?): any => {
       dispatch({ type: 'SET_FIELD_VALUE', payload: newValue });
       prevFieldValue.current = newValue;
     }
-    
-    requestAnimationFrame(() => {
-      dispatch({ type: 'SET_IS_UPDATING', payload: false });
-    });
-  }, [designerMode, state.isUpdating, extractValue, onChange]);
+  }, [designerMode, extractValue]);
 
   const readOnly = propReadOnly || state.data.readOnly;
   const hasLabel = () => withoutLabel !== true;
@@ -233,7 +224,7 @@ export const useBaseInput = (props?): any => {
           // otherwise — a hook here changes FormField's hook count when the
           // mode flips ("Rendered fewer hooks than expected").
           const combinedOnChange = (e?) => {
-            if (isDisabled || state.isUpdating) return;
+            if (isDisabled) return;
             
             const newValue = extractValue(e);
             
@@ -302,7 +293,6 @@ export const useBaseInput = (props?): any => {
     props.rules, 
     state.data,
     state.isInvalid,
-    state.isUpdating,
     handleInputChange, 
     extractValue,
     readMode,

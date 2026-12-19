@@ -26,22 +26,7 @@ import {
   TableRow,
 } from "@cn/components/ui/table";
 
-import { CSS } from '@dnd-kit/utilities';
-
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  TouchSensor,
-  MouseSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { DragGroup, useDraggable, useSortableList } from "@@tools/dnd/drag";
 import { __ } from "@global/i18n";
 import { entityPicker } from "./base/entity-pickers.ts";
 import { useDocument } from "@loopar/document";
@@ -63,19 +48,21 @@ function RowValues({ index, children }: Record<string, any>) {
   );
 }
 
+const ROWS_LIST = "rows";
+
+/** The rows' list: the table inside it is where rows are dragged to. */
+function RowsList({ children }: Record<string, any>) {
+  const list = useSortableList(ROWS_LIST, { axis: "y" });
+  return <div ref={list.ref}>{children}</div>;
+}
+
 const SortableRow = memo(function SortableRow({ index, row, columns }: Record<string, any>) {
   const { id } = row;
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
+  const { ref, handleProps } = useDraggable(id, { list: ROWS_LIST });
 
   return (
     <TableRow 
-      ref={setNodeRef} 
-      style={style} 
+      ref={ref} 
       className="p-0 m-0"
       key={row.id}
     >
@@ -84,10 +71,7 @@ const SortableRow = memo(function SortableRow({ index, row, columns }: Record<st
           const cellProps: Record<string, any> = col.cellProps || {};
           const { data } = col;
 
-          const draggableProps = col.draggable ? {
-            ...listeners,
-            ...attributes
-          } : {};
+          const draggableProps = col.draggable ? handleProps : {};
 
           const className = `min-w-40 ${cellProps.className || ""} py-0 px-1`;
 
@@ -287,26 +271,15 @@ const FormTable = (props?) => {
   const applyRow = useCallback((index?, values?) => {
     const current: Record<string, any> = form.getValues(`rows.${index}`) || {};
     for (const [key, value] of Object.entries(values || {})) {
-      if (key === "id" || isEqual(value, current[key])) continue;   // id: dnd-kit identity of the row
+      if (key === "id" || isEqual(value, current[key])) continue;   // id: the row's identity while it is dragged
       form.setValue(`rows.${index}.${key}`, value, { shouldDirty: true });
     }
   }, [form]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 100, tolerance: 5 } }),
-    useSensor(MouseSensor, { activationConstraint: { delay: 100, tolerance: 5 } })
-  );
-
-  const onDragEnd = useCallback((event?) => {
-    const { active, over } = event;
-
-    if (active.id !== over.id) {
-      const oldIndex = rows.findIndex(f => f.id === active.id);
-      const newIndex = rows.findIndex(f => f.id === over.id);
-      move(oldIndex, newIndex);
-    }
-  }, [rows, move]);
+  const onDrop = useCallback(({ active, list }: Record<string, any>) => {
+    if (!list || active.index == null || active.index === list.index) return;
+    move(active.index, list.index);
+  }, [move]);
 
   const handleAppend = useCallback(() => {
     const id = Date.now();
@@ -408,15 +381,8 @@ const FormTable = (props?) => {
 
   return (
     <div className="feed py-2">
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={onDragEnd}
-      >
-        <SortableContext
-          items={rows.map(f => f.id)}
-          strategy={verticalListSortingStrategy}
-        >
+      <DragGroup onDrop={onDrop}>
+        <RowsList>
           <BaseTable
             viewType={"List"}
             hasPagination={false}
@@ -424,8 +390,8 @@ const FormTable = (props?) => {
             columns={mappedColumns}
             rowTemplate={SortableRow}
           />
-        </SortableContext>
-      </DndContext>
+        </RowsList>
+      </DragGroup>
       <div className="flex flex-row gap-2">
         {selectedRows.length > 0 && (
           <Button

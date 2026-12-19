@@ -19,13 +19,14 @@ const DEFAULTS = { app: "", folder: "", search: "", sort: "name", order: "asc", 
  * File Manager: a file explorer (libraries, virtual folders, grid/list).
  * On its desk page the location lives in the URL. Opened as a picker by a
  * file input (`onSelect`, `multiple`, `accept` from the opener) it moves on
- * its own and hands the chosen files to `onSelect`.
+ * its own and hands the chosen files to `onSelect`, starting at the opener's
+ * `library` ({ app } or { module }) when it names one.
  */
 export default function FileManagerList() {
   const { ctrl } = useDocument();
   // The list layer's Document follows each navigation (the view's own context may not re-render).
   const { Document } = useTable();
-  const { onSelect, multiple, accept } = ctrl.props;
+  const { onSelect, multiple, accept, library } = ctrl.props;
   const { pathname, navigate } = useWorkspace();
   const picker = typeof onSelect === "function";
   const explorer = useRef(null);
@@ -54,7 +55,7 @@ export default function FileManagerList() {
         data={Document.explorer}
         onNavigate={picker ? null : onNavigate}
         inlineActions={picker}
-        picker={picker ? { multiple: !!multiple, accept, onPick: onSelect } : null}
+        picker={picker ? { multiple: !!multiple, accept, onPick: onSelect, library } : null}
       />
     </DeskUI>
   );

@@ -6,7 +6,9 @@ import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
 import { openLogs } from "./logs.ts";
 import { renderServer } from "./render-server.ts";
-import { buildRunning, serverState, tenantCerts, tenantCertLevel } from "./health.ts";
+import { renderCode } from "./render-code.ts";
+import { serverState, tenantCerts, tenantCertLevel } from "./health.ts";
+import { buildRunning, runningTask, taskProc, typeErrors, TASKS } from "./code.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 
 const ESC = "\x1b";
@@ -90,7 +92,7 @@ type Badge = { text: string; tone: "ok" | "fail" | "warn" | "info" } | null;
 /** Build running and alerts, in one chip (⚒⚠2). */
 function serverBadge(): Badge {
   const a = serverState()?.alerts || [];
-  const text = `${buildRunning() ? "⚒" : ""}${a.length ? `⚠${a.length}` : ""}`;
+  const text = a.length ? `⚠${a.length}` : "";
   if (!text) return null;
   const tone = a.some((x) => x.level === "error") ? "fail" : a.length ? "warn" : "info";
   return { text, tone };
@@ -113,10 +115,26 @@ function testsBadge(): Badge {
   return c.fail ? { text: `${c.fail}✗`, tone: "fail" } : { text: `${c.pass}✓`, tone: "ok" };
 }
 
+/** TENANTS: how many there are. */
+function tenantsBadge(): Badge {
+  return state.rows.length ? { text: String(state.rows.length), tone: "info" } : null;
+}
+
+/** CODE: the task running (◐ ⚒), else a failed check (N✗ — the code doesn't typecheck). */
+function codeBadge(): Badge {
+  const k = runningTask();
+  if (k) return { text: `◐${TASKS[k].glyph}`, tone: "warn" };
+  if (buildRunning()) return { text: "◐⚒", tone: "warn" }; // a build started elsewhere
+  const check = taskProc("check");
+  if (check?.exitedAt && check.exitCode !== 0 && typeErrors()) return { text: `${typeErrors()}✗`, tone: "fail" };
+  return null;
+}
+
 function railItems() {
   return [
     { label: "SERVER", badges: [serverBadge(), coreBadge()], view: "server", action: "tab-server" },
-    { label: "TENANTS", badges: [state.rows.length ? { text: String(state.rows.length), tone: "info" } : null], view: "tenants", action: "tab-tenants" },
+    { label: "TENANTS", badges: [tenantsBadge()], view: "tenants", action: "tab-tenants" },
+    { label: "CODE", badges: [codeBadge()], view: "code", action: "tab-code" },
     { label: "TESTS", badges: [testsBadge()], view: "tests", action: "tab-tests" },
   ];
 }
@@ -1003,6 +1021,7 @@ export function render() {
   const before = state.buttonRegions.length;
   if (state.view === "tests" && state.tests) renderTests(lines, cw, height);
   else if (state.view === "tenants") renderTenants(lines, cw, height);
+  else if (state.view === "code") renderCode(lines, cw, height);
   else renderServer(lines, cw, height);
   const XO = RAIL_W;
   for (const r of state.buttonRegions.slice(before)) { r.x1 += XO; r.x2 += XO; }

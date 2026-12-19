@@ -9,7 +9,7 @@ export const state = {
   rows: [], // [{ name, port, domain, env, url, status }]
   selected: 0,
   scroll: 0,
-  view: "server", // server | tenants | tests (full-screen tabs; backups live in the tenants panel)
+  view: "server", // server | tenants | code | tests (full-screen sections; backups live in the tenants panel)
   mode: "list", // list | create (wizard) | destroy | confirm
   danger: null, // "destroy" | "reset" | "clear" while the name-confirm modal is open
   clearMasters: false, // Clear data: master data goes too (chosen before the name check)
@@ -31,9 +31,11 @@ export const state = {
   testRowStart: 0, // first terminal row (1-based) of the test file list
   backupRowStart: 0, // first terminal row (1-based) of the backups tree (tenants panel)
 
-  // Server tab (managed by health.ts): processes, core health, system, build.
+  // Server section (managed by health.ts): processes, core health, system, alerts.
   server: null,
-  serverPane: "logs", // SERVER tab bottom pane: "logs" (the server's) | "build" (the build's output)
+
+  // Code section (managed by code.ts): build, install, check, console.
+  code: null,
   serverMax: false, // the pane fills the tab (metrics hidden)
 
   // Backups of the selected tenant (managed by backups.js, one cached state per tenant):

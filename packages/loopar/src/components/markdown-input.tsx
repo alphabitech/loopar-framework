@@ -1,29 +1,20 @@
 import BaseInput, { useBaseInput } from "@base-input";
-import Markdown from "@markdown";
-import {
-  FormControl,
-  FormDescription,
-  FormLabel,
-} from "@cn/components/ui/form";
+import { FormControl, FormDescription, FormLabel } from "@cn/components/ui/form";
+import { TiptapMarkdownEditor } from "./markdown/tiptap-editor.tsx";
 
-export default function MarkdownInput(props?){
-  const {renderInput, data} = useBaseInput(props);
+/** A markdown field of a form, edited with Tiptap (markdown/tiptap-editor.tsx). */
+export default function MarkdownInput(props?) {
+  const { renderInput, data } = useBaseInput(props);
 
-  return renderInput((field) => {
-    return (
+  return renderInput((field) => (
     <>
       {!props.dontHaveLabel && <FormLabel>{data.label}</FormLabel>}
       <FormControl>
-        <Markdown
-          data={{value: field.value}}
-          onChange={field.onChange}
-        />
+        <TiptapMarkdownEditor value={field.value || ""} onChange={field.onChange} />
       </FormControl>
-      {data.description && <FormDescription>
-        {data.description}
-      </FormDescription>}
+      {data.description && <FormDescription>{data.description}</FormDescription>}
     </>
-  )});
+  ));
 }
 
 MarkdownInput.metaFields = () => BaseInput.metaFields();

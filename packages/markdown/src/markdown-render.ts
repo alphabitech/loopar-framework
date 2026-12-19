@@ -2,18 +2,19 @@ import React from 'react';
 import './prism-languages.ts';
 import MarkdownPreview from '@uiw/react-markdown-preview/common';
 import { renderToString } from "react-dom/server";
-import remarkMdxHtml from './remark-mdx-html.ts';
+import { prepareMarkdown } from './prepare.ts';
 
-const remarkPlugins = [remarkMdxHtml];
+// CommonMark + GFM with raw HTML (the preview's defaults), read the way the
+// editor writes it: see prepare.ts.
 
 export function renderMarkdown(markdown) {
   if (!markdown || markdown.trim() === '') return '';
 
-  const source = markdown.replace(/\r\n/g, '\n');
+  const source = prepareMarkdown(markdown);
 
   try {
     return renderToString(
-      React.createElement(MarkdownPreview, { source, remarkPlugins })
+      React.createElement(MarkdownPreview, { source })
     );
   } catch (error) {
     console.error('[markdown] parse error:', error.message);

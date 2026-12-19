@@ -4,6 +4,7 @@ import { __META_COMPONENTS__ } from "@loopar/components-loader";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
 import PureHTMLBlock from "@pure-html-block";
+import { isMarkdownContent } from "@global/element-definition";
 import { sanitizeAttributes } from "@global/custom-attributes";
 const Animations = loopar.animation.animations();
 
@@ -12,16 +13,7 @@ const VISIBLE_ON = {
   desktop: "hidden md:contents",
 };
 
-/** `from` of an animation (loopar/animation.ts) → the variables reveal.css reads. */
-const revealVars = (from: Record<string, any> = {}) => {
-  const vars: Record<string, any> = {};
-  if (from.o !== undefined) vars["--lp-o"] = from.o;
-  if (from.x) vars["--lp-x"] = from.x;
-  if (from.y) vars["--lp-y"] = from.y;
-  if (from.s !== undefined) vars["--lp-s"] = from.s;
-  if (from.rx) vars["--lp-rx"] = from.rx;
-  return vars;
-};
+const revealVars = loopar.animation.revealVars;
 
 /*
  * Entrance animation of a page element, in CSS (reveal.css):
@@ -35,7 +27,9 @@ const revealVars = (from: Record<string, any> = {}) => {
  *    element that forwards its ref, and stays out of hydration.
  */
 export const MetaRender = ({ meta, metaProps, Comp, docRef, parent, data, threshold = 0.1 }: Record<string, any>) => {
-  const animation = data.animation ? Animations[data.animation] : null;
+  // A component that plays `animation` itself (banner: on its background
+  // layer) declares `ownAnimation`; the whole element is not revealed here.
+  const animation = data.animation && !Comp?.ownAnimation ? Animations[data.animation] : null;
   const elementRef = useRef(null);
 
   useEffect(() => {
@@ -75,7 +69,7 @@ export const MetaRender = ({ meta, metaProps, Comp, docRef, parent, data, thresh
   // element forwards them to its root through rootProps().
   const attributes = sanitizeAttributes(data.attributes);
 
-  if (meta.element === MARKDOWN) {
+  if (isMarkdownContent(meta.element)) {
     return <PureHTMLBlock
       element={meta}
       {...loopar.utils.renderizableProps(metaProps)}

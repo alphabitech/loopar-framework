@@ -12,8 +12,8 @@ const CHIP =
   "flex min-w-0 cursor-pointer items-center gap-2 rounded-lg py-0.5 pl-0.5 pr-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground data-[state=open]:bg-secondary/60 data-[state=open]:text-foreground";
 
 /**
- * First crumb of the desk trail: the active app. The active document puts the
- * rest of the trail after it (#desk-trail). It shows the app's modules — it
+ * First crumb of the desk trail: the active app. The rest of the
+ * trail goes after it (DeskTrail). It shows the app's modules — it
  * never navigates, so a click on it can't take the user out of the app: on lg
  * it expands/collapses the sidebar, which already lists them (so does Mod+B
  * and the sidebar's edge handle; the sidebar itself shows the state); on phones

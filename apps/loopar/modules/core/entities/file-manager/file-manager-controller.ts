@@ -102,11 +102,24 @@ export default class FileManagerController extends BaseController {
    * the new one beside it (renamed unless the content is the same) and
    * "replace" puts the new content under the same name — same URL, so every
    * record and page that uses it shows the new file.
+   *
+   * The library can be named by a module too (its app). With
+   * `fallback: "workspace"`, an app library that is read-only here (an
+   * installed app in production) takes the upload into the workspace's
+   * instead of refusing it: an editor that puts an app's images in the app
+   * while it is developed, and a record's in the workspace once deployed.
    */
   async actionUpload() {
     const files = (this.req.files || []) as any[];
-    const { app, folder, conflict } = this.#params();
+    const { folder, conflict, fallback } = this.#params();
+    let { app } = await this.#location();
+    if (app && fallback === 'workspace') {
+      const probe = await loopar.newDocument("File Manager");
+      const drive = probe.drives().find((d) => d.app === app);
+      if (!drive?.writable) app = null;
+    }
     const names = [];
+    const uploaded = [];
 
     if (!files.length) {
       return loopar.throw('No files uploaded');
@@ -131,10 +144,13 @@ export default class FileManagerController extends BaseController {
 
       await fileManager.save();
       names.push(fileManager.name);
+      uploaded.push({ name: fileManager.name, src: fileManager.metaFile().src });
     }
 
-    // The explorer shows each upload's state: no toast per file.
-    return this.success(names.join(', ') + ' uploaded successfully', { names, notify: false });
+    // The explorer shows each upload's state: no toast per file. `files`
+    // gives each upload's link, for callers that use it at once (an editor
+    // inserting an image).
+    return this.success(names.join(', ') + ' uploaded successfully', { names, files: uploaded, notify: false });
   }
 
   /** Which of `names` (files about to be uploaded) the library already has. */

@@ -96,6 +96,19 @@ const coreViews = Object.entries(import.meta.glob('../apps/core/modules/**/**/**
     return acc;
   }, {});
 
+/** Kinds without desk chrome: no trail. */
+const BARE_KINDS = ["web", "auth", "installer", "controller"];
+
+/**
+ * Which trail a view has (document/chrome/trail): "document" under its header,
+ * "page" when it has none, null for no trail. Only the view's static `config`
+ * counts — a flag given later, while rendering, doesn't reach the top bar.
+ */
+function trailKind(kind?, config?): "document" | "page" | null {
+  if (BARE_KINDS.includes(kind) || config?.hasBreadcrumb === false) return null;
+  return kind === "page" || config?.hasHeader === false ? "page" : "document";
+}
+
 /**
  * Resolves the component that renders a Document, composed top-down:
  *
@@ -132,6 +145,9 @@ export async function AppSourceLoader(Document?) {
     </Entry>
   );
   Mount.displayName = View ? `Entry(${kind}:${View.displayName || View.name || "View"})` : `Entry(${kind})`;
+
+  // The trail the desk top bar shows for it, known before the view renders.
+  Mount.trail = trailKind(kind, config);
 
   return { default: Mount, config };
 }

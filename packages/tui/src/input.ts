@@ -15,14 +15,18 @@ import {
 } from "./tests.ts";
 import { reloadBackups, moveBackup, backupNow, restoreSelected, deleteSelected } from "./backups.ts";
 import {
-  openServer, closeServer, requestBuild, requestStopBuild, refreshServer,
-  showServerLogs, setPane, togglePaneMax, togglePaneScope, scrollPane,
+  openCode, setCodePane, scrollCode, consoleKey, requestBuild, requestInstall, requestCheck, requestStop,
+  codeState, TASK_KEYS,
+} from "./code.ts";
+import {
+  openServer, closeServer, refreshServer,
+  showServerLogs, togglePaneMax, togglePaneScope, scrollPane,
 } from "./health.ts";
 
 const DOUBLE_CLICK_MS = 400;
 let lastClick = { row: -1, t: 0 };
 
-const TAB_ORDER = ["server", "tenants", "tests"];
+const TAB_ORDER = ["server", "tenants", "code", "tests"];
 
 /** Tab / Shift+Tab: move through the header tabs in order (wraps around). */
 function cycleTab(dir) {
@@ -37,6 +41,13 @@ function cycleTab(dir) {
 function handleTabClick(action) {
   // A status message belongs to the section that wrote it.
   if (/^tab-/.test(action) && action !== `tab-${state.view}`) { state.message = ""; state.messageKind = "info"; }
+  if (action === "tab-code") {
+    if (state.view === "server") closeServer();
+    if (state.view === "tests") closeTests();
+    if (state.logs?.embedded) closeLogs();
+    if (state.view !== "code") openCode();
+    return true;
+  }
   if (action === "tab-tenants") {
     if (state.view === "server") closeServer();
     if (state.view === "tests") closeTests();
@@ -86,15 +97,21 @@ const BACKUP_BUTTONS = {
 };
 
 const SERVER_BUTTONS = {
-  "server-build": requestBuild,
-  "server-stop-build": requestStopBuild,
   "server-logs": () => showServerLogs(false),
-  "pane-logs": () => setPane("logs"),
-  "pane-build": () => setPane("build"),
+  "pane-logs": () => {},
   "pane-follow": () => scrollPane(Infinity),
   "pane-max": togglePaneMax,
   "pane-scope": togglePaneScope,
   rollback: () => run("rollback"),
+};
+
+const CODE_BUTTONS = {
+  "code-build": requestBuild,
+  "code-install": requestInstall,
+  "code-check": requestCheck,
+  "code-stop": requestStop,
+  "code-follow": () => scrollCode(Infinity),
+  ...Object.fromEntries(TASK_KEYS.map((k) => [`code-pane-${k}`, () => setCodePane(k)])),
 };
 
 const TEST_BUTTONS = {
@@ -142,6 +159,8 @@ function activateButton(btn) {
   if (btn.action === "panel-logs-follow") return scrollPanelLogs(Infinity);
   if (BACKUP_BUTTONS[btn.action]) { state.focus = "panel"; return BACKUP_BUTTONS[btn.action](); }
   if (SERVER_BUTTONS[btn.action]) return SERVER_BUTTONS[btn.action]();
+  if (CODE_BUTTONS[btn.action]) return CODE_BUTTONS[btn.action]();
+  if (state.view === "code") return;
   if (state.view === "tests") return TEST_BUTTONS[btn.action]?.();
   if (state.view === "server") return;
   return run(btn.action);
@@ -211,7 +230,14 @@ function handleMouse(seq) {
     return;
   }
 
-  // Server tab: the wheel scrolls the pane (logs or build output).
+  // Project: the wheel scrolls the task's output.
+  if (state.view === "code") {
+    if (b === 64) return scrollCode(-3);
+    if (b === 65) return scrollCode(3);
+    return;
+  }
+
+  // Server tab: the wheel scrolls the logs.
   if (state.view === "server") {
     if (b === 64) return scrollPane(-3);
     if (b === 65) return scrollPane(3);
@@ -342,7 +368,38 @@ function handleKey(ch, seq) {
     return;
   }
 
-  // Server tab: the pane (logs / build output) answers the arrows.
+  // Project: the console's input gets the typing; otherwise the keys are the actions.
+  if (state.view === "code") {
+    const P = codeState();
+    const inConsole = P?.pane === "cmd";
+    if (seq === "\x1b[5~") return scrollCode(-10);
+    if (seq === "\x1b[6~") return scrollCode(10);
+    if (seq === "\x1b[H" || seq === "\x1b[1~") return scrollCode(-Infinity);
+    if (seq === "\x1b[F" || seq === "\x1b[4~") return scrollCode(Infinity); // End: follow
+    if (inConsole) {
+      if (ch === "\x03") return quit();
+      // An empty input lets 1-3 switch panes; anything else is typing.
+      if (!P.input && ch && /^[1-3]$/.test(ch)) return setCodePane(TASK_KEYS[Number(ch) - 1]);
+      if (consoleKey(ch, seq)) return;
+      return;
+    }
+    if (seq === "\x1b[A") return scrollCode(-1);
+    if (seq === "\x1b[B") return scrollCode(1);
+    if (ch && /^[1-4]$/.test(ch)) return setCodePane(TASK_KEYS[Number(ch) - 1]);
+    switch (ch?.toLowerCase()) {
+      case "q": return quit();
+      case "\x03": return quit();
+      case "f": return scrollCode(Infinity);
+      case "b": return requestBuild();
+      case "i": return requestInstall();
+      case "c": return requestCheck();
+      case "x": return requestStop();
+      case "v": return run("rollback");
+    }
+    return;
+  }
+
+  // Server tab: the logs pane answers the arrows.
   if (state.view === "server") {
     const page = state.logs?.viewH || 10;
     if (seq === "\x1b") { if (state.serverMax) return togglePaneMax(); return; }
@@ -353,17 +410,12 @@ function handleKey(ch, seq) {
     if (seq === "\x1b[H" || seq === "\x1b[1~") return scrollPane(-Infinity); // Home: oldest
     if (seq === "\x1b[F" || seq === "\x1b[4~") return scrollPane(Infinity);  // End: follow
     if (seq === "\x1b[15~") return refreshServer(); // F5
-    if (ch === "1") return setPane("logs");
-    if (ch === "2") return setPane("build");
     switch (ch?.toLowerCase()) {
       case "q": return quit();
       case "\x03": return quit();
       case "f": return scrollPane(Infinity);
       case "z": return togglePaneMax();
       case "a": return togglePaneScope();
-      case "b": return requestBuild();
-      case "x": return requestStopBuild();
-      case "v": return run("rollback");
       case "r": return run("restart");
       case "m": return run("mode");
       case "n": return run("new");

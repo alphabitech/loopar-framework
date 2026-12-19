@@ -51,7 +51,8 @@ const moveTo = (current?, change?) => {
  *   data        the server's explorer payload (FileManager.browse)
  *   onNavigate  desk page: changes the URL (the server answers with new `data`);
  *               without it (a picker in a modal) the explorer loads by itself
- *   picker      { multiple, accept, onPick(files) }: choose files for a file input
+ *   picker      { multiple, accept, onPick(files), library }: choose files for a
+ *               file input; `library` ({ app } or { module }) is where it opens
  *   inlineActions  Upload / New folder in the explorer's toolbar (hosts without an app bar)
  *   onChange    ({ canUpload }) whenever the location changes (for the host's actions)
  *   ref         { upload(), newFolder(), reload() }
@@ -103,6 +104,20 @@ export function FileExplorer({ data: initial, onNavigate, picker = null, inlineA
       error: (message?) => { setLoading(false); loopar.throw(message); },
     });
   }, [data, onNavigate]);
+
+  // A picker opens at its opener's library (the app of the document being edited).
+  useEffect(() => {
+    const library = picker?.library;
+    if (!library || onNavigate || !(library.app || library.module)) return;
+    if (library.app && library.app === data.drive) return;
+    setLoading(true);
+    request("browse", {
+      body: { ...library, folder: "" },
+      freeze: false,
+      success: (r?) => { setLoading(false); r?.explorer && setData(r.explorer); },
+      error: () => setLoading(false),
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reload = useCallback(() => {
     if (onNavigate) return loopar.refresh();

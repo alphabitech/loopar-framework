@@ -1,7 +1,5 @@
 import { Toolbar, ActionButton, normalizeActions, planActions } from "./toolbar";
-import { Trail, TrailEyebrow, moduleCrumbs, homeCrumbs, contextCrumbs } from "./trail";
-import { useDeskContext } from "@workspace/desk/src/desk-context";
-import { useLocation } from "react-router";
+import { InlineTrail, TrailEyebrow, recordUrl, useTrail } from "./trail";
 import { StateBadge, useWorkflowActions } from "../form/workflow-bar";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
@@ -123,18 +121,6 @@ function canPrint(Document?) {
   return canOn(Entity.name, "print", data);
 }
 
-/**
- * The record behind a print (form if the user may edit it, else the read-only
- * view): the one it was printed for when it prints another record's document
- * (core/document/linked-records.ts).
- */
-function recordUrl(Document?) {
-  const { Entity = {}, data = {}, name, printedFor } = Document;
-  if (printedFor?.entity) return `/desk/${printedFor.entity}/update?name=${encodeURIComponent(printedFor.name)}`;
-  const action = canOn(Entity.name, "update", data) ? "update" : "view";
-  return `/desk/${Entity.name}/${action}?name=${encodeURIComponent(name)}`;
-}
-
 function PrintToggle({ Document }: Record<string, any>) {
   const { meta = {}, Entity = {}, name } = Document;
   // The portal shows records only as their print format: nothing to toggle to.
@@ -234,31 +220,6 @@ function ViewSwitch({ Document, viewType, viewTypeToggle, setViewType }: Record<
   );
 }
 
-/**
- * Where the page sits: app › module › entity list (› record on its print).
- * Ancestors only — the page itself is the title.
- */
-function trailOf(Document?, contextName?, apps?, search?, context?) {
-  const { Entity = {}, name } = Document;
-  const home = homeCrumbs(apps, Document, search);
-  if (home) return home;
-  if (Document.__MODULE__) {
-    const moduleName = Document.__MODULE__.name || Document.__MODULE__;
-    // The module itself closes the trail (active): the top bar already shows the app.
-    return moduleCrumbs(apps, moduleName);
-  }
-
-  const crumbs = contextCrumbs(apps, context, Entity.module);
-  // A print made for another record sits under that record.
-  const owner = contextName === "print" && Document.printedFor?.entity ? Document.printedFor : null;
-  if (["form", "view", "print"].includes(contextName) && Entity.name && !Entity.is_single) {
-    const listOf = owner?.entity || Entity.name;
-    crumbs.push({ label: __(listOf), to: `/desk/${listOf}/list` });
-  }
-  if (contextName === "print" && name) crumbs.push({ label: owner?.name || name, to: recordUrl(Document) });
-  return crumbs;
-}
-
 function headerTitle(Document?, contextName?) {
   const { Entity = {}, data = {} } = Document;
   if (Document.__MODULE__) return __(Document.__MODULE__.description || Document.__MODULE__.name || Document.__MODULE__);
@@ -303,17 +264,17 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
   const {
     actions = {}, status, headerTabs, onlyGrid, onlyList, canUpdate, hasListSettings,
   } = useViewOptions();
-  const { inModal, docRef } = useDocument();
-  const { __META__ } = useWorkspace();
-  const { search } = useLocation();
-  const apps = Array.isArray(__META__?.menu_data) ? __META__.menu_data : [];
-  const deskContext = useDeskContext(apps.filter(app => app.modules?.length));
+  const { inModal, docRef, nested } = useDocument();
+  const { workspace } = useWorkspace();
   const { meta = {}, Entity = {} } = Document;
 
   const contextName = ["create", "update"].includes(meta.action) ? "form" : meta.action;
   const isList = contextName === "list";
   const title = headerTitle(Document, contextName);
-  const crumbs = !inModal && hasBreadcrumb !== false ? trailOf(Document, contextName, apps, search, deskContext) : [];
+  // A document inside another one (a page's contact form): the outer document owns the trail.
+  const crumbs = useTrail(Document, !inModal && !nested && hasBreadcrumb !== false ? "document" : null);
+  // The desk shows it in its top bar (DeskTrail, workspace/desk/src/top-nav); other workspaces have none.
+  const inDesk = workspace === "desk";
 
   const workflow = useWorkflowActions(Document);
 
@@ -355,7 +316,7 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
   ];
   const toggles = [
     ["__print", <PrintToggle key="__print" Document={Document} />],
-    ...(panel?.available ? [["__panel", <PanelToggle key="__panel" panel={panel} />]] : []),
+    ...(panel?.available ? [["__panel", <PanelToggle key="__panel" panel={panel} />, panel.className]] : []),
   ];
   const menu = canRename(Document, canUpdate) ? [["__rename", <RenameAction key="__rename" Document={Document} />]] : [];
 
@@ -366,7 +327,7 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
   // stay sticky through the whole document (inside a <header> it would leave with it).
   return (
     <>
-      <Trail items={crumbs} />
+      {!inDesk && <InlineTrail items={crumbs} />}
       <div
         data-print-hide
         // Sticky under the top bar: Save, the actions and the panel toggle stay at hand on long documents.
@@ -383,7 +344,7 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
         {/* The title keeps at least 8rem on phones (the toolbar shares its row), 16rem from sm: past that, the toolbar wraps below it. */}
         <div className="flex min-w-0 flex-[1_1_8rem] flex-col sm:flex-[1_1_16rem]">
           {/* Below lg: where the page sits, over the title (from lg it is in the top bar). */}
-          {crumbs.length > 0 && <TrailEyebrow items={crumbs} />}
+          {inDesk && <TrailEyebrow items={crumbs} />}
           <div className="flex min-w-0 flex-row items-center gap-2">
             <h1 className="truncate text-xl font-semibold" title={typeof title === "string" ? title : undefined}>{title}</h1>
             <StatusBadge status={status} workflow={workflow.state} />

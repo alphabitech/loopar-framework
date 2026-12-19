@@ -141,7 +141,7 @@ const MenuEntries = ({ entries, className = "" }: Record<string, any>) => entrie
  *   row actions · Actions ▾ · custom controls · utilities · toggles · ⋯ · primary
  * - `actions`: planned view actions (planActions).
  * - `utilities`: `[key, node]` icon buttons (schedule, translations…): row on sm+, "⋯" on phones.
- * - `toggles`: `[key, node]` always in the row (print, record panel).
+ * - `toggles`: `[key, node, className?]` always in the row (print, record panel).
  * - `menu`: `[key, node]` document commands, always in "⋯" (rename…).
  * - `primary`: node, the only filled button.
  */
@@ -168,8 +168,8 @@ export function Toolbar({ actions, utilities = [], toggles = [], menu = [], prim
         </div>
       ))}
 
-      {toggles.map(([key, node]) => (
-        <div key={key} className="flex shrink-0 items-center empty:hidden">{node}</div>
+      {toggles.map(([key, node, className]) => (
+        <div key={key} className={cn("flex shrink-0 items-center empty:hidden", className)}>{node}</div>
       ))}
 
       {(hasMenu || phoneOnly.length > 0) && (

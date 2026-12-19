@@ -34,6 +34,7 @@
     "packages/loopar/core/global/list-import.ts",
     "packages/loopar/core/global/list-report.ts",
     "packages/loopar/core/global/list-settings.ts",
+    "packages/loopar/core/global/markdown-elements.ts",
     "packages/loopar/core/global/page-seo.ts",
     "packages/loopar/core/global/print-value.ts",
     "packages/loopar/core/global/prune-doc-structure.ts",

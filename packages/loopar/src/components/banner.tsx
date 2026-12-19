@@ -5,32 +5,49 @@ import {loopar} from "loopar";
 import {useState, useRef, useEffect} from "react";
 import { useDesigner } from "@context/designer-context";
 
-const Cover = (props?) => {
-  const {designing} = useDesigner()
-  const [isVisible, setIsVisible] = useState(designing || false);
+/*
+ * Background layer. Its entrance plays in CSS (the `lp-reveal` keyframes of
+ * reveal.css, from the animation's `from`), like any page element: the server
+ * HTML paints it in place and the browser animates it before JS. The old
+ * class toggle (initial → visible after hydration + IntersectionObserver)
+ * painted it displaced first and made it jump once the page hydrated.
+ * Off screen after hydration it goes back to the start (data-reveal) and
+ * plays again when scrolled into view, as page elements do.
+ */
+const Cover = ({ animation: animationName, duration, delay, className, style, ...props }: Record<string, any>) => {
+  const { designing } = useDesigner();
   const elementRef = useRef(null);
-  const animation: Record<string, any> = loopar.animation.getAnimation(props.animation) || {}
+  const from = !designing ? loopar.animation.getAnimation(animationName)?.from : null;
 
   useEffect(() => {
-    if(designing) return;
+    const el = elementRef.current;
+    if (!from || !el || typeof IntersectionObserver === "undefined") return;
+    let first = true;
     const observer = new IntersectionObserver(([entry]) => {
-      setIsVisible(entry.isIntersecting);
+      if (first) {
+        first = false;
+        if (entry.isIntersecting) return observer.disconnect();
+        return el.setAttribute("data-reveal", "hidden");
+      }
+      el.setAttribute("data-reveal", entry.isIntersecting ? "shown" : "hidden");
     }, { threshold: 0.1 });
-
-    if (elementRef.current) {
-      observer.observe(elementRef.current);
-    }
-
+    observer.observe(el);
     return () => observer.disconnect();
-  }, [designing]);
+  }, [!!from]);
 
   return (
-    <div 
+    <div
       {...props}
-      className={cn(props.className, (isVisible ? animation.visible : animation.initial))}
       ref={elementRef}
+      className={cn(className, from && "lp-reveal")}
+      style={from ? {
+        ...style,
+        ...loopar.animation.revealVars(from),
+        "--lp-dur": `${Number(duration) || 700}ms`,
+        "--lp-delay": `${Number(delay) || 0}ms`,
+      } : style}
     />
-  )
+  );
 }
 
 const Content = (props?) => {
@@ -130,11 +147,7 @@ function Banner() {
     end: "justify-end items-end",
   }[data?.align || "center"];
   
-  const coverClassName = cn(
-    "h-full w-full",
-    "transform transition-all ease-in-out",
-    "absolute inset-0 z-0",
-  );
+  const coverClassName = "h-full w-full absolute inset-0 z-0";
 
   const isActive = data.isActive !== false;
   const animationDuration = (parseFloat(data.animation_duration) || 0.7);
@@ -170,12 +183,17 @@ function Banner() {
     )}>
       {/* Clips the cover: an animation that moves it must not overflow the banner. */}
       {/* background_class goes here, not on Cover: the Cover's animation
-          classes (scale/translate) would merge away a transform like -scale-x-100. */}
-      <div className={cn("absolute inset-0 z-0 overflow-hidden", data.background_class)}>
+          classes (scale/translate) would merge away a transform like -scale-x-100.
+          margin 0: the banner's space-y-* gives every child but the last a
+          bottom margin, which shortened this absolute layer (image ending
+          16px above the banner's bottom). */}
+      <div className={cn("absolute inset-0 z-0 overflow-hidden", data.background_class)} style={{ margin: 0 }}>
         <Cover
           className={coverClassName}
           style={props.style}
           animation={hasJoined ? undefined : data.animation}
+          duration={data.animation_duration}
+          delay={data.animation_delay}
         />
       </div>
       <Content  
@@ -231,6 +249,10 @@ export default function MetaBanner(props?){
   )
 }
 
+
+// `animation` is played by the banner itself (background layer), not by
+// MetaRender's reveal of the whole element.
+MetaBanner.ownAnimation = true;
 
 MetaBanner.metaFields =()=>{
   return [{

@@ -12,5 +12,4 @@ export { useViewOptions } from "./base/view-options-context";
 export { useActions, useHandlers, useDocumentConfig, useFieldEvent } from "./base/extensions";
 export { useFieldMeta } from "./base/use-field-meta";
 export { HeaderTabs } from "./chrome/header-tabs";
-export { useReserveSidePanel } from "./chrome/side-panel";
 export { normalizeActions, planActions } from "./chrome/plan-actions";

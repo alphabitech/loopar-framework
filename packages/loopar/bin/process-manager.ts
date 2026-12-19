@@ -22,7 +22,10 @@ export {
 } from './supervisor/client.ts';
 
 export const CORE_PROCESS_NAME = 'loopar-core';
-/** A full build run by the supervisor (bin/build/supervised.ts): one-shot, never restarted. */
+/**
+ * One-shot commands the TUI runs under the supervisor (bin/task.ts): never
+ * restarted, never brought back at boot; their exit code says how they ended.
+ */
 export const BUILD_PROCESS_NAME = 'loopar-build';
 
 /** Start an arbitrary process (helpers like build-watch). */
@@ -75,19 +78,19 @@ export function coreConfig(): ProcessConfig {
 }
 
 /**
- * Start a full build under the supervisor (`loopar-build`). It runs apart
- * from whoever started it — closing the TUI doesn't stop it — and its last
- * step reloads the core with the new release. `initiator` ends up in the
- * build lock (who started it).
+ * Run `bun <args…>` under the supervisor as process `name` (bin/task.ts): a
+ * build, an install, the typecheck, a CLI command. It runs apart from whoever
+ * started it — closing the TUI doesn't stop it.
  */
-export async function startBuildProcess({ initiator = 'tui' }: { initiator?: string } = {}) {
+export async function startTaskProcess({ name, args, env = {} }: { name: string; args: string[]; env?: Record<string, string> }) {
   await supervisorStart({
-    name: BUILD_PROCESS_NAME,
-    script: 'bin/build/supervised.ts',
+    name,
+    script: 'bin/task.ts',
+    args,
     cwd: projectPath,
     autorestart: false,
     killTimeout: 15000,
-    env: { BUILD_INITIATOR: initiator },
+    env,
   });
 }
 

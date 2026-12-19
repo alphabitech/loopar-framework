@@ -7,7 +7,7 @@ import {Button as BaseButton} from "@cn/components/ui/button";
 import {DesignerForm} from "./designer-form";
 import {ElementEditor} from "./element-editor";
 import {Separator} from "@cn/components/ui/separator";
-import {useDocument, useReserveSidePanel} from "@loopar/document";
+import {useDocument} from "@loopar/document";
 import { getNodeKey } from "@global/prune-doc-structure";
 import { __ } from "@global/i18n";
 import { useHistoryFlags } from "./history-flags.ts";
@@ -22,8 +22,6 @@ function Button({...props}: Record<string, any>){
 
 export const Sidebar = memo(() => {
   const { handleSetSidebarOpen, sidebarOpen, docRef } = useDocument();
-  // Fixed on the right: the desk layout keeps room for it and hides the record panel.
-  useReserveSidePanel();
   const { handleChangeMode, designerModeType, updatingElement, dragEnabled, setDragEnable, undo, redo, historyFlags, sidebarView, setSidebarView, previewInline, openPreview } = useDesigner();
   const { canUndo, canRedo } = useHistoryFlags(historyFlags);
 
@@ -37,9 +35,11 @@ export const Sidebar = memo(() => {
   ];
 
   return (
-    <div 
-      className="w-sidebar-width mt-header-height pb-header-height bg-background dark:bg-background-dark border-l border-border dark:border-border-dark"
-      style={{position: "fixed", top: 0, right: 0, zIndex: 30, width: 300, height: "100vh"}}
+    <div
+      // Fixed on the right: the desk layout (document/chrome/desk-ui) keeps room for it and hides the record panel.
+      data-docked-panel
+      className="w-side-panel-width max-w-full mt-header-height pb-header-height bg-background dark:bg-background-dark border-l border-border dark:border-border-dark"
+      style={{position: "fixed", top: 0, right: 0, zIndex: 30, height: "100vh"}}
     >
       <div className="flex flex-col p-1 w-full h-full">
         <div className='flex items-center gap-1 pb-1'>

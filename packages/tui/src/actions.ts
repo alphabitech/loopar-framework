@@ -5,7 +5,7 @@
  */
 import { spawn } from "child_process";
 import { tenantList, isLocalDomain } from "loopar/bin/tenant/tenant-builder";
-import * as tenantOps from "loopar/bin/tenant/tenant-ops";
+import { tenantOps } from "./lazy.ts";
 import { coreEnv, setCoreMode, corePort, edgeEnabled, edgeConfig } from "loopar/core/config/core-config";
 import { distIsReady } from "loopar/core/server/runtime-mode";
 import { restartCoreProcess, startCoreProcess, coreProcessStatus, killDaemon } from "loopar/bin/process-manager";
@@ -13,7 +13,8 @@ import { silenced, quit } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { render } from "./render.ts";
 import { resetLogBus } from "./logs.ts";
-import { showServerLogs, buildRunning, afterSupervisorRestart, refreshServer } from "./health.ts";
+import { showServerLogs, afterSupervisorRestart, refreshServer } from "./health.ts";
+import { buildRunning } from "./code.ts";
 import { listReleases, activateRelease } from "loopar/bin/releases";
 import { forgetBackups, reloadBackups } from "./backups.ts";
 import { clearInCore } from "./core-ipc.ts";
@@ -81,40 +82,40 @@ export function openUrl(url) {
 
 export const actions = {
   start: (name) => silenced(async () => {
-    const suffix = await tenantOps.activate(name);
+    const suffix = await (await tenantOps()).activate(name);
     return `${name} turned on${suffix}`;
   }),
 
   stop: (name) => silenced(async () => {
-    await tenantOps.suspend(name);
+    await (await tenantOps()).suspend(name);
     return `${name} suspended`;
   }),
 
   restart: (name) => silenced(async () => {
-    await tenantOps.reload(name);
+    await (await tenantOps()).reload(name);
     return `${name} reloaded (applies on next request)`;
   }),
 
   // Suspend alias kept for the old "unregister" keybinding.
   unregister: (name) => silenced(async () => {
-    await tenantOps.suspend(name);
+    await (await tenantOps()).suspend(name);
     return `${name} suspended`;
   }),
 
   async destroy(name) {
-    await silenced(() => tenantOps.destroyTenant(name, { removePath: true }));
+    await silenced(async () => (await tenantOps()).destroyTenant(name, { removePath: true }));
     return `${name} destroyed (database dropped, sites/${name} removed)`;
   },
 
   async controlPlane(name, on) {
-    await tenantOps.setControlPlane(name, on);
+    await (await tenantOps()).setControlPlane(name, on);
     return on
       ? `${name} is now a control plane (applies on its next request)`
       : `${name} is no longer a control plane`;
   },
 
   async reset(name) {
-    const dialect = await silenced(() => tenantOps.resetTenant(name));
+    const dialect = await silenced(async () => (await tenantOps()).resetTenant(name));
     return `${name} reset (${dialect} database dropped) — opens the setup wizard on next request`;
   },
 };
@@ -297,8 +298,8 @@ export async function run(action) {
   if (action === "destroy" || action === "reset") {
     if (!sel) return;
     try {
-      tenantOps.assertDisposable(sel.name);
-      tenantOps.assertStopped(sel.name, action);
+      (await tenantOps()).assertDisposable(sel.name);
+      (await tenantOps()).assertStopped(sel.name, action);
     }
     catch (err) { notice(errText(err), "warn", `${action === "reset" ? "Reset" : "Destroy"} · ${sel.name}`); return render(); }
     state.mode = "destroy"; state.danger = action; state.input = ""; state.message = "";
@@ -310,7 +311,7 @@ export async function run(action) {
   // questions: what to clear, then the tenant's name.
   if (action === "clear") {
     if (!sel) return;
-    try { tenantOps.assertDisposable(sel.name); }
+    try { (await tenantOps()).assertDisposable(sel.name); }
     catch (err) { notice(errText(err).replace("reset or destroyed", "cleared"), "warn", `Clear data · ${sel.name}`); return render(); }
     if (state.coreStatus !== "online") {
       notice("Clear data runs in the server. Start it (c) and try again.", "warn", `Clear data · ${sel.name}`);
@@ -344,7 +345,7 @@ export async function run(action) {
   if (action === "control-plane") {
     if (!sel) return;
     const on = !sel.controlPlane;
-    try { tenantOps.assertControlPlaneChange(sel.name, on); }
+    try { (await tenantOps()).assertControlPlaneChange(sel.name, on); }
     catch (err) { notice(errText(err), "warn", `Control plane · ${sel.name}`); return render(); }
     state.mode = "confirm";
     state.confirm = {
@@ -362,7 +363,7 @@ export async function run(action) {
   if (action === "core") return restartServer("Starting the server");
 
   // GLOBAL: Restart = restart the server. There is one core process for every
-  // tenant, so a per-tenant restart no longer exists (tenantOps.reload only
+  // tenant, so a per-tenant restart no longer exists (tenant-ops reload only
   // re-asserted `active`).
   // Two depths: the core (the usual one: new code of the apps or the
   // framework, config/core.json), or the supervisor too — only needed when
@@ -510,7 +511,7 @@ async function createTenant(data, startAfter) {
   try {
     const created = await working(`Creating ${data.name}`, async (step) => {
       step(`Creating sites/${data.name} and its database`);
-      const done = await silenced(() => tenantOps.createTenant(
+      const done = await silenced(async () => (await tenantOps()).createTenant(
         { name: data.name, port: data.port, domain: data.domain || undefined },
         { activate: startAfter }
       ));

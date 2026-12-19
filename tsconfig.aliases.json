@@ -202,6 +202,9 @@
       "@element-title": [
         "./packages/loopar/src/components/designer/element-title.tsx"
       ],
+      "@history-flags": [
+        "./packages/loopar/src/components/designer/history-flags.ts"
+      ],
       "@navigator": [
         "./packages/loopar/src/components/designer/navigator.tsx"
       ],
@@ -340,11 +343,41 @@
       "@@markdown": [
         "./packages/loopar/src/components/markdown"
       ],
+      "@codemirror-setup": [
+        "./packages/loopar/src/components/markdown/codemirror-setup.ts"
+      ],
+      "@markdown-source": [
+        "./packages/loopar/src/components/markdown/markdown-source.tsx"
+      ],
+      "@markdown-view": [
+        "./packages/loopar/src/components/markdown/markdown-view.tsx"
+      ],
       "@preview": [
         "./packages/loopar/src/components/markdown/preview.tsx"
       ],
-      "@raw-html-plugin": [
-        "./packages/loopar/src/components/markdown/raw-html-plugin.tsx"
+      "@source-commands": [
+        "./packages/loopar/src/components/markdown/source-commands.ts"
+      ],
+      "@tiptap-code-block": [
+        "./packages/loopar/src/components/markdown/tiptap-code-block.tsx"
+      ],
+      "@tiptap-editor": [
+        "./packages/loopar/src/components/markdown/tiptap-editor.tsx"
+      ],
+      "@tiptap-extensions": [
+        "./packages/loopar/src/components/markdown/tiptap-extensions.ts"
+      ],
+      "@tiptap-image": [
+        "./packages/loopar/src/components/markdown/tiptap-image.tsx"
+      ],
+      "@tiptap-loopar-element": [
+        "./packages/loopar/src/components/markdown/tiptap-loopar-element.tsx"
+      ],
+      "@tiptap-raw-html": [
+        "./packages/loopar/src/components/markdown/tiptap-raw-html.tsx"
+      ],
+      "@tiptap-table-menu": [
+        "./packages/loopar/src/components/markdown/tiptap-table-menu.tsx"
       ],
       "@@meta/*": [
         "./packages/loopar/src/components/meta/*"

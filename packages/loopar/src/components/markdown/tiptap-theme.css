@@ -1,0 +1,28 @@
+/* Tiptap markdown editor: styled as the published markdown (wmde-markdown);
+   these cover what Tiptap's DOM does differently. */
+.loopar-tiptap ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+.loopar-tiptap ul[data-type="taskList"] li { display: flex; gap: 0.5rem; align-items: flex-start; }
+.loopar-tiptap ul[data-type="taskList"] li > label { margin-top: 0.35em; flex: none; }
+.loopar-tiptap ul[data-type="taskList"] li > div { flex: 1; }
+.loopar-tiptap ul[data-type="taskList"] li > div > p { margin: 0; }
+.loopar-tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: hsl(var(--muted-foreground));
+}
+.loopar-tiptap .ProseMirror-selectednode { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.loopar-tiptap .selectedCell { background: hsl(var(--primary) / 0.12); }
+/* A selected block is marked only while the editor has the focus (on load the
+   first block can be selected without anyone having clicked it). */
+.loopar-tiptap:not(.ProseMirror-focused) .ProseMirror-selectednode { outline: none; }
+.loopar-tiptap:not(.ProseMirror-focused) .loopar-md-element:not(:hover) { border-color: transparent; }
+.loopar-tiptap:not(.ProseMirror-focused) .loopar-md-element:not(:hover) [data-element-toolbar] { opacity: 0; }
+/* Tiptap puts a paragraph in each table cell and in an alert's body: no
+   margins of their own, as the renderer's cells and alert lines. */
+.loopar-tiptap :is(td, th) > p { margin: 0; }
+.loopar-tiptap .markdown-alert > div > :first-child { margin-top: 0; }
+.loopar-tiptap .markdown-alert > div > :last-child { margin-bottom: 0; }
+/* Around a Loopar element only its own margin (my-4), as on the page and in
+   the rendered view, where the markdown next to it starts or ends a block. */
+.loopar-tiptap.loopar-tiptap .node-looparElement + * { margin-top: 0; }
+.loopar-tiptap.loopar-tiptap :has(+ .node-looparElement) { margin-bottom: 0; }
+/* The renderer's alert title carries a 16px icon. */
+.loopar-tiptap .markdown-alert-title { min-height: 16px; }

@@ -2,6 +2,8 @@ import { translateRecord, translateRecords } from '../server/i18n.ts';
 import { fileManage } from "../file-manage.ts";
 import { loopar } from "../loopar.ts";
 import type { StructureNode } from "../types.ts";
+import { isMarkdownContent } from "../global/element-definition.ts";
+import { hasMarkdownElements, splitMarkdownElements } from "../global/markdown-elements.ts";
 
 const CAROUSEL_LIKE_ELEMENTS = new Set([
   "carousel",
@@ -142,7 +144,14 @@ export const parseDocStructure = async (
       field.data ??= {};
       field.node ??= field.key || field.data.key || loopar.getUniqueKey();
 
-      if (field.element === MARKDOWN && renderMarkdown) {
+      if (isMarkdownContent(field.element) && renderMarkdown) {
+        // With Loopar elements inside, the page renders it in segments: the
+        // markdown ones as HTML, the elements as components (MetaRender).
+        if (hasMarkdownElements(field.data.value)) {
+          field.data.segments = splitMarkdownElements(field.data.value).map((s) =>
+            "markdown" in s ? { html: loopar.markdownRenderer(s.markdown) } : s
+          );
+        }
         field.data.value = loopar.markdownRenderer(field.data.value);
       }
 

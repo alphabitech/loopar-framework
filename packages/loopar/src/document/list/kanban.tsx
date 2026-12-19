@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import loopar from "loopar";
-import {
-  DndContext, DragOverlay, PointerSensor, KeyboardSensor, useDraggable, useDroppable, useSensor, useSensors,
-} from "@dnd-kit/core";
+import { DragGroup, useDraggable, useDropTarget } from "@@tools/dnd/drag";
 import { Loader2 } from "lucide-react";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
@@ -52,14 +50,13 @@ function CardView({ row, title, details, className, ...rest }: Record<string, an
 }
 
 function Card({ row, title, details, entity }: Record<string, any>) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: row.name, data: { row } });
+  const { ref, handleProps, isDragging } = useDraggable(row.name, { data: { row } });
   const open = () => loopar.navigate(`/desk/${entity}/update?name=${encodeURIComponent(row.name)}`);
 
   return (
     <CardView
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
+      ref={ref}
+      onPointerDown={handleProps.onPointerDown}
       onClick={open}
       row={row}
       title={title}
@@ -70,7 +67,7 @@ function Card({ row, title, details, entity }: Record<string, any>) {
 }
 
 function Column({ state, data, accepts, dragging, children, onMore }: Record<string, any>) {
-  const { setNodeRef, isOver } = useDroppable({ id: state.state, disabled: dragging && !accepts });
+  const { ref, isOver } = useDropTarget(state.state, { disabled: !accepts });
   const canDrop = dragging && accepts;
 
   return (
@@ -84,7 +81,7 @@ function Column({ state, data, accepts, dragging, children, onMore }: Record<str
         <span className="text-xs text-muted-foreground">{data?.total ?? "…"}</span>
       </div>
       <div
-        ref={setNodeRef}
+        ref={ref}
         className={cn(
           "flex min-h-24 flex-1 flex-col gap-2 p-2 transition-colors",
           canDrop && "bg-primary/5",
@@ -157,14 +154,8 @@ export function KanbanBoard({ ctrl }: Record<string, any>) {
     states.forEach((s) => load(s.state));
   }, [states, load]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor)
-  );
-
-  const onDragEnd = ({ active: a, over }: Record<string, any>) => {
-    setActive(null);
-    const row = a?.data?.current?.row;
+  const onDrop = ({ active: a, over }: Record<string, any>) => {
+    const row = a?.data?.row;
     if (!row || !over) return;
     const from = row[workflow.field];
     const t = transitionFor(workflow.board, workflow.states, from, over.id);
@@ -196,11 +187,10 @@ export function KanbanBoard({ ctrl }: Record<string, any>) {
   const from = active?.[workflow.field];
 
   return (
-    <DndContext
-      sensors={sensors}
-      onDragStart={({ active: a }: Record<string, any>) => setActive(a?.data?.current?.row || null)}
-      onDragCancel={() => setActive(null)}
-      onDragEnd={onDragEnd}
+    <DragGroup
+      onDragStart={(item) => setActive(item.data?.row || null)}
+      onDragEnd={() => setActive(null)}
+      onDrop={onDrop}
     >
       <div className="flex min-w-0 gap-3 overflow-x-auto pb-4">
         {states.map((s) => (
@@ -219,9 +209,6 @@ export function KanbanBoard({ ctrl }: Record<string, any>) {
         ))}
       </div>
       {opened && <EntryModal initialPath={opened} onClose={() => setOpened(null)} />}
-      <DragOverlay>
-        {active ? <CardView row={active} title={titleOf(active, titleFields)} details={details(active)} className="cursor-grabbing shadow-lg" /> : null}
-      </DragOverlay>
-    </DndContext>
+    </DragGroup>
   );
 }

@@ -52,6 +52,27 @@
     class="flex flex-col font-sans antialiased theme-stone min-h-screen overflow-x-hidden"
   >
     <div className="h-full w-full" id="__[loopar-root]__" translate="no"><!--ssr-outlet--></div>
+    <script>
+      /* Reload / back-forward: put the window back where it was before the
+         first paint. The server HTML is laid out by now; waiting for the
+         bundle (scroll-memory.ts boot) painted the top first and jumped.
+         Same storage and entry id as scroll-memory.ts. */
+      (function () {
+        try {
+          var nav = performance.getEntriesByType('navigation')[0];
+          if (!nav || (nav.type !== 'reload' && nav.type !== 'back_forward')) return;
+          var key = (history.state && history.state.key) || 'default';
+          var id = key + '|' + location.pathname + location.search;
+          var entries = JSON.parse(sessionStorage.getItem('loopar:scroll') || '[]');
+          for (var i = entries.length - 1; i >= 0; i--) {
+            if (entries[i][0] === id) {
+              if (entries[i][1] > 0) { history.scrollRestoration = 'manual'; window.scrollTo(0, entries[i][1]); }
+              return;
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/app/entry-client.tsx"></script>
   </body>
 </html>

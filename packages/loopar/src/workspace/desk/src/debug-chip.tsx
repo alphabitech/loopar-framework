@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { loopar, useRealtime } from "loopar";
+import { usePersist } from "@services/persist-state";
 import { Link } from "@link";
 import {
   DropdownMenu,
@@ -19,6 +20,9 @@ import { __ } from "@global/i18n";
  * open it); after one refusal it stays quiet for the rest of the session.
  * Once shown it follows the user's requests and new errors live, over the
  * Debugger's realtime channel — no polling.
+ *
+ * The last answer is remembered (workspace cookie), so the server already
+ * draws the chip on the next load and its data fills it in place.
  */
 const tone = (r?, errors?) => {
   if (errors > 0 || (r?.status ?? 0) >= 500) return "text-red-600 dark:text-red-400";
@@ -33,6 +37,7 @@ let refused = false;
 export function DebugChip() {
   const location = useLocation();
   const [state, setState] = useState(null);
+  const [available, setAvailable] = usePersist("debugChip", false, { scope: "workspace" });
   const since = useRef(new Date().toISOString());
 
   useEffect(() => {
@@ -43,13 +48,14 @@ export function DebugChip() {
       loopar.call("Debugger", "toolbar", { query: { since: since.current }, freeze: false, notifyError: false })
         .then((data) => {
           if (!alive) return;
-          if (!data?.enabled) { refused = true; setState(null); return; }
+          if (!data?.enabled) { refused = true; setState(null); setAvailable(false); return; }
           setState(data);
+          setAvailable(true);
         })
-        .catch(() => { refused = true; if (alive) setState(null); });
+        .catch(() => { refused = true; if (alive) { setState(null); setAvailable(false); } });
     }, 700);
     return () => { alive = false; clearTimeout(timer); };
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, setAvailable]);
 
   useRealtime(state ? "debug:requests" : null, state ? ({ rows }: Record<string, any> = {}) => {
     const mine = (rows || []).filter((r) => r.user === state.user).reverse();
@@ -60,8 +66,9 @@ export function DebugChip() {
     if (n) setState((s) => s && { ...s, errors: (s.errors || 0) + n });
   } : null);
 
-  if (!state) return null;
-  const last = state.recent?.[0];
+  if (!state && !available) return null;
+  const last = state?.recent?.[0];
+  const errors = state?.errors || 0;
 
   return (
     <DropdownMenu>
@@ -69,16 +76,16 @@ export function DebugChip() {
         <button
           type="button"
           title={__("Debugger — your latest request")}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 font-mono text-[11px] hover:bg-accent ${tone(last, state.errors)}`}
+          className={`inline-flex h-8 min-w-28 items-center justify-center gap-1.5 rounded-md border border-border px-2 font-mono text-[11px] hover:bg-accent ${tone(last, errors)}`}
         >
           <BugIcon className="h-3.5 w-3.5" />
           {last ? <span>{ms(last.durationMs)} · {last.queryCount}q</span> : <span>{__("debug")}</span>}
-          {state.errors > 0 && <span className="rounded bg-red-500 px-1 text-white">{state.errors}</span>}
+          {errors > 0 && <span className="rounded bg-red-500 px-1 text-white">{errors}</span>}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[26rem] bg-card p-1">
         <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{__("Your latest requests")}</div>
-        {(state.recent || []).map((r) => (
+        {(state?.recent || []).map((r) => (
           <Link
             key={r.id}
             to={`/desk/Debugger/view?request=${r.id}`}
@@ -92,10 +99,10 @@ export function DebugChip() {
             <span className="w-8 text-right">{r.queryCount}q</span>
           </Link>
         ))}
-        {!state.recent?.length && <div className="px-2 py-2 text-xs text-muted-foreground">{__("Nothing recorded yet.")}</div>}
+        {!state?.recent?.length && <div className="px-2 py-2 text-xs text-muted-foreground">{__("Nothing recorded yet.")}</div>}
         <div className="mt-1 border-t border-border pt-1">
           <Link to="/desk/Debugger/view" variant="ghost" className="block rounded px-2 py-1 text-xs hover:bg-accent">
-            {__("Open Debugger")}{state.errors > 0 ? ` · ${state.errors} new error${state.errors > 1 ? "s" : ""}` : ""}
+            {__("Open Debugger")}{errors > 0 ? ` · ${errors} new error${errors > 1 ? "s" : ""}` : ""}
           </Link>
         </div>
       </DropdownMenuContent>

@@ -16,7 +16,9 @@
  *   actions.ts tenant actions, dispatcher, wizard/confirm flows
  *   logs.ts    log-tail tab (the supervisor's log files + its live stream)
  *   tests.ts   tests tab (node:test in a child process, live results)
- *   health.ts  server tab data: process CPU/memory, core health, machine, build
+ *   health.ts  server tab data: process CPU/memory, core health, machine, alerts
+ *   code.ts    code section: build, rollback, install, typecheck, a CLI console
+ *   render-code.ts  code section drawing
  *   render-server.ts  server tab drawing
  *   backups.ts the selected tenant's backups (tenants panel: tree, back up, restore, delete)
  *   backup-tree.ts lineage tree (same model as the desk's Backups page)
@@ -54,7 +56,8 @@ const { loadRows, actions } = await import("./actions.ts");
 const { onData } = await import("./input.ts");
 const { notice, errText } = await import("./notice.ts");
 const { startCoreProcess, coreProcessStatus } = await import("loopar/bin/process-manager");
-const { watchBuildAtBoot, openServer } = await import("./health.ts");
+const { initHealth, openServer } = await import("./health.ts");
+const { preload } = await import("./lazy.ts");
 
 if (bootTimer) {
   clearInterval(bootTimer);
@@ -99,6 +102,9 @@ async function main() {
   state.message = "loading tenants...";
   await loadRows(false);
   render();
+  // The tenant operations and the backup engine (knex, the database drivers)
+  // load now, behind the first frame — not before it (lazy.ts).
+  preload();
 
   // Statuses arrive async so the UI paints instantly even if the supervisor is cold.
   await loadRows();
@@ -148,7 +154,7 @@ async function main() {
   render();
 
   // A build started before this TUI opened (from here or elsewhere): follow it.
-  await watchBuildAtBoot().catch(() => {});
+  await initHealth().catch(() => {});
 
   // The SERVER tab opens first: the server's health and logs.
   if (state.view === "server") openServer();

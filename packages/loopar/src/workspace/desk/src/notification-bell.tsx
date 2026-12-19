@@ -15,6 +15,9 @@ import { useWorkspace } from "@workspace/workspace-context";
  * user's records — a customer approved a quote, someone commented, a
  * workflow moved. Loaded once, then followed live on the user's realtime
  * room (`user:<name>`, event `notification`) — no polling.
+ *
+ * The bell itself is always there, from the server's HTML on: only its
+ * content waits for the data (`state` null), so the top bar doesn't move.
  */
 const ago = (iso?) => {
   const t = new Date(String(iso || "").replace(" ", "T")).getTime();
@@ -39,7 +42,7 @@ export function NotificationBell() {
   const load = useCallback(() => {
     loopar.call("Notification", "mine", { query: { limit: 20 }, freeze: false, notifyError: false })
       .then((r) => r && Array.isArray(r.items) && setState({ unread: Number(r.unread) || 0, items: r.items }))
-      .catch(() => setState(null));
+      .catch(() => {});
   }, []);
 
   useEffect(() => { if (user) load(); }, [user, load]);
@@ -64,16 +67,19 @@ export function NotificationBell() {
     .then(() => setState({ unread: 0, items: [] }))
     .catch(() => {});
 
-  if (!user || !state) return null;
+  if (!user) return null;
+  const unread = state?.unread || 0;
+  const items = state?.items || [];
 
   return (
-    <DropdownMenu>
+    // Opened without data (the first load failed or is on its way): ask again.
+    <DropdownMenu onOpenChange={(open) => { if (open && !state) load(); }}>
       <DropdownMenuTrigger asChild>
         <button type="button" title={__("Notifications")} className="relative inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent">
           <BellIcon className="h-4 w-4" />
-          {state.unread > 0 && (
+          {unread > 0 && (
             <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
-              {state.unread > 99 ? "99+" : state.unread}
+              {unread > 99 ? "99+" : unread}
             </span>
           )}
         </button>
@@ -82,12 +88,12 @@ export function NotificationBell() {
         <div className="flex items-center justify-between px-2 py-1">
           <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{__("Notifications")}</span>
           <span className="flex items-center gap-3">
-            {state.unread > 0 && (
+            {unread > 0 && (
               <button type="button" className="text-xs text-primary hover:underline" onClick={() => markRead({ all: 1 })}>
                 {__("Mark all as read")}
               </button>
             )}
-            {state.items.length > 0 && (
+            {items.length > 0 && (
               <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={clear}>
                 {__("Clear all")}
               </button>
@@ -95,7 +101,7 @@ export function NotificationBell() {
           </span>
         </div>
         <div className="max-h-[26rem] overflow-y-auto">
-          {state.items.map((n) => {
+          {items.map((n) => {
             const to = linkOf(n);
             const body = (
               <div className="min-w-0 flex-1">
@@ -116,7 +122,7 @@ export function NotificationBell() {
               <div key={n.name} onClick={read} className="flex w-full items-start gap-2 rounded px-2 py-1.5 hover:bg-accent">{body}</div>
             );
           })}
-          {!state.items.length && <div className="px-2 py-3 text-xs text-muted-foreground">{__("No notifications yet.")}</div>}
+          {!items.length && <div className="px-2 py-3 text-xs text-muted-foreground">{state ? __("No notifications yet.") : "…"}</div>}
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

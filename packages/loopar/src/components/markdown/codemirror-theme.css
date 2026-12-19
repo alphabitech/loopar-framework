@@ -1,0 +1,41 @@
+/* CodeMirror in the markdown editor (code blocks, the Markdown view, the HTML
+   dialog): theme colors from the site's palette (shadcn HSL triplets). */
+.loopar-cm {
+  --cmBg: hsl(var(--card));
+  --cmGutterBg: hsl(var(--muted));
+  --cmLine: hsl(var(--border));
+  --cmText: hsl(var(--foreground));
+  --cmMuted: hsl(var(--foreground) / 0.7);
+  --cmHover: hsl(var(--accent));
+  --cmSelection: hsl(var(--primary) / 0.24);
+  --cmBase: hsl(var(--background));
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  color: var(--cmText);
+}
+:is(.dark, [data-theme="dark"]) .loopar-cm { --cmSelection: hsl(var(--primary) / 0.32); }
+
+.loopar-cm .cm-editor {
+  background-color: var(--cmBg) !important;
+  border-radius: var(--radius);
+  font-family: var(--font-mono) !important;
+}
+.loopar-cm .cm-editor.cm-focused { outline: none; }
+.loopar-cm .cm-editor .cm-content {
+  font-family: inherit !important;
+  font-size: 14px;
+  color: var(--cmText);
+}
+.loopar-cm .cm-editor .cm-gutters {
+  background-color: var(--cmGutterBg) !important;
+  border-right: 1px solid var(--cmLine) !important;
+  color: var(--cmMuted) !important;
+}
+.loopar-cm .cm-editor .cm-activeLineGutter,
+.loopar-cm .cm-editor .cm-activeLine { background-color: var(--cmHover) !important; }
+.loopar-cm .cm-editor .cm-cursor { border-left-color: var(--cmText) !important; }
+.loopar-cm .cm-editor .cm-selectionBackground,
+.loopar-cm .cm-editor .cm-selection,
+.loopar-cm .cm-editor .cm-selectionMatch { background-color: var(--cmSelection) !important; }
+
+/* The Markdown view: the whole field. */
+.loopar-cm-source .cm-editor { min-height: 300px; border-radius: 0; }

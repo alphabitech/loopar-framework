@@ -4,26 +4,34 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./remark-mdx-html": "./src/remark-mdx-html.ts",
-    "./prism-languages": "./src/prism-languages.ts"
+    "./prism-languages": "./src/prism-languages.ts",
+    "./prepare": "./src/prepare.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.3",
     "@codemirror/commands": "6.11.1",
     "@codemirror/lang-json": "6.0.2",
+    "@codemirror/lang-markdown": "6.5.0",
     "@codemirror/language": "6.13.1",
+    "@codemirror/language-data": "6.5.2",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.14",
-    "@mdxeditor/editor": "4.3.3",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-code-block": "3.35.2",
+    "@tiptap/extension-image": "3.35.2",
+    "@tiptap/extension-list": "3.35.2",
+    "@tiptap/extension-paragraph": "3.35.2",
+    "@tiptap/extension-table": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/markdown": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/react": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "@tiptap/suggestion": "3.35.2",
     "@uiw/react-markdown-preview": "5.2.1",
-    "mdast-util-mdx-jsx": "3.2.0",
-    "micromark-extension-mdx-jsx": "3.0.2",
-    "micromark-extension-mdx-md": "2.0.0",
-    "micromark-factory-space": "2.0.1",
-    "micromark-util-character": "2.1.1",
+    "cm6-theme-basic-light": "0.2.0",
+    "codemirror": "6.0.2",
     "prism-react-renderer": "2.4.1",
-    "property-information": "7.1.0",
-    "refractor": "5.0.0",
-    "unist-util-visit-parents": "6.0.2"
+    "refractor": "5.0.0"
   }
 }

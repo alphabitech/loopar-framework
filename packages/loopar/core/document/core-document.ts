@@ -1,5 +1,5 @@
 'use strict'
-import { multipleValues } from '../global/element-definition.ts';
+import { multipleValues, isMarkdownContent } from '../global/element-definition.ts';
 import { parseOptionLines, optionsForParent } from '../global/select-options.ts';
 import { translateStructure } from '../global/i18n.ts';
 import DynamicField from './dynamic-field.ts';
@@ -1347,7 +1347,7 @@ export default class CoreDocument {
       }*/
       else if (field.element === PASSWORD) {
         return raw ? field.value : (field.value && field.value.length > 0 ? this.protectedPassword : "");
-      } else if(field.element === MARKDOWN){
+      } else if(isMarkdownContent(field.element)){
         return field.value;
       } else {
         return field.stringifyValue();

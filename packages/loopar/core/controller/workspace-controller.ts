@@ -254,11 +254,7 @@ export default class WorkspaceController extends AuthController {
     return true
   }
 
-  async render(__META__, checkAuth = false) {
-    if (checkAuth) {
-      ///await this.beforeAction();
-    }
-    
+  async render(__META__, checkAuth = false) {    
     // SSR has no File: components that build one get a Buffer-backed stand-in.
     (globalThis as { File?: unknown }).File = class SimulatedFile {
       declare buffer: Buffer;

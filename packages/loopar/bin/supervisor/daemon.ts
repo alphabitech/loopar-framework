@@ -154,6 +154,14 @@ function pipeLines(name: string, kind: 'out' | 'err', src: NodeJS.ReadableStream
   });
 }
 
+/** "4s", "2m 05s", "3h 12m" — how long a process ran. */
+function took(since: number | null) {
+  const s = Math.max(0, Math.round((Date.now() - (since || Date.now())) / 1000));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}m`;
+}
+
 function note(m: Managed, text: string, stream: 'out' | 'err' = 'out') {
   const line = `[supervisor] ${text}`;
   writeLog(m.logs?.[stream], `${stamp()}${line}\n`);
@@ -286,8 +294,11 @@ function onExit(m: Managed, child: ChildProcess, code: number | null, signal: st
     return;
   }
 
-  const expected = m.status === 'stopping' && (signal === 'SIGINT' || code === 0);
-  note(m, `exited (${signal || `code ${code}`})`, expected || (!signal && !code) ? 'out' : 'err');
+  // How it ended, in words: asked to stop, finished (code 0), or exited with an error.
+  const ran = took(m.startedAt);
+  if (m.status === 'stopping') note(m, `stopped after ${ran}`);
+  else if (!signal && code === 0) note(m, `finished in ${ran}`);
+  else note(m, `exited (${signal || `code ${code}`}) after ${ran}`, 'err');
   if (m.status === 'stopping' || m.status === 'stopped') {
     m.status = 'stopped';
     return;

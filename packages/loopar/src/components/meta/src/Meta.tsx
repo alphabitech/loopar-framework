@@ -1,5 +1,5 @@
 import React, { useMemo, memo } from "react";
-import { elementsDict as baseElementsDict } from "@global/element-definition";
+import { elementsDict as baseElementsDict, isMarkdownContent } from "@global/element-definition";
 import { useMetaModule } from "@loopar/components-loader";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
@@ -68,7 +68,7 @@ export const Meta = memo(function Meta(props: Record<string, any>) {
   const metaModule = useMetaModule(meta.element, isDesigner || def.designerOnly !== true);
   const Comp = metaModule?.default || metaModule;
 
-  if (Comp || meta.element === MARKDOWN) {
+  if (Comp || isMarkdownContent(meta.element)) {
     // Hydrate metaFields defaults here — the common point for SSR, the public
     // page and the designer — so the base render no longer depends on the
     // element editor mounting to see values like feature-card's default icon.

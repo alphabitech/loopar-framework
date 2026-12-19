@@ -722,7 +722,8 @@ export const BaseDesigner = (props?) => {
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
       // The side panel is fixed over the right edge; probe the visible canvas.
-      const right = Math.min(rect.right, stateRef.current.sidebarOpen ? window.innerWidth - 300 : window.innerWidth);
+      const panel = document.querySelector("[data-docked-panel]");
+      const right = Math.min(rect.right, panel ? panel.getBoundingClientRect().left : window.innerWidth);
       const x = Math.max(rect.left + 8, (rect.left + right) / 2);
       const y = Math.min(Math.max(window.innerHeight * 0.35, rect.top + 8), rect.bottom - 8);
       if (y <= rect.top) return null;
@@ -813,12 +814,14 @@ export const BaseDesigner = (props?) => {
     designerModeType === "preview" && setDesignerModeType("designer");
   }, [designerModeType]);
 
-  // "preview" = inline preview; design modes leave it and open the panel.
+  // "preview" = inline preview; design modes leave it. Only editing an element
+  // opens the panel (its properties live there): going back to "designer", on
+  // mount or when the selection clears, keeps it as the user left it.
   const handleSetMode = useCallback((newMode?) => {
     if (newMode === "preview") return setInline(true);
     setInline(false);
     stateRef.current.setDesignerModeType(newMode);
-    stateRef.current.handleSetSidebarOpen(true);
+    if (newMode === "editor") stateRef.current.handleSetSidebarOpen(true);
   }, [setInline]);
 
   // Toolbar toggle: full screen → back to inline; inline → design; a closed

@@ -37,6 +37,8 @@ export interface ElementDefinition {
   /** Writable elements that print their own way, whatever their format. */
   print?: PrintKind;
   droppable?: boolean;
+  /** Page content written in markdown: the server renders its value to HTML for the published page. */
+  markdownContent?: boolean;
   /** Paints its background image on a layer of its own (banner): gets the "Background Tailwind" field. */
   backgroundLayer?: boolean;
   designerClasses?: string | null;
@@ -394,7 +396,7 @@ export const CORE_ELEMENTS = {
     { element: "heading", icon: "Heading1", droppable: false, content: { text: "line" } },
     { element: "paragraph", icon: "Pilcrow", droppable: false, content: { text: "text" } },
     { element: "text_block", icon: "Type" },
-    { element: "markdown", icon: "BookOpenCheck", designerOnly: true, droppable: false, content: { value: "rich", label: "line" } },
+    { element: "markdown", icon: "BookOpenCheck", designerOnly: true, droppable: false, markdownContent: true, content: { value: "rich", label: "line" } },
     { element: "icon", icon: "Shapes" },
     { element: "link", icon: "Link", inline: true, droppable: false, content: { label: "line" } },
     { element: "button", icon: "SquareMousePointer", inline: true, content: { label: "line", slide_text: "line", slide_confirmed_text: "line" } },
@@ -544,6 +546,9 @@ export const elementsDict = Object.entries(elementsDefinition).reduce<Record<str
 
   return acc;
 }, {});
+
+/** Markdown page content: its value is markdown in the designer and HTML once the server renders it. */
+export const isMarkdownContent = (element) => elementsDict[element]?.def?.markdownContent === true;
 
 global.elementIsDroppable = (element) => {
   const def = elementsDict[element]?.def;

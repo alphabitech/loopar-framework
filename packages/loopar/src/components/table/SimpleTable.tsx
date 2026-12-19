@@ -9,8 +9,7 @@ import {
   TableRow,
   TableFooter,
 } from "@cn/components/ui/table";
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { DragGroup, useDraggable, useSortableList } from "@@tools/dnd/drag";
 
 import { EmptyTable } from "./EmptyTable";
 import { __ } from "@global/i18n";
@@ -90,21 +89,25 @@ function ResizeHandle({ columnKey, onLive, onResize }: Record<string, any>) {
   );
 }
 
-/** Header cell that can be dragged sideways to reorder its column. */
+const COLUMNS_LIST = "columns";
+
+/** The header row, where columns are dragged sideways to reorder them. */
+function SortableHeadRow(props: Record<string, any>) {
+  const list = useSortableList(COLUMNS_LIST, { axis: "x" });
+  return <TableRow ref={list.ref} {...props} />;
+}
+
+/** Header cell that can be dragged sideways to reorder its column (a short move still clicks: sort). */
 function SortableHeadCell({ id, className, style, ...props }: Record<string, any>) {
-  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id });
+  const { ref, handleProps } = useDraggable(id, { list: COLUMNS_LIST });
 
   return (
     <TableCell
-      ref={setNodeRef}
+      ref={ref}
       {...props}
-      {...listeners}
-      className={cn(className, isDragging && "z-20 bg-muted opacity-80")}
-      style={{
-        ...style,
-        transform: transform ? `translate3d(${Math.round(transform.x)}px, 0, 0)` : undefined,
-        transition,
-      }}
+      onPointerDown={handleProps.onPointerDown}
+      className={className}
+      style={{ ...style, touchAction: "manipulation" }}
     />
   );
 }
@@ -135,8 +138,6 @@ export function SimpleTable(props?) {
   const keyOf = (col?) => col.widthKey || col.data?.name;
   const widthOf = (col?) => (liveWidth && liveWidth.key === keyOf(col) ? liveWidth.width : col.width);
 
-  // A short move still clicks (sort); a longer one drags the column.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const reorderable = onReorder ? availableColumns.filter((c) => c.reorderable && c.data?.label).map((c) => c.data.name) : [];
 
   const renderRows = () =>
@@ -187,13 +188,15 @@ export function SimpleTable(props?) {
     return col.data?.format === "currency" ? formatCurrency(value) : formatNumber(value);
   };
 
+  const HeadRow = onReorder ? SortableHeadRow : TableRow;
+
   const table = (
     <Table 
       aria-label={__("sticky table")} 
       className="w-full overflow-hidden"
     >
       <TableHeader className="bg-muted/40">
-        <TableRow className="[&>td]:h-10 [&>td]:py-2 [&>td]:text-sm [&>td]:font-medium [&>td]:text-muted-foreground">
+        <HeadRow className="[&>td]:h-10 [&>td]:py-2 [&>td]:text-sm [&>td]:font-medium [&>td]:text-muted-foreground">
           {availableColumns.filter(c => c.data?.label).map((c) => {
             const { data, headProps = {} } = c;
             const sortField = c.sortField || data.name;
@@ -217,7 +220,7 @@ export function SimpleTable(props?) {
               </Cell>
             );
           })}
-        </TableRow>
+        </HeadRow>
       </TableHeader>
       <TableBody>
         {rowsCount === 0 ? (
@@ -250,17 +253,14 @@ export function SimpleTable(props?) {
   if (!onReorder) return table;
 
   return (
-    <DndContext
-      id={`list-columns-${tableId}`}
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={({ active, over }: Record<string, any>) => {
-        if (over && active.id !== over.id) onReorder(active.id, over.id);
+    <DragGroup
+      onDrop={({ active, list }) => {
+        // `list.index` is the column's new place: the column now there moves aside.
+        const to = list ? reorderable[list.index] : null;
+        if (to && to !== active.id) onReorder(active.id, to);
       }}
     >
-      <SortableContext items={reorderable} strategy={horizontalListSortingStrategy}>
-        {table}
-      </SortableContext>
-    </DndContext>
+      {table}
+    </DragGroup>
   );
 }

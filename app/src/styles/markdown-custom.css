@@ -2,13 +2,23 @@
   max-width: unset !important;
 }
 
+/* The markdown styles stop at a Loopar element written in the markdown
+   (`.loopar-md-component`: the editor and its rendered view,
+   components/markdown): it looks as on the page. Here, in the head, so the
+   server-rendered view already has it. The renderer's styles (unlayered, so
+   they beat the components' Tailwind utilities) are rolled back to the
+   layered ones, and the ones below skip it. */
+:is(.wmde-markdown .loopar-md-component, .loopar-md-component.wmde-markdown) :where(a, p, h1, h2, h3, h4, h5, h6, ul, ol, li, img, table, thead, tbody, tr, th, td, blockquote, code, pre, hr, strong, em) {
+  all: revert-layer;
+}
+
 .wmde-markdown{
   background-color: unset !important;
   color: unset !important;
   font-family: unset !important;
 }
 
-.lp-markdown code {
+.lp-markdown code:not(.loopar-md-component *) {
   background: none !important;
   padding: 0.2em 0.4em;
   border-radius: 6px;
@@ -16,7 +26,7 @@
   font-size: 85%;
 }
 
-.lp-markdown pre {
+.lp-markdown pre:not(.loopar-md-component *) {
   background: hsl(var(--secondary)) !important;
   border: 1px solid hsl(var(--border));
   padding: 16px;
@@ -28,61 +38,61 @@
   line-height: 1.45;
 }
 
-.lp-markdown pre code {
+.lp-markdown pre code:not(.loopar-md-component *) {
   background: transparent !important;
   padding: 0;
   font-size: inherit;
   color: inherit;
 }
 
-.light .lp-markdown pre {
+.light .lp-markdown pre:not(.loopar-md-component *) {
   color: #24292f;
 }
 
 .light .lp-markdown pre .token.keyword,
-.light .lp-markdown pre .token.tag { color: #cf222e; }
+.light .lp-markdown pre .token.tag:not(.loopar-md-component *) { color: #cf222e; }
 
 .light .lp-markdown pre .token.string,
-.light .lp-markdown pre .token.attr-value { color: #0a3069; }
+.light .lp-markdown pre .token.attr-value:not(.loopar-md-component *) { color: #0a3069; }
 
 .light .lp-markdown pre .token.function,
-.light .lp-markdown pre .token.class-name { color: #8250df; }
+.light .lp-markdown pre .token.class-name:not(.loopar-md-component *) { color: #8250df; }
 
-.light .lp-markdown pre .token.comment { color: #6e7781; }
+.light .lp-markdown pre .token.comment:not(.loopar-md-component *) { color: #6e7781; }
 
 .light .lp-markdown pre .token.number,
-.light .lp-markdown pre .token.boolean { color: #0550ae; }
+.light .lp-markdown pre .token.boolean:not(.loopar-md-component *) { color: #0550ae; }
 
 .light .lp-markdown pre .token.property,
-.light .lp-markdown pre .token.attr-name { color: #0550ae; }
+.light .lp-markdown pre .token.attr-name:not(.loopar-md-component *) { color: #0550ae; }
 
 .light .lp-markdown pre .token.operator,
-.light .lp-markdown pre .token.punctuation { color: #24292f; }
+.light .lp-markdown pre .token.punctuation:not(.loopar-md-component *) { color: #24292f; }
 
-.dark .lp-markdown pre {
+.dark .lp-markdown pre:not(.loopar-md-component *) {
   background: hsl(var(--secondary)/0.7) !important;
   color: #e6edf3;
 }
 
 .dark .lp-markdown pre .token.keyword,
-.dark .lp-markdown pre .token.tag { color: #ff7b72; }
+.dark .lp-markdown pre .token.tag:not(.loopar-md-component *) { color: #ff7b72; }
 
 .dark .lp-markdown pre .token.string,
-.dark .lp-markdown pre .token.attr-value { color: #a5d6ff; }
+.dark .lp-markdown pre .token.attr-value:not(.loopar-md-component *) { color: #a5d6ff; }
 
 .dark .lp-markdown pre .token.function,
-.dark .lp-markdown pre .token.class-name { color: #d2a8ff; }
+.dark .lp-markdown pre .token.class-name:not(.loopar-md-component *) { color: #d2a8ff; }
 
-.dark .lp-markdown pre .token.comment { color: #8b949e; }
+.dark .lp-markdown pre .token.comment:not(.loopar-md-component *) { color: #8b949e; }
 
 .dark .lp-markdown pre .token.number,
-.dark .lp-markdown pre .token.boolean { color: #79c0ff; }
+.dark .lp-markdown pre .token.boolean:not(.loopar-md-component *) { color: #79c0ff; }
 
 .dark .lp-markdown pre .token.property,
-.dark .lp-markdown pre .token.attr-name { color: #79c0ff; }
+.dark .lp-markdown pre .token.attr-name:not(.loopar-md-component *) { color: #79c0ff; }
 
 .dark .lp-markdown pre .token.operator,
-.dark .lp-markdown pre .token.punctuation { color: #e6edf3; }
+.dark .lp-markdown pre .token.punctuation:not(.loopar-md-component *) { color: #e6edf3; }
 
 .cm-editor {
   background: transparent !important;
@@ -99,41 +109,41 @@
   line-height: 1.45;
 }
 
-.wmde-markdown img {
+.wmde-markdown img:not(.loopar-md-component *) {
   background-color: transparent !important;
 }
 
-.lp-markdown table {
+.lp-markdown table:not(.loopar-md-component *) {
   border-collapse: collapse !important;
   margin: 0 0 16px 0 !important;
   width: 100% !important;
 }
 
-.lp-markdown th, .lp-markdown td {
+.lp-markdown th:not(.loopar-md-component *), .lp-markdown td:not(.loopar-md-component *) {
   border: 1px solid hsl(var(--border));
   padding: 6px 13px;
 }
 
-.lp-markdown th {
+.lp-markdown th:not(.loopar-md-component *) {
   background: hsl(var(--primary)/0.5);
   font-weight: 600;
 }
 
-.lp-markdown table tr {
+.lp-markdown table tr:not(.loopar-md-component *) {
   background-color: unset !important;
   border: unset !important;
 }
 
-.lp-markdown table tr:nth-child(2n) {
+.lp-markdown table tr:nth-child(2n):not(.loopar-md-component *) {
   background-color: hsl(var(--secondary)/0.7) !important;
   border: unset !important
 }
 
-.lp-markdown table tr:hover {
+.lp-markdown table tr:hover:not(.loopar-md-component *) {
   background-color: hsl(var(--primary)/0.5) !important;
 }
 
-.lp-markdown table th, .lp-markdown table td {
+.lp-markdown table th:not(.loopar-md-component *), .lp-markdown table td:not(.loopar-md-component *) {
   border: 1px solid hsl(var(--border)) !important;
 }
 
@@ -141,11 +151,11 @@
   padding: unset !important;
 }
 
-.lp-markdown ol {
+.lp-markdown ol:not(.loopar-md-component *) {
   margin-bottom: 0.5em !important;
 }
 
-.lp-markdown h1 {
+.lp-markdown h1:not(.loopar-md-component *) {
   font-size: 2em;
   font-weight: 600;
   margin: 24px 0 16px 0;
@@ -153,7 +163,7 @@
   border-bottom: 1px solid hsl(var(--border));
 }
 
-.lp-markdown h2 {
+.lp-markdown h2:not(.loopar-md-component *) {
   font-size: 1.5em;
   font-weight: 600;
   margin: 24px 0 16px 0;
@@ -161,8 +171,30 @@
   border-bottom: 1px solid hsl(var(--border));
 }
 
-.lp-markdown h3 {
+.lp-markdown h3:not(.loopar-md-component *) {
   font-size: 1.25em;
   font-weight: 600;
   margin: 24px 0 16px 0;
 }
+/* `:::name … :::` directives (packages/markdown/src/prepare.ts): a callout
+   titled by its name, like the `> [!NOTE]` alerts. */
+.lp-markdown .admonition {
+  margin: 16px 0;
+  padding: 8px 16px;
+  border-left: 4px solid hsl(var(--primary) / 0.6);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: hsl(var(--muted) / 0.5);
+}
+.lp-markdown .admonition::before {
+  content: attr(data-directive);
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.8em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.lp-markdown .admonition > :last-child { margin-bottom: 0; }
+.lp-markdown .admonition-tip { border-left-color: hsl(142 76% 36%); }
+.lp-markdown .admonition-info, .lp-markdown .admonition-note { border-left-color: hsl(217 91% 60%); }
+.lp-markdown .admonition-warning, .lp-markdown .admonition-caution { border-left-color: hsl(38 92% 50%); }
+.lp-markdown .admonition-danger { border-left-color: hsl(var(--destructive)); }

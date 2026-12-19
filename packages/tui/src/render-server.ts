@@ -1,21 +1,22 @@
 /**
  * Server tab drawing — see health.ts for the data.
  *
- *   head:  supervisor · core status                 [⚒ Build] [■ Stop]
+ *   head:  core status · mode · alerts                [↻ Restart] [⇄ mode]
  *   ─────────────────────────────────────────────────────────────────
  *   PROCESSES (table)            │ SYSTEM
- *   CORE · last 5 min (graphs)   │ BUILD (live release, waiting, state)
+ *   CORE · last 5 min (graphs)   │ HTTPS (certificates)
  *   CORE (heap, loop lag, http)  │
+ *   BACKUPS                      │
  *   ─────────────────────────────────────────────────────────────────
- *   [1 Logs] [2 Build]   info            [⤓ Follow] [⤢ Expand] [scope]
- *   the server's logs, or the build's output (full width, fills the rest)
+ *   Logs · core   info                   [⤓ Follow] [⤢ Expand] [scope]
+ *   the server's logs (full width, fills the rest)
  *
  * Like pm2 monit: the numbers on top, the logs below. `z` lets the pane
  * fill the tab. One column of numbers on narrow terminals.
  */
 import { A, displayWidth, stripAnsi } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
-import { serverState, buildProc, buildRunning, HISTORY } from "./health.ts";
+import { serverState, HISTORY } from "./health.ts";
 import { pill, headRows, infoRows, padCells, hr, barRows, paintLog, buttonRows, logPaneLines, U, UO } from "./render.ts";
 import { CORE_PROCESS_NAME, BUILD_PROCESS_NAME } from "loopar/bin/process-manager";
 import { corePort, coreEnv } from "loopar/core/config/core-config";
@@ -41,9 +42,9 @@ export function fmtDur(secs: number | null | undefined) {
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 
-const fmtCpu = (v: number | null | undefined) => (v == null ? "…" : `${v >= 100 ? Math.round(v) : v.toFixed(1)}%`);
-const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
-const since = (ms: number | null | undefined) => (ms ? (Date.now() - ms) / 1000 : null);
+export const fmtCpu = (v: number | null | undefined) => (v == null ? "…" : `${v >= 100 ? Math.round(v) : v.toFixed(1)}%`);
+export const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+export const since = (ms: number | null | undefined) => (ms ? (Date.now() - ms) / 1000 : null);
 
 /** green under 70%, yellow under 90%, red above. */
 const levelColor = (pct: number) => (pct >= 90 ? A.red : pct >= 70 ? A.yellow : A.green);
@@ -84,9 +85,9 @@ function spark(values: number[], w: number, floor = 1, color = A.cyan, relative 
   return cells.map((v) => (v === null ? `${A.gray}·${A.reset}` : `${color}${SPARK[level(v)]}${A.reset}`)).join("");
 }
 
-const cut = (t: string, n: number) => (n <= 0 ? "" : t.length > n ? t.slice(0, Math.max(0, n - 1)) + "…" : t);
-const title = (t: string, extra = "") => `${A.bold}${A.gray}${t}${A.reset}${extra ? ` ${A.dim}${extra}${A.reset}` : ""}`;
-const key = (k: string) => `${A.dim}${k.padEnd(9)}${A.reset}`;
+export const cut = (t: string, n: number) => (n <= 0 ? "" : t.length > n ? t.slice(0, Math.max(0, n - 1)) + "…" : t);
+export const title = (t: string, extra = "") => `${A.bold}${A.gray}${t}${A.reset}${extra ? ` ${A.dim}${extra}${A.reset}` : ""}`;
+export const key = (k: string) => `${A.dim}${k.padEnd(9)}${A.reset}`;
 const rcol = (t: string, w: number) => " ".repeat(Math.max(0, w - displayWidth(stripAnsi(t)))) + t;
 
 // ─── sections ────────────────────────────────────────────────────────────────
@@ -202,50 +203,6 @@ function systemLines(w: number) {
   return out;
 }
 
-function buildLines(w: number) {
-  const s = serverState();
-  const b = s?.build;
-  const out = [title("BUILD")];
-  if (!b) { out.push(`${A.dim}reading…${A.reset}`); return out; }
-  const when = (at: number | null) => (at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "?");
-  const live = b.releases.find((r) => r.live);
-  out.push(b.tag
-    ? `${key("live")}${A.bold}${when(b.tagAt)}${A.reset} ${A.dim}· built ${fmtDur(since(b.tagAt))} ago${A.reset}${live && b.releases[0] && !b.releases[0].live ? ` ${A.yellow}· rolled back (a newer one exists)${A.reset}` : ""}`
-    : `${key("live")}${A.yellow}no release yet${A.reset} ${A.dim}— build one to run in production${A.reset}`);
-  if (b.releases.length > 1) {
-    const list = b.releases.map((r) => (r.live ? `${A.green}● ${when(r.at)}${A.reset}` : `${A.dim}${when(r.at)}${A.reset}`)).join(`${A.dim} · ${A.reset}`);
-    out.push(`${key("releases")}${list}`);
-  }
-  if (b.pending?.length) {
-    const list = b.pending.map((e) => `${e.app} (${e.reason})`).join(" · ");
-    out.push(`${key("waiting")}${A.yellow}${b.pending.length} change${b.pending.length === 1 ? "" : "s"}${A.reset} ${A.dim}${cut(list, w - 22)}${A.reset}`);
-  } else {
-    out.push(`${key("waiting")}${A.dim}nothing — the live release has every change the App Manager recorded${A.reset}`);
-  }
-  const p = buildProc();
-  const running = p && (p.status === "online" || p.status === "launching");
-  if (running) {
-    out.push(`${key("state")}${A.yellow}◐ building${A.reset} · ${fmtDur(since(p.startedAt))} ${A.dim}· from this TUI · goes on if you quit${A.reset}`);
-  } else if (b.lock) {
-    out.push(`${key("state")}${A.yellow}◐ building${A.reset} · ${fmtDur(since(b.lock.startedAt))} ${A.dim}· from ${b.lock.initiator || "another place"} (pid ${b.lock.pid})${A.reset}`);
-  } else if (p?.exitedAt) {
-    const took = p.startedAt ? ` in ${fmtDur((p.exitedAt - p.startedAt) / 1000)}` : "";
-    const how = p.exitCode === 0 ? `${A.green}✓ last build finished${A.reset}`
-      : p.exitSignal ? `${A.gray}■ last build stopped${A.reset}`
-      : `${A.red}✖ last build failed${A.reset} ${A.dim}(exit ${p.exitCode})${A.reset}`;
-    out.push(`${key("state")}${how} ${A.dim}${clock(p.exitedAt)}${took}${A.reset}`);
-  } else {
-    // The supervisor restarted since: how the last build ended is in its log.
-    const lines = s?.buildLines || [];
-    const exit = [...lines].reverse().find((l) => /^\[supervisor\] exited \(/.test(l.text));
-    const code = exit ? /code (\d+)/.exec(exit.text)?.[1] : null;
-    if (exit && code === "0") out.push(`${key("state")}${A.green}✓ last build finished${A.reset} ${A.dim}${exit.at ? clock(exit.at) : ""} · ${U}b${UO} builds a new one${A.reset}`);
-    else if (exit) out.push(`${key("state")}${A.red}✖ last build ${code ? `failed (exit ${code})` : "stopped"}${A.reset} ${A.dim}${exit.at ? clock(exit.at) : ""} · ${U}b${UO} builds again${A.reset}`);
-    else out.push(`${key("state")}${A.dim}idle — ${U}b${UO} builds a new release${A.reset}`);
-  }
-  return out;
-}
-
 function httpsLines(w: number) {
   const s = serverState();
   const c = s?.certs;
@@ -287,32 +244,13 @@ function backupLines(w: number) {
   return out;
 }
 
-/** The build's output for a pane `w` wide and `h` tall (or scrolled up). */
-function buildOutput(w: number, h: number) {
-  const s = serverState();
-  const lines = (s?.buildLines || []).filter((l) => stripAnsi(l.text).trim() !== "");
-  if (!lines.length) return [`${A.dim}No build output yet — ${U}b${UO} builds a new release.${A.reset}`];
-  const maxUp = Math.max(0, lines.length - h);
-  if (s) s.buildScroll = Math.min(s.buildScroll, maxUp);
-  const end = lines.length - (s?.buildScroll || 0);
-  const out = [];
-  for (const l of lines.slice(Math.max(0, end - h), end)) {
-    const plain = stripAnsi(l.text);
-    const t = l.at ? `${A.dim}${new Date(l.at).toTimeString().slice(0, 8)}${A.reset} ` : "";
-    const room = w - (l.at ? 9 : 0);
-    const color = /^\[supervisor\]/.test(plain) ? A.dim : /❌|✖|error/i.test(plain) ? A.red : /✅|✓/.test(plain) ? A.green : paintLog(plain);
-    out.push(`${t}${color}${cut(plain, room)}${A.reset}`);
-  }
-  return out;
-}
-
 // ─── the tab ─────────────────────────────────────────────────────────────────
 
 export function renderServer(lines: string[], width: number, height: number) {
   const s = serverState();
   const tall = barRows(height) > 1;
 
-  // Head: who keeps the server up, and the build actions.
+  // Head: who keeps the server up, and the server's actions.
   const core = s?.stats?.processes.find((p) => p.name === CORE_PROCESS_NAME);
   const coreChip = !s?.stats ? (s?.supervisor === false ? pill(" ✖ supervisor down ", "red") : s?.statsNote ? pill(" ⚠ old supervisor · restart it ", "yellow") : `${A.gray}…${A.reset}`)
     : core?.status === "online" ? pill(" ● core online ", "green")
@@ -334,19 +272,12 @@ export function renderServer(lines: string[], width: number, height: number) {
   const alertLine = alerts.length
     ? ` ${alerts.some((x) => x.level === "error") ? A.red : A.yellow}⚠ ${cut(alerts.map((x) => x.text).join(" · "), Math.max(20, width - 70))}${A.reset}`
     : s?.stats ? ` ${A.dim}✓ no alerts${A.reset}` : "";
-  const running = buildRunning();
-  const ours = (() => { const p = buildProc(); return !!p && (p.status === "online" || p.status === "launching"); })();
   lines.push(...headRows({
     left: tall ? [info, modeLine, alertLine] : [`${info} ${A.dim}·${A.reset}${modeLine}`],
     leftW: Math.max(displayWidth(stripAnsi(info)), displayWidth(stripAnsi(modeLine)), displayWidth(stripAnsi(alertLine))), x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
       { label: ` ↻ ${U}R${UO}estart `, color: "primary", action: "restart" },
       { label: modeLabel, color: prod ? "magenta" : "green", action: "mode" },
-      { label: running ? ` ◐ Building… ` : ` ⚒ ${U}B${UO}uild `, color: "yellow", action: "server-build", disabled: running },
-      // One slot: Stop while a build runs here, Rollback otherwise.
-      ours
-        ? { label: ` ■ Stop ${U}x${UO} `, color: "red", action: "server-stop-build" }
-        : { label: ` ⟲ Rollback `, color: "white", action: "rollback", disabled: running || (s?.build?.releases?.length || 0) < 2 },
     ],
   }));
   lines.push(hr(width));
@@ -364,7 +295,7 @@ export function renderServer(lines: string[], width: number, height: number) {
       const left = [...processLines(lw), "", ...graphLines(lw), ...coreLines(lw)];
       left.push("", ...backupLines(lw));
       const https = httpsLines(rw);
-      const right = [...systemLines(rw), "", ...buildLines(rw), ...(https.length ? ["", ...https] : [])];
+      const right = [...systemLines(rw), ...(https.length ? ["", ...https] : [])];
       const n = Math.min(room, Math.max(left.length, right.length));
       for (let i = 0; i < n; i++) {
         lines.push(` ${padCells(cut2(left[i] || "", lw), lw)} ${A.gray}│${A.reset} ${cut2(right[i] || "", rw)}`);
@@ -372,36 +303,30 @@ export function renderServer(lines: string[], width: number, height: number) {
     } else {
       const w = width - 2;
       const https = httpsLines(w);
-      const all = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...systemLines(w), "", ...buildLines(w), ...(https.length ? ["", ...https] : []), "", ...backupLines(w)];
+      const all = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...systemLines(w), ...(https.length ? ["", ...https] : []), "", ...backupLines(w)];
       for (const l of all.slice(0, room)) lines.push(` ${cut2(l, w)}`);
     }
     lines.push(hr(width));
   }
 
-  // ── Pane: the server's logs, or the build's output ──
-  const pane = state.serverPane === "build" ? "build" : "logs";
+  // ── Pane: the server's logs (the CODE section has the tasks' output) ──
   const L = state.logs && !state.logs.embedded ? state.logs : null;
   const y0 = lines.length + 1;
   const tabs = buttonRows([
-    { label: ` ${U}1${UO} Logs${L ? ` · ${L.name ? "core" : "all"}` : ""} `, color: pane === "logs" ? "primary" : "dark", action: "pane-logs" },
-    { label: ` ${U}2${UO} Build${running ? " ◐" : ""} `, color: pane === "build" ? "primary" : "dark", action: "pane-build" },
+    { label: ` Logs · ${L?.name ? "core" : "all processes"} `, color: "primary", action: "pane-logs" },
   ], { x0: 2, y0, tall: false, maxW: Math.floor(width / 2) });
-  const following = pane === "logs" ? !!L?.follow : !s?.buildScroll;
-  const where = pane === "logs"
-    ? (!L ? `${A.dim}loading…${A.reset}` : following ? `${A.green}● ${L.live ? "live" : "polling"}${A.reset}` : `${A.yellow}❚❚ paused${A.dim} · End follows${A.reset}`)
-    : (following ? (running ? `${A.green}● live${A.reset}` : `${A.dim}last build${A.reset}`) : `${A.yellow}❚❚ ${s?.buildScroll} up${A.dim} · End follows${A.reset}`);
+  const following = !!L?.follow;
+  const where = !L ? `${A.dim}loading…${A.reset}` : following ? `${A.green}● ${L.live ? "live" : "polling"}${A.reset}` : `${A.yellow}❚❚ paused${A.dim} · End follows${A.reset}`;
   const left = `${tabs.rows[0]}  ${where}`;
   const buttons = [
     { label: ` ⤓ ${U}F${UO}ollow `, color: "green", action: "pane-follow", disabled: following },
     { label: state.serverMax ? ` ⤡ Collapse ${U}z${UO} ` : ` ⤢ Expand ${U}z${UO} `, color: "white", action: "pane-max" },
+    { label: L?.name ? ` ${U}a${UO}ll processes ` : ` core only ${U}a${UO} `, color: "blue", action: "pane-scope" },
   ];
-  if (pane === "logs") buttons.push({ label: L?.name ? ` ${U}a${UO}ll processes ` : ` core only ${U}a${UO} `, color: "blue", action: "pane-scope" });
   lines.push(...headRows({ left: [" " + left], leftW: 1 + displayWidth(stripAnsi(left)), x0: 1, y0, width: width - 1, tall: false, buttons }));
 
   const viewH = Math.max(1, height - lines.length - 2);
-  const body = pane === "logs"
-    ? (L ? logPaneLines(L, width - 2, viewH) : [`${A.dim}loading…${A.reset}`])
-    : buildOutput(width - 2, viewH);
+  const body = L ? logPaneLines(L, width - 2, viewH) : [`${A.dim}loading…${A.reset}`];
   for (let i = 0; i < viewH; i++) lines.push(body[i] ? ` ${cut2(body[i], width - 2)}` : "");
 
   lines.push(hr(width));
@@ -409,11 +334,11 @@ export function renderServer(lines: string[], width: number, height: number) {
   const msgColor = state.messageKind === "error" ? A.red : state.messageKind === "ok" ? A.green : A.dim;
   lines.push(state.message
     ? ` ${icon} ${msgColor}${state.message}${A.reset}`
-    : ` ${A.dim}1 logs · 2 build · ↑↓ scroll · End follow · z expand · a scope · r restart · m mode · b build · x stop · v rollback · Tab sections${A.reset}`);
+    : ` ${A.dim}↑↓ scroll · End follow · z expand · a scope · r restart · m mode · Tab sections (build, install, check: CODE)${A.reset}`);
 }
 
 /** Cut an ANSI line to `w` cells (keeps colors when it fits, drops them when cut). */
-function cut2(line: string, w: number) {
+export function cut2(line: string, w: number) {
   const plain = stripAnsi(line);
   if (displayWidth(plain) <= w) return line;
   return cut(plain, w);

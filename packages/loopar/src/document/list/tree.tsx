@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import loopar, { useRealtime } from "loopar";
-import {
-  DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
-} from "@dnd-kit/core";
+import { DragGroup, useDraggable, useDropTarget } from "@@tools/dnd/drag";
 import { ChevronRightIcon, ChevronsDownUpIcon, ChevronsUpDownIcon, CheckIcon, CornerLeftUpIcon, Loader2, PlusIcon } from "lucide-react";
 import { Link } from "@link";
 import { Button } from "@cn/components/ui/button";
@@ -73,11 +71,11 @@ function cellOf(col?, row?) {
 const amount = (value?, format?) => (format === "currency" ? formatCurrency(value) : formatNumber(value, { maximumFractionDigits: 2 }));
 
 function RootDrop({ active }: Record<string, any>) {
-  const { setNodeRef, isOver } = useDroppable({ id: ROOT, disabled: !active });
+  const { ref, isOver } = useDropTarget(ROOT, { disabled: !active });
   if (!active) return null;
   return (
     <div
-      ref={setNodeRef}
+      ref={ref}
       className={cn(
         // Floats over the page: showing it must not push the rows being aimed at.
         "fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit items-center gap-2 rounded-full border border-dashed bg-popover px-5 py-3 text-sm text-muted-foreground shadow-lg transition-colors",
@@ -91,9 +89,9 @@ function RootDrop({ active }: Record<string, any>) {
 }
 
 function Row({ node, row, title, columns, totals, sums, dimmed, movable, accepts, dragging, onToggle, onAddChild, onOpen, Entity, portal, onDelete }: Record<string, any>) {
-  const drag = useDraggable({ id: row.name, data: { row }, disabled: !movable });
-  const drop = useDroppable({ id: row.name, disabled: !dragging || !accepts });
-  const ref = (el?) => { drag.setNodeRef(el); drop.setNodeRef(el); };
+  const drag = useDraggable(row.name, { data: { row }, disabled: !movable });
+  const drop = useDropTarget(row.name, { disabled: !dragging || !accepts });
+  const ref = (el?) => { drag.ref(el); drop.ref(el); };
   const showName = String(title).toLowerCase() !== String(row.name).toLowerCase();
 
   return (
@@ -121,8 +119,7 @@ function Row({ node, row, title, columns, totals, sums, dimmed, movable, accepts
             </Button>
           ) : <span className="size-6 shrink-0" />}
           <div
-            {...(movable ? drag.listeners : {})}
-            {...(movable ? drag.attributes : {})}
+            {...(movable ? { onPointerDown: drag.handleProps.onPointerDown } : {})}
             className={cn("flex min-w-0 flex-1 items-center", movable && "cursor-grab", dimmed && "opacity-60")}
           >
             <Link
@@ -265,7 +262,6 @@ export function TreeView({ ctrl }: Record<string, any>) {
     setFolded([...next].filter((n) => built.byName[n]));
   }, [foldedSet, setFolded, built]);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const canCreate = !Entity.read_only && canOn(entity, "create");
   const movable = (row?) => !!tree?.editable && !Entity.read_only && !visible && canOn(entity, "update", row);
 
@@ -284,9 +280,8 @@ export function TreeView({ ctrl }: Record<string, any>) {
     });
   };
 
-  const onDragEnd = ({ active: a, over }: Record<string, any>) => {
-    setActive(null);
-    const row = a?.data?.current?.row;
+  const onDrop = ({ active: a, over }: Record<string, any>) => {
+    const row = a?.data?.row;
     if (!row || !over) return;
     if (over.id !== ROOT && !canMoveUnder(built.children, row.name, over.id)) return;
     move(row, over.id);
@@ -309,13 +304,11 @@ export function TreeView({ ctrl }: Record<string, any>) {
   const firstLabel = baseColumns().find((col) => col.data?.name === titleFields[0])?.data?.label || "Name";
 
   return (
-    <DndContext
-      sensors={sensors}
-      // The row under the pointer is the target, wherever the dragged row was grabbed.
-      collisionDetection={pointerWithin}
-      onDragStart={({ active: a }: Record<string, any>) => setActive(a?.data?.current?.row || null)}
-      onDragCancel={() => setActive(null)}
-      onDragEnd={onDragEnd}
+    // The row under the pointer is the target, wherever the dragged row was grabbed.
+    <DragGroup
+      onDragStart={(item) => setActive(item.data?.row || null)}
+      onDragEnd={() => setActive(null)}
+      onDrop={onDrop}
     >
       <div className="flex flex-col gap-3">
         <div className="flex items-start gap-2">
@@ -404,13 +397,6 @@ export function TreeView({ ctrl }: Record<string, any>) {
       </div>
 
       {opened && <EntryModal initialPath={opened} onClose={closeModal} onSaved={closeModal} />}
-      <DragOverlay>
-        {active ? (
-          <div className="inline-flex max-w-xs cursor-grabbing items-center rounded-lg border bg-card px-3 py-1.5 text-sm font-medium shadow-lg">
-            <span className="truncate">{titleOf(active)}</span>
-          </div>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+    </DragGroup>
   );
 }

@@ -527,9 +527,9 @@ export function WorkspaceProvider({
     });
   }, [pathname, fetchDocument]);
 
-  const getActiveDocument = useCallback(() => {
-    return (Object.values(Documents).find(Document => Document.active) || {}).Document
-  }, [Documents]);
+  // The active entry: its Document and the View that renders it.
+  const activeDocument = useMemo(() => Object.values(Documents).find(doc => doc.active) || null, [Documents]);
+  const getActiveDocument = useCallback(() => activeDocument?.Document, [activeDocument]);
 
   // Persisted UI state belongs to the active entity (its list view, designer
   // mode, panels…): another entity starts from the defaults. Named while
@@ -617,6 +617,7 @@ export function WorkspaceProvider({
     activeParentMenu: getActiveParentMenu(),
     ENVIRONMENT: __META__.environment || props.ENVIRONMENT,
     ActiveView,
+    activeDocument,
     activePage,
     activeModule,
     refresh,
@@ -638,6 +639,7 @@ export function WorkspaceProvider({
     props.menuItems,
     getActiveParentMenu,
     ActiveView,
+    activeDocument,
     activePage,
     activeModule,
     refresh,

@@ -132,10 +132,22 @@ export const getAnimation = (animation?, notContains?) => {
   }
 }
 
+/** `from` of an animation → the variables reveal.css (`lp-reveal`) reads. */
+export const revealVars = (from: Record<string, any> = {}) => {
+  const vars: Record<string, any> = {};
+  if (from.o !== undefined) vars["--lp-o"] = from.o;
+  if (from.x) vars["--lp-x"] = from.x;
+  if (from.y) vars["--lp-y"] = from.y;
+  if (from.s !== undefined) vars["--lp-s"] = from.s;
+  if (from.rx) vars["--lp-rx"] = from.rx;
+  return vars;
+};
+
 const animation = {
   animations,
   reverseAnimation,
   getAnimation,
+  revealVars,
 }
 
 export default animation;

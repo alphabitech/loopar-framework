@@ -11,9 +11,7 @@
  * Keys (backups view): ↑↓ move · n back up now · r restore · d delete ·
  * F5 reload · Tab/Esc back to tenants
  */
-import {
-  listBackups, listLocalBackups, createBackup, restoreBackup, deleteBackup, readSettingsBare, readHead,
-} from "loopar/core/backup/index";
+import { backupLib } from "./lazy.ts";
 import { buildLineage, layoutLanes } from "./backup-tree.ts";
 import { restoreInCore } from "./core-ipc.ts";
 import { readTenant } from "loopar/bin/tenant/tenant-builder";
@@ -37,7 +35,7 @@ function B() {
 
 /** Tree + HEAD for the current rows (the same model the desk draws). */
 function relineage(b) {
-  b.head = readHead(process.cwd(), b.tenant);
+  b.head = backupLib.ready?.readHead(process.cwd(), b.tenant) ?? null;
   b.lineage = buildLineage(b.rows, b.head);
   b.tree = layoutLanes(b.rows, b.lineage);
   b.cursor = Math.min(b.cursor, Math.max(0, b.rows.length - 1));
@@ -57,6 +55,9 @@ const REMOTE_DELAY_MS = 350; // only after the cursor rests on a tenant
  */
 export function showBackupsOf(tenant) {
   if (!tenant || state.backups?.tenant === tenant) return;
+  // The engine loads after the first frame: show this tenant's once it is in.
+  if (!backupLib.ready) { void backupLib().then(() => { if (state.view === "tenants") { state.backups = null; showBackupsOf(tenant); render(); } }); return; }
+  const { listLocalBackups } = backupLib.ready;
   let b = cache.get(tenant);
   if (!b) { b = emptyState(tenant); cache.set(tenant, b); }
   state.backups = b;
@@ -91,7 +92,7 @@ export async function reloadBackups({ keepMessage = false } = {}) {
   b.loading = true;
   render();
   try {
-    const r = await silenced(() => listBackups({ tenant: b.tenant }));
+    const r = await silenced(async () => (await backupLib()).listBackups({ tenant: b.tenant }));
     b.rows = r.rows.map(withParent);
     b.destination = r.destination;
     b.remoteError = r.remoteError;
@@ -121,7 +122,7 @@ export async function backupNow() {
   state.message = `backing up ${b.tenant}…`;
   render();
   try {
-    const r = await silenced(() => createBackup({ tenant: b.tenant, kind: "manual", onStep: (s) => { state.message = `backing up ${b.tenant}: ${s}…`; render(); } }));
+    const r = await silenced(async () => (await backupLib()).createBackup({ tenant: b.tenant, kind: "manual", onStep: (s) => { state.message = `backing up ${b.tenant}: ${s}…`; render(); } }));
     const where = !r.remote.destination ? ""
       : r.remote.ok ? ` It was copied to ${r.remote.destination}.` : ` It was NOT copied to ${r.remote.destination}: ${r.remote.error}`;
     notice(`Saved ${r.file}.${where}`, r.remote.ok === false ? "warn" : "ok", `Back up · ${b.tenant}`);
@@ -142,7 +143,7 @@ export async function restoreSelected() {
   const b = B();
   const row = b.rows[b.cursor];
   if (!row) return;
-  const settings = await silenced(() => readSettingsBare(process.cwd(), b.tenant));
+  const settings = await silenced(async () => (await backupLib()).readSettingsBare(process.cwd(), b.tenant));
   const steps: Record<string, any>[] = [{
     key: "confirm",
     label: `Type ${b.tenant} to confirm`,
@@ -191,7 +192,7 @@ async function restoreOffline(tenant, row, passphrase, settings, step) {
   const wasOn = readTenant(tenant)?.status === "active";
   try {
     if (wasOn) { step("Turning it off"); await actions.stop(tenant); }
-    return await silenced(() => restoreBackup({
+    return await silenced(async () => (await backupLib()).restoreBackup({
       tenant, file: row.file, passphrase: passphrase || undefined, settings, onStep: step,
     }));
   } finally {
@@ -209,7 +210,7 @@ export function deleteSelected() {
     question: `Delete ${row.file}${row.local && row.remote ? " (here and remote)" : ""}?`,
     onYes: async () => {
       try {
-        await silenced(() => deleteBackup({ tenant: b.tenant, file: row.file, where: row.local && row.remote ? "both" : row.local ? "local" : "remote" }));
+        await silenced(async () => (await backupLib()).deleteBackup({ tenant: b.tenant, file: row.file, where: row.local && row.remote ? "both" : row.local ? "local" : "remote" }));
         state.message = `deleted ${row.file}`; state.messageKind = "ok";
       } catch (e) {
         notice(errText(e), "error", `Delete · ${b.tenant}`);

@@ -8,7 +8,8 @@ export const DocumentProvider = ({ ctrl, Document = ctrl.Document, layout, optio
   // A document rendered inside another one (a page's contact form) doesn't
   // set the page title: the outer document does.
   const nested = !!useContext(DocumentContext)?.ctrl;
-  const [sidebarOpen, setSidebarOpen] = usePersist(Document.name + "sidebarOpen");
+  // The designer's side panel: open until the user closes it.
+  const [sidebarOpen, setSidebarOpen] = usePersist(Document.name + "sidebarOpen", true);
   const { inModal, onClose, onSaved }: Record<string, any> = ctrl.props || {};
 
   const value = useMemo(() => ({
