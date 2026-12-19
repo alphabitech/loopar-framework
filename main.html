@@ -53,9 +53,9 @@
   >
     <div className="h-full w-full" id="__[loopar-root]__" translate="no"><!--ssr-outlet--></div>
     <script>
-      /* Reload / back-forward: put the window back where it was before the
-         first paint. The server HTML is laid out by now; waiting for the
-         bundle (scroll-memory.ts boot) painted the top first and jumped.
+      /* Reload / back-forward: put the window back where it was as soon as
+         the server HTML is laid out, instead of waiting for the bundle
+         (scroll-memory.ts boot), which painted the top first and jumped late.
          Same storage and entry id as scroll-memory.ts. */
       (function () {
         try {
