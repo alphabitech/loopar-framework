@@ -21,8 +21,7 @@ export default defineEntity({
             options: `mysql
 mariadb
 postgres
-sqlite
-mssql`,
+sqlite`,
             required: true,
             default_value: "mysql",
             description: "SQLite keeps the data in a local file. The other engines need a running server.",

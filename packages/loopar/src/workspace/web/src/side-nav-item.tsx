@@ -1,9 +1,8 @@
 import React, {useEffect} from "react";
 import {Link} from "@link";
-import { ChevronDownIcon, ChevronRightIcon } from "@radix-ui/react-icons";
+import { ChevronDownIcon, ChevronRightIcon, DotIcon } from "lucide-react";
 import { usePersist } from "@services/persist-state";
 import {cn} from "@cn/lib/utils";
-import { DotFilledIcon } from "@radix-ui/react-icons";
 
 export const SideNavItem = (props?) => {
   const {
@@ -58,7 +57,7 @@ export const SideNavItem = (props?) => {
             className="flex items-center flex-1"
           >
             {Icon && <Icon className="mr-2"/> }
-            {isChild && active && !hasChildren && <DotFilledIcon className="p-0 m-0 w-7 h-7 inline-block -ml-6 pl-[2px] -mr-1"/>}
+            {isChild && active && !hasChildren && <DotIcon strokeWidth={4} className="p-0 m-0 w-7 h-7 inline-block -ml-6 pl-[2px] -mr-1"/>}
             {title}
           </button>
         </Link>
@@ -73,9 +72,9 @@ export const SideNavItem = (props?) => {
             type="button"
           >
             {open ? (
-              <ChevronDownIcon className="transition-transform" />
+              <ChevronDownIcon className="size-4 transition-transform" />
             ) : (
-              <ChevronRightIcon className="transition-transform" />
+              <ChevronRightIcon className="size-4 transition-transform" />
             )}
           </button>
         )}

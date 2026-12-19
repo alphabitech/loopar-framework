@@ -7,7 +7,7 @@
  * runs) with `bun test` in CHILD processes — never inside the core:
  * integration tests boot throwaway tenants under sites/. One process per file:
  * `bun test` shares one process between the files it is given, and each
- * integration file owns its tenant. Each file's JUnit report becomes
+ * integration file owns its tenant. Several files run at once (testJobs()). Each file's JUnit report becomes
  * events of a structured, incrementally updated run.
  *
  * Bare-mode safe (fs + child_process only): the TUI imports it without the
@@ -51,6 +51,39 @@ const MAX_TESTS = 5000;
 const MAX_FAILURES = 500;
 const MAX_OUTPUT = 400;
 const toPosix = (p: string) => p.split(path.sep).join('/');
+
+/**
+ * Test files run at the same time (one process each; their artifacts carry
+ * the pid, so they never meet): one per CPU, one per GB of memory at most.
+ * LOOPAR_TEST_JOBS overrides it (1: one file after another).
+ */
+export function testJobs(): number {
+  const asked = Math.floor(Number(process.env.LOOPAR_TEST_JOBS));
+  if (asked >= 1) return asked;
+  return Math.max(1, Math.min(os.availableParallelism(), Math.floor(os.totalmem() / 1024 ** 3)));
+}
+
+/**
+ * A file whose header says `@test-alone` changes something every test reads
+ * (a file of a repo app): it runs by itself, after the others.
+ */
+export function runsAlone(root: string, file: string): boolean {
+  try { return /^\s*(\/\/|\/?\*+)\s*@test-alone\b/m.test(fs.readFileSync(path.join(root, file), 'utf8')); } catch { return false; }
+}
+
+/**
+ * Run `one` over the files, `jobs` at a time, then those that run alone, one
+ * by one. `stopped` is asked before each file.
+ */
+export async function runPool(root: string, files: string[], jobs: number, one: (file: string) => Promise<void>, stopped: () => boolean = () => false) {
+  const alone = files.filter((f) => runsAlone(root, f));
+  for (const [group, size] of [[files.filter((f) => !alone.includes(f)), jobs], [alone, 1]] as const) {
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(Math.max(1, size), group.length) }, async () => {
+      while (next < group.length && !stopped()) await one(group[next++]);
+    }));
+  }
+}
 
 /** A test file of the repo, as listTestFiles() returns it. */
 export interface TestFileEntry {
@@ -122,6 +155,8 @@ export interface RunTestsOptions {
   app?: string | null;
   namePattern?: string | null;
   timeoutMs?: number;
+  /** Files at the same time (default testJobs()). */
+  jobs?: number;
   onEvent?: ((event: ReporterEvent, run: TestRun) => void) | null;
   env?: Record<string, string>;
 }
@@ -431,9 +466,10 @@ export class TestRun {
  * @param {string}   [opts.app]          only the tests of "core" (the framework) or of one app
  * @param {string}   [opts.namePattern]  --test-name-pattern
  * @param {number}   [opts.timeoutMs]    hard stop (default 15 min)
+ * @param {number}   [opts.jobs]         files at the same time (default testJobs())
  * @param {Function} [opts.onEvent]      (event, run) after every applied event
  */
-export function runTests({ root = process.cwd(), files = [], suite = 'all', app = null, namePattern = null, timeoutMs = 15 * 60 * 1000, onEvent = null, env = {} }: RunTestsOptions = {}): RunHandle {
+export function runTests({ root = process.cwd(), files = [], suite = 'all', app = null, namePattern = null, timeoutMs = 15 * 60 * 1000, jobs = testJobs(), onEvent = null, env = {} }: RunTestsOptions = {}): RunHandle {
   if (!TEST_SUITES[suite]) throw new Error(`Unknown test suite "${suite}" (all | unit | integration).`);
 
   const known = new Set(listTestFiles(root).map((f) => f.file));
@@ -455,12 +491,13 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
   const swept = removeLeftoverTenants(root);
   const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'loopar-tests-'));
 
-  let child: ReturnType<typeof spawn> | null = null;
+  const running = new Set<ReturnType<typeof spawn>>();
+  const stopAll = () => { for (const child of running) child.kill('SIGTERM'); };
   // The test processes of this run: finished by the end, even if not reaped yet.
   const childPids: number[] = [];
   let stopReason: 'cancel' | 'timeout' | 'error' | null = null;
   let lastCode: number | null = 0;
-  const timer = setTimeout(() => { stopReason = 'timeout'; child?.kill('SIGTERM'); }, timeoutMs);
+  const timer = setTimeout(() => { stopReason = 'timeout'; stopAll(); }, timeoutMs);
   timer.unref?.();
 
   const output = (stream: 'stdout' | 'stderr', file: string, chunk: string) => {
@@ -476,15 +513,17 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
     if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
     args.push(`./${file}`);
     run.apply({ type: 'start', file, name: file, nesting: 0 });
-    child = spawn(process.execPath, args, { cwd: root, env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, args, { cwd: root, env: childEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
+    running.add(child);
     if (child.pid) childPids.push(child.pid);
     child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', (chunk) => output('stdout', file, chunk));
     // bun test writes its own progress (✓ / ✗ lines, summary) to stderr.
     child.stderr?.on('data', (chunk) => output('stderr', file, chunk));
-    child.on('error', (err) => { run.stderr(err?.message || String(err)); stopReason ??= 'error'; });
+    child.on('error', (err) => { running.delete(child); run.stderr(err?.message || String(err)); stopReason ??= 'error'; });
     child.on('close', (code) => {
+      running.delete(child);
       let xml = '';
       try { xml = fs.readFileSync(report, 'utf8'); } catch { /* crashed before writing it */ }
       const events = junitEvents(xml, file);
@@ -500,10 +539,10 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
   });
 
   const promise = (async () => {
-    for (let i = 0; i < targets.length && !stopReason; i++) {
-      const code = await runFile(targets[i], i);
+    await runPool(root, targets, jobs, async (file) => {
+      const code = await runFile(file, targets.indexOf(file));
       if (code !== 0) lastCode = code;
-    }
+    }, () => !!stopReason);
     clearTimeout(timer);
     try { fs.rmSync(reportDir, { recursive: true, force: true }); } catch { /* tmp */ }
     const removed = [...swept, ...removeLeftoverTenants(root, childPids)];
@@ -525,7 +564,7 @@ export function runTests({ root = process.cwd(), files = [], suite = 'all', app 
     cancel() {
       if (run.status !== 'running') return false;
       stopReason = 'cancel';
-      child?.kill('SIGTERM');
+      stopAll();
       return true;
     },
   };

@@ -1,4 +1,4 @@
-import { MoonIcon, SunIcon } from "@radix-ui/react-icons"
+import { MoonIcon, SunIcon } from "lucide-react"
 
 import { Button } from "@cn/components/ui/button"
 import { useWorkspace } from "@workspace/workspace-context"

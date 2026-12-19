@@ -1,7 +1,6 @@
 import { loopar, CoreInstaller, fileManage, connectionFromInstallData, normalizeLanguage, tenant } from "loopar";
 import { testServerConnection } from "db-env";
 import { systemPolicy, passwordProblem } from "loopar/core/global/system-policy";
-import sha1 from "sha1";
 import crypto from "crypto";
 
 /**
@@ -605,7 +604,7 @@ export default class Installer extends CoreInstaller {
 
   async setDbConfig() {
     const db_config = fileManage.getConfigFile('db.config');
-    db_config.database = 'db_' + sha1(this.company + new Date().toISOString()).substring(0, 16);
+    db_config.database = 'db_' + crypto.createHash('sha1').update(this.company + new Date().toISOString()).digest('hex').slice(0, 16);
     return await loopar.setDbConfig(db_config);
   }
 

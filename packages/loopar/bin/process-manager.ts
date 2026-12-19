@@ -79,7 +79,7 @@ export function coreConfig(): ProcessConfig {
 
 /**
  * Run `bun <args…>` under the supervisor as process `name` (bin/task.ts): a
- * build, an install, the typecheck, a CLI command. It runs apart from whoever
+ * build, an install, the check, a CLI command. It runs apart from whoever
  * started it — closing the TUI doesn't stop it.
  */
 export async function startTaskProcess({ name, args, env = {} }: { name: string; args: string[]; env?: Record<string, string> }) {

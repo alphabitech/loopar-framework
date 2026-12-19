@@ -1,6 +1,5 @@
 import {useEffect, useState} from "react";
 import {ImageIcon} from "lucide-react";
-import LazyLoad from 'react-lazy-load';
 import {cn} from "@cn/lib/utils";
 
 export function FallbackFile({ src, fallbackSrc, ...props }: Record<string, any>) {
@@ -31,11 +30,9 @@ export function FallbackFile({ src, fallbackSrc, ...props }: Record<string, any>
   const showImage = imageStatus !== 'error';
 
   return (
-    <LazyLoad 
-      height={115} 
-      offset={100}
-      threshold={0.5}
+    <div
       className="inset-0 bg-gradient-to-b from-slate-900/20 to-slate-700/30 bg-no-repeat bg-center bg-cover p-0 m-0"
+      style={{ height: 115 }}
     >
       <div className="relative w-full h-full">
         {showIcon && (
@@ -67,6 +64,6 @@ export function FallbackFile({ src, fallbackSrc, ...props }: Record<string, any>
           </div>
         )}
       </div>
-    </LazyLoad>
+    </div>
   )
 }

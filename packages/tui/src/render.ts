@@ -120,7 +120,7 @@ function tenantsBadge(): Badge {
   return state.rows.length ? { text: String(state.rows.length), tone: "info" } : null;
 }
 
-/** CODE: the task running (◐ ⚒), else a failed check (N✗ — the code doesn't typecheck). */
+/** CODE: the task running (◐ ⚒), else a failed check (N✗ — type errors). */
 function codeBadge(): Badge {
   const k = runningTask();
   if (k) return { text: `◐${TASKS[k].glyph}`, tone: "warn" };

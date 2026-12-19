@@ -9,7 +9,8 @@
  *                       bun-sqlite-client.ts).
  *   - MySQL / MariaDB → mysql2.
  *   - Postgres        → Bun.SQL, Bun's built-in driver (bun-postgres-client.ts).
- *   - MSSQL           → tedious.
+ *   - MSSQL, Oracle   → tedious, oracledb: not installed with Loopar
+ *                       (requireDriver says how to add them).
  *
  * Each `connectXxx` method handles the same fall-back chain: try the
  * named tenant DB, then a maintenance DB if it doesn't exist yet (so we
@@ -20,7 +21,7 @@
 import { loopar, fileManage } from "loopar";
 import knex from "knex";
 import Core from "./core.ts";
-import { serverConnectionOptions } from "./server-connection.ts";
+import { requireDriver, serverConnectionOptions } from "./server-connection.ts";
 import { BunSQLiteClient } from "./bun-sqlite-client.ts";
 import { BunPostgresClient } from "./bun-postgres-client.ts";
 
@@ -179,6 +180,7 @@ export default class Connector extends Core {
     const connection = dbConfig.connection || {};
 
     try {
+      requireDriver("tedious");
       this.knex = knex({
         client: "tedious",
         connection: {
@@ -221,6 +223,7 @@ export default class Connector extends Core {
     const connection = dbConfig.connection || {};
 
     try {
+      requireDriver("oracledb");
       this.knex = knex({
         client: "oracledb",
         connection: {

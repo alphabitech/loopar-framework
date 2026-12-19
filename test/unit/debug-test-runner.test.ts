@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { runTests, listTestFiles, selectTestFiles } from "../../packages/loopar/core/debug/test-runner.ts";
+import { runPool, runTests, listTestFiles, selectTestFiles } from "../../packages/loopar/core/debug/test-runner.ts";
 
 // A throwaway repo with test files, written to the OS temp dir: a fixture
 // under test/ would be picked up (and fail) by the main suite.
@@ -62,6 +62,44 @@ test("runTests(): structured counts, failures with assertion detail, captured ou
   assert.ok(result.tests.find((t) => t.name === "inner passes").path.includes("group"));
   assert.ok(result.output.some((o) => o.text.includes("hello from the fixture")));
   assert.ok(seen.includes("done"));
+});
+
+test("runTests(): several files run at the same time, each with its own results", async () => {
+  const files = ["one", "two"].map((n) => `apps/pair/test/unit/${n}.test.js`);
+  fs.mkdirSync(path.join(root, "apps", "pair", "test", "unit"), { recursive: true });
+  // Each file waits for the other's mark: one after another, both would fail.
+  for (const [me, other] of [["one", "two"], ["two", "one"]]) {
+    fs.writeFileSync(path.join(root, `apps/pair/test/unit/${me}.test.js`), `
+      import { test } from "node:test"; import fs from "node:fs";
+      test("meets ${other}", async () => {
+        fs.writeFileSync(${JSON.stringify(path.join(root, me))}, "");
+        for (let i = 0; i < 200 && !fs.existsSync(${JSON.stringify(path.join(root, other))}); i++) await Bun.sleep(50);
+        if (!fs.existsSync(${JSON.stringify(path.join(root, other))})) throw new Error("alone");
+      });`);
+  }
+  try {
+    const result: any = await runTests({ root, files, jobs: 2 }).promise;
+    assert.equal(result.status, "passed");
+    assert.deepEqual(result.files.map((f) => [f.file, f.pass]).sort(), files.map((f) => [f, 1]).sort());
+  } finally {
+    fs.rmSync(path.join(root, "apps", "pair"), { recursive: true, force: true });
+  }
+});
+
+test("runPool(): files marked @test-alone run last, by themselves", async () => {
+  const files = ["a", "marked", "b", "quoted"].map((n) => `${n}.test.js`);
+  for (const f of files) fs.writeFileSync(path.join(root, f), f.startsWith("marked") ? "// @test-alone: shared file\n" : 'const s = "@test-alone";\n');
+  let active = 0;
+  const ran = [];
+  await runPool(root, files, 4, async (file) => {
+    active++;
+    await Bun.sleep(5);
+    ran.push([file, active]);
+    active--;
+  });
+  assert.deepEqual(ran.at(-1), ["marked.test.js", 1]);
+  assert.equal(ran.length, 4);
+  assert.equal(ran[0][1], 3);
 });
 
 test("runTests(): only files of the repo can be selected", () => {

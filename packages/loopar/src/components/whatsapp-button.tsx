@@ -1,4 +1,4 @@
-import SiWhatsapp from "@icons-pack/react-simple-icons/icons/SiWhatsapp.mjs";
+import { SiWhatsapp } from "./base/brand-icons.tsx";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

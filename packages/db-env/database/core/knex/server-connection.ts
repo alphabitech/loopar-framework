@@ -5,11 +5,30 @@
  * exist yet (CREATE / DROP DATABASE), and the install wizard's connection test.
  * They never target the tenant's own database.
  */
+import path from "node:path";
 import knex from "knex";
 import type { DbConfig } from "../../types.ts";
 import { BunPostgresClient } from "./bun-postgres-client.ts";
 
 export const DEFAULT_PORTS = { mysql: 3306, mariadb: 3306, postgres: 5432, mssql: 1433 };
+
+/**
+ * Drivers Loopar doesn't install: SQL Server's and Oracle's bring dozens of
+ * packages few servers need. Whoever runs on one of them adds its driver.
+ */
+const EXTRA_DRIVERS = { tedious: "SQL Server", oracledb: "Oracle" };
+
+/** Throws, saying how to install it, when `client` is a driver that isn't there. */
+export function requireDriver(client: unknown) {
+  const engine = typeof client === "string" ? EXTRA_DRIVERS[client] : null;
+  if (!engine) return;
+  try {
+    // From where Knex loads it.
+    Bun.resolveSync(client as string, path.dirname(Bun.resolveSync("knex", import.meta.dir)));
+  } catch {
+    throw new Error(`${engine} needs the "${client}" package, which Loopar doesn't install: run \`bun add ${client}\` in the project folder.`);
+  }
+}
 
 const isSQLite = (dialect) => /sqlite/i.test(dialect || "");
 
@@ -36,6 +55,7 @@ export function serverConnectionOptions(config: DbConfig = {}) {
     client = dialect;
   }
 
+  requireDriver(client);
   return { client, connection, pool: { min: 0, max: 2 } };
 }
 
@@ -49,16 +69,17 @@ export async function testServerConnection(config: DbConfig = {}) {
   if (isSQLite(config.dialect)) return { ok: true };
   if (!config.dialect) return { ok: false, error: "No database engine selected." };
 
-  const probe = knex({
-    ...serverConnectionOptions(config),
-    acquireConnectionTimeout: 10_000,
-  });
+  let probe;
   try {
+    probe = knex({
+      ...serverConnectionOptions(config),
+      acquireConnectionTimeout: 10_000,
+    });
     await probe.raw(/oracle/i.test(config.dialect) ? "SELECT 1 FROM DUAL" : "SELECT 1");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e?.message || String(e) };
   } finally {
-    await probe.destroy().catch(() => {});
+    await probe?.destroy().catch(() => {});
   }
 }

@@ -26,6 +26,7 @@ import type { Loopar } from '../loopar.ts';
 import type { EntityRef } from '../types.ts';
 import { tenantRegistry } from './tenant-registry.ts';
 import { stopSiblings } from '../cluster/cluster.ts';
+import { edge } from '../edge/edge.ts';
 
 const TENANT_WARM_TIMEOUT_MS = Number(process.env.TENANT_WARM_TIMEOUT_MS ?? 20000);
 const SHUTDOWN_GRACE_MS = 8000;
@@ -122,7 +123,8 @@ function installGracefulShutdown(httpServer: ReturnType<typeof Bun.serve>) {
     // The other cores (if any) drain with this one.
     stopSiblings();
     // stop() refuses new connections and resolves once in-flight requests end.
-    httpServer.stop().then(() => process.exit(0));
+    // The edge's :80/:443 drain too: over HTTP/2 a visitor's whole page rides one connection.
+    Promise.allSettled([httpServer.stop(), edge?.drain()]).then(() => process.exit(0));
     setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS).unref();
   };
 

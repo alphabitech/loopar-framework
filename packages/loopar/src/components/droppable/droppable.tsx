@@ -175,7 +175,8 @@ function DroppableContainer({ data = {}, node, children, className, Component = 
     }
   }, [movementTick, dropZone, currentDragging, dragging, node]);
 
-  const renderizableProps = loopar.utils.renderizableProps(props);
+  // `Component` is the tag to draw, not an attribute of it.
+  const { Component: _tag, ...renderizableProps } = loopar.utils.renderizableProps(props);
 
   const ClassNames = cn(
     //"rounded",
@@ -207,7 +208,8 @@ export function Droppable(props?) {
   const {node, children, className, elements, Component = "div"} = props;
   const { designerMode, designerModeType, dragEnabled } = useDesigner();
   const hidden = useHidden();
-  const renderizableProps = loopar.utils.renderizableProps(props);
+  // `Component` is the tag to draw, not an attribute of it.
+  const { Component: _tag, ...renderizableProps } = loopar.utils.renderizableProps(props);
   const C = (designerMode && hidden) ? "div" : Component === "fragment" ? React.Fragment : Component;
 
   if(designerMode && (designerModeType != "preview" || dragEnabled) && !hidden && !fieldIsWritable(props)) return (

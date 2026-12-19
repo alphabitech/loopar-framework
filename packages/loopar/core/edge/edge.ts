@@ -10,7 +10,8 @@
  *         /.well-known/loopar-edge       → "loopar" (the TUI's probe)
  *         a domain with a certificate     → 308 to https
  *         anything else                   → served over plain http
- *   :443  TLS with one certificate per domain (SNI), from certs/live/*
+ *   :443  TLS with one certificate per domain (SNI), from certs/live/*;
+ *         HTTP/2 and HTTP/1.1 on the same port (WebSockets use HTTP/1.1)
  *
  * On both: a tenant's redirects (`redirects` in its config) answer first, and
  * a host that is no tenant's gets a 404 page.
@@ -180,10 +181,20 @@ export class Edge {
     this.renew();
   }
 
-  async stop() {
+  /** Refuse new connections on both ports; resolves once the requests in flight end. */
+  async drain() {
+    this.#halt();
+    await Promise.allSettled([this.#http?.stop(), this.#https?.stop()]);
+  }
+
+  #halt() {
     this.#stopped = true;
     for (const t of this.#timers) clearInterval(t);
     this.#timers = [];
+  }
+
+  async stop() {
+    this.#halt();
     this.#http?.stop(true);
     this.#https?.stop(true);
     this.#http = this.#https = null;
@@ -220,7 +231,9 @@ export class Edge {
         // Linux: the supervisor's overlap reload and the certificate swap
         // bind a second listener beside this one.
         reusePort: process.platform === 'linux',
-        ...(tls ? { tls } : {}),
+        // HTTP/2: a page's many chunks share one connection instead of queueing
+        // six at a time. Browsers open WebSockets over HTTP/1.1 beside it.
+        ...(tls ? { tls, http2: true } : {}),
         fetch,
       } as any);
     } catch (err) {

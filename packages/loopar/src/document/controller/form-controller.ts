@@ -1,8 +1,26 @@
 import { loopar } from 'loopar';
 import { dataInterface } from '@global/element-definition';
-import Sanitize from "sanitize-filename";
 import { buildFormData } from "@@tools/build-form-data";
 import { DocumentController } from "./document-controller";
+
+/** The longest start of `text` that fits in `max` UTF-8 bytes. */
+function cutBytes(text: string, max: number) {
+  const { read } = new TextEncoder().encodeInto(text, new Uint8Array(max));
+  return text.slice(0, read);
+}
+
+/** `name` as a file name every system takes: no reserved characters or names, no spaces, at most 255 bytes. */
+export function safeFileName(name: string): string {
+  const clean = name
+    .replace(/[/?<>\\:*|"]/g, '')
+    // oxlint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1f\x80-\x9f]/g, '')
+    .replace(/^\.+$/, '')
+    .replace(/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i, '');
+  let end = clean.length;
+  while (end > 0 && (clean[end - 1] === '.' || clean[end - 1] === ' ')) end--;
+  return cutBytes(clean.slice(0, end), 255).replaceAll(/\s+/g, '-');
+}
 
 /**
  * DocumentController + react-hook-form bridge: submit, validation, file /
@@ -270,7 +288,7 @@ export class FormController extends DocumentController {
               // import at save time.
               if (file.importPending && file.src) {
                 const cleanName = toSave
-                  ? Sanitize(file.name || "file").replaceAll(/\s+/g, "-")
+                  ? safeFileName(file.name || "file")
                   : (file.name || "file");
                 __remote.push({ name: cleanName, url: file.src, mode: file.importMode || "reference" });
                 filesToSave.push({ name: cleanName, type: file.type, importPending: true });
@@ -289,10 +307,10 @@ export class FormController extends DocumentController {
 
                   for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
 
-                  const safeFileName = toSave ? Sanitize(file.name || "file").replaceAll(/\s+/g, "-") : file.name || "file";
-                  const newFile = new File([bytes], safeFileName, { type: mimeType });
+                  const uploadName = toSave ? safeFileName(file.name || "file") : file.name || "file";
+                  const newFile = new File([bytes], uploadName, { type: mimeType });
                   __files.push(newFile);
-                  filesToSave.push({ name: safeFileName, size: newFile.size, type: mimeType });
+                  filesToSave.push({ name: uploadName, size: newFile.size, type: mimeType });
                   continue;
                 }
               }

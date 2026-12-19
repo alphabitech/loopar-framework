@@ -1,13 +1,15 @@
 #!/usr/bin/env bun
 /**
  * Console test runner: the framework's tests (test/) and each app's
- * (apps/<app>/test/), one `bun test` process per file.
+ * (apps/<app>/test/), one `bun test` process per file, several at a time
+ * (one per CPU; --jobs=1 runs them one after another).
  *
  *   bun run test                    # the framework (test/)
  *   bun run test erp gym            # those apps only (core: the framework)
  *   bun run test --all              # the framework and every app
  *   bun run test erp --unit         # a suite of an owner (--unit | --integration)
- *   bun run test erp --verbose      # every log line, as it comes
+ *   bun run test erp --verbose      # every log line, as it comes (one file at a time)
+ *   bun run test --jobs=2           # files at the same time
  *
  * By default a passing file is one line; a failing file's results and output
  * are printed at the end, after the summary. On GitHub Actions each file's
@@ -21,7 +23,7 @@
  * Same file discovery as the TUI and the Debugger
  * (packages/loopar/core/debug/test-runner.ts).
  */
-import { listTestFiles, selectTestFiles, TEST_TIMEOUT_MS } from "loopar/core/debug/test-runner";
+import { listTestFiles, runPool, selectTestFiles, testJobs, TEST_TIMEOUT_MS } from "loopar/core/debug/test-runner";
 import { sweepTestLeftovers } from "loopar/core/testing/leftovers";
 
 const argv = process.argv.slice(2);
@@ -32,6 +34,9 @@ const passThrough = sep >= 0 ? argv.slice(sep + 1) : [];
 const verbose = own.includes("--verbose");
 const all = own.includes("--all");
 const suite = own.includes("--unit") ? "unit" : own.includes("--integration") ? "integration" : "all";
+const jobsArg = Number(own.find((a) => a.startsWith("--jobs="))?.slice("--jobs=".length));
+// --verbose prints every line as it comes: one file at a time, or they would mix.
+const jobs = verbose ? 1 : jobsArg >= 1 ? Math.floor(jobsArg) : testJobs();
 const owners = own.filter((a) => !a.startsWith("--"));
 const root = process.cwd();
 
@@ -57,11 +62,12 @@ const reportSwept = (removed: string[]) => {
 };
 reportSwept(sweepTestLeftovers(root));
 
-// The file in progress and every test process of this run (for the sweep).
-let current: ReturnType<typeof Bun.spawn> | null = null;
+// The files in progress and every test process of this run (for the sweep).
+const current = new Set<ReturnType<typeof Bun.spawn>>();
 const childPids: number[] = [];
 const track = <T extends ReturnType<typeof Bun.spawn>>(child: T): T => {
-  current = child;
+  current.add(child);
+  void child.exited.then(() => current.delete(child));
   if (child.pid) childPids.push(child.pid);
   return child;
 };
@@ -70,10 +76,11 @@ let interrupted = false;
 const interrupt = async () => {
   if (interrupted) return;
   interrupted = true;
-  console.log("\n\ninterrupted: stopping the file in progress…");
+  console.log("\n\ninterrupted: stopping the files in progress…");
   // Ctrl+C reaches the child too; a kill from elsewhere may not.
-  try { current?.kill("SIGTERM"); } catch { /* already gone */ }
-  try { await current?.exited; } catch { /* gone */ }
+  const stopping = [...current];
+  for (const child of stopping) try { child.kill("SIGTERM"); } catch { /* already gone */ }
+  await Promise.allSettled(stopping.map((child) => child.exited));
   reportSwept(sweepTestLeftovers(root, { alsoPids: childPids }));
   process.exit(130);
 };
@@ -106,8 +113,9 @@ async function runQuiet(file: string): Promise<Run> {
     ...process.env,
     FORCE_COLOR: color ? "1" : "0",
     // The output is captured; installs draw one line straight on the terminal
-    // that is erased when they end (core/jobs/console-progress.ts).
-    ...(color ? { LOOPAR_PROGRESS: "transient", LOOPAR_PROGRESS_TTY: "/dev/tty", COLUMNS: String(process.stdout.columns || 100) } : {}),
+    // that is erased when they end (core/jobs/console-progress.ts). Not with
+    // several files at once: they would write over each other.
+    ...(jobs > 1 ? { LOOPAR_PROGRESS: "off" } : color ? { LOOPAR_PROGRESS: "transient", LOOPAR_PROGRESS_TTY: "/dev/tty", COLUMNS: String(process.stdout.columns || 100) } : {}),
   } }));
   const results: string[] = [];
   const output: string[] = [];
@@ -131,31 +139,43 @@ async function runQuiet(file: string): Promise<Run> {
 // On GitHub each file's results sit in a collapsed group.
 const failed: { file: string; run: Run }[] = [];
 const started = Date.now();
+let done = 0;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
-for (const [i, file] of files.entries()) {
-  // Interrupted: interrupt() cleans up and exits; start nothing else.
-  if (interrupted) await new Promise(() => {});
-  const place = `[${i + 1}/${files.length}] ${file}`;
+/** On a terminal, the line being worked on; the next result line replaces it. */
+const showRunning = (file: string) => {
+  if (!color || verbose || done === files.length) return;
+  const what = jobs > 1 ? `${current.size} running, ${done}/${files.length} done` : `[${done + 1}/${files.length}] ${file}`;
+  process.stdout.write(clearLine + paint("cyan", `▶ ${what}`));
+};
+async function runOne(file: string) {
   const t0 = Date.now();
   let code: number;
   if (verbose) {
-    console.log(paint("cyan", `\n▶ ${place}`));
+    console.log(paint("cyan", `\n▶ [${done + 1}/${files.length}] ${file}`));
     code = await runLoud(file);
   } else {
-    // A terminal shows the file while it runs; the result line replaces it.
-    if (color) process.stdout.write(paint("cyan", `▶ ${place}`));
-    const run = await runQuiet(file);
+    const running = runQuiet(file);
+    showRunning(file);
+    const run = await running;
+    // Interrupted: interrupt() cleans up and exits; the rest is not a result.
+    if (interrupted) return;
     code = run.code;
     if (code !== 0) failed.push({ file, run });
     if (ci) {
-      console.log(`::group::${place}`);
+      console.log(`::group::${file}`);
       console.log(run.results.map((l) => `  ${l}`).join("\n"));
       console.log("::endgroup::");
     }
   }
   if (verbose && code !== 0) failed.push({ file, run: { code, results: [], output: [] } });
+  // Numbered as they finish.
+  const place = `[${++done}/${files.length}] ${file}`;
   console.log(clearLine + paint(code === 0 ? "green" : "red", `${code === 0 ? "✓" : "✗"} ${place} — ${seconds(Date.now() - t0)}`));
+  showRunning(file);
 }
+await runPool(root, files, jobs, runOne, () => interrupted);
+// interrupt() is cleaning up and exits the process itself.
+if (interrupted) await new Promise(() => {});
 
 // Late writes after a teardown (theme, sessions) can leave a folder behind.
 reportSwept(sweepTestLeftovers(root, { alsoPids: childPids }));

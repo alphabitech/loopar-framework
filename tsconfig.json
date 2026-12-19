@@ -1,7 +1,7 @@
 {
   // Solution file for editors: each file belongs to the server or the client
   // project (`loopar` means index.js on the server, src/loopar.jsx in the
-  // browser). `yarn typecheck` checks both.
+  // browser). `bun run check` checks both.
   "files": [],
   "references": [
     { "path": "./tsconfig.server.json" },

@@ -2,7 +2,7 @@
 
 **Design your app in the browser, ship the full stack.** Loopar is a multi-tenant, drag-and-drop web framework: you model entities, pages and forms visually and it scaffolds the database model, the controller and the rendered views for you.
 
-`v8.0.0` · MIT · Bun 1.4+ · React (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant, built-in HTTPS.
+`v8.0.0` · MIT · Bun 1.5+ · React (SSR + hydration), Vite 8 (Rolldown), single-core multi-tenant, built-in HTTPS.
 
 > 📖 **Full documentation:** the `loopar-webpage` app and **[loopar.build/Doc](https://loopar.build/Doc)**.
 
@@ -10,7 +10,7 @@
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) **1.4+** — the only requirement: it installs, runs and tests Loopar, brings its SQLite, and serves HTTP/HTTPS. Node, Yarn, npm, PM2 and a reverse proxy (Caddy, nginx) are not used.
+- [Bun](https://bun.sh) **1.5+** — the only requirement: it installs, runs and tests Loopar, brings its SQLite, and serves HTTP/HTTPS. Node, Yarn, npm, PM2 and a reverse proxy (Caddy, nginx) are not used.
 
 > No Bun yet?
 >
@@ -162,8 +162,9 @@ The TUI runs in "bare mode" — no tenant, Entity or database needed — which m
 | `bun run tui` | Interactive tenant manager: statuses, start/stop, create, destroy, backups, tests |
 | `bun run logs [proc]` | Tail logs — all processes, or one |
 | `bun run certs` | Certificates of every public domain: days left, last error |
-| `bun run test` | Unit + integration tests (`bun test`, `node:test` API); `bun run test:unit` for the fast ones — see `test/README.md` |
-| `bun run typecheck` | TypeScript check of the server and client projects |
+| `bun run test` | Unit + integration tests (`bun test`, `node:test` API); `bun run test:unit` for the fast ones; one file per CPU at a time (`--jobs=1`: one by one) — see `test/README.md` |
+| `bun run check` | TypeScript check of the server and client projects |
+| `bun run lint` | Find mistakes (`bun lint`, rules in `.oxlintrc.json`); `--quiet` shows only what fails CI |
 
 ---
 

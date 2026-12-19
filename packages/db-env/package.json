@@ -9,8 +9,6 @@
   },
   "dependencies": {
     "knex": "3.3.0",
-    "mysql2": "3.24.6",
-    "oracledb": "26.0.0",
-    "tedious": "20.3.8"
+    "mysql2": "3.24.6"
   }
 }

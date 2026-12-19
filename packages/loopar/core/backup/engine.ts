@@ -587,7 +587,14 @@ export async function extractBackup(file: string, passphrase: string | null | un
   // tar hands each entry (a ReadEntry while extracting).
   const filter = (_p: string, entry: any) => entry.type === 'File' || entry.type === 'Directory' || entry.type === 'OldFile';
   try {
-    await pipeline(input, zlib.createGunzip(), cap, tar.x({ cwd: destDir, strict: true, preservePaths: false, filter }));
+    await pipeline(input, zlib.createGunzip(), cap, async (chunks: AsyncIterable<Uint8Array>) => {
+      // tar stops at the archive's end mark. What follows is read too: the
+      // gzip checksum and the encryption tag are only checked at the very end.
+      const it = chunks[Symbol.asyncIterator]();
+      const untilEnd = { [Symbol.asyncIterator]: () => ({ next: () => it.next() }) };
+      await tar.x({ input: untilEnd, cwd: destDir, strict: true, preservePaths: false, filter });
+      while (!(await it.next()).done) { /* to the end */ }
+    });
   } catch (e) {
     if (e.bomb) throw e;
     // With a wrong key the "plaintext" is noise: tar fails before GCM can say why.

@@ -1,5 +1,5 @@
 import { Logo } from './logo';
-import { HamburgerMenuIcon, Cross1Icon } from '@radix-ui/react-icons';
+import { MenuIcon, XIcon } from 'lucide-react';
 import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 import { Link } from "@link";
 import { useMemo } from "react";
@@ -15,7 +15,7 @@ export const menuPath = (link?) => encodeURIComponent(String(link ?? "").trim().
 export function MainNav() {
   const { setOpenNav } = useWorkspace();
   const openNav = useWorkspaceNav();
-  const Icon = openNav ? Cross1Icon : HamburgerMenuIcon;
+  const Icon = openNav ? XIcon : MenuIcon;
 
   const handleSetOpenNav = (e?) => {
     e.preventDefault();
@@ -26,7 +26,7 @@ export function MainNav() {
   return (
     <div className="flex min-w-[180px] items-center">
       <button onClick={handleSetOpenNav}>
-        <Icon className="h-11 w-11 fill-current text-primary" />
+        <Icon className="h-11 w-11 text-primary" />
       </button>
       <Logo variant="mobile" />
     </div>

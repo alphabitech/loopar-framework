@@ -49,6 +49,9 @@
       "@base-textblock": [
         "./packages/loopar/src/components/base/base-textblock.tsx"
       ],
+      "@brand-icons": [
+        "./packages/loopar/src/components/base/brand-icons.tsx"
+      ],
       "@contact-urls": [
         "./packages/loopar/src/components/base/contact-urls.ts"
       ],
@@ -420,9 +423,6 @@
       ],
       "@@preview": [
         "./packages/loopar/src/components/preview"
-      ],
-      "@direct-preview-iframe": [
-        "./packages/loopar/src/components/preview/direct-preview-iframe.tsx"
       ],
       "@direct-preview": [
         "./packages/loopar/src/components/preview/direct-preview.tsx"

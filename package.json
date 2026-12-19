@@ -7,7 +7,7 @@
   "repository": "github:alphabitech/loopar-framework",
   "type": "module",
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "packageManager": "bun@1.5.0",
   "workspaces": [
@@ -45,11 +45,15 @@
     "test": "bun bin/test.ts",
     "test:unit": "bun bin/test.ts --unit",
     "guard": "bun bin/guard/layers.ts",
-    "typecheck": "bun packages/loopar/bin/types/aliases.ts && bun node_modules/typescript/bin/tsc -p tsconfig.server.json && bun node_modules/typescript/bin/tsc -p tsconfig.client.json",
+    "check": "bun packages/loopar/bin/types/aliases.ts && bun check --no-script -p tsconfig.server.json && bun check --no-script -p tsconfig.client.json",
+    "lint": "bun lint --no-script",
     "types:aliases": "bun packages/loopar/bin/types/aliases.ts",
     "types:globals": "bun packages/loopar/bin/types/globals.ts"
   },
   "overrides": {
-    "mdast-util-to-markdown": "2.2.0"
+    "mdast-util-to-markdown": "2.2.0",
+    "postcss-selector-parser": "6.1.5",
+    "tar": "8.1.10",
+    "ws": "8.23.4"
   }
 }

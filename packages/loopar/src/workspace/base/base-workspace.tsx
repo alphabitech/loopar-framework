@@ -126,10 +126,6 @@ export function DialogContextProvider() {
       Emitter.off('notify', handleNotify);
       Emitter.off('dialog', handleDialog);
       Emitter.off('handle-open-close-dialog', setDialogOpen);
-
-      window.removeEventListener("error", event => {
-        console.error("LOOPAR: uncaughtException", event.message, event.error);
-      });
     }
   }, []);
 

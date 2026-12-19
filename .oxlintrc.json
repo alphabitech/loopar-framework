@@ -1,0 +1,39 @@
+{
+  // Config of `bun run lint` (bun lint, built into Bun).
+  // Errors are mistakes: CI fails on them. Warnings are worth a look and
+  // don't fail: `bun run lint --quiet` hides them.
+  "plugins": ["typescript", "react", "import", "unicorn"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrors": "none" }],
+    "react-hooks/exhaustive-deps": "warn",
+    "react/refs": "warn",
+    "react/set-state-in-effect": "warn",
+    "react/immutability": "warn",
+    "react/static-components": "warn",
+    "react/purity": "warn",
+    "react/preserve-manual-memoization": "warn",
+    "react/use-memo": "warn",
+
+    // How Loopar is written: every model merges its interface with its class
+    // (the fields of its definition), and `a && b()` is a statement.
+    "typescript/no-unsafe-declaration-merging": "off",
+    "no-unused-expressions": ["error", { "allowShortCircuit": true, "allowTernary": true }],
+
+    "no-self-assign": ["error", { "props": false }],
+    "no-constant-condition": ["error", { "checkLoops": false }],
+    "no-unused-private-class-members": "warn",
+    // Reads a method passed as a variable as GET.
+    "unicorn/no-invalid-fetch-options": "off",
+
+    // Style only.
+    "react/jsx-key": "off",
+    "no-useless-escape": "off",
+    "no-control-regex": "off",
+    "typescript/no-this-alias": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "unicorn/no-new-array": "off"
+  }
+}

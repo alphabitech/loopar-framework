@@ -10,7 +10,6 @@ import fileManager from "@@file/file-manager";
 
 import {useEffect, useState} from "react";
 import {ImageIcon} from "lucide-react";
-import LazyLoad from 'react-lazy-load';
 import {cn} from "@cn/lib/utils";
 
 export function FallbackFile({ src, ...props }: Record<string, any>) {
@@ -30,7 +29,7 @@ export function FallbackFile({ src, ...props }: Record<string, any>) {
   const iconColor = props.iconColor || "text-slate-600/50";
 
   return (
-    <LazyLoad offset={100} threshold={0.95}
+    <div
       className="inset-0 w-full bg-gradient-to-b from-slate-900/20 to-slate-700/30 bg-no-repeat bg-center bg-cover p-0 m-0"
     >
       <>
@@ -59,7 +58,7 @@ export function FallbackFile({ src, ...props }: Record<string, any>) {
           />
         </div>
       </>
-    </LazyLoad>
+    </div>
   )
 }
 

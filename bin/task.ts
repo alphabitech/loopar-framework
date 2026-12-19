@@ -1,7 +1,7 @@
 /**
  * One Bun command run as a process of Loopar's supervisor — how the TUI's
  * CODE section runs a build (`run build`), an install (`install`), the
- * typecheck (`run typecheck`) or a CLI command from its console:
+ * type check (`run check`) or a CLI command from its console:
  *
  *   bun bin/task.ts <bun args…>          e.g. bun bin/task.ts run build
  *
@@ -31,7 +31,7 @@ const child = spawn(process.execPath, args, {
   cwd: process.cwd(),
   env: env as NodeJS.ProcessEnv,
   stdio: ['ignore', 'inherit', 'pipe'],
-  detached: true, // its own process group: a stop reaches what it starts (vite, tsc…)
+  detached: true, // its own process group: a stop reaches what it starts (vite, a check…)
 });
 child.stderr!.on('data', (chunk) => process.stdout.write(chunk));
 

@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useTransition } from "react";
-import { CaretSortIcon, CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
 import { cn } from "@cn/lib/utils";
 import { Button } from "@cn/components/ui/button";
 import { invalidClass } from "../input/index.ts";
-import { Loader2, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, CheckIcon, ChevronsUpDownIcon, Loader2, XIcon } from "lucide-react";
 import { useDialogContext } from "../dialog-context";
 
 import {
@@ -249,7 +248,7 @@ export function Select({
       </span>
       <div className="flex flex-row items-center justify-between ml-2">
         {!data.disabled && current.value && (
-          <Cross2Icon
+          <XIcon
             className={cn(
               "h-5 w-5 shrink-0 transition-opacity",
               active ? "opacity-50" : "opacity-0"
@@ -261,7 +260,7 @@ export function Select({
             it). Next to the caret, so the hover-only clear (x) appears to its
             left and leaves no gap while hidden. */}
         {link && <span className="w-6 shrink-0" aria-hidden="true" />}
-        <CaretSortIcon className="ml-1 h-5 w-5 shrink-0 opacity-50" />
+        <ChevronsUpDownIcon className="ml-1 h-4 w-4 shrink-0 opacity-50" />
       </div>
     </Button>
   );

@@ -30,7 +30,10 @@ ignored by this monorepo. Its tests must travel with it:
 - Helpers come from `import { bootTestTenant, ADMIN } from "loopar/testing";`
   — never from a relative path into the repo root.
 - Run: `bun run test` (the framework), `bun run test erp`, `bun run test erp --unit`,
-  `bun run test --all` (framework and every app).
+  `bun run test --all` (framework and every app). Files run several at a time,
+  one process each (`--jobs=1` or `LOOPAR_TEST_JOBS=1`: one by one), so a test
+  names what it writes after its pid and never counts on a fixed port; one that
+  must touch a file of a repo app says `// @test-alone` in its header.
   The TUI (Tests tab) and the Debugger find the same files.
 
 ## Layers: no contamination
@@ -84,11 +87,13 @@ controllers, installers and migrations as `.ts`.
   `loopar/bin/process-manager`), not pm2: its socket, pid and logs live in
   `<root>/.loopar/`. Child processes are started with `process.execPath`
   (the running Bun), never a hard-coded `node`/`bun`.
-- `bun run typecheck` checks everything (it doesn't block running) with two
+- `bun run check` checks everything (it doesn't block running) with two
   projects: `tsconfig.server.json` (`loopar` = index.ts) and
   `tsconfig.client.json` (`loopar` = src/loopar.tsx). Typing is loose on
   purpose (`strict: false`); both projects must stay at 0 errors. CI runs it
-  on every push (`.github/workflows/tests.yml`, job `typecheck`).
+  on every push (`.github/workflows/tests.yml`, job `check`).
+- `bun run lint` (`bun lint`, built into Bun; rules in `.oxlintrc.json`): errors
+  fail CI and must stay at 0, warnings don't. ESLint is not used.
 - Every entity, builder, page, form, report and controller is defined as code:
   `modules/<module>/<type>/<name>/<name>.def.ts`, its only source (no `.json`).
   The designer writes it (`core/global/definition-file.ts`). It is data and
@@ -147,7 +152,7 @@ controllers, installers and migrations as `.ts`.
   have one source: `clientAliases()` in `packages/vite-env/aliases.ts`, used by
   `vite.config.ts`. `bun run types:aliases` writes the same map to
   `tsconfig.aliases.json` (generated, extended by the client project);
-  `bun run typecheck` regenerates it first.
+  `bun run check` regenerates it first.
 - Ambient types: `packages/loopar/src/client.d.ts` (browser only: Window
   props, React CSS custom properties, `vite/client`),
   `packages/loopar/types/loose.d.ts` (both: `Object.values/entries` of loose

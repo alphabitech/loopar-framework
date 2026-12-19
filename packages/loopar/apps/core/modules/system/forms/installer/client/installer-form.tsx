@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import loopar from 'loopar';
 import MetaComponent from '@meta-component';
 import { Button } from '@cn/components/ui/button';
@@ -142,11 +142,13 @@ export default function InstallerForm() {
   const [failed, setFailed] = useState(false);
   const nonceRef = useRef(null);
 
-  useEffect(() => {
+  // Set on leaving the first step, not on mount: these fields hydrate after
+  // this form, and would find a value the server's HTML didn't have.
+  const suggestRegion = () => {
     const { time_zone, language } = browserDefaults();
-    if (time_zone && !getValue?.('time_zone')) setValue?.('time_zone', time_zone);
-    if (language && !getValue?.('language')) setValue?.('language', language);
-  }, []);
+    if (time_zone && !getValue('time_zone')) setValue('time_zone', time_zone);
+    if (language && !getValue('language')) setValue('language', language);
+  };
 
   const isDatabaseStep = (index?) => steps[index]?.fields.includes('db_dialect');
   const isLast = current === steps.length - 1;
@@ -167,6 +169,7 @@ export default function InstallerForm() {
     setBusy(true);
     try {
       if (isDatabaseStep(current) && !keepConnection) await testConnection();
+      if (current === 0) suggestRegion();
       setCurrent(current + 1);
     } catch {
       // The request layer already showed the error; stay on this step.

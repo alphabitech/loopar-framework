@@ -3,14 +3,15 @@
   "version": "1.0.0",
   "type": "module",
   "dependencies": {
+    "@babel/parser": "7.29.7",
+    "@babel/traverse": "7.29.7",
     "chroma-js": "3.2.0",
     "eventemitter3": "5.0.4",
     "js-cookie": "3.0.8",
     "jsonwebtoken": "9.0.3",
-    "sha1": "1.1.1",
     "socket.io": "4.8.4",
     "socket.io-client": "4.8.4",
     "ssh2": "1.16.0",
-    "tar": "7.5.15"
+    "tar": "8.1.10"
   }
 }

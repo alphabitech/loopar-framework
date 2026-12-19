@@ -3,7 +3,7 @@ import { menuPath } from "./main-nav";
 import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 import React, {useMemo} from "react";
 import { cn } from "@cn/lib/utils";
-import { Cross1Icon } from "@radix-ui/react-icons";
+import { XIcon } from "lucide-react";
 import { Item } from "@radix-ui/react-context-menu";
 import { __ } from "@global/i18n";
 
@@ -106,7 +106,7 @@ export function SideNav({sideMenuItems}: Record<string, any>) {
                 onClick={() => setOpenNav(false)}
               >
                 <span className="sr-only">{__("Close navigation")}</span>
-                <Cross1Icon />
+                <XIcon className="size-4" />
               </button>
             </>
           )}

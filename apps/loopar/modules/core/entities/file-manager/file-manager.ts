@@ -2,7 +2,7 @@
 'use strict';
 
 import { BaseDocument, loopar, getRequest, PermissionManager, SCOPE, sourceLockEnabled, optimizeImage, PREVIEW_TRANSFORM } from 'loopar';
-import mime from "mime-types";
+import { mimeOfPath } from 'loopar/core/server/http/mime';
 import fs from "fs";
 import path from 'pathe';
 import crypto from 'crypto';
@@ -137,9 +137,7 @@ export default class FileManager extends BaseDocument {
     file ??= this.reqUploadFile;
     if(!file) return 'file';
 
-    const ext = (file.originalname || file.name).split('.').pop().toLowerCase();
-    const mimeType = mime?.lookup(ext)?.split('/')?.shift();
-    return mimeType ?? 'file';
+    return mimeOfPath(String(file.originalname || file.name).toLowerCase()).split('/')[0];
   }
 
   get pathBase() {
@@ -289,7 +287,7 @@ export default class FileManager extends BaseDocument {
             originalName: uploadName,
             app: this.app,
             visibility: this.visible || 'public',
-            contentType: file.mimetype || mime?.lookup(uploadName) || null,
+            contentType: file.mimetype || mimeOfPath(uploadName),
           })
         : await driver.importFromUrl({
             url: remote.url,

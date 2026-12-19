@@ -1,5 +1,5 @@
 import { Link } from "@link";
-import { ArrowRightIcon } from "@radix-ui/react-icons";
+import { ArrowRightIcon } from "lucide-react";
 import Particles from "@particles";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
@@ -64,7 +64,7 @@ export default function SystemShell({ width = "md", children }: Record<string, a
           {children}
         </div>
         <Link variant="ghost" className="mt-4 text-sm text-muted-foreground" _target="_blank" to="https://loopar.build/Doc">
-          <ArrowRightIcon className="mr-2" />
+          <ArrowRightIcon className="mr-2 size-4" />
           {__("Documentation")}
         </Link>
       </main>

@@ -13,7 +13,7 @@
   },
   "type": "module",
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "author": "",
   "license": "ISC",
@@ -30,10 +30,8 @@
     "integrations-env": "workspace:*",
     "isbot": "5.2.2",
     "markdown": "workspace:*",
-    "mime-types": "3.0.2",
     "radix-env": "workspace:*",
     "react-env": "workspace:*",
-    "semver": "^7.8.5",
     "server-env": "workspace:*",
     "shared": "workspace:*",
     "srvx": "^1.0.10",

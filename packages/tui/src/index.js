@@ -17,7 +17,7 @@
  *   logs.ts    log-tail tab (the supervisor's log files + its live stream)
  *   tests.ts   tests tab (node:test in a child process, live results)
  *   health.ts  server tab data: process CPU/memory, core health, machine, alerts
- *   code.ts    code section: build, rollback, install, typecheck, a CLI console
+ *   code.ts    code section: build, rollback, install, check, a CLI console
  *   render-code.ts  code section drawing
  *   render-server.ts  server tab drawing
  *   backups.ts the selected tenant's backups (tenants panel: tree, back up, restore, delete)

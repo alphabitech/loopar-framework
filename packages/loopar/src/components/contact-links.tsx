@@ -1,10 +1,5 @@
 import { Phone, Mail, MapPin, Globe } from "lucide-react";
-import SiWhatsapp from "@icons-pack/react-simple-icons/icons/SiWhatsapp.mjs";
-import SiFacebook from "@icons-pack/react-simple-icons/icons/SiFacebook.mjs";
-import SiInstagram from "@icons-pack/react-simple-icons/icons/SiInstagram.mjs";
-import SiTiktok from "@icons-pack/react-simple-icons/icons/SiTiktok.mjs";
-import SiYoutube from "@icons-pack/react-simple-icons/icons/SiYoutube.mjs";
-import SiX from "@icons-pack/react-simple-icons/icons/SiX.mjs";
+import { SiWhatsapp, SiFacebook, SiInstagram, SiTiktok, SiYoutube, SiX } from "./base/brand-icons.tsx";
 import { useDesigner } from "@context/designer-context";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";

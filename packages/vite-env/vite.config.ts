@@ -7,7 +7,6 @@ import { resolve } from 'pathe';
 import { compression, defineAlgorithm } from 'vite-plugin-compression2';
 import { constants } from 'zlib';
 import tailwindcss from '@tailwindcss/vite';
-import svgr from 'vite-plugin-svgr';
 import { looparApps } from './loopar-apps.ts';
 
 const framework = process.cwd();
@@ -103,7 +102,6 @@ export default defineConfig(({ command }) => {
       react({
         ...(hasReactCompiler && { compiler: true }),
       }),
-      svgr(),
 
       !isDev && !isWatch && compressionAlgorithms.length > 0 && compression({
         algorithms: compressionAlgorithms,

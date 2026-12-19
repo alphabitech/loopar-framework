@@ -20,7 +20,7 @@ jobs:
 
   # Bun runs the .ts as written, so nothing else checks the types: this job
   # keeps both projects (server, client) at 0 errors.
-  typecheck:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,7 +29,19 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun run typecheck
+      - run: bun run check
+
+  # Mistakes only (rules in .oxlintrc.json); warnings don't fail. Built into
+  # Bun: nothing to install.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun run lint --quiet
 
   # The framework may not reach into any app (bin/guard/layers.ts). Without
   # the apps here, only paths into apps/<app> are checked; app and entity

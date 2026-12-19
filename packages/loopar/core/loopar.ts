@@ -5,7 +5,6 @@ import { debugCollector } from './debug/collector.ts';
 import { installTenantLogPrefix, onTenantLog } from './server/tenant-log-prefix.ts';
 import { debuggerRowsOf } from './logging/debugger-logs.ts';
 import { testRuns } from './debug/test-runner.ts';
-import sha1 from "sha1";
 import * as Helpers from "./global/helper.ts";
 import * as dateUtils from "./global/date-utils.ts";
 import Auth from './auth/Auth.ts';
@@ -38,6 +37,8 @@ import { tenant } from '../bin/tenant/tenant-builder.ts';
 import { deriveSecretKey, encryptSecret, decryptSecret, isEncryptedSecret } from './global/secrets.ts';
 import { migratePlaintextSecrets } from './global/secrets-migration.ts';
 import { __ } from './global/i18n.ts';
+
+const sha1 = (text: string) => crypto.createHash('sha1').update(text).digest('hex');
 
 
 export class Loopar extends Document {
@@ -115,7 +116,7 @@ export class Loopar extends Document {
     this.tenantId = tenantId;
     this.tenantPath = this.makePath(this.pathRoot, "sites", tenantId);
     this.pathCore = `${process.cwd()}/packages/loopar`
-    this.id = "loopar-"+sha1(tenantId);
+    this.id = "loopar-" + sha1(tenantId);
     this.appsBasePath = appsBasePath;
 
     // Register this instance so the `loopar` proxy can resolve requests for

@@ -4,8 +4,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
+import { pipeline } from "node:stream/promises";
 import * as tar from "tar";
 import { extractBackup } from "../../packages/loopar/core/backup/engine.ts";
+import { encryptFile } from "../../packages/loopar/core/backup/crypto.ts";
 import { checkedDdl } from "../../packages/loopar/core/backup/database.ts";
 
 /** Archives that didn't come from this server: what extraction lets through. */
@@ -38,10 +41,35 @@ test("links in an archive are dropped on extraction", async () => {
   assert.ok(!fs.existsSync(path.join(out, "site", "uploads")), "the symlink was not extracted");
 });
 
+test("an encrypted archive tampered with at its end is refused", async () => {
+  const enc = path.join(dir, "tampered.tar.gz.enc");
+  await encryptFile(await archive("plain"), enc, "a passphrase");
+  await extractBackup(enc, "a passphrase", path.join(dir, "out-enc"));
+  const bytes = fs.readFileSync(enc);
+  bytes[bytes.length - 1] ^= 1; // the tag
+  fs.writeFileSync(enc, bytes);
+  await assert.rejects(extractBackup(enc, "a passphrase", path.join(dir, "out-tampered")), /Wrong passphrase, or the backup is damaged/);
+});
+
 test("the manifest can't point the database file anywhere else", async () => {
   const sha = crypto.createHash("sha256").update("{}").digest("hex");
   const file = await archive("evil", { manifest: { database: { dialect: "sqlite", file: "../../../sites/victim/theme.css", sha256: sha } } });
   await assert.rejects(extractBackup(file, null, path.join(dir, "out-evil")), /manifest is not valid/);
+});
+
+test("an archive that expands far more than a backup would is refused, and a cut one can't be read", async () => {
+  const bomb = path.join(dir, "bomb.tar.gz");
+  const megabytes = 1100; // past the 1 GB any archive may expand to
+  const size = megabytes * 1024 * 1024;
+  const header = Buffer.alloc(512);
+  new tar.Header({ path: "site/big", size, type: "File", mode: 0o644, mtime: new Date(0) }).encode(header);
+  const zeros = Buffer.alloc(1024 * 1024);
+  await pipeline(function* () { yield header; for (let i = 0; i < megabytes; i++) yield zeros; }, zlib.createGzip({ level: 1 }), fs.createWriteStream(bomb));
+  await assert.rejects(extractBackup(bomb, null, path.join(dir, "out-bomb")), /expands to more than expected/);
+
+  const whole = await archive("cut");
+  fs.truncateSync(whole, Math.floor(fs.statSync(whole).size / 2));
+  await assert.rejects(extractBackup(whole, null, path.join(dir, "out-cut")), /can't be read/);
 });
 
 test("MySQL dumps: only a plain CREATE TABLE of the table itself", () => {
