@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Data of the desk home elements (read through DeskPageController like any
- * other desk element, see desk-page.js):
+ * Data of the desk home elements (read through DashboardController like any
+ * other desk element, see dashboard.ts):
  *
  *  - setup_checklist: what a fresh install still needs (company, email,
  *    backups, 2FA, website, users). Only for whoever administers the system.

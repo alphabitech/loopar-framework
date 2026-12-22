@@ -11,7 +11,7 @@ const SAMPLE = [
 ];
 
 /**
- * Desk page element: a row of system figures (last backup, website visits,
+ * Dashboard element: a row of system figures (last backup, website visits,
  * users, recent errors). Each figure appears only when its source is
  * installed and the viewer may see it (core/document/desk-home.ts).
  */

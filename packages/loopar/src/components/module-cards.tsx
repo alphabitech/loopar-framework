@@ -8,7 +8,7 @@ import { useDesigner } from "@context/designer-context";
 import { __ } from "@global/i18n";
 
 /**
- * Desk page element: a card per module of the page's app, the ones the user
+ * Dashboard element: a card per module of the page's app, the ones the user
  * can reach (taken from the desk menu, already filtered by permissions).
  */
 export default function ModuleCards(props?) {
@@ -20,7 +20,7 @@ export default function ModuleCards(props?) {
 
   const page = Document?.Entity?.name;
   const app = (Array.isArray(menuData) ? menuData : []).find(a =>
-    (data.app && a.name === data.app) || (!data.app && a.home === page)
+    (data.app && a.name === data.app) || (!data.app && (a.home === page || a.modules?.some(m => m.link === Document?.data?.module)))
   );
 
   const modules = designerMode && !app
@@ -62,7 +62,7 @@ ModuleCards.metaFields = () => [
   {
     group: "content",
     elements: {
-      app: { element: INPUT, data: { label: "App", description: "Empty = the app this page is the home of." } },
+      app: { element: INPUT, data: { label: "App", description: "Empty = the dashboard's own app." } },
     },
   },
 ];

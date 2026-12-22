@@ -11,7 +11,7 @@ const SAMPLE = [
 ];
 
 /**
- * Desk page element: the records the viewer created or edited last (from
+ * Dashboard element: the records the viewer created or edited last (from
  * Document History, see core/document/desk-home.ts), to pick up where they
  * left off.
  */

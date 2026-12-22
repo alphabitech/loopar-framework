@@ -47,4 +47,38 @@ describe.skipIf(!pg)("Bun.SQL under Knex (Postgres)", () => {
     // The connection is usable afterwards.
     expect((await db.raw("select 1 as one")).rows[0].one).toBe(1);
   });
+
+  test("a connection lost inside a transaction saves none of it", async () => {
+    await db.schema.dropTableIfExists("bpc_lost");
+    await db.schema.createTable("bpc_lost", (t: any) => { t.string("note"); });
+    try {
+      const trx = await db.transaction();
+      await trx("bpc_lost").insert({ note: "before" });
+      const { pid } = (await trx.raw("select pg_backend_pid() as pid")).rows[0];
+      await db.raw("select pg_terminate_backend(?::int)", [pid]);
+      // Bun.SQL would reconnect here and save this row on its own.
+      expect(await trx("bpc_lost").insert({ note: "after" }).then(() => "ran", () => "failed")).toBe("failed");
+      await trx.commit();
+      expect(await trx.executionPromise.then(() => "committed", () => "failed")).toBe("failed");
+      expect(await db("bpc_lost")).toEqual([]);
+    } finally { await db.schema.dropTableIfExists("bpc_lost"); }
+  });
+
+  test("an idle connection the server closed is replaced", async () => {
+    const own = knex({ client: BunPostgresClient as any, connection: { ...pg, database: "postgres" }, pool: { min: 0, max: 1 } });
+    try {
+      const { pid } = (await own.raw("select pg_backend_pid() as pid")).rows[0];
+      await db.raw("select pg_terminate_backend(?::int)", [pid]);
+      await Bun.sleep(100);
+      const next = (await own.raw("select pg_backend_pid() as pid")).rows[0].pid;
+      expect(next).not.toBe(pid);
+    } finally { await own.destroy(); }
+  });
+
+  test("a commit Postgres turned into a rollback is an error", async () => {
+    const trx = await db.transaction();
+    await trx.raw("select 1/0").catch(() => {});
+    await trx.commit();
+    expect(await trx.executionPromise.then(() => "committed", (e: Error) => e.message)).toMatch(/rolled back, not committed/);
+  });
 });

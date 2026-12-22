@@ -58,3 +58,29 @@ test("a tenant connected to a server but never installed has no database to drop
   assert.equal(await tenantOps.dropTenantDatabase("halfway"), "none");
   assert.equal(fs.existsSync(path.join(site, "database")), false);
 });
+
+// On a real server: LOOPAR_TEST_PG='{"host":…,"port":…,"user":…,"password":…}'
+const PG = process.env.LOOPAR_TEST_PG ? JSON.parse(process.env.LOOPAR_TEST_PG) : null;
+
+test("a Postgres tenant's database is dropped, with sessions still open", { skip: PG ? false : "LOOPAR_TEST_PG not set" }, async () => {
+  const { SQL } = await import("bun");
+  const database = `loopar_drop_${process.pid}`;
+  const open = (db: string) => new SQL({ adapter: "postgres", hostname: PG.host, port: PG.port, username: PG.user, password: PG.password, database: db, max: 1 });
+  const admin = open("postgres");
+  await admin.unsafe(`CREATE DATABASE "${database}"`);
+  const session = open(database);
+  await session.unsafe("select 1");
+  try {
+    await tenant.saveTenant({ name: "pgsite", status: "suspended" });
+    fs.writeFileSync(
+      path.join(root, "sites", "pgsite", "config", "db.config.json"),
+      JSON.stringify({ dialect: "postgres", database, connection: PG }),
+    );
+    assert.equal(await tenantOps.dropTenantDatabase("pgsite"), "postgres");
+    assert.equal((await admin.unsafe(`select 1 from pg_database where datname = '${database}'`)).length, 0);
+  } finally {
+    await session.close().catch(() => {});
+    await admin.unsafe(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
+    await admin.close();
+  }
+});

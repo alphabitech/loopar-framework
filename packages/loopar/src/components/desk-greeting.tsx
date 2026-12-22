@@ -6,7 +6,7 @@ const greetingFor = (hour?) =>
   hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
 /**
- * Desk page element: "Good evening, Alfredo" + company and today's date. The
+ * Dashboard element: "Good evening, Alfredo" + company and today's date. The
  * time of day is the viewer's own clock; name and company come from the
  * server (core/document/desk-home.ts).
  */

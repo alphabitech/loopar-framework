@@ -9,7 +9,7 @@ import { APP_HOME, useDeskContext, useSaveDeskContext } from "./desk-context";
 
 export { APP_HOME };
 
-/** The app's entry point: its home Desk Page, else the generic App Home. */
+/** The app's entry point: its home Dashboard, else the generic App Home. */
 export const homePath = (app?) => app.home
   ? `/desk/${app.home}/view`
   : `/desk/${APP_HOME}/view?app=${encodeURIComponent(app.name)}`;

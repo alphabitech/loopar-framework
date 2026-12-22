@@ -7,7 +7,7 @@ import { useDeskElement, deskLink, formatNumber, filterField } from "@loopar/com
 import { entityPicker } from "./base/entity-pickers.ts";
 
 /**
- * Desk page element: a big link to an entity, page or URL, with an optional
+ * Dashboard element: a big link to an entity, page or URL, with an optional
  * live counter. Built on Link, so it disappears for users without permission
  * on the target.
  */

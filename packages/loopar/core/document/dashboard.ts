@@ -1,23 +1,29 @@
 'use strict';
 
 /**
- * Desk Pages: desk-only pages built with the Desk Page Builder (shortcuts,
- * number cards, quick lists, module cards…). One page per app can be its
- * home: the desk sidebar opens it when the app is picked in the rail.
+ * Dashboards: desk pages made of blocks that show the system's data
+ * (shortcuts, number cards, quick lists, charts, module cards…), designed by
+ * dragging them. They come from two places and render the same way:
  *
- * Pages are files (apps/<app>/modules/<module>/desk-pages/<page>/), so they
- * are read from refs + their JSON, like print formats.
+ *   - an app's own (Dashboard Builder): files of the app
+ *     (apps/<app>/modules/<module>/dashboards/<name>/), the same on every
+ *     tenant. One per app can be its home: what the app opens with.
+ *   - a site's own (the Dashboard entity): records people create in the desk.
+ *
+ * This file serves the data of their elements, whichever they belong to.
  */
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { isAuditableEntity, CREATED_BY_COLUMN } from '../global/audit.ts';
-import { matchRecords } from './base-document.ts';
+import { matchRecords, operatorCondition } from './base-document.ts';
+import { Op } from 'db-env';
+import { parseFilterKey, normalizeFilter, matchFilter, filterKind, SYSTEM_DATE_FIELDS } from '../global/list-filters.ts';
 import { setupChecklist, recentDocuments, deskGreeting, systemStats, activityFeed } from './desk-home.ts';
 
-export const DESK_PAGE_TYPE = "Desk Page";
+export const DASHBOARD_TYPE = "Dashboard";
 
-/** Elements that read data through DeskPageController (see deskElementData). */
+/** Elements that read data through DashboardController (see deskElementData). */
 export const DESK_DATA_ELEMENTS = new Set(["shortcut", "number_card", "quick_list", "setup_checklist", "recent_documents",
   "desk_greeting", "system_stats", "activity_feed"]);
 
@@ -29,9 +35,9 @@ function readPage(ref): Record<string, any> | null {
   return { ...cfg, name: cfg.name || ref.__NAME__, __APP__: ref.__APP__ };
 }
 
-export function listDeskPages(app = null) {
+export function listAppDashboards(app = null) {
   return Object.values(loopar.getRefs() || {})
-    .filter(ref => ref.__TYPE__ === DESK_PAGE_TYPE && (!app || loopar.utils.compare(ref.__APP__, app)))
+    .filter(ref => ref.__TYPE__ === DASHBOARD_TYPE && (!app || loopar.utils.compare(ref.__APP__, app)))
     .map(readPage)
     .filter(Boolean);
 }
@@ -39,7 +45,7 @@ export function listDeskPages(app = null) {
 /** { [app]: pageName } — the page each app opens as its home. */
 export function deskHomes() {
   const homes = {};
-  for (const page of listDeskPages()) {
+  for (const page of listAppDashboards()) {
     if (truthy(page.is_home) && !homes[page.__APP__]) homes[page.__APP__] = page.name;
   }
   return homes;
@@ -54,37 +60,77 @@ function findNode(nodes, key) {
   return null;
 }
 
-/** Desk page structure as stored in its file (never what the client sends). */
-export function deskPageNode(pageName, nodeKey) {
-  const ref = loopar.getRef(pageName);
-  if (!ref || ref.__TYPE__ !== DESK_PAGE_TYPE) return null;
-  const cfg = fileManage.getConfigFile(ref.__NAME__, ref.__ROOT__) || {};
-  return findNode(loopar.utils.JSONparse(cfg.doc_structure, []), nodeKey);
+/** The structure of an app's dashboard, as its file has it (never what the client sends). */
+export function appDashboardStructure(name) {
+  const ref = loopar.getRef(name);
+  if (!ref || ref.__TYPE__ !== DASHBOARD_TYPE) return null;
+  return (fileManage.getConfigFile(ref.__NAME__, ref.__ROOT__) || {}).doc_structure;
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** "@today", "@month_start", "@year_start" (local dates), each with an optional "+N" / "-N" days. */
+const DATE_TOKEN = /@(today|month_start|year_start)([+-]\d+)?/g;
+
+function dateToken(_, base, shift) {
+  const now = new Date();
+  const d = base === "today" ? now : new Date(now.getFullYear(), base === "month_start" ? now.getMonth() : 0, 1);
+  if (shift) d.setDate(d.getDate() + parseInt(shift, 10));
+  return isoDay(d);
+}
+
+/** How a field of `ref` compares (global/list-filters.ts), or null when it can't be filtered. */
+function deskFieldKind(ref, field) {
+  if (["id", "name", CREATED_BY_COLUMN, "__document_status__"].includes(field)) return "text";
+  if (SYSTEM_DATE_FIELDS[field]) return "datetime";
+  if (!(ref.__FIELDS__ || []).includes(field)) return null;
+  const meta = ref.__FIELD_META__?.[field];
+  return meta ? filterKind({ element: meta.element, data: { format: meta.format } }) : "text";
 }
 
 /**
  * Filter written in the element editor: a JSON object of `field: value`
- * equalities. Values may use tokens: "@me" (current user), "@today"
- * (YYYY-MM-DD). Unknown fields are dropped.
+ * (equal) and `"field.op": value` with the operators of the list filters
+ * (global/list-filters.ts: `"status.in": "Sent,Overdue"`,
+ * `"invoice_date.gte": "@month_start"`, `"due_date.between": "@today..@today+7"`).
+ * Values may use tokens: "@me" (current user), "@today", "@month_start",
+ * "@year_start", the dates with "+N" / "-N" days. Unknown fields and
+ * operators that don't fit the field are dropped.
+ *
+ * → { equal: { field: value }, ops: [{ filter, kind }] }
  */
 export function parseDeskFilter(raw, ref) {
   const parsed = typeof raw === "object" && raw ? raw : loopar.utils.JSONparse(raw, {});
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  const out = { equal: {}, ops: [] };
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return out;
 
-  const fields = new Set([...(ref.__FIELDS__ || []), "id", "name", CREATED_BY_COLUMN, "__document_status__"]);
-  const today = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  const tokens = {
-    "@me": loopar.auth.user(),
-    "@today": `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`,
-  };
-
-  const out = {};
-  for (const [field, value] of Object.entries(parsed)) {
-    if (!fields.has(field) || (value !== null && typeof value === "object")) continue;
-    out[field] = typeof value === "string" && value in tokens ? tokens[value] : value;
+  for (const [key, value] of Object.entries(parsed)) {
+    if (value !== null && typeof value === "object") continue;
+    const { field, op } = parseFilterKey(key);
+    const kind = deskFieldKind(ref, field);
+    if (!kind) continue;
+    const typed = value === "@me" ? loopar.auth.user() : typeof value === "string" ? value.replace(DATE_TOKEN, dateToken) : value;
+    if (!op) {
+      out.equal[field] = typed;
+      continue;
+    }
+    const filter = normalizeFilter({ field, op, value: typed, kind });
+    if (filter) out.ops.push({ filter, kind });
   }
   return out;
+}
+
+/** The desk filter as a condition of the query builder. */
+export function deskCondition(raw, ref) {
+  const { equal, ops } = parseDeskFilter(raw, ref);
+  return ops.length ? { ...equal, [Op.and]: ops.map(({ filter, kind }) => operatorCondition(filter, kind)) } : equal;
+}
+
+/** Records (of a virtual entity) that pass the desk filter. */
+function matchDeskFilter(rows, raw, ref) {
+  const { equal, ops } = parseDeskFilter(raw, ref);
+  return matchRecords(rows, equal).filter((row) => ops.every(({ filter, kind }) => matchFilter(row[filter.field], filter, kind)));
 }
 
 /**
@@ -99,7 +145,7 @@ export function scopedQuery(entity, filter, user) {
   const scope = PermissionManager.scope(ref.__NAME__, "list", user);
   if (!scope) return null;
 
-  const where = parseDeskFilter(filter, ref);
+  const where = deskCondition(filter, ref);
   // Desk figures are for staff: a 'portal' grant doesn't count here.
   if (scope === SCOPE.PORTAL) return null;
   if (scope === SCOPE.OWN) where[CREATED_BY_COLUMN] = user ?? "__nobody__";
@@ -123,7 +169,7 @@ async function virtualRows(entity, filter, user) {
   if (!scope || scope === SCOPE.PORTAL) return { denied: true };
   try {
     const doc = await loopar.newDocument(ref.__NAME__);
-    return { ref, doc, rows: matchRecords(await doc.virtualRecords(), parseDeskFilter(filter, ref)) };
+    return { ref, doc, rows: matchDeskFilter(await doc.virtualRecords(), filter, ref) };
   } catch (e) {
     // Its source didn't answer: say so instead of showing a made-up figure.
     return { issue: e?.message || `${ref.__NAME__} is not available` };
@@ -132,6 +178,8 @@ async function virtualRows(entity, filter, user) {
 
 /** One figure of an entity (count / sum / avg / min / max) as `user` sees it. */
 export async function aggregate(data, user) {
+  // Just dropped in the designer: it says what it needs instead of showing nothing.
+  if (!data.entity) return { issue: "Choose an entity" };
   const virtual = await virtualRows(data.entity, data.filter, user);
   if (virtual) {
     if (virtual.denied || virtual.issue) return virtual;
@@ -152,6 +200,7 @@ export async function aggregate(data, user) {
 }
 
 async function quickList(data, user) {
+  if (!data.entity) return { issue: "Choose an entity" };
   const virtual = await virtualRows(data.entity, data.filter, user);
   if (virtual) {
     if (virtual.denied || virtual.issue) return virtual;
@@ -172,9 +221,13 @@ async function quickList(data, user) {
     .split(",").map(f => f.trim()).filter(f => f && known.has(f));
   const limit = Math.min(Math.max(parseInt(data.limit, 10) || 5, 1), 50);
 
-  const rows = await q.qb
+  // "due_date" or "due_date desc": a field of the entity; else the newest first.
+  const [sortField, sortDir] = String(data.sort || "").trim().split(/\s+/);
+  const sorted = sortField && deskFieldKind(q.ref, sortField)
+    ? q.qb.orderBy(sortField, String(sortDir).toLowerCase() === "desc" ? "desc" : "asc").orderBy("id", "desc")
+    : q.qb.orderBy("id", "desc");
+  const rows = await sorted
     .select(["name", ...fields.filter(f => f !== "name")])
-    .orderBy("id", "desc")
     .limit(limit);
 
   // Titles instead of codes: each row's own title and the title of the
@@ -192,12 +245,12 @@ async function quickList(data, user) {
 }
 
 /**
- * Data of one element of a desk page, read from the page file by node key
- * (the client only says which element) and filtered by the user's
+ * Data of one element of a dashboard, found by node key in its stored
+ * `structure` (the client only says which element) and filtered by the user's
  * permissions on the entity it reads.
  */
-export async function deskElementData(pageName, nodeKey, user = loopar.auth.user()) {
-  const node = deskPageNode(pageName, nodeKey);
+export async function deskElementData(structure, nodeKey, user = loopar.auth.user()) {
+  const node = findNode(loopar.utils.JSONparse(structure, []), nodeKey);
   if (!node || !DESK_DATA_ELEMENTS.has(node.element)) return { issue: "Element not found" };
 
   const data = node.data || {};

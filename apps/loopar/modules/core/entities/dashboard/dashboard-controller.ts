@@ -1,50 +1,38 @@
 'use strict';
 
-import { BaseController, loopar, PermissionManager, dashboardItems, dashboardItemData } from 'loopar';
+import { BaseController, loopar, deskElementData } from 'loopar';
+import { parseDocStructure } from 'loopar/core/document/tools';
+import { translateStructure } from 'loopar/core/global/i18n';
 
 export default class DashboardController extends BaseController {
-  // Items are authorized by what they read (see dashboard-data.js); opening
-  // the dashboard itself is still checked here.
-  freeActions = ['itemData', 'board'];
-
   constructor(props) {
     super(props);
   }
 
-  /** Opening a dashboard shows the board; `update` keeps the form to edit it. */
-  async actionView() {
-    this.client = 'dashboard';
-    return await super.actionView();
-  }
-
   /**
-   * `Dashboard/board?name=<dashboard>` → { name, description, items } — the
-   * board embedded in a Desk Page (the `dashboard` element).
+   * Opening a dashboard shows it; `update` keeps the form with its designer.
+   * With `?element=<node>`, the data of one of its elements: reading a card
+   * needs the permission to open the dashboard, and what the card reads is
+   * filtered again by the user's permissions on its entity.
    */
-  async actionBoard() {
-    const name = this.query?.name ?? this.data?.name;
-    if (!PermissionManager.can("Dashboard", "view")) return { denied: true };
+  async actionView() {
+    const element = this.query?.element ?? this.data?.element;
+    if (element) {
+      const [row] = await loopar.db.getAll("Dashboard", ["name", "doc_structure"], { name: this.name });
+      return await deskElementData(row?.doc_structure, String(element));
+    }
 
-    const [dashboard] = await loopar.db.getAll("Dashboard", ["id", "name", "description"], { name });
-    if (!dashboard) return { issue: "Dashboard not found" };
+    const document = await loopar.getDocument("Dashboard", this.name);
+    const meta = await document.__meta__();
+    const { doc_structure, ...data } = meta.data;
+    const structure = await parseDocStructure(loopar.utils.JSONparse(doc_structure, []), true, "Dashboard");
 
-    const items = (await dashboardItems(dashboard)).map(({ id, parent_id, parent_document, ...item }) => item);
-    return { name: dashboard.name, description: dashboard.description, items };
-  }
-
-  /** `Dashboard/itemData?name=<dashboard>&item=<item name>` → the item's data. */
-  async actionItemData() {
-    const name = this.query?.name ?? this.data?.name;
-    const itemName = this.query?.item ?? this.data?.item;
-
-    if (!PermissionManager.can("Dashboard", "view")) return { denied: true };
-
-    const [dashboard] = await loopar.db.getAll("Dashboard", ["id", "name"], { name });
-    if (!dashboard) return { issue: "Dashboard not found" };
-
-    const item = (await dashboardItems(dashboard)).find(i => i.name === itemName);
-    if (!item) return { issue: "Item not found" };
-
-    return await dashboardItemData(item, loopar.auth.user());
+    this.client = 'dashboard';
+    return await this.render({
+      ...meta,
+      // It renders its own design, in the module it belongs to — not the entity's form.
+      Entity: { ...meta.Entity, module: data.module || meta.Entity.module, doc_structure: JSON.stringify(translateStructure(structure)) },
+      data,
+    });
   }
 }

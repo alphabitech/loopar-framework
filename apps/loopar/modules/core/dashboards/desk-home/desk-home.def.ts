@@ -27,5 +27,5 @@ export default defineEntity({
     },
     { node: "dh_activity", element: ACTIVITY_FEED, data: { label: "Team activity", limit: 8 } },
   ],
-  __ENTITY__: "Desk Page Builder",
+  __ENTITY__: "Dashboard Builder",
 });

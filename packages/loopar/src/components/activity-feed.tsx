@@ -13,7 +13,7 @@ const SAMPLE = [
 const initials = (name?) => String(name || "?").split(/\s+/).map(p => p[0]).join("").slice(0, 2).toUpperCase();
 
 /**
- * Desk page element: what the rest of the team changed lately, from Document
+ * Dashboard element: what the rest of the team changed lately, from Document
  * History, on records the viewer can see (core/document/desk-home.ts).
  */
 export default function ActivityFeed(props?) {

@@ -1,7 +1,8 @@
 /**
- * Input decoding: raw stdin bytes → keyboard/mouse events → state changes.
- * Mouse uses SGR reporting (ESC [ < b ; x ; y M/m), enabled by term.js.
+ * Keyboard, mouse and pasted text (decoded by keys.ts) → state changes.
+ * Mouse uses SGR reporting (ESC [ < b ; x ; y M/m), enabled by term.ts.
  */
+import { createDecoder } from "./keys.ts";
 import { quit } from "./term.ts";
 import { workingModal, hideWorking, allowedWhileWorking } from "./working.ts";
 import { closeNotice } from "./notice.ts";
@@ -21,6 +22,7 @@ import {
 import {
   openServer, closeServer, refreshServer,
   showServerLogs, togglePaneMax, togglePaneScope, scrollPane,
+  focusServer, scrollNumbers,
 } from "./health.ts";
 
 const DOUBLE_CLICK_MS = 400;
@@ -127,6 +129,7 @@ const TEST_BUTTONS = {
 function buttonLive(btn) {
   if (workingModal()) return false;
   if (state.notice) return btn.action === "notice-ok";
+  if (state.help) return false; // any click closes it (handleMouse)
   if (state.working && !allowedWhileWorking(btn.action)) return false;
   if (state.mode === "confirm") return btn.action === "confirm-yes" || btn.action === "confirm-no";
   if (state.mode === "create" || state.mode === "destroy") return btn.action === "modal-submit" || btn.action === "modal-cancel";
@@ -151,6 +154,7 @@ function activateButton(btn) {
     state.message = "cancelled"; state.messageKind = "info";
     return render();
   }
+  if (btn.action === "help") return toggleHelp();
   if (handleTabClick(btn.action)) return;
   // Server-wide actions (tab row): the same from every view.
   if (GLOBAL_ACTIONS.has(btn.action)) return run(btn.action);
@@ -175,6 +179,7 @@ function handleMouse(seq) {
   const isClick = kind === "M" && b === 0;
   const isRelease = kind === "m" && (b & 3) === 0;
   if (workingModal()) { state.pressed = null; return; } // the working modal owns the mouse
+  if (state.help && !state.notice) return isClick ? toggleHelp() : undefined;
 
   // Buttons fire on RELEASE over the same button (like a GUI): the press only
   // arms + highlights it, so a click that slips off cancels instead of
@@ -239,8 +244,8 @@ function handleMouse(seq) {
 
   // Server tab: the wheel scrolls the logs.
   if (state.view === "server") {
-    if (b === 64) return scrollPane(-3);
-    if (b === 65) return scrollPane(3);
+    const overNumbers = !state.serverMax && state.numbersMax > 0 && y <= state.numbersEndY;
+    if (b === 64 || b === 65) return (overNumbers ? scrollNumbers : scrollPane)(b === 64 ? -3 : 3);
     return;
   }
 
@@ -279,6 +284,28 @@ function moveTenant(delta) {
   return render();
 }
 
+function toggleHelp() {
+  state.help = !state.help;
+  state.pressed = null;
+  return render();
+}
+
+/** Pasted text goes to the text field that is open, if any; it never runs actions. */
+function handlePaste(raw) {
+  const text = raw.replace(/[\r\n\t]+/g, " ").replace(/[^\x20-\x7e]/g, "").trim();
+  if (!text || workingModal() || state.notice || state.help) return;
+  if (state.mode === "create" || state.mode === "destroy") {
+    const st = state.wizard?.steps[state.wizard.idx];
+    state.input += st?.mask ? text : text.toLowerCase();
+    return render();
+  }
+  if (state.mode !== "list") return;
+  const P = state.view === "code" ? codeState() : null;
+  if (P?.pane === "cmd") { P.input += text; P.histIdx = null; return render(); } // Enter runs it
+  state.message = "pasted text ignored: there is no field open here"; state.messageKind = "info";
+  return render();
+}
+
 function handleKey(ch, seq) {
   // Working modal: nothing but quitting, and Esc once it stops answering.
   if (workingModal()) {
@@ -290,6 +317,11 @@ function handleKey(ch, seq) {
   if (state.notice) {
     if (ch === "\x03") return quit();
     if (seq === "\x1b" || ch === "\r" || ch === " " || ch?.toLowerCase() === "o") { closeNotice(); return render(); }
+    return;
+  }
+  if (state.help) {
+    if (ch === "\x03") return quit();
+    if (seq === "\x1b" || ch === "\r" || ch === " " || ch === "?" || ch?.toLowerCase() === "q") return toggleHelp();
     return;
   }
   if (state.mode === "confirm") {
@@ -333,6 +365,8 @@ function handleKey(ch, seq) {
   // Tab / Shift+Tab cycle through ALL header tabs, from any view.
   if (ch === "\t") return cycleTab(1);
   if (seq === "\x1b[Z") return cycleTab(-1);
+  // ? lists the section's keys (typed as text once the console has some).
+  if (ch === "?" && !(state.view === "code" && codeState()?.pane === "cmd" && codeState()?.input)) return toggleHelp();
 
   // Tests tab
   if (state.view === "tests") {
@@ -343,8 +377,8 @@ function handleKey(ch, seq) {
     if (seq === "\x1b[C") { if (T) T.focus = "detail"; return render(); } // → results pane
     if (seq === "\x1b[A") return detail ? scrollDetail(-1) : moveCursor(-1);
     if (seq === "\x1b[B") return detail ? scrollDetail(1) : moveCursor(1);
-    if (seq === "\x1b[H" || seq === "\x1b[1~") return detail ? scrollDetail(-1e9) : moveCursor(-1e9);
-    if (seq === "\x1b[F" || seq === "\x1b[4~") return detail ? scrollDetail(1e9) : moveCursor(1e9);
+    if (seq === "\x1b[H") return detail ? scrollDetail(-1e9) : moveCursor(-1e9);
+    if (seq === "\x1b[F") return detail ? scrollDetail(1e9) : moveCursor(1e9);
     if (seq === "\x1b[5~") return scrollDetail(-(state.tests?.listH || 10));
     if (seq === "\x1b[6~") return scrollDetail(state.tests?.listH || 10);
     if (seq === "\x1b[15~") return openTests(); // F5: re-scan test files
@@ -374,8 +408,8 @@ function handleKey(ch, seq) {
     const inConsole = P?.pane === "cmd";
     if (seq === "\x1b[5~") return scrollCode(-10);
     if (seq === "\x1b[6~") return scrollCode(10);
-    if (seq === "\x1b[H" || seq === "\x1b[1~") return scrollCode(-Infinity);
-    if (seq === "\x1b[F" || seq === "\x1b[4~") return scrollCode(Infinity); // End: follow
+    if (seq === "\x1b[H") return scrollCode(-Infinity);
+    if (seq === "\x1b[F") return scrollCode(Infinity); // End: follow
     if (inConsole) {
       if (ch === "\x03") return quit();
       // An empty input lets 1-3 switch panes; anything else is typing.
@@ -401,14 +435,18 @@ function handleKey(ch, seq) {
 
   // Server tab: the logs pane answers the arrows.
   if (state.view === "server") {
-    const page = state.logs?.viewH || 10;
-    if (seq === "\x1b") { if (state.serverMax) return togglePaneMax(); return; }
-    if (seq === "\x1b[A") return scrollPane(-1);
-    if (seq === "\x1b[B") return scrollPane(1);
-    if (seq === "\x1b[5~") return scrollPane(-page);
-    if (seq === "\x1b[6~") return scrollPane(page);
-    if (seq === "\x1b[H" || seq === "\x1b[1~") return scrollPane(-Infinity); // Home: oldest
-    if (seq === "\x1b[F" || seq === "\x1b[4~") return scrollPane(Infinity);  // End: follow
+    const numbers = state.serverFocus === "numbers";
+    const page = (numbers ? state.numbersH : state.logs?.viewH) || 10;
+    const scroll = numbers ? scrollNumbers : scrollPane;
+    if (seq === "\x1b[D") return focusServer("numbers");
+    if (seq === "\x1b[C") return focusServer("logs");
+    if (seq === "\x1b") { if (state.serverMax) return togglePaneMax(); return focusServer("logs"); }
+    if (seq === "\x1b[A") return scroll(-1);
+    if (seq === "\x1b[B") return scroll(1);
+    if (seq === "\x1b[5~") return scroll(-page);
+    if (seq === "\x1b[6~") return scroll(page);
+    if (seq === "\x1b[H") return scroll(-Infinity); // Home: oldest
+    if (seq === "\x1b[F") return scroll(Infinity);  // End: follow
     if (seq === "\x1b[15~") return refreshServer(); // F5
     switch (ch?.toLowerCase()) {
       case "q": return quit();
@@ -444,8 +482,8 @@ function handleKey(ch, seq) {
     case "\x1b[B": return move(1);
     case "\x1b[5~": return move(-page); // PgUp
     case "\x1b[6~": return move(page);  // PgDn
-    case "\x1b[H": case "\x1b[1~": return move(-1e9); // Home
-    case "\x1b[F": case "\x1b[4~": return move(1e9);  // End
+    case "\x1b[H": return move(-1e9); // Home
+    case "\x1b[F": return move(1e9);  // End
     case "\x1b[3~": return state.busy || logsTab ? undefined : deleteSelected(); // Delete → delete the selected backup
     case "\x1b[15~": return Promise.all([run("refresh"), reloadBackups()]); // F5
   }
@@ -475,17 +513,8 @@ function handleKey(ch, seq) {
   }
 }
 
-export function onData(buf) {
-  // A single chunk can carry several events (fast typing, paste, queued
-  // mouse events) — consume it token by token instead of assuming 1 chunk
-  // = 1 keypress.
-  let s = buf.toString("utf8");
-  while (s.length) {
-    const mouse = s.match(/^\x1b\[<\d+;\d+;\d+[Mm]/);
-    if (mouse) { handleMouse(mouse[0]); s = s.slice(mouse[0].length); continue; }
-    const esc = s.match(/^\x1b\[\d*~|^\x1b\[[A-Z]/);
-    if (esc) { handleKey(null, esc[0]); s = s.slice(esc[0].length); continue; }
-    handleKey(s[0], s[0]);
-    s = s.slice(1);
-  }
-}
+export const onData = createDecoder((e) => {
+  if (e.type === "mouse") return handleMouse(e.seq);
+  if (e.type === "paste") return handlePaste(e.text);
+  return handleKey(e.ch, e.seq);
+});

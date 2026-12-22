@@ -103,7 +103,7 @@ function useEntries() {
     };
 
     for (const app of apps) {
-      // Every app is reachable by name: its Desk Page, else the generic App Home.
+      // Every app is reachable by name: its Dashboard, else the generic App Home.
       push({
         kind: "home",
         title: app.description || app.name,

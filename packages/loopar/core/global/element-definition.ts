@@ -60,6 +60,8 @@ interface DocumentContext {
   exclude?: string[];
   aiGroups: string[];
   paletteGroups?: string[];
+  /** Group the palette starts with. */
+  paletteFirst?: string;
 }
 
 const EMAIL = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
@@ -368,9 +370,9 @@ export const ELEMENT_GROUPS = Object.freeze({
   // Print-format building blocks. `contextOnly`: offered only by a document
   // context that lists the group (Print Format Builder) — never on pages.
   print:      { label: "Print",      writable: false, contextOnly: true },
-  // Desk page building blocks (shortcuts, KPIs, lists): offered only by the
-  // Desk Page Builder context — they read desk data, never on web pages.
-  desk:       { label: "Desk",       writable: false, contextOnly: true },
+  // Dashboard building blocks (shortcuts, KPIs, lists): offered only by the
+  // Dashboard Builder context — they read desk data, never on web pages.
+  desk:       { label: "Dashboard",       writable: false, contextOnly: true },
 } as const);
 
 /**
@@ -494,7 +496,7 @@ export const CORE_ELEMENTS = {
     { element: "doc_body", icon: "LayoutList", droppable: false },
     { element: "page_break", icon: "SeparatorHorizontal", droppable: false },
   ],
-  // Read through the Desk Page's controller (core/document/desk-page.ts),
+  // Read through the Dashboard's controller (core/document/dashboard.ts),
   // filtered by the viewer's permissions.
   desk: [
     { element: "shortcut", icon: "SquareArrowOutUpRight", droppable: false },
@@ -503,7 +505,6 @@ export const CORE_ELEMENTS = {
     { element: "module_cards", icon: "LayoutGrid", droppable: false },
     { element: "app_links", icon: "LayoutList", droppable: false },
     { element: "chart", icon: "ChartColumn", droppable: false },
-    { element: "dashboard", icon: "LayoutDashboard", droppable: false },
     { element: "setup_checklist", icon: "ListChecks", droppable: false },
     { element: "recent_documents", icon: "History", droppable: false },
     { element: "desk_greeting", icon: "Hand", droppable: false },
@@ -825,8 +826,10 @@ const DOCUMENT_CONTEXTS: Readonly<Record<string, DocumentContext>> = Object.free
     paletteGroups: ["layout", "content", "media", "print"],
   },
   desk: {
-    documentTypes: ["Desk Page Builder"],
+    documentTypes: ["Dashboard Builder", "Dashboard"],
     extra: [],
+    // What a dashboard is made of leads the palette.
+    paletteFirst: "desk",
     aiGroups: ["layout", "content", "desk"],
     paletteGroups: ["layout", "content", "media", "desk"],
   },
@@ -860,8 +863,8 @@ const aiAllowedElements = (document_type) => {
 
 /**
  * Grouped element definition for the designer sidebar, filtered by the
- * document being designed. Keeps elementsDefinition's group order and
- * element objects; groups left with no elements are dropped.
+ * document being designed. Keeps elementsDefinition's group order (after the
+ * context's `paletteFirst`) and element objects; groups left with no elements are dropped.
  */
 export const paletteDefinition = (document_type, installedApps = null) => {
   const ctx = contextFor(document_type);
@@ -881,7 +884,8 @@ export const paletteDefinition = (document_type, installedApps = null) => {
   const groups = ctx.paletteGroups || ctx.aiGroups;
   const extra = new Set([...(ctx.extra || []), ...(ctx.paletteExtra || [])]);
 
-  return Object.entries(elementsDefinition).reduce((acc, [group, elements]) => {
+  const first = ([group]: [string, unknown]) => (group === ctx.paletteFirst ? 0 : 1);
+  return Object.entries(elementsDefinition).sort((a, b) => first(a) - first(b)).reduce((acc, [group, elements]) => {
     const list = ofInstalledApps(groups.includes(group)
       ? elements
       : elements.filter(e => extra.has(e.element)));

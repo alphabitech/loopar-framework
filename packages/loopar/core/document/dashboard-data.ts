@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Data behind Dashboard Charts and Dashboard items. Every query goes through
- * desk-page's scopedQuery: the viewer must be able to list the entity, and
+ * Data behind Dashboard Charts, and the dashboards a sidebar lists. Every query goes through
+ * dashboard.ts's scopedQuery: the viewer must be able to list the entity, and
  * an "own" scope narrows it to the viewer's records.
  *
  * Grouping is done here, not in SQL: date bucketing differs between SQLite,
@@ -11,7 +11,7 @@
  */
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
-import { scopedQuery, aggregate } from './desk-page.ts';
+import { scopedQuery } from './dashboard.ts';
 import { isoDay, dayOf, bucketOf, nextBucket } from '../global/date-buckets.ts';
 
 export const CHART_TYPES = ["bar", "line", "area", "donut"];
@@ -132,23 +132,10 @@ export async function getChart(name) {
   return row || null;
 }
 
-/** Items of a dashboard, in order. */
-export async function dashboardItems(dashboard) {
-  const rows = await loopar.db.getAll("Dashboard Item", ["*"], { parent_document: "Dashboard", parent_id: dashboard.id });
-  return rows.sort((a, b) => a.id - b.id);
-}
-
-/** Data of one dashboard item (a number, or a chart's series). */
-export async function dashboardItemData(item, user = loopar.auth.user()) {
-  if (item.item_type === "number") {
-    return await aggregate({ entity: item.entity, aggregate: item.aggregate, field: item.value_field, filter: item.filter }, user);
-  }
-  return await chartData(await getChart(item.chart), user);
-}
-
 /**
- * { [app]: [{ name, description }] } — dashboards pinned to an app's sidebar,
- * for users who may open dashboards. Read per request: they are records.
+ * { [app]: [{ name, description }] } — the dashboards people created with
+ * "Show in sidebar", by the app of their module, for users who may open
+ * dashboards. Read per request: they are records.
  */
 export async function sidebarDashboards(user = loopar.auth.user()) {
   if (!loopar.getRef("Dashboard")) return {};
@@ -157,9 +144,12 @@ export async function sidebarDashboards(user = loopar.auth.user()) {
 
   const out = {};
   try {
-    const rows = await loopar.db.getAll("Dashboard", ["id", "name", "description", "app"], { in_sidebar: 1 });
+    const rows = await loopar.db.getAll("Dashboard", ["id", "name", "description", "module"], { in_sidebar: 1 });
+    if (!rows.length) return out;
+    const apps = Object.fromEntries((await loopar.db.getAll("Module", ["name", "app_name"])).map((m) => [m.name, m.app_name]));
     for (const row of rows.sort((a, b) => a.id - b.id)) {
-      if (row.app) (out[row.app] ??= []).push({ name: row.name, description: row.description || "" });
+      const app = apps[row.module];
+      if (app) (out[app] ??= []).push({ name: row.name, description: row.description || "" });
     }
   } catch (e) {
     // Table not migrated yet on this tenant.

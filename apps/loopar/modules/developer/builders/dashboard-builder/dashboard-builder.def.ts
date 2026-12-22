@@ -1,7 +1,7 @@
 // The entity's definition, written by the Loopar designer.
 export default defineEntity({
-  name: "Desk Page Builder",
-  build: "Desk Page",
+  name: "Dashboard Builder",
+  build: "Dashboard",
   module: "developer",
   include_in_installer: 1,
   enabled_history: 0,
@@ -81,7 +81,7 @@ export default defineEntity({
     {
       node: "dpb_designer",
       element: DESIGNER,
-      data: { label: "Desk Page Designer", name: "doc_structure" },
+      data: { label: "Dashboard Designer", name: "doc_structure" },
     },
     {
       node: "i18n_translations",

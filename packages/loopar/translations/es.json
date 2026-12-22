@@ -105,7 +105,6 @@
   "Credit or debit card": "Tarjeta de crédito o débito",
   "Currency": "Moneda",
   "Dashboard": "Panel",
-  "Dashboard:": "Panel:",
   "Dashboards": "Paneles",
   "Database": "Base de datos",
   "Database connection": "Conexión a la base de datos",
@@ -373,7 +372,6 @@
   "Then, paste it into your chosen Chat AI service in the browser:": "Luego, pégalo en el servicio de chat con IA que elijas en el navegador:",
   "There are no texts to translate yet.": "Aún no hay textos que traducir.",
   "There is no dictionary in another language yet: add one in the Translator.": "Aún no hay un diccionario en otro idioma: agrega uno en el Traductor.",
-  "This dashboard has no items yet. Edit it to add charts and numbers.": "Este panel aún no tiene elementos. Edítalo para agregar gráficos y números.",
   "This document is single, you can't create new": "Este documento es único, no puedes crear nuevos",
   "This document is single, you can't get list": "Este documento es único, no puedes obtener la lista",
   "This element's texts in the site's other languages. Empty: the {0} text is shown.": "Los textos de este elemento en los otros idiomas del sitio. Vacío: se muestra el texto en {0}.",
@@ -685,5 +683,13 @@
   "None of these records has a place on the map yet.": "Ninguno de estos registros tiene ubicación en el mapa todavía.",
   "{0} on the map": "{0} en el mapa",
   "{0} without a place": "{0} sin ubicación",
-  "To bring a column back, add a field with the same name in the designer: the column and its data are reused.": "Para recuperar una columna, añade en el designer un campo con el mismo nombre: se reutilizan la columna y sus datos."
+  "To bring a column back, add a field with the same name in the designer: the column and its data are reused.": "Para recuperar una columna, añade en el designer un campo con el mismo nombre: se reutilizan la columna y sus datos.",
+  "Settings": "Configuración",
+  "Pages and reports": "Páginas y reportes",
+  "Development": "Desarrollo",
+  "New Entity": "Nueva entidad",
+  "New Dashboard": "Nuevo panel",
+  "New Page": "Nueva página",
+  "New App Dashboard": "Nuevo panel de la app",
+  "This dashboard is empty. Edit it to add charts, numbers and lists.": "Este panel está vacío. Edítalo para agregar gráficas, números y listas."
 }

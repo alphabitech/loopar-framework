@@ -103,7 +103,7 @@ export function renderCode(lines: string[], width: number, height: number) {
     x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
       { label: building ? ` ◐ Building… ` : ` ⚒ ${U}B${UO}uild `, color: "yellow", action: "code-build", disabled: building || taskRunning("install") },
-      { label: ` ⟲ Rollback `, color: "white", action: "rollback", disabled: building || (b?.releases?.length || 0) < 2 },
+      { label: ` ⟲ Rollback ${U}v${UO} `, color: "white", action: "rollback", disabled: building || (b?.releases?.length || 0) < 2 },
       { label: ` ⬇ ${U}I${UO}nstall `, color: "blue", action: "code-install", disabled: building || taskRunning("install") },
       { label: ` ✓ ${U}C${UO}heck `, color: "green", action: "code-check", disabled: taskRunning("check") },
       { label: ` ■ Stop ${U}x${UO} `, color: "red", action: "code-stop", disabled: !busy },

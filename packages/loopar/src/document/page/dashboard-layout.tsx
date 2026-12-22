@@ -1,19 +1,31 @@
+import MetaComponent from "@meta-component";
 import DeskUI from "../chrome/desk-ui";
 import { defineLayout } from "../base/define-layout";
 import { useDocument } from "../base/document-context";
-import { DashboardBoard } from "@loopar/components/desk/dashboard-board";
+import { __ } from "@global/i18n";
 
-function DashboardBody() {
-  const { Document } = useDocument();
-  const data: Record<string, any> = Document?.data || {};
+/**
+ * A dashboard, an app's or one created in the desk: AppBar (its title) + its
+ * blocks stacked with the app's gap (the same value rows use between
+ * columns), no history. Rows of cards would otherwise touch.
+ */
+function DashboardBody({ ctrl, children }: Record<string, any>) {
+  const { spacing = {} } = useDocument();
+  const gap = Number(spacing.gap ?? 1);
+  const elements = ctrl.__STRUCTURE__;
 
-  return <DashboardBoard name={data.name || Document?.name} description={data.description} items={data.items} link={null} />;
+  return (
+    <DeskUI docRef={ctrl}>
+      <div className="flex w-full flex-col" style={{ rowGap: `${Number.isFinite(gap) ? gap : 1}rem` }}>
+        {elements.length > 0 || children ? <MetaComponent elements={elements} parent={ctrl} /> : (
+          <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+            {__("This dashboard is empty. Edit it to add charts, numbers and lists.")}
+          </div>
+        )}
+        {children}
+      </div>
+    </DeskUI>
+  );
 }
 
-/** Dashboard record opened with `view`: the board instead of the form. */
-export const DashboardLayout = defineLayout("DashboardLayout", ({ ctrl, children }: Record<string, any>) => (
-  <DeskUI docRef={ctrl}>
-    <DashboardBody />
-    {children}
-  </DeskUI>
-));
+export const DashboardLayout = defineLayout("DashboardLayout", DashboardBody);

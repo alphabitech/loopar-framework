@@ -1,4 +1,5 @@
 import { ListLayout } from '@loopar/list';
+import { useViewOptions } from "@loopar/document";
 import loopar from "loopar";
 import { Card } from '@cn/components/ui/card';
 import { Link } from "@link";
@@ -14,7 +15,6 @@ import {
   FileTextIcon,
   LayoutDashboardIcon,
   MailIcon,
-  PanelsTopLeftIcon,
   PlusIcon,
   PrinterIcon,
   SlidersHorizontalIcon,
@@ -32,7 +32,8 @@ const TYPE_ICONS = {
   "Controller Builder": CodeIcon,
   "Print Format Builder": PrinterIcon,
   "Contact Form Builder": MailIcon,
-  "Desk Page Builder": PanelsTopLeftIcon,
+  "Dashboard Builder": LayoutDashboardIcon,
+  "Dashboard": LayoutDashboardIcon,
 };
 
 /** Types whose records live in their own table (list / create make sense). */
@@ -40,12 +41,37 @@ const DATA_TYPES = ["Entity", "Builder", "Contact Form Builder"];
 
 const isTrue = (v?) => v === 1 || v === true || v === "1";
 
-/** Where the card leads: the records (list, or the single form) or the rendered page. */
+/** Where a document opens: its records (list, or the single form) or the rendered page. */
 function destinationOf(row?, type?) {
   if (row.name === "File Manager") return "list";
-  if (["Page Builder", "View Builder", "Desk Page Builder"].includes(type)) return "view";
+  if (["Page Builder", "View Builder", "Dashboard Builder"].includes(type)) return "view";
   if (DATA_TYPES.includes(type) || row.build) return isTrue(row.is_single) ? "update" : "list";
   return "";
+}
+
+/** The links of a document and its icon, whatever builder made it. */
+export function documentLinks(row, type) {
+  // Child entities are edited only inside their parent's form: they open their definition.
+  const isChild = isTrue(row.is_child);
+  const isSingle = isTrue(row.is_single);
+  // A dashboard created in this site: a record, not a document of the app.
+  const isRecord = type === "Dashboard";
+  const action = isChild ? "" : destinationOf(row, type);
+
+  const name = encodeURIComponent(row.name);
+  const definition = `/desk/${type}/update?name=${name}`;
+  const canCreate = !isRecord && !isChild && !isSingle && (DATA_TYPES.includes(type) || !!row.build);
+
+  return {
+    open: isRecord ? `/desk/${type}/view?name=${name}`
+      : !action ? definition
+      : action === "view" ? `/desk/${row.name}/view?name=${name}`
+      : `/desk/${row.name}/${action}`,
+    create: canCreate ? `/desk/${row.name}/create` : null,
+    definition,
+    definitionTitle: isRecord ? __("Edit") : __("Edit definition"),
+    Icon: (type === "Entity" && isSingle) ? SlidersHorizontalIcon : (TYPE_ICONS[type] || BoxIcon),
+  };
 }
 
 const Chip = ({ children, className = "" }: Record<string, any>) => (
@@ -54,13 +80,13 @@ const Chip = ({ children, className = "" }: Record<string, any>) => (
   </span>
 );
 
-const IconLink = ({ to, title, children }: Record<string, any>) => (
+export const IconLink = ({ to, title, children, className = "" }: Record<string, any>) => (
   <Link
     to={to}
     variant="ghost"
     title={title}
     aria-label={title}
-    className="h-8 w-8 justify-center p-0 text-muted-foreground hover:text-foreground [&>svg]:h-4 [&>svg]:w-4"
+    className={cn("h-8 w-8 justify-center p-0 text-muted-foreground hover:text-foreground [&>svg]:h-4 [&>svg]:w-4", className)}
   >
     {children}
   </Link>
@@ -68,34 +94,16 @@ const IconLink = ({ to, title, children }: Record<string, any>) => (
 
 function CardTemplate({ row }: Record<string, any>) {
   const { selectRow, selectedRows, Document } = useTable();
-  const listedEntity = Document?.Entity?.name;
-  // Module pages list several types (rows carry `type`); Entity/Builder lists are their own type.
-  const type = row.type || listedEntity || "Entity";
-  const inModule = listedEntity === "Module";
-
-  // Child entities are edited only inside their parent's form: the card opens the definition.
-  const isChild = isTrue(row.is_child);
-  const isSingle = isTrue(row.is_single);
-  const action = isChild ? "" : destinationOf(row, type);
-
-  const name = encodeURIComponent(row.name);
-  const definitionUrl = `/desk/${type}/update?name=${name}`;
-  const openUrl = !action ? definitionUrl
-    : action === "view" ? `/desk/${row.name}/view?name=${name}`
-    : `/desk/${row.name}/${action}`;
-  const canCreate = !isChild && !isSingle && (DATA_TYPES.includes(type) || !!row.build);
-
+  const { hasSelectAll } = useViewOptions();
+  // Entity/Builder lists are their own type.
+  const type = row.type || Document?.Entity?.name || "Entity";
+  const { open, create, definition, definitionTitle, Icon } = documentLinks(row, type);
   const selected = selectedRows.includes(row.name);
-  const Icon = (type === "Entity" && isSingle) ? SlidersHorizontalIcon : (TYPE_ICONS[type] || BoxIcon);
-
-  const records = row.__records__;
-  const subtitle = records != null
-    ? `${records} ${records === 1 ? "record" : "records"}`
-    : (!inModule && row.module) || null;
+  const subtitle = row.module || null;
 
   const chips = [
-    isSingle && type === "Entity" && "Single",
-    isChild && "Child",
+    isTrue(row.is_single) && type === "Entity" && "Single",
+    isTrue(row.is_child) && "Child",
     isTrue(row.is_static) && "Static",
     isTrue(row.is_virtual) && "Virtual",
   ].filter(Boolean);
@@ -114,20 +122,20 @@ function CardTemplate({ row }: Record<string, any>) {
         >
           <Icon className="h-5 w-5" />
           {/* Above the card's stretched link so selecting doesn't navigate. */}
-          <span
+          {hasSelectAll !== false && <span
             className={cn(
               "absolute -left-1.5 -top-1.5 z-10 rounded bg-card transition-opacity",
               selected ? "opacity-100" : "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100"
             )}
           >
             <Checkbox className="h-4 w-4" checked={selected} onCheckedChange={(checked) => selectRow(row, checked)} aria-label={`Select ${row.name}`} />
-          </span>
+          </span>}
         </div>
 
         <div className="min-w-0 flex-1">
           {/* The whole card is the link (::after covers it); secondary actions sit above it. */}
           <Link
-            to={openUrl}
+            to={open}
             bare
             className="block truncate font-medium leading-tight text-foreground after:absolute after:inset-0 after:rounded-[inherit] after:content-['']"
           >
@@ -137,10 +145,8 @@ function CardTemplate({ row }: Record<string, any>) {
         </div>
 
         <div className="relative z-10 -mr-2 -mt-1 flex flex-shrink-0 items-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
-          {canCreate && (
-            <IconLink to={`/desk/${row.name}/create`} title={`New ${row.name}`}><PlusIcon /></IconLink>
-          )}
-          <IconLink to={definitionUrl} title={__("Edit definition")}><BrushIcon /></IconLink>
+          {create && <IconLink to={create} title={`New ${row.name}`}><PlusIcon /></IconLink>}
+          <IconLink to={definition} title={definitionTitle}><BrushIcon /></IconLink>
         </div>
       </div>
 
@@ -155,7 +161,7 @@ function CardTemplate({ row }: Record<string, any>) {
 
 export const gridTemplate = (row?) => <CardTemplate row={row} />;
 
-/** Entity-like lists (Entity, Module, Builder): compact launcher cards. */
+/** Entity-like lists (Entity, Builder): compact launcher cards. */
 export default function EntityList(opts?) {
   return <ListLayout gridTemplate={gridTemplate} gridMinWidth="17rem" {...opts} />;
 }

@@ -11,7 +11,7 @@ const SAMPLE = [
 ];
 
 /**
- * Desk page element: what this installation still needs (company, email,
+ * Dashboard element: what this installation still needs (company, email,
  * backups, 2FA, website, users), checked live on the server
  * (core/document/desk-home.ts). Only administrators see it, and it leaves
  * the page once everything is done.

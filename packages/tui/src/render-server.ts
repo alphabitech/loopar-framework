@@ -266,7 +266,7 @@ export function renderServer(lines: string[], width: number, height: number) {
   const modeLine = prod
     ? ` ${A.green}● production${A.reset} ${A.dim}· serving the live release${A.reset}`
     : ` ${A.magenta}● development${A.reset} ${A.dim}· serving the source (Vite)${A.reset}`;
-  const modeLabel = prod ? ` ⇄ Dev ` : ` ⇄ Prod `; // key: m
+  const modeLabel = prod ? ` ⇄ Dev ${U}m${UO} ` : ` ⇄ Prod ${U}m${UO} `;
   // What needs attention (health.ts computeAlerts), on the head's third row.
   const alerts = s?.alerts || [];
   const alertLine = alerts.length
@@ -288,6 +288,7 @@ export function renderServer(lines: string[], width: number, height: number) {
   if (!state.serverMax) {
     // Leave the pane at least a third of the body (and 6 rows).
     const room = Math.max(3, bodyH - Math.max(6, Math.floor(bodyH / 3)) - 2);
+    const all: string[] = [];
     if (width >= 120) {
       const longest = Math.max(10, ...(s?.stats?.processes || []).map((p) => p.name.length));
       const lw = Math.min(Math.floor(width * 0.55), Math.max(Math.floor((width - 3) / 2) - 1, Math.min(longest, 22) + 53));
@@ -296,17 +297,28 @@ export function renderServer(lines: string[], width: number, height: number) {
       left.push("", ...backupLines(lw));
       const https = httpsLines(rw);
       const right = [...systemLines(rw), ...(https.length ? ["", ...https] : [])];
-      const n = Math.min(room, Math.max(left.length, right.length));
+      const n = Math.max(left.length, right.length);
       for (let i = 0; i < n; i++) {
-        lines.push(` ${padCells(cut2(left[i] || "", lw), lw)} ${A.gray}│${A.reset} ${cut2(right[i] || "", rw)}`);
+        all.push(` ${padCells(cut2(left[i] || "", lw), lw)} ${A.gray}│${A.reset} ${cut2(right[i] || "", rw)}`);
       }
     } else {
       const w = width - 2;
       const https = httpsLines(w);
-      const all = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...systemLines(w), ...(https.length ? ["", ...https] : []), "", ...backupLines(w)];
-      for (const l of all.slice(0, room)) lines.push(` ${cut2(l, w)}`);
+      const one = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...systemLines(w), ...(https.length ? ["", ...https] : []), "", ...backupLines(w)];
+      for (const l of one) all.push(` ${cut2(l, w)}`);
     }
-    lines.push(hr(width));
+    // They don't all fit: they scroll (←, then ↑↓), and the rule below says where they are.
+    state.numbersMax = Math.max(0, all.length - room);
+    state.numbersScroll = Math.min(state.numbersScroll, state.numbersMax);
+    if (!state.numbersMax) state.serverFocus = "logs";
+    state.numbersH = Math.min(room, all.length);
+    lines.push(...all.slice(state.numbersScroll, state.numbersScroll + room));
+    state.numbersEndY = lines.length;
+    if (state.numbersMax) {
+      const focus = state.serverFocus === "numbers";
+      const where = ` ${state.numbersScroll + 1}–${state.numbersScroll + state.numbersH} of ${all.length} · ${focus ? "↑↓ scroll · → logs" : "← then ↑↓ for the rest"} `;
+      lines.push(`${focus ? A.primary : A.gray}──${where}${"─".repeat(Math.max(0, width - 2 - displayWidth(where)))}${A.reset}`);
+    } else lines.push(hr(width));
   }
 
   // ── Pane: the server's logs (the CODE section has the tasks' output) ──

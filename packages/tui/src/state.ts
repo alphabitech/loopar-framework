@@ -19,6 +19,7 @@ export const state = {
   message: "",
   messageKind: "info", // info | ok | error
   busy: false,
+  help: false, // the `?` window is open (help.ts)
   notice: null, // modal notice: { title, text, kind } (notice.js)
   working: null, // blocking operation: { title, steps, startedAt, changedAt, hidden, frame } (working.js)
   coreStatus: null, // supervisor status of loopar-core: 'online' | 'stopped' | null (unknown)
@@ -37,6 +38,11 @@ export const state = {
   // Code section (managed by code.ts): build, install, check, console.
   code: null,
   serverMax: false, // the pane fills the tab (metrics hidden)
+  serverFocus: "logs", // what ↑↓ move in the Server tab: "logs" | "numbers"
+  numbersScroll: 0, // first line shown of the numbers, when they don't all fit
+  numbersMax: 0, // set by render: how far they scroll (0: they all fit)
+  numbersH: 0, // set by render: lines of numbers shown
+  numbersEndY: 0, // set by render: their last terminal row (1-based)
 
   // Backups of the selected tenant (managed by backups.js, one cached state per tenant):
   // { tenant, rows, cursor, scroll, listH, destination, remoteError, loading, loaded, head, lineage, tree }

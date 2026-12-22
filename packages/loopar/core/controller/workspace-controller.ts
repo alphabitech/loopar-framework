@@ -12,30 +12,12 @@ import { seoMeta, organizationJsonLd } from "../global/seo.ts";
 import { requestLanguage, clientI18nPayload, contentLanguages, siteLanguages, siteDefaultLanguage, translateRecord, loadRegional, availableLanguages } from "../server/i18n.ts";
 import { localizePath, splitLanguagePrefix } from "../global/i18n.ts";
 import { readDeskPins } from "../document/desk-pins.ts";
+import { deskKind, entityRelevance } from "../document/desk-destinations.ts";
 import { companyMark } from "../global/company.ts";
 import { assetsVersion, versioned } from "../global/assets-version.ts";
 import fs from 'fs';
 import type { EntityRef } from '../types.ts';
 import type { ControllerProps } from '../auth/AuthController.ts';
-
-/** Builders whose documents are not desk destinations (controllers, print formats). */
-const NON_DESK_BUILDERS = new Set(['Controller Builder', 'Print Format Builder']);
-const DESK_VIEW_TYPES = new Set(['Desk Page', 'Report', 'View']);
-/** Home every app without one of its own opens (`?app=<name>`): not a destination by itself. */
-const APP_HOME_PAGE = 'App Home';
-
-/**
- * How a document opens in the desk: 'page' | 'single' | 'list', or null when
- * it isn't a desk destination. Page Builder pages are the website's in apps
- * that have one (`websiteApps`, lowercased names); in the others (Backups,
- * App Manager…) they are desk pages.
- */
-function deskKind(ref, websiteApps = new Set()) {
-  if (!ref?.__NAME__ || ref.__NAME__ === APP_HOME_PAGE || ref.is_child || NON_DESK_BUILDERS.has(ref.__ENTITY__) || ref.__TYPE__ === 'Controller') return null;
-  if (ref.__ENTITY__ === 'Page Builder') return websiteApps.has(String(ref.__APP__).toLowerCase()) ? null : 'page';
-  if (ref.__ENTITY__ === 'Desk Page Builder' || DESK_VIEW_TYPES.has(ref.__TYPE__)) return 'page';
-  return ref.is_single ? 'single' : 'list';
-}
 
 const KIND_ACTION = { page: 'view', single: 'update', list: 'list' };
 
@@ -52,38 +34,6 @@ function deskDestination(ref, can, websiteApps) {
   const builder = ref.__ENTITY__ || 'Entity';
   const edit = can(builder, 'update') ? `/desk/${builder}/update?name=${encodeURIComponent(ref.__NAME__)}` : null;
   return { name: ref.__NAME__, kind, link: `/desk/${ref.__NAME__}/${KIND_ACTION[kind]}`, edit };
-}
-
-const relevanceCache = new WeakMap();
-
-/**
- * Entity centrality per app, from the schema: +1 per connection field pointing
- * at the entity, +1 per connection it holds (child tables included); 0 if unconnected.
- * → { [entity name, lowercased]: score }, cached per refs build.
- */
-function entityRelevance(refs: Record<string, EntityRef>): Record<string, number> {
-  const cached = relevanceCache.get(refs);
-  if (cached) return cached;
-
-  const key = (name: unknown) => String(name ?? '').toLowerCase();
-  const connections = (ref: EntityRef | undefined) => Object.values(ref?.__FIELD_META__ || {})
-    .filter(m => m.element === 'connection' && m.options && key(m.options) !== key(ref.__NAME__));
-
-  const byName = Object.fromEntries(Object.values(refs).map(ref => [key(ref.__NAME__), ref]));
-  const score: Record<string, number> = {};
-  const add = (name: string, n = 1) => { score[name] = (score[name] || 0) + n; };
-
-  for (const ref of Object.values(refs)) {
-    for (const m of connections(ref)) add(key(m.options));
-    if (ref.is_child) continue;
-    add(key(ref.__NAME__), connections(ref).length);
-    for (const m of Object.values(ref.__FIELD_META__ || {})) {
-      if (m.element === 'form_table' && m.options) add(key(ref.__NAME__), connections(byName[key(m.options)]).length);
-    }
-  }
-
-  relevanceCache.set(refs, score);
-  return score;
 }
 
 /**
@@ -108,10 +58,10 @@ function moduleDestinations(username, websiteApps) {
 }
 
 /** Lowercased names of the installed apps that have a website (their pages are web pages). */
-async function websiteApps() {
+async function websiteApps(): Promise<Set<string>> {
   try {
     const apps = await loopar.db.getAll('App', ['name', 'has_website']);
-    return new Set(apps.filter(a => loopar.utils.trueValue(a.has_website)).map(a => String(a.name).toLowerCase()));
+    return new Set<string>(apps.filter(a => loopar.utils.trueValue(a.has_website)).map(a => String(a.name).toLowerCase()));
   } catch {
     return new Set();
   }
@@ -479,7 +429,7 @@ export default class WorkspaceController extends AuthController {
    * reports their view. Web pages, controllers, print formats and child
    * tables are not desk destinations.
    */
-  static deskSearchIndex(username = loopar.auth.user(), sites = new Set()) {
+  static deskSearchIndex(username = loopar.auth.user(), sites: Set<string> = new Set()) {
     const can = (doc, action) => PermissionManager.can(doc, action, username);
 
     const items = [];

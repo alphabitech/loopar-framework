@@ -232,9 +232,6 @@
       "@chart-view": [
         "./packages/loopar/src/components/desk/chart-view.tsx"
       ],
-      "@dashboard-board": [
-        "./packages/loopar/src/components/desk/dashboard-board.tsx"
-      ],
       "@use-desk-element": [
         "./packages/loopar/src/components/desk/use-desk-element.ts"
       ],
@@ -493,6 +490,9 @@
       "@RowMenu": [
         "./packages/loopar/src/components/table/RowMenu.tsx"
       ],
+      "@SectionCards": [
+        "./packages/loopar/src/components/table/SectionCards.tsx"
+      ],
       "@SimpleTable": [
         "./packages/loopar/src/components/table/SimpleTable.tsx"
       ],
@@ -588,9 +588,6 @@
       ],
       "@contact-links": [
         "./packages/loopar/src/components/contact-links.tsx"
-      ],
-      "@dashboard": [
-        "./packages/loopar/src/components/dashboard.tsx"
       ],
       "@date-time": [
         "./packages/loopar/src/components/date-time.tsx"

@@ -6,7 +6,7 @@ export default defineEntity({
   is_single: 0,
   is_static: 0,
   is_virtual: 0,
-  include_in_installer: 1,
+  include_in_installer: 0,
   is_child: 0,
   is_builder: 0,
   enable_history: 1,
@@ -18,32 +18,59 @@ export default defineEntity({
   resources: [],
   doc_structure: [
     {
-      node: "db_name_row",
+      node: "db_r1",
       element: ROW,
-      data: { name: "name_and_status_container" },
+      data: { layout: "[50,50]" },
       elements: [
         {
-          node: "db_name",
-          element: INPUT,
-          data: {
-            name: "name",
-            label: "Name",
-            required: 1,
-            in_list_view: 1,
-            unique: 1,
-            searchable: 1,
-            write_policy: "create_only",
-          },
+          node: "db_r1_c1",
+          element: COL,
+          data: {},
+          elements: [
+            {
+              node: "db_name",
+              element: INPUT,
+              data: {
+                name: "name",
+                label: "Name",
+                required: 1,
+                in_list_view: 1,
+                unique: 1,
+                searchable: 1,
+                write_policy: "create_only",
+              },
+            },
+          ],
+        },
+        {
+          node: "db_r1_c2",
+          element: COL,
+          data: {},
+          elements: [
+            {
+              node: "db_module",
+              element: CONNECTION,
+              data: {
+                name: "module",
+                label: "Module",
+                options: "Module",
+                required: 1,
+                in_list_view: 1,
+                searchable: 1,
+                description: "Its page lists the dashboard.",
+              },
+            },
+          ],
         },
       ],
     },
     {
-      node: "db_r1",
+      node: "db_r2",
       element: ROW,
-      data: { layout: "[50,25,25]" },
+      data: { layout: "[50,50]" },
       elements: [
         {
-          node: "db_r1_c0",
+          node: "db_r2_c1",
           element: COL,
           data: {},
           elements: [
@@ -55,25 +82,7 @@ export default defineEntity({
           ],
         },
         {
-          node: "db_r1_c1",
-          element: COL,
-          data: {},
-          elements: [
-            {
-              node: "db_app",
-              element: CONNECTION,
-              data: {
-                name: "app",
-                label: "App",
-                options: "App",
-                in_list_view: 1,
-                description: "App whose sidebar lists it.",
-              },
-            },
-          ],
-        },
-        {
-          node: "db_r1_c2",
+          node: "db_r2_c2",
           element: COL,
           data: {},
           elements: [
@@ -86,33 +95,7 @@ export default defineEntity({
         },
       ],
     },
-    {
-      node: "db_card_items",
-      element: PANEL,
-      data: {
-        label: "Items",
-        title: "Items",
-        variant: "solid",
-        rounded: "lg",
-        padding: "lg",
-        bg_color: "card",
-        bg_opacity: "100",
-        border_color: "border",
-        border_opacity: "100",
-        border_width: "1",
-        glow_color: "none",
-        backdrop_blur: false,
-        hoverable: false,
-        focusable: false,
-      },
-      elements: [
-        {
-          node: "db_items",
-          element: FORM_TABLE,
-          data: { name: "items", label: "Items", options: "Dashboard Item" },
-        },
-      ],
-    },
+    { node: "db_designer", element: DESIGNER, data: { name: "doc_structure", label: "Dashboard Designer" } },
   ],
   __ENTITY__: "Entity",
 });

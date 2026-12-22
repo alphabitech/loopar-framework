@@ -3,7 +3,7 @@ import { useDesigner } from "@context/designer-context";
 import { ChartView, useChartData, SAMPLE_CHART } from "@loopar/components/desk/chart-view";
 
 /**
- * Desk page element: a Dashboard Chart (bar / line / area / donut). The chart
+ * Dashboard element: a Dashboard Chart (bar / line / area / donut). The chart
  * record holds the query; the element only picks it and how it looks.
  */
 export default function Chart(props?) {

@@ -14,7 +14,7 @@
  * the user's list permission on the related entity.
  */
 import { loopar } from '../loopar.ts';
-import { scopedQuery } from './desk-page.ts';
+import { scopedQuery } from './dashboard.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 
 export const RELATED_LIST = 'related_list';

@@ -6,8 +6,8 @@ import { formatCurrency, formatNumber as formatRegionalNumber } from "@global/fo
 import { currentLanguage } from "@global/i18n";
 
 /**
- * Data of a desk page element, read by node key from the page's controller
- * (DeskPageController → core/document/desk-page.ts). While designing there is
+ * Data of a dashboard element, read by node key from its
+ * controller (core/document/dashboard.ts). While designing there is
  * no page to ask: `designing` is true and the element paints a placeholder.
  *
  * → { designing, loading, data } — data: { value } | { rows, fields, entity }
@@ -17,6 +17,8 @@ export function useDeskElement(node?, enabled = true) {
   const { Document }: Record<string, any> = useDocument() || {};
   const { designerMode } = useDesigner();
   const page = Document?.Entity?.name;
+  // A dashboard created in the desk is a record: its name says which.
+  const record = page === "Dashboard" ? Document?.name : undefined;
   const active = enabled && !designerMode && !!page && !!node;
 
   const [state, setState] = useState({ loading: active, data: null });
@@ -26,12 +28,12 @@ export function useDeskElement(node?, enabled = true) {
     let alive = true;
     setState(s => ({ ...s, loading: true }));
 
-    loopar.call(page, "view", { query: { element: node }, freeze: false })
+    loopar.call(page, "view", { query: { element: node, ...(record ? { name: record } : {}) }, freeze: false })
       .then(data => alive && setState({ loading: false, data: data || {} }))
       .catch(e => alive && setState({ loading: false, data: { issue: e?.message || "Could not load" } }));
 
     return () => { alive = false; };
-  }, [active, page, node]);
+  }, [active, page, record, node]);
 
   return { designing: !!designerMode, ...state };
 }
@@ -54,7 +56,7 @@ export const filterField = () => ({
   data: {
     label: "Filter",
     placeholder: '{"status": "Active"}',
-    description: 'JSON of field: value (equality). Tokens: "@me" current user, "@today" today\'s date.',
+    description: 'JSON of field: value (equal), or "field.op": value with gt, gte, lt, lte, ne, in, nin, between (a..b). Tokens: "@me", "@today", "@month_start", "@year_start"; dates take +N / -N days.',
   },
 });
 

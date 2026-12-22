@@ -590,7 +590,9 @@ export class EmailService {
       const now = loopar.dateUtils.getDateTime(new Date(), 'DB');
 
       // Due = pending, and both its schedule and its next retry (when set) have come.
-      const due = (field) => ({ [Op.or]: [{ [field]: null }, { [field]: '' }, { [field]: { [Op.lte]: now } }] });
+      // No comparison with '': Postgres refuses it for a date, and an old '' in
+      // SQLite already sorts before any date.
+      const due = (field) => ({ [Op.or]: [{ [field]: null }, { [field]: { [Op.lte]: now } }] });
       const pendingEmails = await loopar.db.getAll('Email Queue', ['name', 'priority'], {
         status: 'Pending',
         [Op.and]: [due('scheduled_at'), due('next_retry_at')],

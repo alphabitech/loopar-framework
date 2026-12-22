@@ -64,7 +64,7 @@ export function useDeskContext(apps: Record<string, any>[] = []): DeskContext & 
   const query = new URLSearchParams(search);
   const byName = (name?) => name ? apps.find(a => a.name === name) : undefined;
 
-  // Explicit moves into an app: its home (own Desk Page or App Home), a dashboard of it, one of its module pages.
+  // Explicit moves into an app: its home (own Dashboard or App Home), a dashboard of it, one of its module pages.
   const dashboard = segment === "Dashboard" ? query.get("name") : null;
   const explicit = (segment === APP_HOME && byName(query.get("app")))
     || (dashboard && apps.find(a => (a.dashboards || []).some(d => d.name === dashboard)))
@@ -73,8 +73,9 @@ export function useDeskContext(apps: Record<string, any>[] = []): DeskContext & 
 
   // The route first: while the next document loads, `activeModule` still names the
   // previous one's module. Desk home (no segment) belongs to no app.
+  // A dashboard is of the module it was created in, not of the entity's.
   const owner = segment
-    ? apps.find(a => ownsEntity(a, segment)) || apps.find(a => ownsModule(a, activeModule))
+    ? (!dashboard && apps.find(a => ownsEntity(a, segment))) || apps.find(a => ownsModule(a, activeModule))
     : undefined;
   const current = byName(stored);
 

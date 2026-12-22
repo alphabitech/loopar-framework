@@ -455,6 +455,7 @@ export function showServerLogs(all = false) {
 /** z: the pane fills the tab (the numbers hide), or not. */
 export function togglePaneMax() {
   state.serverMax = !state.serverMax;
+  state.serverFocus = "logs";
   render();
 }
 
@@ -462,6 +463,18 @@ export function togglePaneMax() {
 export function togglePaneScope() {
   const L = state.logs;
   void openLogs(L && !L.embedded && L.name ? null : CORE_PROCESS_NAME);
+}
+
+/** ←/→: ↑↓ move the numbers (when they don't all fit) or the logs. */
+export function focusServer(what: "numbers" | "logs") {
+  state.serverFocus = what === "numbers" && state.numbersMax > 0 && !state.serverMax ? "numbers" : "logs";
+  render();
+}
+
+/** Scroll the numbers; ±Infinity goes to the ends. */
+export function scrollNumbers(delta: number) {
+  state.numbersScroll = Math.min(state.numbersMax, Math.max(0, state.numbersScroll + delta));
+  render();
 }
 
 /** Scroll the active pane: delta < 0 older (pauses following), > 0 newer; ±Infinity ends. */

@@ -17,7 +17,7 @@ import { formulaFields, virtualFields, isVirtualField, fetchIfEmptyFields } from
 import { calendarFields } from "../global/calendar.ts";
 import { treeFields } from "../global/tree.ts";
 import { writePolicyMap } from "../global/field-policy.ts";
-import { deskHomes, listDeskPages } from "../document/desk-page.ts";
+import { deskHomes, listAppDashboards } from "../document/dashboard.ts";
 import { isAuditableEntity, AUDIT_COLUMN_NAMES, orderChildRows } from "../global/audit.ts";
 import { migrateChildPositions } from "../global/child-position-migration.ts";
 import { migrateElementsInDatabase } from "../global/element-migration.ts";
@@ -188,6 +188,7 @@ export abstract class Builder {
         out[data.name] = {
           element: field.element,
           label: data.label || data.name,
+          ...(data.format ? { format: data.format } : {}),
           ...([CONNECTION, FORM_TABLE].includes(field.element) && firstLine ? { options: firstLine } : {}),
           ...(this.utils.trueValue(data.multiple) ? { multiple: 1 } : {}),
           ...(data.parent ? { parent: data.parent } : {}),
@@ -405,9 +406,9 @@ export abstract class Builder {
       for (const e of entities) {
         (routesByModule[e.module] ??= []).push({ link: e.is_single ? 'update' : e.name, description: e.name });
       }
-      // Desk pages are files, not Entity rows: listed too, so a page opened
+      // The apps' dashboards are files, not Entity rows: listed too, so one opened
       // from its module still marks its own app active in the rail.
-      for (const page of listDeskPages()) {
+      for (const page of listAppDashboards()) {
         if (page.module) (routesByModule[page.module] ??= []).push({ link: page.name, description: page.name });
       }
 

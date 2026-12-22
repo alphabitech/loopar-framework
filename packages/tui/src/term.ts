@@ -24,6 +24,9 @@ export const A = {
   cursorOn: `${ESC}[?25h`,
   mouseOn: `${ESC}[?1000;1002;1006h`,
   mouseOff: `${ESC}[?1000;1002;1006l`,
+  // Pasted text arrives marked, so it is never taken for key presses (keys.ts).
+  pasteOn: `${ESC}[?2004h`,
+  pasteOff: `${ESC}[?2004l`,
   clear: `${ESC}[2J${ESC}[H`,
 };
 
@@ -119,11 +122,11 @@ export const pad = (s, n) => {
 
 /** Alternate screen + hidden cursor + SGR mouse reporting. */
 export function enterScreen() {
-  process.stdout.write(A.altOn + A.cursorOff + A.mouseOn);
+  process.stdout.write(A.altOn + A.cursorOff + A.mouseOn + A.pasteOn);
 }
 
 export function exitScreen() {
-  process.stdout.write(A.mouseOff + A.cursorOn + A.altOff);
+  process.stdout.write(A.pasteOff + A.mouseOff + A.cursorOn + A.altOff);
 }
 
 export function quit(code = 0) {

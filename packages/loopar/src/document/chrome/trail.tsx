@@ -20,7 +20,7 @@ import { useDeskContext } from "@workspace/desk/src/desk-context";
 
 const APP_HOME = "App Home";
 
-/** The app's entry point: its home Desk Page, else the generic App Home (same as the desk sidebar). */
+/** The app's entry point: its home Dashboard, else the generic App Home (same as the desk sidebar). */
 const appHomePath = (app?) => app.home
   ? `/desk/${app.home}/view`
   : `/desk/${APP_HOME}/view?app=${encodeURIComponent(app.name)}`;
@@ -52,7 +52,7 @@ const appCrumbLabel = (app?) => {
 const appCrumb = (app?) => ({ app: true, label: appCrumbLabel(app), title: __(app.description || humanize(app.name)), to: appHomePath(app) });
 
 /**
- * An app's home — its own Desk Page, or the generic App Home (`?app=`) —
+ * An app's home — its own Dashboard, or the generic App Home (`?app=`) —
  * sits right under the app: app › Home. Null for any other document.
  */
 function homeCrumbs(apps?, Document?, search = "") {

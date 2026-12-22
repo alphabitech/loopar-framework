@@ -11,6 +11,7 @@
 import { Database } from 'bun:sqlite';
 import type { Knex } from 'knex';
 import Client_BetterSQLite3 from 'knex/lib/dialects/better-sqlite3/index.js';
+import './safe-schema.ts';
 
 class BunSQLite extends Client_BetterSQLite3 {
   declare connectionSettings: { filename: string; options?: { readonly?: boolean } };
@@ -22,9 +23,15 @@ class BunSQLite extends Client_BetterSQLite3 {
 
   async acquireRawConnection() {
     const options = this.connectionSettings.options || {};
-    return options.readonly
+    const db = options.readonly
       ? new Database(this.connectionSettings.filename, { readonly: true })
       : new Database(this.connectionSettings.filename, { create: true, readwrite: true });
+    // Off on purpose (it is SQLite's default, but a build can change it): Knex
+    // changes a column by rebuilding its table, and with foreign keys on that
+    // DROP TABLE deletes the rows referencing it in cascade (knex #6614).
+    // Loopar checks references in the ORM (core/document/referential-integrity.ts).
+    db.exec('PRAGMA foreign_keys = OFF');
+    return db;
   }
 
   async destroyRawConnection(connection: Database) {

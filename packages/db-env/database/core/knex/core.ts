@@ -383,7 +383,12 @@ export default abstract class Core {
   async endTransaction() {
     const trx = this.transaction;
     if (!trx) return;
-    try   { await trx.commit(); }
+    try {
+      await trx.commit();
+      // Knex resolves commit() even when the COMMIT failed: only
+      // executionPromise rejects then.
+      await trx.executionPromise;
+    }
     catch (e) { console.error("Commit failed:", e.message); await this.safeRollback(); throw e; }
     finally   { this.#clearTx(); }
   }

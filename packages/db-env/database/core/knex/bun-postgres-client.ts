@@ -21,6 +21,7 @@
 import { SQL } from 'bun';
 import type { Knex } from 'knex';
 import Client_PG from 'knex/lib/dialects/postgres/index.js';
+import './safe-schema.ts';
 
 type Settings = {
   host?: string; port?: number; user?: string; password?: string; database?: string;
@@ -63,6 +64,15 @@ function localizeZonelessDates(result: any, rows: Record<string, unknown>[]) {
   }
 }
 
+/**
+ * Connections whose socket closed. Bun.SQL would open a new one by itself on
+ * the next query, in the same instance: inside a transaction, the rest of its
+ * statements would run on their own, outside it, and be saved without the ones
+ * before. A closed connection takes no more queries; Knex's pool drops it
+ * (`__knex__disposed`, as its pg client does) and opens another.
+ */
+const closed = new WeakSet<SQL>();
+
 /** The query each connection is running (one at a time: max 1 per connection). */
 const running = new WeakMap<SQL, ReturnType<SQL['unsafe']>>();
 
@@ -73,6 +83,7 @@ const running = new WeakMap<SQL, ReturnType<SQL['unsafe']>>();
  */
 async function run(connection: SQL, obj: { sql?: string; bindings?: unknown[] }) {
   if (!obj.sql) throw new Error('The query is empty');
+  if (closed.has(connection)) throw new Error('Connection terminated unexpectedly');
   const query = connection.unsafe(obj.sql, (obj.bindings || []).map(toParam));
   running.set(connection, query);
   try {
@@ -96,9 +107,15 @@ class BunPostgres extends Client_PG {
 
   _acquireOnlyConnection() {
     const s = this.connectionSettings;
+    let sql: SQL | undefined;
+    const onclose = (error?: Error | null) => {
+      if (!sql) return;
+      closed.add(sql);
+      (sql as any).__knex__disposed = error || new Error('Connection terminated unexpectedly');
+    };
     // Unnamed statements (see the header).
-    const sql = s.connectionString
-      ? new SQL(s.connectionString, { max: 1, prepare: false })
+    sql = s.connectionString
+      ? new SQL(s.connectionString, { max: 1, prepare: false, onclose })
       : new SQL({
           adapter: 'postgres',
           hostname: s.host || 'localhost',
@@ -109,9 +126,11 @@ class BunPostgres extends Client_PG {
           ...(s.ssl ? { tls: s.ssl } : {}),
           max: 1,
           prepare: false,
+          onclose,
         });
     // Bun.SQL connects lazily; connect now so a bad host fails here, where Knex expects it.
-    return sql.connect().then(() => sql);
+    const connection = sql;
+    return connection.connect().then(() => connection);
   }
 
   async acquireRawConnection() {
@@ -132,6 +151,11 @@ class BunPostgres extends Client_PG {
 
   async _query(connection: SQL, obj: { sql?: string; bindings?: unknown[]; response?: unknown }) {
     const result: any = await run(connection, obj);
+    // After a failed statement Postgres answers COMMIT with ROLLBACK, not with
+    // an error: nothing was saved, so it can't pass as a commit (knex #6547).
+    if (result.command === 'ROLLBACK' && /^\s*commit\b/i.test(obj.sql || '')) {
+      throw new Error('The transaction was rolled back, not committed: one of its statements had failed');
+    }
     const rows = Array.from(result) as Record<string, unknown>[];
     localizeZonelessDates(result, rows);
     obj.response = { rows, rowCount: result.count ?? rows.length, command: result.command };

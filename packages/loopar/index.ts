@@ -36,9 +36,10 @@ import ViewController from "./core/controller/view-controller.ts";
 import ReportController from "./core/controller/report-controller.ts";
 import FormController from "./core/controller/form-controller.ts";
 import PrintFormatController from "./core/controller/print-format-controller.ts";
-import DeskPageController from "./core/controller/desk-page-controller.ts";
-import { listDeskPages, deskHomes } from "./core/document/desk-page.ts";
-import { chartData, getChart, dashboardItems, dashboardItemData, sidebarDashboards } from "./core/document/dashboard-data.ts";
+import DashboardController from "./core/controller/dashboard-controller.ts";
+import { listAppDashboards, deskHomes, deskElementData } from "./core/document/dashboard.ts";
+import { MODULE_SECTIONS, moduleSection, entityRelevance } from "./core/document/desk-destinations.ts";
+import { chartData, getChart, sidebarDashboards } from "./core/document/dashboard-data.ts";
 import { listPrintFormats, getPrintFormat, getLetterhead, printSnapshot, snapshotHTML } from "./core/document/print-format.ts";
 import { printKind, formatPrintValue } from "./core/global/print-value.ts";
 import { getCompany, companyBrand, formatAddress, colorToHex } from "./core/global/company.ts";
@@ -223,13 +224,15 @@ export {
   ReportController,
   FormController,
   PrintFormatController,
-  DeskPageController,
-  listDeskPages,
+  DashboardController,
+  listAppDashboards,
+  deskElementData,
   deskHomes,
+  MODULE_SECTIONS,
+  moduleSection,
+  entityRelevance,
   chartData,
   getChart,
-  dashboardItems,
-  dashboardItemData,
   sidebarDashboards,
   listPrintFormats,
   getPrintFormat,

@@ -26,7 +26,7 @@ Workspace
 | `chrome/` | Desk UI pieces used by layouts: `DeskUI` (content + record panel: the view's `summary` and the record's activity — sticky beside the content on lg, a drawer below; toggled from the toolbar), `AppBar` (3 rows: breadcrumbs app › module › entity — the closest one after "…" on phones; title + status badge + save state with the `Toolbar`, which wraps below the title when both don't fit (title keeps 16rem); `headerTabs`), `Toolbar` (actions as data: up to 2 secondaries in the row, the rest in "Actions ▾" grouped, destructive last; utility icons; "⋯" for document commands like Rename; one filled primary), `HeaderTabs` (underline tabs for `headerTabs`) | internal |
 
 Kinds (`Document.entry`): `form` `view` `report` `installer` `auth` `print` → form middleware ·
-`list` → list middleware · `page` `desk-page` `dashboard` `web` `controller` → base only.
+`list` → list middleware · `page` `dashboard` `web` `controller` → base only.
 The server picks the kind in the controller (`entry = "list"`); the view file
 suffix (`-form`, `-list`, `-view`...) is only a file name.
 

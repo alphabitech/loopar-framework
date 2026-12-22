@@ -11,6 +11,7 @@ import { tenant, getTenantData, RESERVED_TENANT_NAMES } from './tenant-builder.t
 import http from 'node:http';
 import { corePort, coreHost } from '../../core/config/core-config.ts';
 import knexFactory from 'knex';
+import { BunPostgresClient } from 'db-env/bun-postgres';
 import { readDbConfig, dialectOf } from '../../core/backup/database.ts';
 
 const SITES_DIR = path.join(process.cwd(), 'sites');
@@ -204,7 +205,7 @@ export async function dropTenantDatabase(name) {
       knex = knexFactory({ client: 'mysql2', connection: { host, port: c.port || 3306, user, password }, pool: { min: 0, max: 1 } });
       await knex.raw(`DROP DATABASE IF EXISTS \`${database}\``);
     } else if (dialect === 'postgres') {
-      knex = knexFactory({ client: 'pg', connection: { host, port: c.port || 5432, user, password, database: 'postgres' }, pool: { min: 0, max: 1 } });
+      knex = knexFactory({ client: BunPostgresClient, connection: { host, port: c.port || 5432, user, password, database: 'postgres' }, pool: { min: 0, max: 1 } });
       // Postgres refuses to drop a database with open sessions.
       await knex.raw('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ? AND pid <> pg_backend_pid()', [database]);
       await knex.raw(`DROP DATABASE IF EXISTS "${database}"`);

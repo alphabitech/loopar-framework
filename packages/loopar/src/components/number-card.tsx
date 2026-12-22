@@ -4,7 +4,7 @@ import Icon from "@icon";
 import { useDeskElement, deskLink, formatNumber, filterField } from "@loopar/components/desk/use-desk-element";
 import { entityPicker, entityFieldPicker } from "./base/entity-pickers.ts";
 
-/** Desk page element: one figure (count / sum / avg…) of an entity. */
+/** Dashboard element: one figure (count / sum / avg…) of an entity. */
 export default function NumberCard(props?) {
   const data: Record<string, any> = props.data || {};
   const { designing, loading, data: result } = useDeskElement(props.node);

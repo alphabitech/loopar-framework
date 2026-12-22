@@ -23,7 +23,9 @@
  *   backups.ts the selected tenant's backups (tenants panel: tree, back up, restore, delete)
  *   backup-tree.ts lineage tree (same model as the desk's Backups page)
  *   core-ipc.ts asks the running core to restore (supervisor messages)
- *   input.ts   keyboard + SGR mouse decoding
+ *   keys.ts    raw bytes → key, mouse and paste events
+ *   input.ts   what each key and click does
+ *   help.ts    the keys of each section (the ? window)
  *
  * Usage:
  *   loopar-tui          interactive TUI (or: bun run start / bun run tui)

@@ -9,6 +9,7 @@ import { renderServer } from "./render-server.ts";
 import { renderCode } from "./render-code.ts";
 import { serverState, tenantCerts, tenantCertLevel } from "./health.ts";
 import { buildRunning, runningTask, taskProc, typeErrors, TASKS } from "./code.ts";
+import { helpOf } from "./help.ts";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 
 const ESC = "\x1b";
@@ -192,6 +193,11 @@ function railRows(height) {
   if (qy + n <= height) {
     const pressed = state.pressed === "quit";
     block(qy, `${U}Q${UO}uit`, { bg: pressed ? "7" : "100", fg: "97", action: "quit", center: true });
+    // Always on screen: the status line's hints give way to messages.
+    if (qy - 1 >= y) {
+      rows[qy - 1] = ` ${A.bold}?${A.reset}${A.dim} all keys${A.reset}`;
+      state.buttonRegions.push({ x1: 1, x2: w + 1, y1: qy, y2: qy, y: qy, action: "help" });
+    }
   }
   return rows;
 }
@@ -244,12 +250,25 @@ export function buttonRows(buttons, { x0 = 1, y0 = 1, tall, maxW = Infinity, dry
  * One "head" of a container, the same shape at every level: tabs or info on
  * the left, the container's actions right-aligned (like the top bar: tabs |
  * server actions). `left` is its rows (3 when tall, else 1) and `leftW` their
- * width. Returns the composed rows; registers the buttons' click regions.
+ * width. Buttons that don't fit beside it go below, one row tall, in as many
+ * rows as they need: a button that is cut off takes its key with it.
+ * Returns the composed rows; registers the buttons' click regions.
  */
 export function headRows({ left, leftW, buttons, x0, y0, width, tall }) {
   const n = tall ? 3 : 1;
   const room = width - leftW - 2;
   const measured = buttonRows(buttons, { tall, maxW: room, dry: true });
+  if (measured.width > room) {
+    const groups: (typeof buttons)[] = [[]];
+    for (const b of buttons) {
+      const row = [...groups.at(-1)!, b];
+      if (groups.at(-1)!.length && buttonRows(row, { tall: false, maxW: width, dry: true }).width > width) groups.push([b]);
+      else groups[groups.length - 1] = row;
+    }
+    const out = Array.from({ length: n }, (_, i) => left[i] ?? "");
+    for (const g of groups) out.push(...buttonRows(g, { x0, y0: y0 + out.length, tall: false, maxW: width }).rows);
+    return out;
+  }
   const bx0 = x0 + Math.max(leftW + 2, width - measured.width);
   const btns = buttonRows(buttons, { x0: bx0, y0, tall, maxW: room });
   return Array.from({ length: n }, (_, i) => padCells(left[i] ?? "", bx0 - x0) + (btns.rows[i] ?? ""));
@@ -404,7 +423,7 @@ function renderTenantPanel(sel, { px0, panelW, bodyTop, bodyH, tall }) {
       ]
       : [
         { label: ` ⤓ Follow `, color: "green", action: "panel-logs-follow", disabled: !L || L.follow },
-        { label: ` ≣ Server logs `, color: "white", action: "server-logs" },
+        { label: ` ≣ Server ${U}l${UO}ogs `, color: "white", action: "server-logs" },
       ],
   }));
 
@@ -848,6 +867,10 @@ function modalSpec() {
       hint: "Enter / Esc close",
     };
   }
+  if (state.help) {
+    const { title, keys } = helpOf();
+    return { title: `Keys · ${title}`, border: A.primary, keys, buttons: [], hint: "Esc / Enter / ? close" };
+  }
   if (state.mode === "confirm" && state.confirm) {
     return {
       title: state.confirm.title || "Confirm", border: A.yellow,
@@ -927,13 +950,20 @@ function drawModal(lines, width, height) {
   if (!spec) return;
   state.buttonRegions = []; // the box owns the mouse
 
-  const boxW = Math.min(width - 2, 64);
+  const boxW = Math.min(width - 2, spec.keys ? 78 : 64);
   const inner = boxW - 4;
   const content = [""];
   if (spec.body) for (const l of wrapText(spec.body, inner)) content.push(`${A.bold}${l}${A.reset}`);
   if (spec.bodyAnsi) content.push(spec.bodyAnsi);
   for (const st of spec.steps || []) {
     content.push(`${st.color}${st.mark}${A.reset} ${st.dim ? A.dim : ""}${cut(st.text, inner - 2)}${A.reset}`);
+  }
+  if (spec.keys) {
+    // Two columns (down, then across): it has to fit an 80×24 terminal.
+    const colW = Math.floor(inner / 2);
+    const half = Math.ceil(spec.keys.length / 2);
+    const cell = (k) => k ? padCells(`${A.primary}${padCells(k[0], 9)}${A.reset} ${cut(k[1], colW - 11)}`, colW) : "";
+    for (let i = 0; i < half; i++) content.push(cell(spec.keys[i]) + cell(spec.keys[half + i]));
   }
   if (spec.input !== undefined) {
     content.push("");

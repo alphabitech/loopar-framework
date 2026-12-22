@@ -222,6 +222,14 @@ class InstallerBuilder {
       return this.queueEntity(isEntity);
     }
 
+    // Structure (entities, pages, forms…) ships as files. A row without its
+    // definition is a leftover of one deleted from the app: written here it
+    // would come back on every install, and updates would never remove it.
+    if (loopar.getType(Entity.__NAME__)) {
+      console.warn([`[buildInstaller] ${Entity.__NAME__}:${Doc?.name} has no definition in the app: left out`]);
+      return;
+    }
+
     const key = queueKey(Entity.__NAME__, Doc?.name);
     if (this.Queues[key]) return;
 

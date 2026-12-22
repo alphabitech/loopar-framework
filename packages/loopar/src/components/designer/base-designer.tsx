@@ -114,7 +114,7 @@ const PREVIEW_CONTEXT = { designerMode: false, designing: false, designerModeTyp
 // Web pages bring their own spacing (sections). Everything else is rendered
 // by a host container in the desk or auth shell; the preview mirrors it:
 // desk content padding + the host's stacking (auth forms: gap-4, desk forms:
-// space-y-3, desk pages: the app gap, 1rem by default).
+// space-y-3, dashboards: the app gap, 1rem by default).
 const PREVIEW_HOST = {
   form: "px-4 pt-2 pb-4 flex flex-col gap-4",
   desk: "px-4 pt-2 pb-4 flex flex-col gap-4",

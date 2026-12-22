@@ -7,7 +7,7 @@ import { scrollMemory } from "@@tools/router/scroll-memory";
  * VIEW options — presentation, kept as React state (base/view-options.jsx):
  *   slots · actions · rowActions · customViews · handlers · columns · gridTemplate · summary · status · flow · headerTabs ·
  *   canUpdate · readOnly · hasSidebar · hasHeader · hasBreadcrumb · hasHistory ·
- *   hasSearchForm · hasSelectAll · hasSelectRow · hasListSettings · hiddenSearchFields · gridMinWidth · onlyList · onlyGrid
+ *   hasSearchForm · hasListFilters · hasSelectAll · hasSelectRow · hasListSettings · hiddenSearchFields · gridMinWidth · sectionCards · onlyList · onlyGrid
  *
  * CONTROLLER options — applied once to the controller instance:
  *   controller · notRequireChanges · restoreScroll · overrides (raw methods)
@@ -16,7 +16,7 @@ export const VIEW_OPTION_KEYS = [
   "slots", "actions", "rowActions", "customViews", "handlers", "columns", "gridTemplate",
   "summary", "status", "flow", "headerTabs",
   "canUpdate", "readOnly", "hasSidebar", "hasHeader", "hasBreadcrumb", "hasHistory",
-  "hasSearchForm", "hasSelectAll", "hasSelectRow", "hasListSettings", "hiddenSearchFields", "gridMinWidth",
+  "hasSearchForm", "hasListFilters", "hasSelectAll", "hasSelectRow", "hasListSettings", "hiddenSearchFields", "gridMinWidth", "sectionCards",
   "onlyList", "onlyGrid",
   // false: rows are not records to open (no link to the form, no row menu).
   "openRecords",

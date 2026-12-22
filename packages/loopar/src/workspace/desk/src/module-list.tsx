@@ -39,7 +39,7 @@ function HomeItem({ app, compact, anchor }: Record<string, any>) {
   );
 }
 
-/** A dashboard pinned to the app's sidebar (Dashboard: app + "Show in sidebar"). */
+/** A dashboard pinned to the app's sidebar (Dashboard: "Show in sidebar"). */
 function DashboardItem({ dashboard, compact, anchor }: Record<string, any>) {
   const location = useLocation();
   const { pathname, search } = anchor || location;

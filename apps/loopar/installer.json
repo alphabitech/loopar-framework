@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "8.0.0"
+    "version": "8.1.0"
   },
   "documents": {
     "Entity:Module": {
@@ -21,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "8.0.0",
+      "version": "8.1.0",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -140,23 +140,11 @@
       "icon": "Mail",
       "in_sidebar": 1
     },
-    "Controller Builder:Contact": {
-      "name": "Contact",
-      "module": "mail"
-    },
     "Builder:Page Builder": {
       "__root__": "/apps/loopar/modules/developer/builders/page-builder"
     },
     "Page Builder:Analytics Dashboard": {
       "__root__": "/apps/loopar/modules/analytics/pages/analytics-dashboard"
-    },
-    "Page Builder:Desk": {
-      "name": "Desk",
-      "module": "core",
-      "enable_history": 0,
-      "enable_comments": 0,
-      "doc_structure": "[{\"node\":\"8vrzca25h\",\"element\":\"markdown\",\"data\":{\"name\":\"markdown2_el54950954298\",\"id\":\"markdown33_el826184082557\",\"label\":\"Markdown3\",\"value\":\"<section class=\\\"container py-5\\\">\\n  <div class=\\\"container mx-auto max-w-screen-xl\\\">\\n    <div class=\\\"flex flex-wrap items-center\\\">\\n      <div class=\\\"w-full md:w-1/2 order-2 md:order-1\\\">\\n        <img class=\\\"w-full md:float-right md:ml-5 mb-4 md:mb-0\\\" src=\\\"/assets/public/images/ilustration1.svg\\\" />\\n      </div>\\n\\n      <div class=\\\"w-full md:w-1/2 order-1 md:order-2 text-center md:text-left\\\">\\n        <div class=\\\"md:pl-6 xl:pl-12\\\">\\n          <h1 class=\\\"text-4xl md:text-5xl font-bold mb-4\\\">Thank you for installing Loopar Framework!</h1>\\n\\n          <p class=\\\"text-lg text-gray-600 mb-5\\\">\\n            The most dynamic, agile and extensible framework that seeks to change the course of web application development.\\n          </p>\\n\\n          <a href=\\\"/Doc\\\" class=\\\"bg-gray-900 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 focus:ring-offset-gray-50 text-white font-semibold h-12 px-6 rounded-lg flex items-center justify-center sm:w-auto dark:bg-sky-500 dark:highlight-white/20 dark:hover:bg-sky-400\\\" target=\\\"_blank\\\">\\n            Documentation\\n          </a>\\n        </div>\\n      </div>\\n    </div>\\n  </div>\\n</section>\"}}]",
-      "seo": ""
     },
     "Page Builder:Role Permission Manager": {
       "__root__": "/apps/loopar/modules/auth/pages/role-permission-manager"
@@ -213,14 +201,14 @@
     "Builder:Print Format Builder": {
       "__root__": "/apps/loopar/modules/developer/builders/print-format-builder"
     },
-    "Builder:Desk Page Builder": {
-      "__root__": "/apps/loopar/modules/developer/builders/desk-page-builder"
+    "Builder:Dashboard Builder": {
+      "__root__": "/apps/loopar/modules/developer/builders/dashboard-builder"
     },
-    "Desk Page Builder:Desk Home": {
-      "__root__": "/apps/loopar/modules/core/desk-pages/desk-home"
+    "Dashboard Builder:Desk Home": {
+      "__root__": "/apps/loopar/modules/core/dashboards/desk-home"
     },
-    "Desk Page Builder:App Home": {
-      "__root__": "/apps/loopar/modules/core/desk-pages/app-home"
+    "Dashboard Builder:App Home": {
+      "__root__": "/apps/loopar/modules/core/dashboards/app-home"
     },
     "Entity:Document History": {
       "__root__": "/apps/loopar/modules/core/entities/document-history"
@@ -235,25 +223,6 @@
       "app_description": "Loopar",
       "icon": "Component",
       "in_sidebar": 1
-    },
-    "Entity:GPT": {
-      "name": "GPT",
-      "module": "Integrations",
-      "default_list_view": "List",
-      "is_single": 1,
-      "is_static": 0,
-      "is_virtual": 0,
-      "read_only": 0,
-      "include_in_installer": 0,
-      "installer_insert_only": 0,
-      "is_child": 0,
-      "is_builder": 0,
-      "enable_history": 0,
-      "is_submittable": 0,
-      "enable_comments": 0,
-      "require_login_to_comment": 0,
-      "doc_structure": "[{\"node\":\"7iq9afq3w\",\"element\":\"row\",\"data\":{\"name\":\"name_and_status_container\",\"layout\":\"[50,50]\"}},{\"node\":\"x0ag1upbs\",\"element\":\"input\",\"data\":{\"label\":\"Name\",\"name\":\"name\",\"type\":\"text\",\"required\":1,\"unique\":1,\"in_list_view\":1,\"searchable\":1,\"id\":\"input47_el54262823476\",\"write_policy\":\"create_only\"}},{\"node\":\"6sokjjljd\",\"element\":\"row\",\"data\":{\"name\":\"row1_el1235782781905\",\"id\":\"row1_el1235782781905\",\"layout\":\"[50,50]\"},\"elements\":[{\"node\":\"b10oi8rtu\",\"element\":\"col\",\"data\":{\"name\":\"col1_el103951524304\",\"id\":\"col1_el103951524304\"},\"elements\":[{\"node\":\"l69i164to\",\"element\":\"input\",\"data\":{\"label\":\"Model\",\"name\":\"model\",\"required\":1,\"id\":\"input7_el339620323513\"}},{\"node\":\"input8_el271692020431\",\"element\":\"input\",\"data\":{\"label\":\"Temperature\",\"name\":\"temperature\",\"id\":\"input67_el907633427538\",\"format\":\"Decimal\"}},{\"node\":\"input74_el380453343697\",\"element\":\"input\",\"data\":{\"label\":\"Frequency Penalty\",\"name\":\"frequency_penalty\",\"id\":\"input77_el416936397874\",\"format\":\"Decimal\"}}]},{\"node\":\"hw4494qg9\",\"element\":\"col\",\"data\":{\"name\":\"col2_el337400563646\",\"id\":\"col2_el337400563646\"},\"elements\":[{\"node\":\"4kswjynzs\",\"element\":\"password\",\"data\":{\"label\":\"API Key\",\"name\":\"api_key\",\"required\":1,\"id\":\"password2_el570684723857\"}},{\"node\":\"input68_el346471084955\",\"element\":\"input\",\"data\":{\"label\":\"Top P\",\"name\":\"top_p\",\"id\":\"input73_el49991725458\",\"format\":\"Decimal\"}},{\"node\":\"input78_el706064142824\",\"element\":\"input\",\"data\":{\"label\":\"Presence Penalty\",\"name\":\"presence_penalty\",\"id\":\"input81_el526129249971\",\"format\":\"Decimal\"}}]}]}]",
-      "resources": []
     },
     "Entity:Connected Document": {
       "__root__": "/apps/loopar/modules/core/entities/connected-document"
@@ -456,57 +425,6 @@
     "Entity:Dashboard Chart": {
       "__root__": "/apps/loopar/modules/core/entities/dashboard-chart"
     },
-    "Dashboard Chart:Cloud subscriptions by status": {
-      "name": "Cloud subscriptions by status",
-      "entity": "Subscription",
-      "chart_type": "donut",
-      "label": "Subscriptions by status",
-      "aggregate": "count",
-      "group_by": "field",
-      "x_field": "status",
-      "timespan": "0",
-      "description": "Every subscription grouped by its Stripe status."
-    },
-    "Dashboard Chart:Cloud new subscriptions": {
-      "name": "Cloud new subscriptions",
-      "entity": "Subscription",
-      "chart_type": "bar",
-      "label": "New subscriptions",
-      "aggregate": "count",
-      "group_by": "time",
-      "x_field": "__created_at__",
-      "time_grain": "month",
-      "timespan": "365",
-      "description": "Subscriptions created per month, last 12 months."
-    },
-    "Dashboard Chart:Gym Collected Last 30 Days": {
-      "name": "Gym Collected Last 30 Days",
-      "entity": "Payment",
-      "chart_type": "bar",
-      "label": "Collected",
-      "aggregate": "sum",
-      "value_field": "amount",
-      "filter": "{\"status\": \"Posted\"}",
-      "group_by": "time",
-      "x_field": "payment_date",
-      "time_grain": "day",
-      "timespan": "30",
-      "description": "Money received per day (desk, portal and point of sale), last 30 days."
-    },
-    "Dashboard Chart:Gym Members by Status": {
-      "name": "Gym Members by Status",
-      "entity": "Gym Member",
-      "chart_type": "donut",
-      "label": "Members",
-      "aggregate": "count",
-      "group_by": "field",
-      "x_field": "status",
-      "timespan": "0",
-      "description": "Every member grouped by status."
-    },
-    "Entity:Dashboard Item": {
-      "__root__": "/apps/loopar/modules/core/entities/dashboard-item"
-    },
     "Entity:Dashboard": {
       "__root__": "/apps/loopar/modules/core/entities/dashboard"
     },
@@ -576,7 +494,6 @@
     "Entity:Builder": "link",
     "Entity:Document History": "link",
     "Entity:Menu": "link",
-    "Entity:GPT": "link",
     "Entity:Connected Document": "link",
     "Entity:User": "link",
     "Entity:Document Single Values": "link",
@@ -630,7 +547,6 @@
     "Entity:Signature Request": "link",
     "Entity:User Directory": "link",
     "Entity:Dashboard Chart": "link",
-    "Entity:Dashboard Item": "link",
     "Entity:Dashboard": "link",
     "Entity:Legal Notice": "link",
     "Entity:Announcement": "link",

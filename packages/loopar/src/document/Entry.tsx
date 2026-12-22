@@ -28,7 +28,6 @@ const kindModules = {
   form:      () => import("./form"),
   list:      () => import("./list"),
   page:      () => import("./page"),
-  deskPage:  () => import("./page/desk-page-layout"),
   dashboard: () => import("./page/dashboard-layout"),
   print:     () => import("./print"),
 };
@@ -52,7 +51,6 @@ export const entries = {
   auth:       { modules: ["form"], middleware: "form", layout: (m?) => m.form.BareLayout,   defaults: { controller: "Auth" }, form: { schema: false } },
   list:       { modules: ["list"], middleware: "list", layout: (m?) => m.list.ListLayout },
   page:       { modules: ["page"], layout: (m?) => m.page.PageLayout },
-  "desk-page": { modules: ["deskPage"], layout: (m?) => m.deskPage.DeskPageLayout, defaults: { hasHistory: false, hasSidebar: false } },
   dashboard:  { modules: ["dashboard"], layout: (m?) => m.dashboard.DashboardLayout, defaults: { hasHistory: false, hasSidebar: false } },
   web:        { modules: ["page"], layout: (m?) => m.page.WebLayout },
   controller: { modules: [], layout: () => null },

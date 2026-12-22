@@ -1,13 +1,13 @@
 'use strict';
 
 import Builder from '../../../../../loopar/modules/core/entities/entity/entity.ts';
-import { loopar, fileManage, listDeskPages } from "loopar";
-import type definition from './desk-page-builder.def.ts';
+import { loopar, fileManage, listAppDashboards } from "loopar";
+import type definition from './dashboard-builder.def.ts';
 
-export default interface DeskPageBuilder extends FieldsOf<typeof definition> {}
-declare global { interface LooparDocuments extends Record<(typeof definition)["name"], DeskPageBuilder> {} }
+export default interface DashboardBuilder extends FieldsOf<typeof definition> {}
+declare global { interface LooparDocuments extends Record<(typeof definition)["name"], DashboardBuilder> {} }
 
-export default class DeskPageBuilder extends Builder {
+export default class DashboardBuilder extends Builder {
   constructor(props) {
     super(props);
   }
@@ -18,12 +18,12 @@ export default class DeskPageBuilder extends Builder {
   }
 
   async modulePath() {
-    return loopar.makePath("apps", await this.targetApp(), "modules", this.module, "desk-pages");
+    return loopar.makePath("apps", await this.targetApp(), "modules", this.module, "dashboards");
   }
 
   async save(options?) {
     if (!this.#hasIdentity()) {
-      console.warn("[Desk Page Builder] save skipped: name and module are required.");
+      console.warn("[Dashboard Builder] save skipped: name and module are required.");
       return;
     }
 
@@ -41,13 +41,13 @@ export default class DeskPageBuilder extends Builder {
   async #clearOtherHomes() {
     const app = await this.targetApp();
 
-    for (const page of listDeskPages(app)) {
+    for (const page of listAppDashboards(app)) {
       if (page.name === this.name || !loopar.utils.trueValue(page.is_home)) continue;
 
       const ref = loopar.getRef(page.name);
       if (!ref) continue;
 
-      await loopar.db.setValue("Desk Page Builder", "is_home", 0, page.name);
+      await loopar.db.setValue("Dashboard Builder", "is_home", 0, page.name);
       const cfg = fileManage.getConfigFile(page.name, ref.__ROOT__);
       if (cfg) await fileManage.setConfigFile(page.name, { ...cfg, is_home: 0 }, ref.__ROOT__);
     }

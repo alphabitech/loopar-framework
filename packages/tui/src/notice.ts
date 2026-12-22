@@ -21,7 +21,7 @@ export function notice(text, kind = "info", title = null) {
   const msg = String(text ?? "").trim() || (kind === "error" ? "Something went wrong" : "");
   state.messageKind = kind === "warn" ? "error" : kind;
   if (kind === "error" || kind === "warn") {
-    state.message = msg;
+    state.message = msg.replace(/\s*\n\s*/g, " "); // the status line is one row
     state.notice = { text: msg, kind, title: title || TITLES[kind] || TITLES.info };
     return;
   }

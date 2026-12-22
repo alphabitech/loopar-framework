@@ -48,7 +48,7 @@ function useApp(data?) {
 
   return (data.app && apps.find(a => a.name === data.app))
     || (fromQuery && apps.find(a => a.name === fromQuery))
-    || (!data.app && !fromQuery && apps.find(a => a.home === page))
+    || (!data.app && !fromQuery && apps.find(a => a.home === page || a.modules?.some(m => m.link === Document?.data?.module)))
     || null;
 }
 
@@ -140,7 +140,7 @@ function ModuleCard({ module, designing, limit }: Record<string, any>) {
 }
 
 /**
- * Desk page element: every module of an app as a card listing the documents
+ * Dashboard element: every module of an app as a card listing the documents
  * it opens (lists, settings, pages), Frappe-workspace style — any document of
  * the app is one click away. Built from the desk menu, already filtered by the
  * viewer's permissions.

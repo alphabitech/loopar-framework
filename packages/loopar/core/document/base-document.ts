@@ -69,6 +69,28 @@ function combineSConditions(...conditions) {
 }
 
 
+/** Condition of a filter with an operator (global/list-filters.ts), for the query builder. */
+export function operatorCondition({ field, op, value }, kind) {
+  const textual = kind === "text" || kind === "choice";
+  // SQL leaves NULL out of every negative comparison: "is not X" includes the empty ones.
+  const orEmpty = (condition) => ({ [Op.or]: [condition, { [field]: null }] });
+
+  switch (op) {
+    case "eq": return { [field]: value };
+    case "ne": return orEmpty({ [field]: { [Op.ne]: value } });
+    case "gt": case "gte": case "lt": case "lte": return { [field]: { [Op[op]]: value } };
+    case "between": return { [field]: { [Op.between]: value } };
+    case "in": return { [field]: { [Op.in]: value } };
+    case "nin": return orEmpty({ [field]: { [Op.notIn]: value } });
+    case "like": return { [field]: { [Op.like]: `%${value}%` } };
+    case "nlike": return orEmpty({ [field]: { [Op.notLike]: `%${value}%` } });
+    case "empty": return textual ? { [field]: { [Op.or]: [null, ""] } } : { [field]: null };
+    case "filled": return textual
+      ? { [Op.and]: [{ [field]: { [Op.ne]: null } }, { [field]: { [Op.ne]: "" } }] }
+      : { [field]: { [Op.ne]: null } };
+    default: return null;
+  }
+}
 /** Rows whose fields equal every `filter` value (compared as text: 1 == "1"). */
 export function matchRecords(rows, filter = {}) {
   const entries = Object.entries(filter || {});
@@ -301,28 +323,7 @@ export default class BaseDocument extends CoreDocument {
     return null;
   }
 
-  /** Condition of a filter with an operator (global/list-filters.ts). */
-  #operatorCondition({ field, op, value }, kind) {
-    const textual = kind === "text" || kind === "choice";
-    // SQL leaves NULL out of every negative comparison: "is not X" includes the empty ones.
-    const orEmpty = (condition) => ({ [Op.or]: [condition, { [field]: null }] });
 
-    switch (op) {
-      case "eq": return { [field]: value };
-      case "ne": return orEmpty({ [field]: { [Op.ne]: value } });
-      case "gt": case "gte": case "lt": case "lte": return { [field]: { [Op[op]]: value } };
-      case "between": return { [field]: { [Op.between]: value } };
-      case "in": return { [field]: { [Op.in]: value } };
-      case "nin": return orEmpty({ [field]: { [Op.notIn]: value } });
-      case "like": return { [field]: { [Op.like]: `%${value}%` } };
-      case "nlike": return orEmpty({ [field]: { [Op.notLike]: `%${value}%` } });
-      case "empty": return textual ? { [field]: { [Op.or]: [null, ""] } } : { [field]: null };
-      case "filled": return textual
-        ? { [Op.and]: [{ [field]: { [Op.ne]: null } }, { [field]: { [Op.ne]: "" } }] }
-        : { [field]: { [Op.ne]: null } };
-      default: return null;
-    }
-  }
 
   /**
    * Condition of a list's filters. `q`: `{ field: value }` (the search form:
@@ -349,7 +350,7 @@ export default class BaseDocument extends CoreDocument {
       if (op) {
         const kind = filterKind(meta);
         const filter = normalizeFilter({ field: name, op, value, kind });
-        const condition = filter && this.#operatorCondition(filter, kind);
+        const condition = filter && operatorCondition(filter, kind);
         condition ? conditions.push(condition) : delete q[key];
         return;
       }

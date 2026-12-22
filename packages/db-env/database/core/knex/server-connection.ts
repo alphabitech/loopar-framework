@@ -7,6 +7,7 @@
  */
 import path from "node:path";
 import knex from "knex";
+import "./safe-schema.ts";
 import type { DbConfig } from "../../types.ts";
 import { BunPostgresClient } from "./bun-postgres-client.ts";
 

@@ -7,7 +7,7 @@ import { Checkbox } from "@cn/components/ui/checkbox";
 import { Card } from "@cn/components/ui/card";
 import { cn } from "@cn/lib/utils";
 import { DynamicIcon } from "@icon-input";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 
 import { useTable } from "./table-context";
 import { recordLink } from "./record-link.ts";
@@ -17,6 +17,7 @@ import { useViewOptions } from "@loopar/document";
 import { TableSearch } from "./TableSearch";
 import { ListFilters } from "./ListFilters.tsx";
 import { EmptyTable } from "./EmptyTable";
+import { SectionCards } from "./SectionCards.tsx";
 import { DropdownListGridActions } from "./DropdownListGridActions";
 import { RowMenu } from "./RowMenu.tsx";
 import { __ } from "@global/i18n";
@@ -128,7 +129,7 @@ export function GridView(props?) {
     listSettings,
   } = useTable();
 
-  const { hasSearchForm, hasSelectAll, gridTemplate, gridMinWidth = "22rem" } = useViewOptions();
+  const { hasSearchForm, hasSelectAll, hasListFilters, gridTemplate, gridMinWidth = "22rem", sectionCards } = useViewOptions();
   const portal = useWorkspace().workspace === "portal";
 
   const rows = props.rows || useTable().rows || [];
@@ -157,14 +158,16 @@ export function GridView(props?) {
     if (["Entity", "Builder", "Contact Form Builder"].includes(row.type || "")) {
       return row.is_single ? "update" : "list";
     }
-    if (["Page Builder", "View Builder", "Desk Page Builder"].includes(row.type)) return "view";
+    if (["Page Builder", "View Builder", "Dashboard Builder"].includes(row.type)) return "view";
     return "";
   };
 
   const showToolbar = hasSelectAll !== false || hasSearchForm !== false;
 
-  // `Document.__GROUPS__ = { field, groups: [{ value, title, icon }] }` splits
-  // the cards into titled sections (rows of an unknown group go last).
+  // `Document.__GROUPS__ = { field, groups: [{ value, title, icon, collapsed }] }`
+  // splits the cards into titled sections (rows of an unknown group go last);
+  // a `collapsed` one starts folded. With the `sectionCards` option each section
+  // is one card (SectionCards) and `gridTemplate` draws its rows.
   const grouping = Document?.__GROUPS__;
   const sections = useMemo(() => {
     if (!rows.length) return [];
@@ -175,6 +178,8 @@ export function GridView(props?) {
       key: String(g.value),
       title: g.title,
       icon: g.icon,
+      aside: !!g.aside,
+      collapsed: !!g.collapsed && !!g.title,
       rows: rows.filter((row) => String(row[grouping.field]) === String(g.value)),
     }));
     const rest = rows.filter((row) => !known.has(String(row[grouping.field])));
@@ -186,7 +191,7 @@ export function GridView(props?) {
 
   const renderCard = (row?) => (
     gridTemplate ? (
-      <Fragment key={row.name}>{gridTemplate(row, defaultAction(row))}</Fragment>
+      <Fragment key={`${row.type || ""}:${row.name}`}>{gridTemplate(row, defaultAction(row))}</Fragment>
     ) : (
       <GridCard
         key={row.name}
@@ -214,29 +219,48 @@ export function GridView(props?) {
               <TableSearch onChange={search} />
             </div>
           )}
-          {hasSearchForm !== false && <ListFilters />}
+          {hasSearchForm !== false && hasListFilters !== false && <ListFilters />}
         </div>
       )}
-      {sections.length ? sections.map((section) => (
-        <section key={section.key} className="mb-6 last:mb-0">
-          {section.title && (
-            <h3 className="mb-3 flex items-center gap-2 border-b border-border/60 pb-2 text-sm font-semibold text-foreground">
-              {section.icon && <DynamicIcon className="h-4 w-4 text-muted-foreground" icon={section.icon} />}
-              {__(section.title)}
-              <span className="rounded-full bg-muted px-1.5 text-xs font-normal tabular-nums text-muted-foreground">{section.rows.length}</span>
-            </h3>
-          )}
+      {sections.length && sectionCards ? (
+        <SectionCards sections={sections} renderRow={renderCard} />
+      ) : sections.length ? sections.map((section) => {
+        const heading = section.title && (
+          <>
+            {section.icon && <DynamicIcon className="h-4 w-4 text-muted-foreground" icon={{ value: section.icon }} />}
+            {__(section.title)}
+            <span className="rounded-full bg-muted px-1.5 text-xs font-normal tabular-nums text-muted-foreground">{section.rows.length}</span>
+          </>
+        );
+        const headingClass = "flex items-center gap-2 border-b border-border/60 pb-2 text-sm font-semibold text-foreground";
+        const cards = (
           <div className="grid gap-4" style={gridStyle}>
             {section.rows.map(renderCard)}
           </div>
-        </section>
-      )) : (
+        );
+
+        return section.collapsed ? (
+          <details key={section.key} className="group/section mb-6 last:mb-0 [&_summary::-webkit-details-marker]:hidden">
+            <summary className={cn(headingClass, "cursor-pointer list-none")}>
+              {heading}
+              <ChevronDownIcon className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open/section:rotate-180" />
+            </summary>
+            <div className="pt-3">{cards}</div>
+          </details>
+        ) : (
+          <section key={section.key} className="mb-6 last:mb-0">
+            {heading && <h3 className={cn("mb-3", headingClass)}>{heading}</h3>}
+            {cards}
+          </section>
+        );
+      }) : (
         <div className="flex w-full items-center justify-center p-4">
           <EmptyTable />
         </div>
       )}
       <div className="mt-3">
-        <Pagination/>
+        {/* Sections show everything at once: there are no pages to move through. */}
+        {!grouping && <Pagination/>}
         {props.footer}
       </div>
     </>

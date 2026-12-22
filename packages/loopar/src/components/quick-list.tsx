@@ -6,7 +6,7 @@ import { entityPicker } from "./base/entity-pickers.ts";
 
 const humanize = (name?) => loopar.utils.Capitalize(String(name || "").replaceAll("_", " "));
 
-/** Desk page element: the latest records of an entity. */
+/** Dashboard element: the latest records of an entity. */
 export default function QuickList(props?) {
   const data: Record<string, any> = props.data || {};
   const { designing, loading, data: result } = useDeskElement(props.node);
@@ -75,6 +75,7 @@ QuickList.metaFields = () => [
       entity: entityPicker({ label: "Entity" }),
       fields: { element: INPUT, data: { label: "Fields", placeholder: "member, check_in_time", description: "Comma separated, shown next to the name." } },
       limit: { element: INPUT, data: { label: "Rows", format: "int", default_value: 5 } },
+      sort: { element: INPUT, data: { label: "Sort by", placeholder: "due_date", description: "A field, and \"desc\" for the largest first. Empty = the newest first." } },
       filter: filterField(),
       view_all_label: { element: INPUT, data: { label: "View all label" } },
       empty_message: { element: INPUT, data: { label: "Empty message" } },

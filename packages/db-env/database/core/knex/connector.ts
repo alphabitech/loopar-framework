@@ -20,6 +20,7 @@
 
 import { loopar, fileManage } from "loopar";
 import knex from "knex";
+import "./safe-schema.ts";
 import Core from "./core.ts";
 import { requireDriver, serverConnectionOptions } from "./server-connection.ts";
 import { BunSQLiteClient } from "./bun-sqlite-client.ts";

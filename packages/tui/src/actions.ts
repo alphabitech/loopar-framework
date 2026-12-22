@@ -66,18 +66,49 @@ export async function loadRows(withStatus = true) {
 
 // ─── Open in browser ────────────────────────────────────────────────────────
 
-// The TUI owns the mouse (SGR tracking).
-export function openUrl(url) {
+/**
+ * Can a browser opened here be seen by whoever uses this terminal? Not over
+ * SSH (it would open on the server's screen, if it has one), nor on a Linux
+ * without a graphical session.
+ */
+function hasBrowser() {
+  const display = !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+  if (display) return true;
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return false;
+  return process.platform === "darwin" || process.platform === "win32" || !!process.env.WSL_DISTRO_NAME;
+}
+
+/** Open `url` in the browser; false when there is none (the caller shows the URL). */
+export function openUrl(url): Promise<boolean> {
+  if (!hasBrowser()) return Promise.resolve(false);
   const [cmd, args] =
     process.platform === "darwin" ? ["open", [url]] :
     process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] :
     ["xdg-open", [url]];
-  try {
-    spawn(cmd, args, { stdio: "ignore", detached: true }).unref();
-    return true;
-  } catch (_) {
-    return false;
+  // A missing command is reported by the "error" event, not thrown; without
+  // a listener it would end the TUI.
+  return new Promise((resolve) => {
+    try {
+      const child = spawn(cmd, args, { stdio: "ignore", detached: true });
+      child.once("error", () => resolve(false));
+      child.once("spawn", () => { child.unref(); resolve(true); });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+/** Open a tenant's URL, or show it when no browser can be opened from here. */
+async function openTenant(sel) {
+  if (await openUrl(sel.url)) {
+    state.message = `opening ${sel.url}`; state.messageKind = "ok";
+    return;
   }
+  const local = isLocalDomain(sel.domain);
+  const port = new URL(sel.url).port || "80";
+  notice(`No browser can be opened from this terminal. The address is:\n\n${sel.url}${local
+    ? `\n\nIt only answers on this machine. From your computer, reach it through SSH: ssh -L ${port}:127.0.0.1:${port} user@server`
+    : ""}`, "warn", `Open · ${sel.name}`);
 }
 
 export const actions = {
@@ -360,7 +391,13 @@ export async function run(action) {
 
   // GLOBAL: bring the server (core process) up — the header's "press c" when
   // it is down. Not tied to a selected tenant; the core serves them all.
-  if (action === "core") return restartServer("Starting the server");
+  // Already up, it would be a restart: that one asks first.
+  if (action === "core") {
+    let status = state.coreStatus;
+    try { status = await coreProcessStatus(); } catch { /* keep last known */ }
+    if (status === "online" || status === "launching") return run("restart");
+    return restartServer("Starting the server");
+  }
 
   // GLOBAL: Restart = restart the server. There is one core process for every
   // tenant, so a per-tenant restart no longer exists (tenant-ops reload only
@@ -404,7 +441,7 @@ export async function run(action) {
           try {
             const msg = await actions.start(sel.name);
             if (/fail/i.test(msg)) notice(msg, "error");
-            else { state.message = msg; state.messageKind = "ok"; openUrl(sel.url); }
+            else { state.message = msg; state.messageKind = "ok"; await openTenant(sel); }
           } catch (err) {
             notice(errText(err), "error");
           }
@@ -415,9 +452,7 @@ export async function run(action) {
       };
       return render();
     }
-    const ok = openUrl(sel.url);
-    if (ok) { state.message = `opening ${sel.url}`; state.messageKind = "ok"; }
-    else notice(`Could not launch a browser. Open ${sel.url} yourself.`, "error");
+    await openTenant(sel);
     return render();
   }
 

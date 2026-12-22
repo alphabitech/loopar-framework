@@ -11,6 +11,7 @@ import {
   getOrCreateTenantInstance,
 } from "loopar";
 import knexFactory from "knex";
+import { BunPostgresClient } from "db-env/bun-postgres";
 import { bootTestTenant } from "loopar/testing";
 import { convertValue, migrateDatabase } from "../../packages/loopar/core/db-migration/migrate.ts";
 import { startMigrationJob, backupJob } from "../../packages/loopar/core/backup/core-ops.ts";
@@ -19,7 +20,7 @@ const PG = process.env.LOOPAR_TEST_PG ? JSON.parse(process.env.LOOPAR_TEST_PG) :
 const skip = PG ? false : "LOOPAR_TEST_PG not set";
 
 const dbName = (suffix?) => `loopar_mig_${process.pid}_${suffix}`;
-const pgAdmin = () => knexFactory({ client: "pg", connection: { ...PG, database: "postgres" } });
+const pgAdmin = () => knexFactory({ client: BunPostgresClient, connection: { ...PG, database: "postgres" } });
 async function databaseExists(name?) {
   const k = pgAdmin();
   try { return (await k.raw("SELECT 1 FROM pg_database WHERE datname = ?", [name])).rows.length > 0; }

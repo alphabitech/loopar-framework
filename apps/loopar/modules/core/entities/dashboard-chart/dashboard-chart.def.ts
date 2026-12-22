@@ -35,6 +35,18 @@ export default defineEntity({
             write_policy: "create_only",
           },
         },
+        {
+          node: "dc_app",
+          element: CONNECTION,
+          data: {
+            name: "app",
+            label: "App",
+            options: "App",
+            in_list_view: 1,
+            searchable: 1,
+            description: "App whose installer ships this chart. Empty: it belongs to this site only.",
+          },
+        },
       ],
     },
     {

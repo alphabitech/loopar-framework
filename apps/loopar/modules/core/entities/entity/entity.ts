@@ -38,7 +38,7 @@ export default class Entity extends BaseDocument {
   }
 
   entityIsSingle() {
-    return (["Page", "Form", "Report", "View", "Controller", "Print Format", "Desk Page"].includes(this.getEntityType()) || this.is_single) ? 1 : 0;
+    return (["Page", "Form", "Report", "View", "Controller", "Print Format", "Dashboard"].includes(this.getEntityType()) || this.is_single) ? 1 : 0;
   }
 
   validateEntityName() {
@@ -793,9 +793,7 @@ export default class Entity extends BaseDocument {
       ? "BaseContactFormController"
       : type === "Print Format"
         ? "PrintFormatController"
-        : type === "Desk Page"
-          ? "DeskPageController"
-          : (["Single", "View", "Page", "Form", "Report"].includes(type) ? type : "Base") + "Controller";
+        : (["Single", "View", "Page", "Form", "Report", "Dashboard"].includes(type) ? type : "Base") + "Controller";
 
     await fileManage.makeClass(documentPath, `${this.name}Controller`, {
       IMPORTS: {

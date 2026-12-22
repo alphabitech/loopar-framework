@@ -1,12 +1,6 @@
 'use strict'
 
-import { BaseController, loopar, PermissionManager, Op } from 'loopar';
-import { pluralize } from 'inflection';
-
-const getTypes = () => Object.values(loopar.getTypes()).map(type => {
-  const singular = type.__BUILD__ || type.__ENTITY__;
-  return { name: type.__NAME__, singular, label: pluralize(singular) };
-});
+import { BaseController, loopar, PermissionManager, Op, MODULE_SECTIONS, moduleSection, entityRelevance } from 'loopar';
 
 /** Records in an entity's own table, or null when it has none (single, virtual, pages, views…). */
 const countRecords = async (ref) => {
@@ -20,117 +14,116 @@ const countRecords = async (ref) => {
 
 /**
  * Whether the user sees a document's card in a module page: one it may view
- * or list. Child entities (form_table rows) are only ever opened through
- * their parent, so their card is a developer's thing: the Administrator's,
- * while the app source can be edited (not under the production lock).
+ * or list. What only makes sense while building the app (child entities,
+ * controllers, print formats…) is the Administrator's, while the app source
+ * can be edited (not under the production lock). A record without a
+ * definition on disk opens nothing: no card.
  */
-const showsCard = (name, user) => {
-  const ref = loopar.getRef(name);
+const showsCard = (ref, section, user) => {
+  if (!ref) return false;
   // Editing an entity is refused to everyone under the lock (source-lock.js).
-  if (ref?.is_child) return user === 'Administrator' && PermissionManager.can("Entity", "update", user);
-  return PermissionManager.can(name, "view", user) || PermissionManager.can(name, "list", user);
+  if (section === "development" && !ref.is_builder) return user === 'Administrator' && PermissionManager.can("Entity", "update", user);
+  return PermissionManager.can(ref.__NAME__, "view", user) || PermissionManager.can(ref.__NAME__, "list", user);
 };
 
-/** Upper bound of documents listed at once in a module with submodules. */
-const GROUPED_PAGE_SIZE = 500;
+/** Upper bound of documents of each type a module page lists (it isn't paginated). */
+const PAGE_SIZE = 500;
 
 export default class ModuleController extends BaseController {
-  /** Request param: entity type of the new document. */
-  declare type?: string;
-  /** The module "view" is a list of its documents (cards). */
+  /**
+   * The module page: every document the user reaches in it, of any type, as
+   * cards in sections by what they are for (dashboards, records, settings,
+   * pages; development last), and one more section per submodule.
+   */
   async actionView() {
     this.entry = "list";
-    // The module comes from the route (`/desk/<Module>`); its page state from
-    // the URL: `?type=Entity&name=user&page=2` (document/list-state.js).
+    // The module comes from the route (`/desk/<Module>`); the search, from
+    // the URL: `?name=user` (document/list-state.js).
     const moduleName = this.name || "core";
 
-    // Submodules are sections of this page: their documents are listed with
-    // the module's own, grouped by the client (GridView, `__GROUPS__`).
     // The column arrives with the app update: until then there are none.
     const submodules = await loopar.db.qx().schema.hasColumn("Module", "parent_module")
       ? await loopar.db.getAll("Module", ["name", "description", "icon"], { parent_module: moduleName })
       : [];
-    const grouped = submodules.length > 0;
-    const inModule = grouped ? { module: { [Op.in]: [moduleName, ...submodules.map(m => m.name)] } } : { module: moduleName };
-
-    // Types present in the module, with how many documents of each the user
-    // sees (the tabs' counters): a tab whose documents are all hidden by
-    // permissions doesn't show.
-    const user = loopar.auth.user();
-    const types = (await Promise.all(
-      getTypes().map(async t => {
-        if (!(await loopar.db.count(t.name, inModule))) return null;
-        const names = await loopar.db.getAll(t.name, ["name"], inModule);
-        const count = names.filter(r => showsCard(r.name, user)).length;
-        return count > 0 ? { ...t, count } : null;
-      })
-    )).filter(Boolean);
-
-    const type = ((!types.some(t => t.name == this.type)) ? (types.find(t => t.name == "Entity") || types[0])?.name : this.type) || "Entity";
-
-    const queryData = loopar.getQ(this.document, { exclude: ["type", "module"] });
+    const filters = { module: { [Op.in]: [moduleName, ...submodules.map(m => m.name)] } };
 
     await loopar.getDocument("Module", moduleName);
 
-    // Always the full payload (never data-only): `?type=` swaps the listed
-    // entity, so the cached meta of the previous type would not fit.
-    // Grouped pages are not paginated: a page break would split the sections.
-    const list = await loopar.getList(type, {
-      q: queryData,
-      filters: inModule,
-      page: grouped ? 1 : loopar.getPage(this.document),
-      pageSize: grouped ? GROUPED_PAGE_SIZE : undefined,
-    });
+    const user = loopar.auth.user();
+    const { name: search }: Record<string, string> = loopar.getQ(this.document);
+    const q = () => (search ? { name: search } : {});
+    const relevance = entityRelevance(loopar.getRefs() || {});
+    const order = MODULE_SECTIONS.map(s => s.value);
 
-    const moduleOf = grouped
-      ? Object.fromEntries((await loopar.db.getAll(type, ["name", "module"], inModule)).map(r => [r.name, r.module]))
-      : {};
+    // The Entity list gives the page its columns and search; every other type only adds rows.
+    const list = await loopar.getList("Entity", { q: q(), filters, page: 1, pageSize: PAGE_SIZE });
+    const rows = [];
 
-    const before = list.rows.length;
-    list.rows = await Promise.all(list.rows.filter(row => showsCard(row.name, user)).map(async row => {
-      const ref = loopar.getRef(row.name);
-      return {
-        ...row,
-        ...(grouped ? { module: moduleOf[row.name] ?? row.module } : {}),
-        is_single: ref?.is_single || 0,
-        is_child: ref?.is_child || 0,
-        is_virtual: ref?.is_virtual || 0,
-        type: ref?.__ENTITY__ || "Entity",
-        // Card subtitle; child rows only make sense inside their parent.
-        __records__: ref?.is_child ? null : await countRecords(ref),
-      };
-    }));
+    for (const type of Object.keys(loopar.getTypes())) {
+      const found = type === "Entity" ? list.rows : (await loopar.getList(type, { q: q(), filters, page: 1, pageSize: PAGE_SIZE, rowsOnly: true })).rows;
+      const modules = Object.fromEntries((await loopar.db.getAll(type, ["name", "module"], filters)).map(r => [r.name, r.module]));
 
-    // Cards are filtered by permission after pagination: keep the counter
-    // honest for what this user actually sees.
-    if (list.pagination && before !== list.rows.length) {
-      const hidden = before - list.rows.length;
-      list.pagination.totalRecords = Math.max(0, (list.pagination.totalRecords ?? before) - hidden);
-      list.pagination.totalPages = Math.max(1, Math.ceil(list.pagination.totalRecords / (list.pagination.pageSize || 10)));
+      for (const row of found) {
+        const ref = loopar.getRef(row.name);
+        const section = ref && moduleSection(ref);
+        // The name may belong to a document of another type: this row is a leftover.
+        if (ref?.__ENTITY__ !== type || !showsCard(ref, section, user)) continue;
+
+        const module = modules[row.name] ?? row.module;
+        const inSubmodule = section !== "development" && submodules.some(m => m.name === module);
+        rows.push({
+          name: row.name,
+          module,
+          is_single: ref.is_single || 0,
+          is_child: ref.is_child || 0,
+          is_virtual: ref.is_virtual || 0,
+          type,
+          // Card subtitle; child rows only make sense inside their parent.
+          __records__: ref.is_child ? null : await countRecords(ref),
+          __section__: inSubmodule ? `module:${module}` : section,
+          __order__: order.indexOf(section),
+        });
+      }
     }
 
+    // The dashboards created in this site are records: they join the apps' own.
+    if (PermissionManager.can("Dashboard", "view", user) && await loopar.db.qx().schema.hasColumn("Dashboard", "module")) {
+      const { rows: dashboards } = await loopar.getList("Dashboard", { q: q(), filters, page: 1, pageSize: PAGE_SIZE, rowsOnly: true });
+      for (const { name, module, description } of dashboards) {
+        const inSubmodule = submodules.some(m => m.name === module);
+        rows.push({
+          name, module, type: "Dashboard", description,
+          __section__: inSubmodule ? `module:${module}` : "dashboards",
+          __order__: order.indexOf("dashboards"),
+        });
+      }
+    }
+
+    // The most connected entities first, as in the desk menu.
+    const rank = (row) => relevance[row.name.toLowerCase()] || 0;
+    rows.sort((a, b) => a.__order__ - b.__order__ || rank(b) - rank(a) || a.name.localeCompare(b.name));
+
+    const groups = [
+      ...MODULE_SECTIONS.filter(s => s.value !== "development"),
+      ...submodules.map(m => ({ value: `module:${m.name}`, title: m.description || m.name, icon: m.icon || null })),
+      ...MODULE_SECTIONS.filter(s => s.value === "development"),
+    ].filter(g => rows.some(row => row.__section__ === g.value));
+
+    list.rows = rows;
+    list.pagination = { ...list.pagination, page: 1, totalPages: 1, totalRecords: rows.length };
     list.Entity.name = "Module"
 
     // The module being shown, for the AppBar title (Entity is always "Module").
     // getAll, not getRow: getRow resets the shared pagination state.
-    const [moduleRow = null] = moduleName
-      ? await loopar.db.getAll("Module", ["name", "description", "icon", "app_name"], { name: moduleName })
-      : [];
-
-    // The module's own documents first (untitled), then one section per submodule.
-    const groups = grouped ? {
-      field: "module",
-      groups: [
-        { value: moduleName, title: "" },
-        ...submodules.map(m => ({ value: m.name, title: m.description || m.name, icon: m.icon || null })),
-      ],
-    } : null;
+    const [moduleRow = null] = await loopar.db.getAll("Module", ["name", "description", "icon", "app_name"], { name: moduleName });
 
     return this.render(list, {
-      __TYPES__: types,
-      __TYPE__: type,
       __MODULE__: moduleRow || null,
-      __GROUPS__: groups,
+      // A single section needs no title, nor anything to unfold.
+      __GROUPS__: {
+        field: "__section__",
+        groups: groups.length > 1 ? groups.map(g => (search ? { ...g, collapsed: false } : g)) : groups.map(g => ({ value: g.value, title: "" })),
+      },
       title: moduleRow?.description || moduleRow?.name || list.title,
       key: `${list.Entity.name}:${list.Entity.id}`}
     );

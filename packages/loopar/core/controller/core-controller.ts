@@ -239,7 +239,7 @@ export default class CoreController extends AuthController {
     if (this.entry) return this.entry;
     if (this.client) return this.client;
     if (this.action === "print") return "print";
-    if (["Page", "View", "Desk Page"].includes(Document.Entity?.type)) return "view";
+    if (["Page", "View", "Dashboard"].includes(Document.Entity?.type)) return "view";
 
     const action = this.action;
     if (['create', 'update'].includes(action)) return "form";
@@ -255,7 +255,7 @@ export default class CoreController extends AuthController {
   clientImporter(Document) {
     if (!Document) return null;
     const suffix = this.client || (this.action === "print" ? "print"
-      : ["Page", "View", "Desk Page"].includes(Document.Entity?.type) ? "view"
+      : ["Page", "View", "Dashboard"].includes(Document.Entity?.type) ? "view"
       : ['create', 'update'].includes(this.action) ? "form"
       : ['list', 'index'].includes(this.action) ? "list" : "view");
 

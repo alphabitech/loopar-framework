@@ -101,7 +101,7 @@ export abstract class Core extends Builder {
   }
 
   entityIsSingle(ENT): 0 | 1 {
-    return (["Page", "Form", "Report", "View", "Controller", "Print Format", "Desk Page"].includes(ENT.type) || ENT.is_single) ? 1 : 0;
+    return (["Page", "Form", "Report", "View", "Controller", "Print Format", "Dashboard"].includes(ENT.type) || ENT.is_single) ? 1 : 0;
   }
 
   getRef(entity: string): EntityRef | null {

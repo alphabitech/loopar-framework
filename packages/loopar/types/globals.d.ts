@@ -22,7 +22,6 @@ declare global {
   const CONNECTION: "connection";
   const CONTACT_FORM: "contact_form";
   const CONTACT_LINKS: "contact_links";
-  const DASHBOARD: "dashboard";
   const DATE: "date";
   const DATE_TIME: "date_time";
   const DESIGNER: "designer";
