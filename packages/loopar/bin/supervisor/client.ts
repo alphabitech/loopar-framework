@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import {
-  STATE_DIR, SOCKET_PATH, DAEMON_SCRIPT,
+  STATE_DIR, SOCKET_PATH, DAEMON_SCRIPT, SHUTTING_DOWN,
   type ProcessConfig, type ProcessInfo, type SupervisorStats,
 } from './protocol.ts';
 
@@ -56,7 +56,7 @@ export async function connect({ autostart = true } = {}): Promise<SupervisorConn
     if (!autostart) throw Object.assign(new Error('the supervisor is not running'), { code: 'SUPERVISOR_DOWN' });
     startDaemon();
     let last = e;
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 150; i++) {
       await sleep(100);
       try { socket = await connectOnce(); last = null; break; } catch (err) { last = err; }
     }
@@ -84,7 +84,7 @@ export async function connect({ autostart = true } = {}): Promise<SupervisorConn
       if (!p) continue;
       pending.delete(msg.id);
       if (msg.ok) p.resolve(msg.result);
-      else p.reject(new Error(msg.error));
+      else p.reject(Object.assign(new Error(msg.error), msg.code ? { code: msg.code } : {}));
     }
   });
   const fail = (e: Error) => { for (const p of pending.values()) p.reject(e); pending.clear(); };
@@ -109,11 +109,31 @@ export async function connect({ autostart = true } = {}): Promise<SupervisorConn
   };
 }
 
-/** One command on a short-lived connection. */
-export async function command<T = any>(cmd: string, args: Record<string, unknown> = {}, { autostart = true } = {}): Promise<T> {
+async function once<T>(cmd: string, args: Record<string, unknown>, autostart: boolean): Promise<T> {
   const c = await connect({ autostart });
   try { return await c.request<T>(cmd, args); }
   finally { c.close(); }
+}
+
+/** Wait until the daemon `pid` no longer answers (a new one may). */
+async function gone(pid: number | undefined, timeoutMs: number) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const now = await once<{ pid: number }>('ping', {}, false).catch(() => null);
+    if (!now || (pid && now.pid !== pid)) return true;
+    await sleep(200);
+  }
+  return false;
+}
+
+/** One command on a short-lived connection. Sent to a daemon that is ending, it waits for the next one. */
+export async function command<T = any>(cmd: string, args: Record<string, unknown> = {}, { autostart = true } = {}): Promise<T> {
+  try { return await once<T>(cmd, args, autostart); }
+  catch (e) {
+    if (!autostart || (e as { code?: string }).code !== SHUTTING_DOWN) throw e;
+    await gone(undefined, 30_000);
+    return once<T>(cmd, args, autostart);
+  }
 }
 
 export const listProcesses = () => command<ProcessInfo[]>('list', {}, { autostart: false }).catch(() => [] as ProcessInfo[]);
@@ -126,11 +146,19 @@ export const deleteProcess = (name: string) => command<boolean>('delete', { name
 /** CPU and memory of every process (and the daemon); null when the supervisor is not running. */
 export const processStats = () => command<SupervisorStats>('stats', {}, { autostart: false }).catch(() => null);
 export const saveProcesses = () => command<string[]>('save');
-/** Stop every process and the daemon; resolves once it is gone (its processes drained). */
-export async function killDaemon({ timeoutMs = 20000 } = {}): Promise<boolean> {
-  const asked = await command<boolean>('kill', {}, { autostart: false }).catch(() => false);
+/**
+ * Stop every process and the daemon; resolves once it is gone (its processes
+ * drained). With `restart`, a daemon run by the boot service is brought back
+ * by it (so it stays the service's), and this waits for the new one.
+ */
+export async function killDaemon({ timeoutMs = 20000, restart = false } = {}): Promise<boolean> {
+  const asked = await command<{ pid?: number; revived?: boolean }>('kill', { restart }, { autostart: false }).catch(() => null);
   if (!asked) return false;
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until && await daemonRunning()) await sleep(200);
+  await gone(asked.pid, timeoutMs);
+  if (asked.revived) {
+    // launchd waits up to 10 s between two starts. If it never comes, the next command starts one.
+    const until = Date.now() + 20_000;
+    while (Date.now() < until && !(await daemonRunning())) await sleep(200);
+  }
   return true;
 }

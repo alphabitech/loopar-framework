@@ -11,7 +11,7 @@
  *
  * Wire format: newline-delimited JSON over a unix socket.
  *   request   { id, cmd, ...args }
- *   response  { id, ok: true, result } | { id, ok: false, error }
+ *   response  { id, ok: true, result } | { id, ok: false, error, code? }
  *   event     { event: 'message', name, data }   (after `subscribe`)
  */
 import path from 'node:path';
@@ -25,8 +25,15 @@ export const PID_PATH = path.join(STATE_DIR, 'supervisor.pid');
 export const DUMP_PATH = path.join(STATE_DIR, 'supervisor-dump.json');
 /** PIDs of the running children: a daemon that starts finds leftovers of one that died hard. */
 export const CHILDREN_PATH = path.join(STATE_DIR, 'children.json');
+/** Held by the running daemon for as long as it lives: one per project. */
+export const LOCK_PATH = path.join(STATE_DIR, 'supervisor.lock');
 export const LOG_DIR = path.join(STATE_DIR, 'logs');
 export const DAEMON_SCRIPT = path.join(import.meta.dirname, 'daemon.ts');
+
+/** Exit code that asks the boot service (systemd / launchd) for a new daemon; 0 stays down. */
+export const SERVICE_RESTART_CODE = 75;
+/** Error code of a command sent to a daemon that is ending. */
+export const SHUTTING_DOWN = 'SHUTTING_DOWN';
 
 /** Every log line starts with this stamp (parsed by core/logging/tenant-log.ts STAMP_RE). */
 export const LOG_DATE_FORMAT = 'YYYY-MM-DD HH:mm:ss.SSS';
@@ -42,7 +49,11 @@ export interface ProcessConfig {
   /** Executable that runs `script`; defaults to the runtime running the daemon (Bun). */
   interpreter?: string;
   env?: Record<string, string | number | boolean>;
-  /** Stay 'launching' until the child sends 'ready' (or `listenTimeout` passes). */
+  /**
+   * Stay 'launching' until the child sends 'ready'. Past `listenTimeout`, a
+   * start takes it as online; an overlap reload gives up on it instead (the
+   * current process keeps serving).
+   */
   waitReady?: boolean;
   listenTimeout?: number;
   /** Grace period between SIGINT and SIGKILL when stopping. */

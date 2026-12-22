@@ -64,9 +64,11 @@ export function coreConfig(): ProcessConfig {
     // Online only once the core listens and has warmed the active tenants
     // (process.send('ready') in core/server/warm-boot.ts); listenTimeout caps
     // the wait if a tenant hangs, killTimeout lets the old process drain.
+    // A reload that runs out of time is given up (the old core keeps serving),
+    // so it gets longer: many tenants may take a while to warm.
     waitReady: true,
     // The primary is ready once its siblings are (each warms every tenant).
-    listenTimeout: cores > 1 ? 120000 : 60000,
+    listenTimeout: overlapReload ? 180000 : 60000,
     killTimeout: 10000,
     overlapReload,
     env: {

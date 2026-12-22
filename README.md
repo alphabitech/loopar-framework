@@ -117,7 +117,7 @@ Most days you only need `start` and `logs`. The rest are situational, grouped by
 | `bun run stop [proc]` | Stop the core (or a named process, e.g. `build-watch`) |
 | `bun run restart` | Restart the core, re-reading `config/core.json`. In production on Linux the new core takes over before the old one drains — no downtime |
 | `bun bin/cli/index.js delete [proc]` | Remove the core (or a named process) from the supervisor |
-| `bun run kill` | Stop every process AND the supervisor (clean slate) |
+| `bun run kill` | Stop every process AND the supervisor (clean slate); it stays down until the next start or reboot |
 | `bun run startup` | Start Loopar on boot (run once after the first deploy; prints the one `sudo` step on Linux) |
 
 The CLI, the TUI and the Tenant Manager in the Desk share the same tenant layer (`tenant-builder` + `tenant-ops`) and manage the same tenants interchangeably.

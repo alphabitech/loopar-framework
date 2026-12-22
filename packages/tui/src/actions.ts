@@ -188,7 +188,8 @@ async function waitForCore() {
 /** Restart the core process and wait until it serves. */
 async function restartCore(step) {
   step("Restarting the core process");
-  await silenced(() => restartCoreProcess());
+  const ok = await silenced(() => restartCoreProcess());
+  if (!ok) throw new Error("the server did not restart with the new code — see its logs in the SERVER tab");
   step(`Waiting for :${corePort()} to answer`);
   await waitForCore();
 }
@@ -279,7 +280,7 @@ async function restartSupervisor() {
   try {
     await working("Restarting the supervisor and the server", async (step) => {
       step("Stopping the server and the supervisor");
-      await silenced(() => killDaemon());
+      await silenced(() => killDaemon({ restart: true }));
       step("Starting the supervisor and the server");
       const ok = await silenced(() => startCoreProcess());
       if (!ok) throw new Error("the server did not start — see its logs in the SERVER tab");

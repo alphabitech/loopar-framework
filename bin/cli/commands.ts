@@ -180,7 +180,7 @@ export async function del(name?) {
 
 /**
  * Stops every Loopar process AND the supervisor itself (<project>/.loopar/).
- * The next start brings up a fresh supervisor.
+ * The next start brings up a fresh supervisor; the boot service leaves it down.
  */
 export async function kill() {
   log(red(`Stopping the Loopar supervisor of ${projectName}`));
@@ -230,7 +230,8 @@ export async function watch() {
 /**
  * Start Loopar on boot: save the running processes, then register the
  * supervisor as a boot service (systemd on Linux, launchd on macOS) that
- * brings them back (`daemon.ts --resurrect`).
+ * brings them back (`daemon.ts --resurrect`). The service starts the
+ * supervisor again if it dies, not after `bun run kill` (it exits with 0).
  */
 export async function startup() {
   const user = os.userInfo().username;
@@ -272,7 +273,7 @@ export async function startup() {
   <array><string>${bun}</string><string>${DAEMON_SCRIPT}</string><string>--resurrect</string></array>
   <key>WorkingDirectory</key><string>${projectPath}</string>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>StandardOutPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
   <key>StandardErrorPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
 </dict>
@@ -288,14 +289,16 @@ export async function startup() {
     fs.writeFileSync(unitFile, `[Unit]
 Description=Loopar (${projectName})
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 User=${user}
 WorkingDirectory=${projectPath}
 ExecStart=${bun} ${DAEMON_SCRIPT} --resurrect
-Restart=always
+Restart=on-failure
 RestartSec=2
+KillMode=mixed
 
 [Install]
 WantedBy=multi-user.target
