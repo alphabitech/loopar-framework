@@ -7,7 +7,7 @@
  * reloads the core without downtime (Linux, production). Everything lives
  * under <project>/.loopar/, so two installs on one machine never see each
  * other. Outside it, systemd / launchd only keep the daemon itself alive
- * (`bun run startup`).
+ * (`bun run supervisor install`, see service.ts).
  *
  * Wire format: newline-delimited JSON over a unix socket.
  *   request   { id, cmd, ...args }

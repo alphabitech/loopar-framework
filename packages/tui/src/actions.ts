@@ -13,7 +13,8 @@ import { silenced, quit } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { render } from "./render.ts";
 import { resetLogBus } from "./logs.ts";
-import { showServerLogs, afterSupervisorRestart, refreshServer } from "./health.ts";
+import { showServerLogs, afterSupervisorRestart, refreshServer, serverState } from "./health.ts";
+import { serviceStatus } from "loopar/bin/supervisor/service";
 import { buildRunning } from "./code.ts";
 import { listReleases, activateRelease } from "loopar/bin/releases";
 import { forgetBackups, reloadBackups } from "./backups.ts";
@@ -297,6 +298,52 @@ async function restartSupervisor() {
   return render();
 }
 
+/**
+ * Hand the supervisor over to systemd / launchd, or take it back
+ * (loopar/bin/supervisor/service-setup). Both stop the server for a moment.
+ */
+async function requestSupervisorService() {
+  const service = await serviceStatus();
+  const title = "Supervisor";
+  if (!service.manager) {
+    notice("This machine has no systemd or launchd (a container?): whatever starts it must keep it running.", "info", title);
+    return render();
+  }
+  const outside = service.installed && service.pid !== (serverState()?.stats?.daemon.pid ?? null);
+  const install = !service.installed || outside || !service.enabled;
+  const where = `${service.manager} (${service.name})`;
+  state.mode = "confirm";
+  state.confirm = {
+    title,
+    question: install
+      ? `Install the supervisor in ${where}? It then starts with the machine, and starts again if it dies. Once per server. The sites are down for a few seconds.`
+      : `Take the supervisor out of ${where}? The server keeps running, but nothing starts it after a reboot or if the supervisor dies. The sites are down for a few seconds.`,
+    onYes: () => changeSupervisorService(install, title),
+  };
+  return render();
+}
+
+async function changeSupervisorService(install: boolean, title: string) {
+  const { installService, uninstallService, NeedsTerminal } = await import("loopar/bin/supervisor/service-setup");
+  try {
+    await working(install ? "Installing the supervisor" : "Uninstalling the supervisor", async (step) => {
+      await silenced(() => (install ? installService({ log: step }) : uninstallService({ log: step })));
+      step(`Waiting for :${corePort()} to answer`);
+      await waitForCore();
+    });
+    notice(install
+      ? "Installed: the server starts with the machine, and starts again if it dies."
+      : "Uninstalled: the server keeps running, on its own.", "ok", title);
+  } catch (err) {
+    if (err instanceof NeedsTerminal) notice(`sudo asks for a password on this server, and it can't be typed here. Run this in a terminal:\n\n${err.command}`, "info", title);
+    else notice(errText(err), "error", title);
+  }
+  resetLogBus();
+  afterSupervisorRestart();
+  await loadRows();
+  return render();
+}
+
 export async function run(action) {
   const sel = state.rows[state.selected];
 
@@ -421,6 +468,44 @@ export async function run(action) {
     return render();
   }
 
+  if (action === "supervisor") return requestSupervisorService();
+
+  // GLOBAL: which code the core runs — the live release (production) or the
+  // source (development). Writes config/core.json and restarts
+  // the core process — every tenant disconnects briefly.
+  if (action === "mode") {
+    if (buildRunning()) {
+      notice("A build is running: wait for it before switching.", "warn", "Development / production");
+      return render();
+    }
+    const cur = coreEnv();
+    const next = cur === "production" ? "development" : "production";
+    if (next === "production" && !distIsReady()) {
+      notice("There is no build yet. Build one (b) before switching to production.", "warn", "Production");
+      return render();
+    }
+    state.mode = "confirm";
+    state.confirm = {
+      title: "Development / production",
+      question: `Switch from ${cur} to ${next}? The server ${next === "production" ? "serves the live release" : "serves the source"}, and restarts to do it: every tenant disconnects for a moment.`,
+      onYes: async () => {
+        try {
+          await working(`Switching the server to ${next}`, async (step) => {
+            step(`Writing config/core.json (${next})`);
+            setCoreMode(next);
+            await restartCore(step);
+          });
+          notice(`The server runs in ${next} and answers on :${corePort()}.`, "ok", "Server");
+        } catch (err) {
+          notice(errText(err), "error", "Server");
+        }
+        await loadRows();
+        render();
+      },
+    };
+    return render();
+  }
+
   if (!sel) return;
 
   if (action === "logs") return showServerLogs(false);
@@ -454,37 +539,6 @@ export async function run(action) {
       return render();
     }
     await openTenant(sel);
-    return render();
-  }
-
-  // GLOBAL core mode switch (dev/prod). Writes config/core.json and restarts
-  // the core process — every tenant disconnects briefly.
-  if (action === "mode") {
-    const cur = coreEnv();
-    const next = cur === "production" ? "development" : "production";
-    if (next === "production" && !distIsReady()) {
-      notice("No build found. Run `bun run build` (or Deploy) before switching to production.", "warn", "Production");
-      return render();
-    }
-    state.mode = "confirm";
-    state.confirm = {
-      title: "Server",
-      question: `Switch the server from ${cur} to ${next} and restart it? Every tenant disconnects for a moment.`,
-      onYes: async () => {
-        try {
-          await working(`Switching the server to ${next}`, async (step) => {
-            step(`Writing config/core.json (${next})`);
-            setCoreMode(next);
-            await restartCore(step);
-          });
-          notice(`The server runs in ${next} and answers on :${corePort()}.`, "ok", "Server");
-        } catch (err) {
-          notice(errText(err), "error", "Server");
-        }
-        await loadRows();
-        render();
-      },
-    };
     return render();
   }
 

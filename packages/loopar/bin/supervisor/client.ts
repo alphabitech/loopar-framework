@@ -9,6 +9,7 @@ import {
   STATE_DIR, SOCKET_PATH, DAEMON_SCRIPT, SHUTTING_DOWN,
   type ProcessConfig, type ProcessInfo, type SupervisorStats,
 } from './protocol.ts';
+import { startInstalledService } from './service.ts';
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 
@@ -37,7 +38,9 @@ export async function daemonRunning(): Promise<boolean> {
   try { (await connectOnce()).destroy(); return true; } catch { return false; }
 }
 
-function startDaemon() {
+/** Through its boot service when it has one, so it stays the service's; otherwise on its own. */
+async function startDaemon() {
+  if (await startInstalledService()) return;
   fs.mkdirSync(STATE_DIR, { recursive: true });
   const child = spawn(process.execPath, [DAEMON_SCRIPT], {
     cwd: process.cwd(),
@@ -54,7 +57,7 @@ export async function connect({ autostart = true } = {}): Promise<SupervisorConn
     socket = await connectOnce();
   } catch (e) {
     if (!autostart) throw Object.assign(new Error('the supervisor is not running'), { code: 'SUPERVISOR_DOWN' });
-    startDaemon();
+    await startDaemon();
     let last = e;
     for (let i = 0; i < 150; i++) {
       await sleep(100);

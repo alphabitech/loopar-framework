@@ -1,6 +1,4 @@
-import os from 'os';
 import fs from 'fs';
-import path from 'path';
 import { spawn } from 'child_process';
 import { $ } from 'bun';
 import { fileURLToPath } from 'url';
@@ -13,12 +11,12 @@ import {
   stopProcess,
   deleteProcess,
   killDaemon,
-  saveProcesses,
+  processStats,
   projectName,
   projectPath,
   CORE_PROCESS_NAME,
 } from 'loopar/bin/process-manager';
-import { logPaths, DAEMON_SCRIPT, STATE_DIR } from 'loopar/bin/supervisor/protocol';
+import { logPaths, STATE_DIR } from 'loopar/bin/supervisor/protocol';
 const paint = (style: Parameters<typeof styleText>[0]) => (text: unknown) => styleText(style, String(text));
 const [yellow, green, cyan, red, gray, white, bold] = (['yellow', 'green', 'cyan', 'red', 'gray', 'white', 'bold'] as const).map(paint);
 const log = console.log;
@@ -46,6 +44,13 @@ export async function host() {
   } else {
     const { httpPort, https } = edgeConfig();
     log(gray(`Edge: tenant domains on :${httpPort}${https ? ' and HTTPS (`bun run certs` shows the certificates)' : ' (HTTPS off)'}.`));
+  }
+
+  const { coreEnv } = await import('loopar/core/config/core-config');
+  if (ok && coreEnv() === 'production') {
+    const { serviceStatus } = await import('loopar/bin/supervisor/service');
+    const service = await serviceStatus();
+    if (service.manager && !service.installed) log(yellow('⚠️  Nothing starts Loopar again after a reboot or if its supervisor dies. Once per server: bun run supervisor install'));
   }
 
   log(green(`\n✅ Core is up. Turn tenants On to serve them:  bun run tenant on <name>\n`));
@@ -228,91 +233,41 @@ export async function watch() {
 }
 
 /**
- * Start Loopar on boot: save the running processes, then register the
- * supervisor as a boot service (systemd on Linux, launchd on macOS) that
- * brings them back (`daemon.ts --resurrect`). The service starts the
- * supervisor again if it dies, not after `bun run kill` (it exits with 0).
+ * `bun run supervisor` → is the supervisor running, and does systemd / launchd
+ * keep it alive? `install` hands it over to them, `uninstall` takes it back
+ * (packages/loopar/bin/supervisor/service-setup.ts).
  */
-export async function startup() {
-  const user = os.userInfo().username;
-  const home = os.homedir();
-  const bun = process.execPath;
-  const service = `loopar-${projectName}`.replace(/[^A-Za-z0-9_.-]/g, '-');
-
-  log(cyan('\n📋 Loopar startup setup\n'));
-  log(gray(`Project  = ${projectPath}`));
-  log(gray(`User     = ${user}`));
-  log(gray(`Runtime  = ${bun}\n`));
-
-  if (user === 'root') {
-    console.error(red('❌ Run this as your normal user, NOT with sudo.'));
-    console.error(red('   A root-owned supervisor makes every project file root-owned.\n'));
+export async function supervisor(verb?: string) {
+  if (verb && verb !== 'install' && verb !== 'uninstall') {
+    console.error(red(`\n❌ Unknown: supervisor ${verb}`) + gray('  (bun run supervisor [install | uninstall])\n'));
     process.exit(1);
   }
-
-  log(cyan('Step 1: saving the running processes...\n'));
-  let saved;
-  try { saved = await saveProcesses(); }
-  catch (e) {
-    console.error(red(`\n❌ Could not save the process list: ${e.message}\n`));
-    process.exit(1);
-  }
-  log(gray(`   saved: ${saved.length ? saved.join(', ') : '(none — start the core first: bun run serve)'}`));
-
-  log(cyan('\nStep 2: boot service...\n'));
-  if (process.platform === 'darwin') {
-    const label = `build.loopar.${service}`;
-    const plist = path.join(home, 'Library', 'LaunchAgents', `${label}.plist`);
-    fs.mkdirSync(path.dirname(plist), { recursive: true });
-    fs.writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>${label}</string>
-  <key>ProgramArguments</key>
-  <array><string>${bun}</string><string>${DAEMON_SCRIPT}</string><string>--resurrect</string></array>
-  <key>WorkingDirectory</key><string>${projectPath}</string>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
-  <key>StandardOutPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
-  <key>StandardErrorPath</key><string>${path.join(STATE_DIR, 'logs', 'supervisor.log')}</string>
-</dict>
-</plist>
-`);
-    log(gray(`   wrote ${plist}`));
-    log(yellow('\nRun (no sudo):'));
-    log(cyan(`  launchctl bootstrap gui/$(id -u) ${plist}\n`));
-    log(gray('Remove auto-start later:'));
-    log(cyan(`  launchctl bootout gui/$(id -u)/${label} && rm ${plist}\n`));
-  } else {
-    const unitFile = path.join(STATE_DIR, `${service}.service`);
-    fs.writeFileSync(unitFile, `[Unit]
-Description=Loopar (${projectName})
-After=network.target
-StartLimitIntervalSec=0
-
-[Service]
-Type=simple
-User=${user}
-WorkingDirectory=${projectPath}
-ExecStart=${bun} ${DAEMON_SCRIPT} --resurrect
-Restart=on-failure
-RestartSec=2
-KillMode=mixed
-
-[Install]
-WantedBy=multi-user.target
-`);
-    log(gray(`   wrote ${unitFile}`));
-    log(yellow('\n⚠️  Run these as-is (the only commands that ever need sudo):'));
-    log(cyan(`  sudo cp ${unitFile} /etc/systemd/system/${service}.service`));
-    log(cyan(`  sudo systemctl daemon-reload && sudo systemctl enable ${service}\n`));
-    log(gray('The service starts on the next boot. Remove auto-start later:'));
-    log(cyan(`  sudo systemctl disable ${service} && sudo rm /etc/systemd/system/${service}.service\n`));
+  if (verb) {
+    const { installService, uninstallService } = await import('loopar/bin/supervisor/service-setup');
+    const step = (m: string) => log(gray(`   ${m}`));
+    try {
+      if (verb === 'install') {
+        const result = await installService({ log: step });
+        log(green(`✅ ${{ installed: 'Installed.', updated: 'Updated.', already: 'Already installed.' }[result]}`));
+      } else if (await uninstallService({ log: step })) log(green('✅ Uninstalled. The server keeps running, on its own.'));
+      else log(gray('It was not installed.'));
+    } catch (e) {
+      console.error(red(`❌ ${(e as Error).message}`));
+      process.exit(1);
+    }
   }
 
-  log(green(`✅ The processes running now come back on every reboot — owned by ${user}, not root.`));
-  log(red('🚫 Never run bun / loopar commands with sudo: project files would become root-owned.\n'));
+  const [{ serviceStatus, serviceSummary }, { coreEnv }, stats] = await Promise.all([
+    import('loopar/bin/supervisor/service'), import('loopar/core/config/core-config'), processStats(),
+  ]);
+  const service = await serviceStatus();
+  const boot = serviceSummary(service, { daemonPid: stats?.daemon.pid ?? null, production: coreEnv() === 'production' });
+  const core = stats?.processes.find((p) => p.name === CORE_PROCESS_NAME);
+  const dot = (ok: boolean) => (ok ? green('●') : red('✖'));
+  log(`\n  Supervisor  ${dot(!!stats)} ${stats ? `running · pid ${stats.daemon.pid}` : 'not running'}`);
+  log(`  Core        ${dot(core?.status === 'online')} ${core?.status ?? 'not running'}${core?.pid ? ` · pid ${core.pid}` : ''}`);
+  log(`  Boot        ${{ ok: green('●'), warn: yellow('⚠'), off: gray('○') }[boot.level]} ${boot.text}\n`);
+  if (boot.level === 'warn' && service.manager && !service.foreign && verb !== 'install') log(gray('  bun run supervisor install\n'));
 }
 
 /**
@@ -496,7 +451,7 @@ export function help() {
   log();
   log(white('Operations:'));
   log(cyan('  watch             ') + gray('Warm release builder → build/staging (stop: bun run stop build-watch)'));
-  log(cyan('  startup           ') + gray('Start Loopar on boot (run once after first deploy)'));
+  log(cyan('  supervisor [install|uninstall]') + gray('  Is it kept alive by systemd / launchd? Set it up (once per server)'));
   log(cyan('  mfa-reset <tenant> <user>') + gray('  Turn 2FA off for a user who lost the phone and recovery codes'));
   log(cyan('  admin-reset <tenant> [email]') + gray('  Create the Administrator or give it a new temporary password'));
   log(cyan('  backup [create|list|restore|delete]') + gray('  Tenant backups (bun run backup for details)'));
@@ -505,7 +460,7 @@ export function help() {
   log(cyan('  help              ') + gray('Show this message'));
   log();
   log(gray('dev/prod is a GLOBAL core switch (config/core.json → nodeEnv), toggled from'));
-  log(gray('the TUI ([p]) or `bun run prod` — not a per-tenant or per-command mode.'));
+  log(gray('the TUI (CODE section, m) or `bun run prod` — not a per-tenant or per-command mode.'));
   log(gray('\nAll commands operate on the project-local supervisor at:'));
   log(gray(`  ${STATE_DIR}\n`));
 }

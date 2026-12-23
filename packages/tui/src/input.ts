@@ -89,7 +89,7 @@ function scrollPanelLogs(delta) {
   return render();
 }
 
-const GLOBAL_ACTIONS = new Set(["restart", "mode", "new", "quit"]);
+const GLOBAL_ACTIONS = new Set(["restart", "mode", "supervisor", "new", "quit"]);
 
 const BACKUP_BUTTONS = {
   "backups-new": backupNow,
@@ -429,6 +429,7 @@ function handleKey(ch, seq) {
       case "c": return requestCheck();
       case "x": return requestStop();
       case "v": return run("rollback");
+      case "m": return run("mode");
     }
     return;
   }
@@ -455,7 +456,7 @@ function handleKey(ch, seq) {
       case "z": return togglePaneMax();
       case "a": return togglePaneScope();
       case "r": return run("restart");
-      case "m": return run("mode");
+      case "i": return run("supervisor");
       case "n": return run("new");
       case "c": return run("core");
     }
@@ -502,7 +503,6 @@ function handleKey(ch, seq) {
     case "r": return run("restart");
     case "o": return run("open");
     case "l": return run("logs");
-    case "m": return run("mode");
     case "c": return run("core");
     case "n": return run("new");
     case "d": return run("destroy");

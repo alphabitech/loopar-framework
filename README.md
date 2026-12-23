@@ -38,7 +38,7 @@ The browser shows a setup wizard: pick your **database** and connection, then yo
 # How it runs
 
 - **One process, the core.** A single tenant-less Bun process serves every tenant in-process; tenants are turned on/off (their `status` in `sites/<name>/config.json`), not started as separate processes.
-- **Loopar's own supervisor** keeps the core running — one per project, state in `.loopar/` (socket, pid, logs). `bun run startup` registers it as a boot service.
+- **Loopar's own supervisor** keeps the core running — one per project, state in `.loopar/` (socket, pid, logs). `bun run supervisor install` hands it over to systemd / launchd, which keep it alive.
 - **The edge** is the core's front door: it listens on **:80** and, with HTTPS on, **:443**, and serves every tenant and website domain. In production it gets a **Let's Encrypt certificate for every public domain** by itself, renews it, and redirects http → https. No Caddy or nginx in front.
 - **dev/prod** is a **global** core switch (`config/core.json` → `nodeEnv`), toggled from the TUI (`[m]`) or with `bun run prod`.
 
@@ -103,7 +103,7 @@ Most days you only need `start` and `logs`. The rest are situational, grouped by
 - **Tenants:** `tenant <on|off|list>` turns a tenant on or off.
 - **HTTPS:** `certs` shows and renews the edge's certificates.
 - **Build & deploy:** `build` is a full rebuild. For fast iteration use `watch` (keeps building `build/staging` in the background) + `activate` (promotes staging to live). `build:client` / `build:server` are the two halves `build` runs — rarely invoked alone.
-- **Process lifecycle:** `stop`, `restart`, `kill`; `startup` registers a boot service (systemd / launchd; run once, on servers).
+- **Process lifecycle:** `stop`, `restart`, `kill`; `supervisor install` has systemd / launchd keep Loopar running (run once, on servers).
 - **Maintenance:** `backup`, `integrity`, `admin-reset`, `mfa-reset`; `deps` does a reproducible install. `preinstall` / `postinstall` run automatically on `bun install`.
 
 ## Lifecycle
@@ -118,7 +118,9 @@ Most days you only need `start` and `logs`. The rest are situational, grouped by
 | `bun run restart` | Restart the core, re-reading `config/core.json`. In production on Linux the new core takes over before the old one drains — no downtime |
 | `bun bin/cli/index.js delete [proc]` | Remove the core (or a named process) from the supervisor |
 | `bun run kill` | Stop every process AND the supervisor (clean slate); it stays down until the next start or reboot |
-| `bun run startup` | Start Loopar on boot (run once after the first deploy; prints the one `sudo` step on Linux) |
+| `bun run supervisor` | Is the supervisor running, and does systemd / launchd keep it alive? |
+| `bun run supervisor install` | Once per server: systemd / launchd start it with the machine, and again if it dies. The sites are down for a few seconds while it moves |
+| `bun run supervisor uninstall` | Remove that service; the server keeps running, on its own |
 
 The CLI, the TUI and the Tenant Manager in the Desk share the same tenant layer (`tenant-builder` + `tenant-ops`) and manage the same tenants interchangeably.
 
@@ -146,7 +148,8 @@ A full tenant manager in your terminal, with mouse support (click rows and butto
 - **Backups** — key `B` (or the BACKUPS tab): the selected tenant's backups (local and remote), back up now, restore in place or as a new tenant, delete.
 - **Tests** — key `T` (or the TESTS tab) runs the test suite in a child process with live results: per-file status, pass/fail counts, each failure with its assertion diff and the output. `a` all · `u` unit · `i` integration · space picks files, Enter runs them · `f` re-runs the failed files · `x` stops.
 - **Logs** — key `l` / Tab switches to a full-screen realtime log stream of the selected tenant: recent history from the supervisor's log files, then live lines with timestamps, stderr in red. Arrows/wheel scroll (pauses following), `f` resumes.
-- **Prod/dev** — key `m` switches the **core's** mode (`config/core.json` → `nodeEnv`, with confirmation) and restarts the core, so prebuilt-dist vs Vite serving applies. It's a global switch, not per-tenant.
+- **Supervisor** — key `i` in the SERVER section installs the supervisor in systemd / launchd (or removes it): what starts it with the machine, and again if it dies. In production, SERVER warns while it isn't.
+- **Prod/dev** — key `m` in the CODE section switches the **core's** mode (`config/core.json` → `nodeEnv`, with confirmation) and restarts the core, so prebuilt-dist vs Vite serving applies. It's a global switch, not per-tenant.
 - **New** — guided wizard: name and domain (default `<name>.localhost`), with optional immediate start.
 - **Unregister** — remove from the registry (files stay on disk).
 - **Destroy** — full teardown (registry + `sites/<name>/`; the edge stops serving its domain); requires typing the tenant name to confirm.
@@ -173,7 +176,7 @@ The TUI runs in "bare mode" — no tenant, Entity or database needed — which m
 1. Install Bun with the user that will run Loopar (never as root): `curl -fsSL https://bun.sh/install | bash`.
 2. Clone, `bun install`, set your certificate contact (`bun run certs email you@example.com`) and build: `bun run build`.
 3. `bun run prod` — the core starts in production; the edge takes :80/:443 and requests the certificates.
-4. `bun run startup` once, and run the `sudo` lines it prints: the core comes back after every reboot.
+4. `bun run supervisor install`, once: systemd starts Loopar after every reboot, and again if its supervisor dies. Step 3 puts the *code* in production; this one, the *server*.
 5. Check: `bun run certs` and `bun run logs`.
 
 To deploy a new version: `git pull && bun install && bun run build && bun run restart`.

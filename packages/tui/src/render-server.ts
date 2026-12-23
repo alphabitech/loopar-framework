@@ -1,9 +1,10 @@
 /**
  * Server tab drawing — see health.ts for the data.
  *
- *   head:  core status · mode · alerts                [↻ Restart] [⇄ mode]
+ *   head:  core status · mode · alerts        [↻ Restart] [Install supervisor]
  *   ─────────────────────────────────────────────────────────────────
- *   PROCESSES (table)            │ SYSTEM
+ *   PROCESSES (table)            │ SUPERVISOR (what keeps it alive)
+ *                                │ SYSTEM
  *   CORE · last 5 min (graphs)   │ HTTPS (certificates)
  *   CORE (heap, loop lag, http)  │
  *   BACKUPS                      │
@@ -16,7 +17,7 @@
  */
 import { A, displayWidth, stripAnsi } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
-import { serverState, HISTORY } from "./health.ts";
+import { serverState, bootSummary, HISTORY } from "./health.ts";
 import { pill, headRows, infoRows, padCells, hr, barRows, paintLog, buttonRows, logPaneLines, U, UO } from "./render.ts";
 import { CORE_PROCESS_NAME, BUILD_PROCESS_NAME } from "loopar/bin/process-manager";
 import { corePort, coreEnv } from "loopar/core/config/core-config";
@@ -179,6 +180,20 @@ function coreLines(w: number) {
   return out;
 }
 
+/** What keeps everything alive: the supervisor, and who starts it again. */
+function supervisorLines(w: number) {
+  if (NO_SUPERVISOR) return [];
+  const s = serverState();
+  const d = s?.stats?.daemon;
+  const boot = bootSummary(s);
+  const out = [title("SUPERVISOR")];
+  out.push(`${key("state")}${d ? `${A.green}● running${A.reset} ${A.dim}· pid ${d.pid} · up ${fmtDur(since(d.startedAt))}${A.reset}`
+    : s?.supervisor === false ? `${A.red}✖ not running${A.reset}` : `${A.dim}reading…${A.reset}`}`);
+  const [icon, color] = boot?.level === "ok" ? ["●", A.green] : boot?.level === "warn" ? ["⚠", A.yellow] : ["○", A.dim];
+  out.push(`${key("boot")}${boot ? `${color}${cut(`${icon} ${boot.text}`, w - 9)}${A.reset}` : `${A.dim}reading…${A.reset}`}`);
+  return out;
+}
+
 function systemLines(w: number) {
   const s = serverState();
   const y = s?.system;
@@ -258,15 +273,15 @@ export function renderServer(lines: string[], width: number, height: number) {
     : pill(" ✖ core down · press c ", "red");
   let port = "";
   try { port = `:${corePort()}`; } catch { /* no core config */ }
-  const sup = s?.stats ? `${A.dim}· supervisor pid ${s.stats.daemon.pid} · up ${fmtDur(since(s.stats.daemon.startedAt))}${A.reset}` : "";
-  const info = ` ${coreChip} ${A.bold}${port}${A.reset}  ${sup}`;
-  // The mode, under the core's state; the button names where it switches TO.
+  const info = ` ${coreChip} ${A.bold}${port}${A.reset}`;
+  // The mode, under the core's state (the CODE section switches it).
   let prod = false;
   try { prod = coreEnv() === "production"; } catch { /* no core config */ }
   const modeLine = prod
     ? ` ${A.green}● production${A.reset} ${A.dim}· serving the live release${A.reset}`
     : ` ${A.magenta}● development${A.reset} ${A.dim}· serving the source (Vite)${A.reset}`;
-  const modeLabel = prod ? ` ⇄ Dev ${U}m${UO} ` : ` ⇄ Prod ${U}m${UO} `;
+  const boot = bootSummary(s);
+  const service = s?.service;
   // What needs attention (health.ts computeAlerts), on the head's third row.
   const alerts = s?.alerts || [];
   const alertLine = alerts.length
@@ -277,7 +292,12 @@ export function renderServer(lines: string[], width: number, height: number) {
     leftW: Math.max(displayWidth(stripAnsi(info)), displayWidth(stripAnsi(modeLine)), displayWidth(stripAnsi(alertLine))), x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
       { label: ` ↻ ${U}R${UO}estart `, color: "primary", action: "restart" },
-      { label: modeLabel, color: prod ? "magenta" : "green", action: "mode" },
+      // Asks for attention only when production runs without it.
+      ...(service?.manager && !service.foreign ? [{
+        label: service.installed && boot?.level !== "warn" ? ` Uninstall supervisor ${U}i${UO} ` : ` ${U}I${UO}nstall supervisor `,
+        color: boot?.level === "warn" ? "yellow" : "dark",
+        action: "supervisor",
+      }] : []),
     ],
   }));
   lines.push(hr(width));
@@ -296,7 +316,7 @@ export function renderServer(lines: string[], width: number, height: number) {
       const left = [...processLines(lw), "", ...graphLines(lw), ...coreLines(lw)];
       left.push("", ...backupLines(lw));
       const https = httpsLines(rw);
-      const right = [...systemLines(rw), ...(https.length ? ["", ...https] : [])];
+      const right = [...supervisorLines(rw), "", ...systemLines(rw), ...(https.length ? ["", ...https] : [])];
       const n = Math.max(left.length, right.length);
       for (let i = 0; i < n; i++) {
         all.push(` ${padCells(cut2(left[i] || "", lw), lw)} ${A.gray}│${A.reset} ${cut2(right[i] || "", rw)}`);
@@ -304,7 +324,7 @@ export function renderServer(lines: string[], width: number, height: number) {
     } else {
       const w = width - 2;
       const https = httpsLines(w);
-      const one = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...systemLines(w), ...(https.length ? ["", ...https] : []), "", ...backupLines(w)];
+      const one = [...processLines(w), "", ...graphLines(w), ...coreLines(w), "", ...supervisorLines(w), "", ...systemLines(w), ...(https.length ? ["", ...https] : []), "", ...backupLines(w)];
       for (const l of one) all.push(` ${cut2(l, w)}`);
     }
     // They don't all fit: they scroll (←, then ↑↓), and the rule below says where they are.
@@ -346,7 +366,7 @@ export function renderServer(lines: string[], width: number, height: number) {
   const msgColor = state.messageKind === "error" ? A.red : state.messageKind === "ok" ? A.green : A.dim;
   lines.push(state.message
     ? ` ${icon} ${msgColor}${state.message}${A.reset}`
-    : ` ${A.dim}↑↓ scroll · End follow · z expand · a scope · r restart · m mode · Tab sections (build, install, check: CODE)${A.reset}`);
+    : ` ${A.dim}↑↓ scroll · End follow · z expand · a scope · r restart · i supervisor · Tab sections (build, dev/prod: CODE)${A.reset}`);
 }
 
 /** Cut an ANSI line to `w` cells (keeps colors when it fits, drops them when cut). */

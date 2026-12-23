@@ -3,7 +3,7 @@
  *
  *   bun packages/loopar/bin/supervisor/daemon.ts               detached (started by the CLI/TUI on demand)
  *   bun packages/loopar/bin/supervisor/daemon.ts --resurrect   also start the processes saved with `save`
- *                                                              (what the boot service runs, see `startup`)
+ *                                                              (what the boot service runs, see service.ts)
  *
  * This process holds every site up, so it must outlive what goes wrong around
  * it: a full disk, a client that stops reading, two commands at once.
@@ -688,7 +688,7 @@ async function resurrect() {
   let list: ProcessConfig[] = [];
   try { list = JSON.parse(fs.readFileSync(DUMP_PATH, 'utf8')); }
   catch (e) {
-    console.error(`${stamp()}[supervisor] nothing to bring back: ${(e as Error).message} — start the core and run \`bun run startup\``);
+    console.error(`${stamp()}[supervisor] nothing to bring back: ${(e as Error).message} — start the core and run \`bun run supervisor install\``);
     return;
   }
   await Promise.all(list.map(async (saved) => {

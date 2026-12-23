@@ -285,6 +285,7 @@ const NOT_HERE: Record<string, string> = {
   start: "You are in the TUI already.",
   tui: "You are in the TUI already.",
   kill: "kill stops the supervisor, which runs this console's commands. Use SERVER › Restart › Core + supervisor, or run it in a terminal.",
+  supervisor: "Moving the supervisor stops this console's commands too. Use SERVER › Install supervisor, or run it in a terminal.",
   logs: "The logs follow forever here: use SERVER › Logs (all processes: a).",
 };
 

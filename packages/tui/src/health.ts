@@ -21,7 +21,9 @@ import path from "path";
 import { spawnSync } from "child_process";
 import { connect, type SupervisorConnection } from "loopar/bin/supervisor/client";
 import { type SupervisorStats } from "loopar/bin/supervisor/protocol";
+import { serviceStatus, serviceSummary, type ServiceStatus, type ServiceSummary } from "loopar/bin/supervisor/service";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
+import { coreEnv } from "loopar/core/config/core-config";
 import { readBuildPending } from "loopar/bin/build-pending";
 import { readBuildLock } from "loopar/bin/build-lock";
 import { listReleases, liveRelease, tagTime } from "loopar/bin/releases";
@@ -56,6 +58,8 @@ export interface ServerState {
   certs: ReturnType<typeof certsInfo> | null;
   backups: TenantBackupInfo[] | null;
   alerts: Alert[];
+  /** systemd / launchd: do they keep the supervisor alive? */
+  service: ServiceStatus | null;
   /** The core's crash count at the last sample (null before the first). */
   crashes: number | null;
 }
@@ -64,9 +68,22 @@ function S(): ServerState {
   state.server ??= {
     stats: null, supervisor: null, health: null, healthNote: "", statsNote: "", system: null, build: null,
     hist: { cpu: [], mem: [], lag: [], host: [] },
-    certs: null, backups: null, alerts: [], crashes: null,
+    certs: null, backups: null, alerts: [], service: null, crashes: null,
   };
   return state.server;
+}
+
+/** The boot service is read now and then; sooner while it doesn't match what runs. */
+const SERVICE_EVERY_MS = 30_000;
+const SERVICE_SETTLING_MS = 5_000;
+let serviceAt = 0;
+
+/** The boot service in a few words; null until it was read. */
+export function bootSummary(s = serverState()): ServiceSummary | null {
+  if (!s?.service) return null;
+  let production = false;
+  try { production = coreEnv() === "production"; } catch { /* no core config */ }
+  return serviceSummary(s.service, { daemonPid: s.stats?.daemon.pid ?? null, production });
 }
 
 export const serverState = () => state.server as ServerState | null;
@@ -335,6 +352,9 @@ function computeAlerts(s: ServerState): Alert[] {
   if (s.stats && (!core || ["stopped", "errored"].includes(core.status))) a.push({ level: "error", text: "core down" });
   const crash = core?.lastCrash;
   if (crash && Date.now() - crash.at < 3_600_000) a.push({ level: "warn", text: `core crashed ${new Date(crash.at).toTimeString().slice(0, 5)}` });
+  if (s.stats && bootSummary(s)?.level === "warn") {
+    a.push({ level: "warn", text: s.service?.installed ? "supervisor outside its service" : "supervisor not installed" });
+  }
   const y = s.system;
   if (y) {
     const pct = (used: number, total: number) => (total ? (used / total) * 100 : 0);
@@ -391,6 +411,11 @@ async function tick() {
     } else {
       s.health = null;
       s.healthNote = NO_SUPERVISOR ? "the supervisor is off for this TUI" : "the core is not running";
+    }
+    const settling = !!s.stats && !!s.service?.installed && s.service.pid !== s.stats.daemon.pid;
+    if (Date.now() - serviceAt > (settling ? SERVICE_SETTLING_MS : SERVICE_EVERY_MS)) {
+      serviceAt = Date.now();
+      s.service = await serviceStatus().catch(() => null);
     }
     s.system = systemStats();
     s.build = buildInfo();
@@ -498,6 +523,7 @@ export function afterSupervisorRestart() {
   conn = null;
   const s = S();
   s.statsNote = "";
+  serviceAt = 0;
   if (state.logs && !state.logs.embedded) reloadLogs();
   void tick();
 }

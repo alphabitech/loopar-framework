@@ -27,7 +27,7 @@
     "stop": "bun bin/cli/index.js stop",
     "restart": "bun bin/cli/index.js restart",
     "kill": "bun bin/cli/index.js kill",
-    "startup": "bun bin/cli/index.js startup",
+    "supervisor": "bun bin/cli/index.js supervisor",
     "logs": "bun bin/cli/index.js logs",
     "mfa-reset": "bun bin/cli/index.js mfa-reset",
     "admin-reset": "bun bin/cli/index.js admin-reset",

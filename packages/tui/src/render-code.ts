@@ -1,9 +1,9 @@
 /**
  * CODE section drawing — see code.ts.
  *
- *   ⎇ branch · changes · last commit         [⚒ Build] [⟲ Rollback] [⬇ Install] [✓ Check] [■ Stop]
+ *   ⎇ branch · changes · last commit         [⚒ Build] [⟲ Rollback] [⇄ Prod] [⬇ Install] [✓ Check] [■ Stop]
  *   live release · releases · waiting
- *   build ✓ 14:01 · install ✓ · check ✖ 3 errors · console —
+ *   production · build ✓ 14:01 · install ✓ · check ✖ 3 errors · console —
  *   ───────────────────────────────────────────────────────────────────
  *   [1 Build] [2 Install] [3 Check] [4 Console]   ● live          [⤓ Follow]
  *   the task's output (the console: the CLI's help until a command runs)
@@ -15,6 +15,7 @@ import { serverState } from "./health.ts";
 import { codeState, taskProc, taskRunning, runningTask, buildRunning, typeErrors, TASKS, TASK_KEYS, type TaskKey } from "./code.ts";
 import { headRows, hr, barRows, paintLog, buttonRows, U, UO } from "./render.ts";
 import { fmtDur, since, clock, cut, cut2 } from "./render-server.ts";
+import { coreEnv } from "loopar/core/config/core-config";
 
 const when = (at: number | null) => (at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "?");
 
@@ -93,17 +94,22 @@ export function renderCode(lines: string[], width: number, height: number) {
   const relLine = !b ? ` ${A.dim}…${A.reset}` : b.tag
     ? ` ${A.dim}live${A.reset} ${A.bold}${when(b.tagAt)}${A.reset} ${A.dim}· built ${fmtDur(since(b.tagAt))} ago · ${b.releases.length} release${b.releases.length === 1 ? "" : "s"}${A.reset}${rolledBack ? ` ${A.yellow}· rolled back${A.reset}` : ""}${pending}`
     : ` ${A.yellow}no release yet${A.reset} ${A.dim}— build one to run in production${A.reset}${pending}`;
+  // Which code the core runs: the release above, or the source.
+  let prod = false;
+  try { prod = coreEnv() === "production"; } catch { /* no core config */ }
+  const modeText = prod ? `${A.green}● production${A.reset}` : `${A.magenta}● development${A.reset}`;
   const taskLine = ` ${TASK_KEYS.map(taskChip).join(`${A.dim} · ${A.reset}`)}`;
 
   const building = buildRunning();
   const busy = runningTask();
   lines.push(...headRows({
-    left: tall ? [gitLine, relLine, taskLine] : [gitLine],
-    leftW: Math.max(...[gitLine, relLine, taskLine].map((l) => displayWidth(stripAnsi(l)))),
+    left: tall ? [gitLine, relLine, ` ${modeText} ${A.dim}·${A.reset}${taskLine}`] : [` ${modeText} ${A.dim}·${A.reset}${gitLine}`],
+    leftW: Math.max(...[gitLine, relLine, taskLine].map((l) => displayWidth(stripAnsi(l))), displayWidth(stripAnsi(taskLine)) + displayWidth(stripAnsi(modeText)) + 3),
     x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
       { label: building ? ` ◐ Building… ` : ` ⚒ ${U}B${UO}uild `, color: "yellow", action: "code-build", disabled: building || taskRunning("install") },
       { label: ` ⟲ Rollback ${U}v${UO} `, color: "white", action: "rollback", disabled: building || (b?.releases?.length || 0) < 2 },
+      { label: prod ? ` ⇄ Dev ${U}m${UO} ` : ` ⇄ Prod ${U}m${UO} `, color: prod ? "magenta" : "green", action: "mode", disabled: building },
       { label: ` ⬇ ${U}I${UO}nstall `, color: "blue", action: "code-install", disabled: building || taskRunning("install") },
       { label: ` ✓ ${U}C${UO}heck `, color: "green", action: "code-check", disabled: taskRunning("check") },
       { label: ` ■ Stop ${U}x${UO} `, color: "red", action: "code-stop", disabled: !busy },
@@ -158,6 +164,6 @@ export function renderCode(lines: string[], width: number, height: number) {
   const msgColor = state.messageKind === "error" ? A.red : state.messageKind === "ok" ? A.green : A.dim;
   const hint = k === "cmd"
     ? "type a command · Enter runs · ↑↓ history · PgUp/PgDn scroll · Esc clears · Tab sections · 1-3 other panes need the input empty"
-    : "b build · v rollback · i install · c check · x stop · 1-4 panes · ↑↓ scroll · End follow · Tab sections";
+    : "b build · m dev/prod · v rollback · i install · c check · x stop · 1-4 panes · ↑↓ scroll · End follow · Tab sections";
   lines.push(state.message ? ` ${icon} ${msgColor}${state.message}${A.reset}` : ` ${A.dim}${hint}${A.reset}`);
 }
