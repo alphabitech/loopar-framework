@@ -140,7 +140,7 @@ export default defineConfig(({ command }) => {
       
       cssCodeSplit: true,
       // LOOPAR_SOURCEMAP=1 bun run build → .map files next to the chunks, not
-      // referenced from them ('hidden'): for `bun run bundle-report`, never
+      // referenced from them ('hidden'): for `bun loopar build report`, never
       // served to visitors as a hint.
       sourcemap: process.env.LOOPAR_SOURCEMAP ? 'hidden' : false,
       

@@ -1,14 +1,14 @@
 /**
- * `bun run backup` — tenant backups from the terminal (no framework, no running
+ * `bun loopar backup` — tenant backups from the terminal (no framework, no running
  * core needed; the rescue path when a site won't boot).
  *
- *   bun run backup                                   last backup of every tenant
- *   bun run backup create <tenant|--all> [--local] [--format native|loopar]   back up (--local: don't copy to the destination)
- *   bun run backup list <tenant>                     local + remote backups
- *   bun run backup restore <tenant> <file> [--as <new>] [--passphrase <p>] [--yes] [--force]
- *   bun run backup delete <tenant> <file> [--local|--remote]
+ *   bun loopar backup                                   last backup of every tenant
+ *   bun loopar backup create <tenant|--all> [--local] [--format native|loopar]   back up (--local: don't copy to the destination)
+ *   bun loopar backup list <tenant>                     local + remote backups
+ *   bun loopar backup restore <tenant> <file> [--as <new>] [--passphrase <p>] [--yes] [--force]
+ *   bun loopar backup delete <tenant> <file> [--local|--remote]
  *
- * In-place restore needs the tenant Off (`bun run tenant off <t>`): a running
+ * In-place restore needs the tenant Off (`bun loopar tenant off <t>`): a running
  * core would keep writing to the database being replaced. --force skips the
  * check. The passphrase also comes from LOOPAR_BACKUP_PASSPHRASE.
  */
@@ -38,12 +38,12 @@ const fmtDate = (d?) => d.toLocaleString([], { hour12: false });
 const die = (msg?) => { console.error(red(`\n✗ ${msg}\n`)); process.exit(1); };
 
 export function usage() {
-  log(cyan('\nbun run backup') + gray('                                  last backup of every tenant'));
-  log(cyan('bun run backup create <tenant|--all> [--local] [--format native|loopar]') + gray('  back up (--local: keep it on this server only; --format: native dump or Loopar\'s own format, default: native when the engine\'s tools are installed)'));
-  log(cyan('bun run backup list <tenant>') + gray('                    local and remote backups'));
-  log(cyan('bun run backup restore <tenant> <file> [--as <new>] [--passphrase <p>] [--yes]'));
+  log(cyan('\nbun loopar backup') + gray('                                  last backup of every tenant'));
+  log(cyan('bun loopar backup create <tenant|--all> [--local] [--format native|loopar]') + gray('  back up (--local: keep it on this server only; --format: native dump or Loopar\'s own format, default: native when the engine\'s tools are installed)'));
+  log(cyan('bun loopar backup list <tenant>') + gray('                    local and remote backups'));
+  log(cyan('bun loopar backup restore <tenant> <file> [--as <new>] [--passphrase <p>] [--yes]'));
   log(gray('                                               in place (tenant Off) or as a new tenant'));
-  log(cyan('bun run backup delete <tenant> <file> [--local|--remote]\n'));
+  log(cyan('bun loopar backup delete <tenant> <file> [--local|--remote]\n'));
 }
 
 export async function backupCmd(argv?) {
@@ -100,10 +100,10 @@ export async function backupCmd(argv?) {
 
   if (sub === 'restore') {
     need(tenantName);
-    if (!file) die('Which backup? bun run backup list <tenant> shows them.');
+    if (!file) die('Which backup? bun loopar backup list <tenant> shows them.');
     const asNew = typeof flags.as === 'string' ? flags.as : null;
     if (!asNew && readTenant(tenantName)?.status === 'active' && !flags.force) {
-      die(`"${tenantName}" is On. Turn it off first (bun run tenant off ${tenantName}), restore, then turn it on.`);
+      die(`"${tenantName}" is On. Turn it off first (bun loopar tenant off ${tenantName}), restore, then turn it on.`);
     }
     if (!asNew && !flags.yes) {
       if (!process.stdin.isTTY) die('Confirm with --yes when not running in a terminal.');
@@ -120,8 +120,8 @@ export async function backupCmd(argv?) {
       });
       log(green(`\n✓ Restored ${file} into ${r.tenant}`));
       if (r.safety) log(gray(`  previous state saved as ${r.safety}`));
-      if (asNew) log(gray(`  ${asNew} is Off: bun run tenant on ${asNew}`));
-      else log(gray(`  turn it on: bun run tenant on ${tenantName}`));
+      if (asNew) log(gray(`  ${asNew} is Off: bun loopar tenant on ${asNew}`));
+      else log(gray(`  turn it on: bun loopar tenant on ${tenantName}`));
     } catch (e) {
       die(e.message);
     }

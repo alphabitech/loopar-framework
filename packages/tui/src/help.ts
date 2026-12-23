@@ -58,7 +58,7 @@ const SECTIONS: Record<string, { title: string; keys: Keys }> = {
       ["m", "development / production"],
       ["v", "roll back"],
       ["i", "bun install"],
-      ["c", "check the types"],
+      ["c", "check the code"],
       ["x", "stop the task"],
       ["↑ ↓", "scroll (console: history)"],
       ["PgUp PgDn", "scroll a page"],

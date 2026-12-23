@@ -10,9 +10,9 @@
  * paths, app names, entity names), so a comment like "e.g. the erp's
  * Invoice" is fine and `ensureAppInstalled("erp")` in the framework is not.
  *
- *   bun run guard              # the framework
- *   bun run guard erp gym      # those apps
- *   bun run guard --all        # the framework and every app
+ *   bun run check guard        # the framework
+ *   bun run check guard erp gym  # those apps
+ *   bun run check guard --all  # the framework and every app
  *
  * The apps have their own repos and aren't in a framework checkout (CI): there
  * only the rule that needs no app list runs — no path into apps/<any app>.

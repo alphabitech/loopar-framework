@@ -148,7 +148,7 @@ export function renderCode(lines: string[], width: number, height: number) {
   else body.push(`${A.dim}${{
     build: "No build output yet — b builds a new release.",
     install: "No install output yet — i runs bun install.",
-    check: "No check output yet — c checks both TypeScript projects.",
+    check: "No check output yet — c checks types, lint and layers.",
   }[k]}${A.reset}`);
   for (let i = 0; i < viewH; i++) lines.push(body[i] ? ` ${cut2(body[i], w)}` : "");
 

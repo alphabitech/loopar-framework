@@ -1,7 +1,7 @@
 {
-  // Config of `bun run lint` (bun lint, built into Bun).
+  // Config of `bun run check lint` (bun lint, built into Bun).
   // Errors are mistakes: CI fails on them. Warnings are worth a look and
-  // don't fail: `bun run lint --quiet` hides them.
+  // don't fail: `bun run check lint --quiet` hides them.
   "plugins": ["typescript", "react", "import", "unicorn"],
   "categories": { "correctness": "error" },
   "rules": {

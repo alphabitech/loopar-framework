@@ -1,7 +1,7 @@
 /**
  * Snapshot build/staging/ into a versioned release and activate it atomically.
  *
- *   node bin/build/activate-staging.ts   (or: bun run activate)
+ *   node bin/build/activate-staging.ts   (or: bun loopar build activate)
  *
  * Reuses build/activate.js for the symlink swap + tenant reload + prune. Run
  * this when the watcher (build/watch.js) is idle (not mid-rebuild), so the
@@ -18,7 +18,7 @@ if (
   !fs.existsSync(path.join(STAGING, 'client')) ||
   !fs.existsSync(path.join(STAGING, 'server'))
 ) {
-  console.error('❌ build/staging incomplete (missing client/server). Run `bun run watch` first.');
+  console.error('❌ build/staging incomplete (missing client/server). Run `bun loopar build watch` first.');
   process.exit(1);
 }
 

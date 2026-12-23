@@ -28,7 +28,7 @@
  *   help.ts    the keys of each section (the ? window)
  *
  * Usage:
- *   loopar-tui          interactive TUI (or: bun run start / bun run tui)
+ *   loopar-tui          interactive TUI (or: bun start)
  *   loopar-tui --list   print tenants as JSON and exit (no TTY)
  *
  * Env:

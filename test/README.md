@@ -9,14 +9,14 @@ Two kinds of owners, one runner:
   tests in `apps/<app>/test/unit/`.
 
 ```bash
-bun run test                     # the framework only (test/)
-bun run test erp gym             # those apps only (core: the framework)
-bun run test --all               # everything found: framework + installed apps
-bun run test erp --unit          # one suite of an owner (--unit | --integration)
-bun run test:unit                # the framework's unit tests
-bun run test --jobs=1            # one file after another (default: one per CPU at a time)
-bun run test -- --test-name-pattern=invoice   # after `--`: flags for bun test
-bun test --timeout=120000 ./test/integration/permissions.test.ts   # one file
+bun run test                                                      # the framework only (test/)
+bun run test erp gym                                              # those apps only (core: the framework)
+bun run test --all                                                # everything found: framework + installed apps
+bun run test erp --unit                                           # one suite of an owner (--unit | --integration)
+bun run test --unit                                               # the framework's unit tests
+bun run test --jobs=1                                             # one file after another (default: one per CPU at a time)
+bun run test -- --test-name-pattern=invoice                       # after `--`: flags for bun test
+bun test --timeout=120000 ./test/integration/permissions.test.ts  # one file
 ```
 
 Built on `node:test` (no extra dependencies), run by `bun test`. Run from the repo root.
@@ -29,7 +29,7 @@ repo app, e.g. a migration) says `// @test-alone` in its header: it runs by itse
 
 Besides the console, the same files run from:
 
-- the **TUI** — `bun run tui`, then `T` (Tests tab): `a` all · `c` framework · `o` the app of the file under the cursor · `u` unit · `i` integration · `f` re-run failed;
+- the **TUI** — `bun start`, then `T` (Tests tab): `a` all · `c` framework · `o` the app of the file under the cursor · `u` unit · `i` integration · `f` re-run failed;
 - the **Debugger** page in the desk (Tests tab) and its API, `POST /api/Debugger/runTests?suite=unit&app=core&wait=120` with a `run`-scope token — development mode only.
 
 All of them use `packages/loopar/core/debug/test-runner.ts` (`listTestFiles()` finds `test/**` and `apps/*/test/**`): one `bun test` process per file, whose JUnit report is parsed into counts, per-file results and failures. After a run it removes any `sites/__loopar_test_*__` tenant and `apps/loopar-test-*` app the run left behind.

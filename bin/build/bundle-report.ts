@@ -5,9 +5,9 @@
  * loaded later with import().
  *
  *   LOOPAR_SOURCEMAP=1 bun run build      (once: writes hidden .map files)
- *   bun run bundle-report                 (by folder)
- *   bun run bundle-report --files         (by source file)
- *   bun run bundle-report --all           (every chunk, initial and lazy)
+ *   bun loopar build report              (by folder)
+ *   bun loopar build report --files      (by source file)
+ *   bun loopar build report --all        (every chunk, initial and lazy)
  *
  * Bytes are minified bytes attributed to each source through the source map
  * (gzip is not attributable per module; the totals line gives it per chunk).

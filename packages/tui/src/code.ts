@@ -3,9 +3,9 @@
  *
  *   build    bun run build: a new release, made live (rollback: actions.ts)
  *   install  bun install: the dependencies
- *   check    bun run check: both TypeScript projects
+ *   check    bun run check: types, lint and layers
  *   console  a CLI command (bun bin/cli/index.js …) or `bun …`, for what the
- *            sections don't cover (backup, certs, integrity, admin-reset…)
+ *            sections don't cover (backup, certs, integrity, user…)
  *
  * Each runs under the supervisor as a one-shot process (bin/task.ts): it
  * goes on when the TUI closes, and its output is that process's log file,
@@ -161,8 +161,8 @@ function ended(k: TaskKey) {
     else notice(`bun install failed (exit ${t.exitCode ?? "?"}). ${lastErrors()} — see CODE › Install.`, "error", "Install");
   } else if (k === "check") {
     const n = typeErrors();
-    if (ok) notice(`Check passed${took}: no errors in the server and client projects.`, "ok", "Check");
-    else notice(`Check found ${n || "some"} error${n === 1 ? "" : "s"}${took} — see CODE › Check.`, "error", "Check");
+    if (ok) notice(`Check passed${took}: types, lint and layers.`, "ok", "Check");
+    else notice(`Check found ${n ? `${n} type error${n === 1 ? "" : "s"}` : "problems"}${took} — see CODE › Check.`, "error", "Check");
   } else {
     // A console command: the status line says how it ended (its output is in the pane).
     state.message = ok ? `command finished${took}` : `command failed (exit ${t.exitCode ?? "?"})`;
@@ -283,8 +283,6 @@ export function tokenize(text: string) {
 // CLI commands that make no sense here, and where to go instead.
 const NOT_HERE: Record<string, string> = {
   start: "You are in the TUI already.",
-  tui: "You are in the TUI already.",
-  kill: "kill stops the supervisor, which runs this console's commands. Use SERVER › Restart › Core + supervisor, or run it in a terminal.",
   supervisor: "Moving the supervisor stops this console's commands too. Use SERVER › Install supervisor, or run it in a terminal.",
   logs: "The logs follow forever here: use SERVER › Logs (all processes: a).",
 };
@@ -298,6 +296,10 @@ export function runCommand(text = P().input) {
   if (!words.length) return render();
   if (NOT_HERE[words[0]]) {
     notice(NOT_HERE[words[0]], "info", "Console");
+    return render();
+  }
+  if (words[0] === "stop" && words.includes("--all")) {
+    notice("That stops the supervisor, which runs this console's commands. Use SERVER › Restart › Core + supervisor, or run it in a terminal.", "info", "Console");
     return render();
   }
   if (!canStart("cmd")) return render();

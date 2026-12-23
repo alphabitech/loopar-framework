@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 
 /**
- * Loopar CLI — lifecycle of the project's core, run by Loopar's supervisor.
- *
+ * Loopar CLI — `bun loopar <command>`: everything about a Loopar server that
+ * isn't its code. package.json keeps only what any project has (start, build,
+ * test, check); a new command goes here, in its group (see help).
  */
 import '../../packages/loopar/bin/check-runtime.js';
 import { existsSync } from 'fs';
@@ -12,7 +13,7 @@ import { fileURLToPath } from 'url';
 const [, , command, siteName, extraArg] = process.argv;
 
 // ─── `start` / `tui` → the interactive manager (the local entrypoint) ───────
-if (command === 'tui' || command === 'start') {
+if (command === 'start') {
   if (process.stdout.isTTY && process.stdin.isTTY) {
     if (!existsSync('sites/dev/config.json')) {
       const ensure = fileURLToPath(new URL('../setup/ensure-site.ts', import.meta.url));
@@ -28,24 +29,27 @@ if (command === 'tui' || command === 'start') {
 
 const c = await import('./commands.ts');
 
+const rest = process.argv.slice(3);
+
 const registry = {
+  // Server
   serve:   () => c.host(),
-  core:    () => c.host(),
   dev:     () => c.dev(),
   prod:    () => c.prod(),
-  tenant:  () => c.tenantCmd(siteName, extraArg), // on | off | grant | revoke | list [name]
-  stop:    () => c.stop(siteName),
+  stop:    () => (rest.includes('--all') ? c.kill() : c.stop(siteName)),
   restart: () => c.restart(),
-  delete:  () => c.del(siteName),
-  kill:    () => c.kill(),
-  watch:   () => c.watch(),
-  supervisor: () => c.supervisor(siteName), // [install | uninstall]
   logs:    () => c.logs(siteName, extraArg),
-  'mfa-reset': () => c.mfaReset(siteName, extraArg), // <tenant> <user>
-  'admin-reset': () => c.adminReset(siteName, extraArg), // <tenant> [email]
-  integrity: () => c.integrity(siteName, process.argv.slice(4)), // <tenant> [--fix-empty] [--sync] [--json]
-  backup:  async () => (await import('./backup.ts')).backupCmd(process.argv.slice(3)),
-  certs:   async () => (await import('./certs.ts')).certsCmd(process.argv.slice(3)), // [renew <domain> | email <address>]
+  supervisor: () => c.supervisor(siteName), // [install | uninstall]
+  delete:  () => c.del(siteName),
+  // Tenants
+  tenant:  () => c.tenantCmd(siteName, extraArg), // on | off | grant | revoke | list [name]
+  backup:  async () => (await import('./backup.ts')).backupCmd(rest),
+  integrity: () => c.integrity(siteName, rest.slice(1)), // <tenant> [--fix-empty] [--sync] [--json]
+  user:    () => c.user(...rest), // reset-password <tenant> [email] | reset-2fa <tenant> <user>
+  certs:   async () => (await import('./certs.ts')).certsCmd(rest), // [renew <domain> | email <address>]
+  // Code
+  build:    () => c.build(...rest), // [watch | activate | report]
+  generate: () => c.generate(...rest), // i18n | globals
   help:    () => c.help(),
 };
 

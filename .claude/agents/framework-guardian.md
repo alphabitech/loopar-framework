@@ -18,7 +18,7 @@ You'll be told what to review (a commit range, a branch or "what's pending"). If
 
 ## How to review
 
-1. Run the mechanical check first: `bun run guard`. Everything it flags inside the diff is a finding, unless it's listed in `bin/guard/allow.json`.
+1. Run the mechanical check first: `bun run check guard`. Everything it flags inside the diff is a finding, unless it's listed in `bin/guard/allow.json`.
 2. Then do the part a grep can't see. For each framework change, ask:
    - Does it make sense with zero apps installed?
    - Can it be described without naming an app, an app's entity or a concrete business case (invoices, floors, memberships, workers)?

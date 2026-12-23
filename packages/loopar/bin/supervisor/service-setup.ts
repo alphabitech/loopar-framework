@@ -1,5 +1,5 @@
 /**
- * `bun run supervisor install | uninstall` — hand the supervisor over to
+ * `bun loopar supervisor install | uninstall` — hand the supervisor over to
  * systemd / launchd, and take it back (see service.ts).
  *
  * Installing moves the supervisor that runs now into the service, so the
@@ -25,7 +25,7 @@ const CORE_BACK_MS = 200_000;
 export class NeedsTerminal extends Error {
   command: string;
   constructor(verb: string) {
-    const cmd = `bun run supervisor ${verb}`;
+    const cmd = `bun loopar supervisor ${verb}`;
     super(`it needs sudo, which asks for a password here. Run it in a terminal: ${cmd}`);
     this.command = cmd;
   }
@@ -87,10 +87,10 @@ async function coreBack(manager: ServiceManager) {
       if (await managed()) return;
       throw new Error(`another supervisor started outside ${manager} meanwhile`);
     }
-    if (core?.status === 'errored') throw new Error('the core did not start; its logs show why (bun run logs)');
+    if (core?.status === 'errored') throw new Error('the core did not start; its logs show why (bun loopar logs)');
     await Bun.sleep(250);
   }
-  throw new Error('the core did not come back in time; its logs show why (bun run logs)');
+  throw new Error('the core did not come back in time; its logs show why (bun loopar logs)');
 }
 
 /** What the service can do is what it does: 'installed', or 'updated' / 'already' when it was there. */
@@ -98,7 +98,7 @@ export async function installService({ log = console.log as Log } = {}): Promise
   const manager = await ready('install');
   if ((await describeProcess(CORE_PROCESS_NAME))?.status !== 'online') {
     log('Starting the core');
-    if (!(await startCoreProcess())) throw new Error('the core does not start; its logs show why (bun run logs)');
+    if (!(await startCoreProcess())) throw new Error('the core does not start; its logs show why (bun loopar logs)');
   }
   // What the service brings back.
   const saved = await saveProcesses();
@@ -128,7 +128,7 @@ export async function installService({ log = console.log as Log } = {}): Promise
     log('It failed: leaving the supervisor as it was, without a service');
     await removeService(manager).catch(() => { /* the error that matters is the first one */ });
     const up = await startCoreProcess();
-    throw new Error(`${(e as Error).message}. ${up ? 'The server runs, without a service' : 'The server is DOWN: start it with bun run serve'}`, { cause: e });
+    throw new Error(`${(e as Error).message}. ${up ? 'The server runs, without a service' : 'The server is DOWN: start it with bun loopar serve'}`, { cause: e });
   }
 }
 
@@ -147,7 +147,7 @@ export async function uninstallService({ log = console.log as Log } = {}): Promi
     log('Starting what it ran');
     for (const config of running) {
       const ok = config.name === CORE_PROCESS_NAME ? await startCoreProcess() : await startProcess(config);
-      if (!ok) throw new Error(`the service was removed, but ${config.name} did not start: bun run serve`);
+      if (!ok) throw new Error(`the service was removed, but ${config.name} did not start: bun loopar serve`);
     }
   }
   return true;

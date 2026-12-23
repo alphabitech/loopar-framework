@@ -2,7 +2,7 @@
  * The supervisor as a boot service — what keeps the supervisor itself alive.
  *
  * systemd (Linux) or launchd (macOS) starts it with the machine and starts it
- * again if it dies; `bun run supervisor install` sets it up (service-setup.ts).
+ * again if it dies; `bun loopar supervisor install` sets it up (service-setup.ts).
  * This file only knows the service: what it looks like, how it is, how to
  * start it. The daemon knows nothing of it but the flag it is started with.
  *
@@ -206,6 +206,6 @@ export async function startInstalledService(): Promise<boolean> {
   const content = manager && readServiceFile(manager);
   if (!manager || !content || projectOf(content) !== projectPath) return false;
   const started = await startService(manager);
-  if (!started.ok) console.warn(`⚠️  ${serviceName(manager)} could not be started (${started.out || 'sudo needs a password'}): the supervisor runs outside ${manager}. To fix it: bun run supervisor install`);
+  if (!started.ok) console.warn(`⚠️  ${serviceName(manager)} could not be started (${started.out || 'sudo needs a password'}): the supervisor runs outside ${manager}. To fix it: bun loopar supervisor install`);
   return started.ok;
 }

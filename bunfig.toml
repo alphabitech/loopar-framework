@@ -1,0 +1,3 @@
+# `bun loopar …` prints what the command says, not the command line behind it.
+[run]
+silent = true

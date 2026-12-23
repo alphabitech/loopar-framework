@@ -25,11 +25,10 @@ import { loadAppElements } from "../global/app-elements.ts";
 import {PermissionManager} from "../auth/PermissionManager.ts"
 
 import inflection from "inflection";
-import { shouldRunJobs } from "../config/core-config.ts";
+import { runBootHooks } from "./boot-hooks.ts";
 import { tenant } from "../../bin/tenant/tenant-builder.ts";
 import { pickWebApp } from '../global/web-app-pick.ts';
 import { syncForeignKeys } from '../document/foreign-keys.ts';
-import { findSource } from '../source-files.ts';
 import { DATA_KINDS } from '../document/clear-data.ts';
 import type { KnexORM } from 'db-env';
 import type Auth from '../auth/Auth.ts';
@@ -83,7 +82,8 @@ export abstract class Builder {
   declare DBServerInitialized: boolean;
   declare __installed__: boolean;
   declare __wasInstalled__: boolean;
-  declare _provisioningRetryBooted: boolean;
+  /** Installed apps whose boot hook already ran (boot-hooks.ts). */
+  #booted = new Set<string>();
   declare __TYPES__: Record<string, any>;
   declare __REFS__: Record<string, EntityRef>;
   declare __REFS_BY_APP__: Record<string, Record<string, EntityRef>>;
@@ -525,23 +525,13 @@ export abstract class Builder {
 
       await PermissionManager.boot();
 
-      await this.resumeProvisioningRetry();
+      await runBootHooks({ apps: Object.keys(this.installedApps || {}), pathRoot: this.pathRoot, done: this.#booted });
     } else {
       await writeFile(data);
     }
     this.announceChange();
   }
 
-  _isControlPlane() {
-    return tenant.isControlPlane(this.tenantId);
-  }
-
-  /**
-   * Control-plane boot hook: re-run any provisioning that was mid-flight
-   * when the previous process died (or that's overdue per its persisted
-   * `retry_after`). Best-effort: errors are logged and swallowed because
-   * we never want a retry-sweep glitch to block the boot.
-   */
   /** The Administrator user exists — the last step of a first install. */
   async #hasAdministrator() {
     try {
@@ -550,37 +540,6 @@ export abstract class Builder {
     } catch (e) {
       console.warn(`[loopar.build] Could not probe the Administrator user: ${e.message}`);
       return false;
-    }
-  }
-
-  async resumeProvisioningRetry() {
-    if (!shouldRunJobs()) return;
-    if (this._provisioningRetryBooted) return;
-    if (!this._isControlPlane()) return;
-    // Belt-and-braces: even on the control plane, only proceed if the
-    // Subscription entity is actually installed (i.e. apps/control is in).
-    if (!this.getRef("Subscription")) return;
-
-    let runProvisioningRetrySweep;
-    try {
-      const modPath = findSource(path.join(this.pathRoot, 'apps/control/modules/subscriptions/provisioning'));
-      if (!modPath) throw new Error('apps/control/modules/subscriptions/provisioning not found');
-      ({ runProvisioningRetrySweep } = await import(`file://${modPath}`));
-    } catch (e) {
-      console.warn(`[resumeProvisioningRetry] module not available: ${e.message}`);
-      return;
-    }
-
-    try {
-      const out = await runProvisioningRetrySweep();
-      if (out.attempted > 0) {
-        console.log(
-          `✅ Provisioning resumed (${out.succeeded}/${out.attempted} ok, ${out.failed} fail)`
-        );
-      }
-      this._provisioningRetryBooted = true;
-    } catch (e) {
-      console.warn(`[resumeProvisioningRetry] sweep failed: ${e.message}`);
     }
   }
 

@@ -80,7 +80,7 @@
   "Altcha": "Altcha",
   "amber": "ámbar",
   "An access token is required.": "Se requiere un token de acceso.",
-  "An archive made on another server, or downloaded earlier (up to 50 MB here; larger ones, or MySQL/PostgreSQL archives from elsewhere, with `bun run backup restore`)": "Un archivo creado en otro servidor, o descargado antes (hasta 50 MB aquí; los más grandes, o archivos de MySQL/PostgreSQL de otro origen, con `bun run backup restore`)",
+  "An archive made on another server, or downloaded earlier (up to 50 MB here; larger ones, or MySQL/PostgreSQL archives from elsewhere, with `bun loopar backup restore`)": "Un archivo creado en otro servidor, o descargado antes (hasta 50 MB aquí; los más grandes, o archivos de MySQL/PostgreSQL de otro origen, con `bun loopar backup restore`)",
   "Analytics": "Analítica",
   "Analytics Dashboard": "Panel de analítica",
   "Announcement": "Anuncio",

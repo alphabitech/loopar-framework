@@ -239,7 +239,7 @@ export class Edge {
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code;
       if (code === 'EACCES') {
-        throw new Error(`No permission to listen on :${port}. Restart the core with \`bun run restart\` ` +
+        throw new Error(`No permission to listen on :${port}. Restart the core with \`bun loopar restart\` ` +
           `(it grants Bun the low ports through sudo), or once by hand: ` +
           `sudo setcap cap_net_bind_service=+ep "$(readlink -f "$(which bun)")"`);
       }

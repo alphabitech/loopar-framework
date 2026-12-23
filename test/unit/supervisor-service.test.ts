@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-// `bun run supervisor install | uninstall` against a stand-in systemd: a
+// `bun loopar supervisor install | uninstall` against a stand-in systemd: a
 // `systemctl` and a `sudo` of this test, first in PATH, over a folder of its
 // own. The supervisor and what it runs are real. Never the machine's systemd.
 const root = `/tmp/lpr-svc-${process.pid}`;

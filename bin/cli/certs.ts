@@ -1,10 +1,10 @@
 /**
- * `bun run certs` — the edge's HTTPS certificates (core/edge), read from
+ * `bun loopar certs` — the edge's HTTPS certificates (core/edge), read from
  * certs/ and config/core.json; works with the core up or down.
  *
- *   bun run certs                                      status of every public domain
- *   bun run certs renew <domain>                       renew it on the core's next pass (≤ 1 min)
- *   bun run certs email <address> [--staging|--production]   contact for the CA; which Let's Encrypt
+ *   bun loopar certs                                      status of every public domain
+ *   bun loopar certs renew <domain>                       renew it on the core's next pass (≤ 1 min)
+ *   bun loopar certs email <address> [--staging|--production]   contact for the CA; which Let's Encrypt
  */
 import { CertStore } from 'loopar/core/edge/cert-store';
 import { domainStatus, isPublicDomain } from 'loopar/core/edge/edge';
@@ -20,23 +20,23 @@ export async function certsCmd(args: string[]) {
 
   if (sub === 'email') {
     if (!arg || !arg.includes('@')) {
-      console.error(red('Usage: bun run certs email <address> [--staging|--production]'));
+      console.error(red('Usage: bun loopar certs email <address> [--staging|--production]'));
       process.exit(1);
     }
     const staging = args.includes('--staging') ? true : args.includes('--production') ? false : undefined;
     setCoreConfig({ edge: { email: arg, ...(staging === undefined ? {} : { staging }) } });
     console.log(green(`Certificates: contact ${arg}${staging === undefined ? '' : staging ? ', Let\'s Encrypt staging' : ', Let\'s Encrypt production'}.`));
-    console.log(gray('Apply it: bun run restart'));
+    console.log(gray('Apply it: bun loopar restart'));
     return;
   }
 
   if (sub === 'renew') {
     if (!arg) {
-      console.error(red('Usage: bun run certs renew <domain>'));
+      console.error(red('Usage: bun loopar certs renew <domain>'));
       process.exit(1);
     }
     store.setState(arg.toLowerCase(), { forceRenew: true, nextAttempt: null });
-    console.log(green(`${arg}: renewal requested — the core picks it up within a minute (bun run logs).`));
+    console.log(green(`${arg}: renewal requested — the core picks it up within a minute (bun loopar logs).`));
     return;
   }
 
@@ -44,7 +44,7 @@ export async function certsCmd(args: string[]) {
   const state = !edgeEnabled() ? yellow('off (core port only)') : cfg.https ? green('HTTPS on') : yellow('HTTPS off');
   console.log(cyan(`\nEdge ${state}`) +
     gray(` · CA ${cfg.directoryUrl.includes('staging') ? 'Let\'s Encrypt staging' : new URL(cfg.directoryUrl).host}` +
-    ` · ports ${cfg.httpPort}/${cfg.httpsPort}${cfg.email ? ` · ${cfg.email}` : ' · no contact email (bun run certs email <address>)'}\n`));
+    ` · ports ${cfg.httpPort}/${cfg.httpsPort}${cfg.email ? ` · ${cfg.email}` : ' · no contact email (bun loopar certs email <address>)'}\n`));
 
   const domains = [...new Set(routingTable().domains.map((d: string) => String(d).toLowerCase()).filter(isPublicDomain))].sort();
   if (!domains.length) {

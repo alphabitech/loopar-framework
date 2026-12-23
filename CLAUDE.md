@@ -45,7 +45,7 @@ knows no app, and the erp knows no vertical: a change that exists to serve one
 app goes in that app, through a generic mechanism (entity extension, app hooks
 by convention, `loopar.api`).
 
-- `bun run guard` (framework), `bun run guard erp`, `bun run guard --all`
+- `bun run check guard` (framework), `bun run check guard erp`, `bun run check guard --all`
   check it (`bin/guard/layers.ts`); accepted exceptions, each with its reason,
   in `bin/guard/allow.json`. CI runs the framework check.
 - The `framework-guardian` and `erp-guardian` agents (`.claude/agents/`)
@@ -87,12 +87,15 @@ controllers, installers and migrations as `.ts`.
   `loopar/bin/process-manager`), not pm2: its socket, pid and logs live in
   `<root>/.loopar/`. Child processes are started with `process.execPath`
   (the running Bun), never a hard-coded `node`/`bun`.
-- `bun run check` checks everything (it doesn't block running) with two
-  projects: `tsconfig.server.json` (`loopar` = index.ts) and
-  `tsconfig.client.json` (`loopar` = src/loopar.tsx). Typing is loose on
-  purpose (`strict: false`); both projects must stay at 0 errors. CI runs it
-  on every push (`.github/workflows/tests.yml`, job `check`).
-- `bun run lint` (`bun lint`, built into Bun; rules in `.oxlintrc.json`): errors
+- `bun run check` runs the three checks (none blocks running): `types` (two
+  projects: `tsconfig.server.json`, `loopar` = index.ts; `tsconfig.client.json`,
+  `loopar` = src/loopar.tsx), `lint` and `guard`. One alone: `bun run check
+  types`. Typing is loose on purpose (`strict: false`); both projects must stay
+  at 0 errors. CI runs each on every push (`.github/workflows/tests.yml`).
+- `package.json` has only what any project has (start, build, test, check). A
+  command about a Loopar server goes in the CLI, `bun loopar <command>`, in its
+  group of `HELP` (`bin/cli/commands.ts`).
+- `bun run check lint` (`bun lint`, built into Bun; rules in `.oxlintrc.json`): errors
   fail CI and must stay at 0, warnings don't. ESLint is not used.
 - Every entity, builder, page, form, report and controller is defined as code:
   `modules/<module>/<type>/<name>/<name>.def.ts`, its only source (no `.json`).
@@ -150,14 +153,14 @@ controllers, installers and migrations as `.ts`.
   (`<extends_field>__<field>`). Without the generic, the hooks stay untyped.
 - Client aliases (`@<file>`, `@@<dir>`, `@loopar/*`, `@global`, `@services`…)
   have one source: `clientAliases()` in `packages/vite-env/aliases.ts`, used by
-  `vite.config.ts`. `bun run types:aliases` writes the same map to
+  `vite.config.ts`. `bun run check types` writes the same map to
   `tsconfig.aliases.json` (generated, extended by the client project);
   `bun run check` regenerates it first.
 - Ambient types: `packages/loopar/src/client.d.ts` (browser only: Window
   props, React CSS custom properties, `vite/client`),
   `packages/loopar/types/loose.d.ts` (both: `Object.values/entries` of loose
   data yield `any`) and `packages/loopar/types/globals.d.ts` (runtime globals
-  like `INPUT`, `fieldHasColumn`…; regenerate it with `bun run types:globals`
+  like `INPUT`, `fieldHasColumn`…; regenerate it with `bun loopar generate globals`
   after adding an element).
 - `core/global` holds the helpers shared by server and client; the client
   project in `tsconfig.client.json` lists the shared ones by name, so a new

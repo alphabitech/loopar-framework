@@ -38,26 +38,26 @@ The browser shows a setup wizard: pick your **database** and connection, then yo
 # How it runs
 
 - **One process, the core.** A single tenant-less Bun process serves every tenant in-process; tenants are turned on/off (their `status` in `sites/<name>/config.json`), not started as separate processes.
-- **Loopar's own supervisor** keeps the core running — one per project, state in `.loopar/` (socket, pid, logs). `bun run supervisor install` hands it over to systemd / launchd, which keep it alive.
+- **Loopar's own supervisor** keeps the core running — one per project, state in `.loopar/` (socket, pid, logs). `bun loopar supervisor install` hands it over to systemd / launchd, which keep it alive.
 - **The edge** is the core's front door: it listens on **:80** and, with HTTPS on, **:443**, and serves every tenant and website domain. In production it gets a **Let's Encrypt certificate for every public domain** by itself, renews it, and redirects http → https. No Caddy or nginx in front.
-- **dev/prod** is a **global** core switch (`config/core.json` → `nodeEnv`), toggled from the TUI (`[m]`) or with `bun run prod`.
+- **dev/prod** is a **global** core switch (`config/core.json` → `nodeEnv`), toggled from the TUI (`[m]`) or with `bun loopar prod`.
 
 ## Domains & HTTPS
 
 Point a domain's DNS to the server and set it as a tenant's **Domain** (or as one of its **Websites**) in the Tenant Manager. The edge picks it up within a minute: it checks the domain reaches this server, asks Let's Encrypt for a certificate (http-01 challenge on :80) and serves it on :443. Each domain succeeds or fails on its own, and a certificate is only replaced by a newer valid one — a failed renewal keeps serving the old one and retries with backoff.
 
 ```shell
-bun run certs                                   # every public domain: days left, last error
-bun run certs email you@example.com             # contact for Let's Encrypt's notices
-bun run certs email you@example.com --staging   # Let's Encrypt's test CA (untrusted certs, no rate limits)
-bun run certs renew shop.example.com            # renew on the core's next pass (≤ 1 min)
+bun loopar certs                                  # every public domain: days left, last error
+bun loopar certs email you@example.com            # contact for Let's Encrypt's notices
+bun loopar certs email you@example.com --staging  # Let's Encrypt's test CA (untrusted certs, no rate limits)
+bun loopar certs renew shop.example.com           # renew on the core's next pass (≤ 1 min)
 ```
 
 Certificates live in `certs/` at the project root (out of git): `live/<domain>/` and the ACME account under `accounts/`.
 
 **The machine is prepared automatically** each time the core starts or restarts: on Linux, Bun is allowed to bind ports below 1024 (`setcap cap_net_bind_service`, re-applied after a Bun upgrade), and a Caddy left running from an older setup is stopped and disabled. Steps that need root use `sudo -n`; if sudo asks for a password, the exact command to run is printed instead.
 
-**Behind Cloudflare's proxy** (orange cloud): turn off "Always Use HTTPS" for the domain, or the http-01 check can't reach the edge. `bun run certs` shows it as that domain's error.
+**Behind Cloudflare's proxy** (orange cloud): turn off "Always Use HTTPS" for the domain, or the http-01 check can't reach the edge. `bun loopar certs` shows it as that domain's error.
 
 **In development there is no HTTPS.** Local domains (`dev.localhost`, `couple.localhost`…) are served over plain http on :80; nothing listens on :443, so an `https://` URL fails with *"refused to connect"*. Use `http://`. Browsers treat `http://*.localhost` as a secure context, so features that need one (crypto, service workers, clipboard…) still work. If the browser keeps switching to https by itself (a domain once served with HTTPS, e.g. by Caddy, leaves an HSTS rule behind), delete that domain under *Delete domain security policies* in `chrome://net-internals/#hsts`, and in Chrome's settings turn off *Always use secure connections* for it.
 
@@ -72,7 +72,7 @@ Server-wide settings (nothing per-tenant). Every key is optional; restart the co
 | `nodeEnv` | `development` | `production` serves the prebuilt `dist/`; `development` runs Vite |
 | `edge.enabled` | `true` | `false`: no :80/:443, tenants on the core port only (a second install on the machine, or another proxy in front) |
 | `edge.https` | on in production | Get certificates and serve :443 (off in development: no public domains there) |
-| `edge.email` | — | Contact for Let's Encrypt (`bun run certs email …`) |
+| `edge.email` | — | Contact for Let's Encrypt (`bun loopar certs email …`) |
 | `edge.staging` | `false` | Let's Encrypt's staging CA |
 | `edge.httpPort` / `edge.httpsPort` | `80` / `443` | Edge ports |
 | `edge.redirectHttp` | `true` | http → https for domains that have a certificate |
@@ -92,35 +92,32 @@ Still per core: the Debugger (each shows its own requests), rate limits and sign
 
 # Commands
 
-Use `bun run <command>` or `bun bin/cli/index.js <command>`.
+What any project has stays in `package.json`; everything about a Loopar server is one command, `bun loopar`:
 
-## Scripts at a glance
+| Command | Description |
+| --- | --- |
+| `bun start` | Open the TUI: the server, its tenants, its code and its tests |
+| `bun loopar` | Everything else: alone, it lists its commands |
+| `bun run build` | A new release (client + server), made live |
+| `bun run test` | The tests — see `test/README.md` |
+| `bun run check` | Is the code right? TypeScript, lint and layers (`check types`, `check lint`, `check guard` for one of them) |
 
-Most days you only need `start` and `logs`. The rest are situational, grouped by intent:
-
-- **Local:** `start` opens the TUI (manage tenants, switch dev/prod, tail logs) — `tui` is the same command. `logs` tails outside the TUI.
-- **Run headless:** `serve` boots the core in the configured mode (servers / CI); `prod` sets production (guards that a build exists) then boots.
-- **Tenants:** `tenant <on|off|list>` turns a tenant on or off.
-- **HTTPS:** `certs` shows and renews the edge's certificates.
-- **Build & deploy:** `build` is a full rebuild. For fast iteration use `watch` (keeps building `build/staging` in the background) + `activate` (promotes staging to live). `build:client` / `build:server` are the two halves `build` runs — rarely invoked alone.
-- **Process lifecycle:** `stop`, `restart`, `kill`; `supervisor install` has systemd / launchd keep Loopar running (run once, on servers).
-- **Maintenance:** `backup`, `integrity`, `admin-reset`, `mfa-reset`; `deps` does a reproducible install. `preinstall` / `postinstall` run automatically on `bun install`.
+`build` and `test` need the `run`: `bun build` and `bun test` are Bun's own commands.
 
 ## Lifecycle
 
 | Command | Description |
 | --- | --- |
-| `bun run start` | Open the TUI — the interactive tenant manager (same as `bun run tui`) |
-| `bun run serve` | Headless boot of the core in the mode `config/core.json` says (servers, scripts). Already running: graceful reload |
-| `bun run prod` | Set the core to **production** (guards that a build exists) and boot it |
-| `bun run tenant <on\|off\|list> [name]` | Turn a tenant on/off or list them (same as the TUI / Desk) |
-| `bun run stop [proc]` | Stop the core (or a named process, e.g. `build-watch`) |
-| `bun run restart` | Restart the core, re-reading `config/core.json`. In production on Linux the new core takes over before the old one drains — no downtime |
-| `bun bin/cli/index.js delete [proc]` | Remove the core (or a named process) from the supervisor |
-| `bun run kill` | Stop every process AND the supervisor (clean slate); it stays down until the next start or reboot |
-| `bun run supervisor` | Is the supervisor running, and does systemd / launchd keep it alive? |
-| `bun run supervisor install` | Once per server: systemd / launchd start it with the machine, and again if it dies. The sites are down for a few seconds while it moves |
-| `bun run supervisor uninstall` | Remove that service; the server keeps running, on its own |
+| `bun loopar serve` | Headless boot of the core in the mode `config/core.json` says (servers, scripts). Already running: graceful reload |
+| `bun loopar prod` | Set the core to **production** (guards that a build exists) and boot it |
+| `bun loopar tenant <on\|off\|list> [name]` | Turn a tenant on/off or list them (same as the TUI / Desk) |
+| `bun loopar stop [proc]` | Stop the core (or a named process, e.g. `build-watch`) |
+| `bun loopar restart` | Restart the core, re-reading `config/core.json`. In production on Linux the new core takes over before the old one drains — no downtime |
+| `bun loopar delete [proc]` | Remove the core (or a named process) from the supervisor |
+| `bun loopar stop --all` | Stop every process AND the supervisor (clean slate); it stays down until the next start or reboot |
+| `bun loopar supervisor` | Is the supervisor running, and does systemd / launchd keep it alive? |
+| `bun loopar supervisor install` | Once per server: systemd / launchd start it with the machine, and again if it dies. The sites are down for a few seconds while it moves |
+| `bun loopar supervisor uninstall` | Remove that service; the server keeps running, on its own |
 
 The CLI, the TUI and the Tenant Manager in the Desk share the same tenant layer (`tenant-builder` + `tenant-ops`) and manage the same tenants interchangeably.
 
@@ -128,17 +125,21 @@ The CLI, the TUI and the Tenant Manager in the Desk share the same tenant layer 
 
 | Command | Description |
 | --- | --- |
-| `bun run certs [renew <domain> \| email <address> [--staging\|--production]]` | The edge's HTTPS certificates |
-| `bun run backup [create\|list\|restore\|delete]` | Tenant backups (`bun run backup` for details) |
-| `bun run integrity <tenant> [--fix-empty] [--sync] [--json]` | Data integrity report; fix empty links; sync foreign keys |
-| `bun run admin-reset <tenant> [email]` | Create the Administrator or give it a new temporary password |
-| `bun run mfa-reset <tenant> <user>` | Turn 2FA off for a user who lost the phone and the recovery codes |
-| `bun run watch` | Warm release builder → `build/staging` (stop: `bun run stop build-watch`) |
+| `bun loopar certs [renew <domain> \| email <address> [--staging\|--production]]` | The edge's HTTPS certificates |
+| `bun loopar backup [create\|list\|restore\|delete]` | Tenant backups (`bun loopar backup` for details) |
+| `bun loopar integrity <tenant> [--fix-empty] [--sync] [--json]` | Data integrity report; fix empty links; sync foreign keys |
+| `bun loopar user reset-password <tenant> [email]` | Create the Administrator or give it a new temporary password |
+| `bun loopar user reset-2fa <tenant> <user>` | Turn 2FA off for a user who lost the phone and the recovery codes |
+| `bun loopar build watch` | Keep `build/staging` fresh in the background (stop: `bun loopar stop build-watch`) |
+| `bun loopar build activate` | Make `build/staging` the live release |
+| `bun loopar build report` | What the first load of a page downloads, by source |
+| `bun loopar generate i18n <app> <lang>` | Add an app's new texts to its dictionary |
+| `bun loopar generate globals` | Types of the elements, after adding one |
 
 ## Interactive TUI
 
 ```shell
-bun run start      # or: bun run tui
+bun start
 ```
 
 A full tenant manager in your terminal, with mouse support (click rows and buttons, scroll with the wheel) and keyboard shortcuts. It shows every tenant in `sites/` with the live status of the core and offers per-tenant actions:
@@ -156,29 +157,27 @@ A full tenant manager in your terminal, with mouse support (click rows and butto
 
 First-boot fast path: when there is exactly one tenant and it's stopped (the state right after a fresh install), the TUI starts it automatically on open — `bun install && bun run start` lands on a running site with zero decisions. With several tenants it never starts anything on its own.
 
-The TUI runs in "bare mode" — no tenant, Entity or database needed — which makes it the rescue tool of choice when a tenant won't boot. Use `bun run tui --list` for a JSON dump in scripts.
+The TUI runs in "bare mode" — no tenant, Entity or database needed — which makes it the rescue tool of choice when a tenant won't boot. Use `bun start --list` for a JSON dump in scripts.
 
 ## Inspection
 
 | Command | Description |
 | --- | --- |
-| `bun run tui` | Interactive tenant manager: statuses, start/stop, create, destroy, backups, tests |
-| `bun run logs [proc]` | Tail logs — all processes, or one |
-| `bun run certs` | Certificates of every public domain: days left, last error |
-| `bun run test` | Unit + integration tests (`bun test`, `node:test` API); `bun run test:unit` for the fast ones; one file per CPU at a time (`--jobs=1`: one by one) — see `test/README.md` |
-| `bun run check` | TypeScript check of the server and client projects |
-| `bun run lint` | Find mistakes (`bun lint`, rules in `.oxlintrc.json`); `--quiet` shows only what fails CI |
+| `bun loopar logs [proc]` | Tail logs — all processes, or one |
+| `bun loopar certs` | Certificates of every public domain: days left, last error |
+| `bun run test` | Unit + integration tests (`bun test`, `node:test` API); `bun run test --unit` for the fast ones; one file per CPU at a time (`--jobs=1`: one by one) — see `test/README.md` |
+| `bun run check` | TypeScript, lint (rules in `.oxlintrc.json`) and layers; `bun run check lint` also shows its warnings |
 
 ---
 
 # Production server
 
 1. Install Bun with the user that will run Loopar (never as root): `curl -fsSL https://bun.sh/install | bash`.
-2. Clone, `bun install`, set your certificate contact (`bun run certs email you@example.com`) and build: `bun run build`.
-3. `bun run prod` — the core starts in production; the edge takes :80/:443 and requests the certificates.
-4. `bun run supervisor install`, once: systemd starts Loopar after every reboot, and again if its supervisor dies. Step 3 puts the *code* in production; this one, the *server*.
-5. Check: `bun run certs` and `bun run logs`.
+2. Clone, `bun install`, set your certificate contact (`bun loopar certs email you@example.com`) and build: `bun run build`.
+3. `bun loopar prod` — the core starts in production; the edge takes :80/:443 and requests the certificates.
+4. `bun loopar supervisor install`, once: systemd starts Loopar after every reboot, and again if its supervisor dies. Step 3 puts the *code* in production; this one, the *server*.
+5. Check: `bun loopar certs` and `bun loopar logs`.
 
-To deploy a new version: `git pull && bun install && bun run build && bun run restart`.
+To deploy a new version: `git pull && bun install && bun run build`. The build ends by reloading the core.
 
 Keep the core port (3000 by default) closed to the outside; only :80 and :443 need to be public.

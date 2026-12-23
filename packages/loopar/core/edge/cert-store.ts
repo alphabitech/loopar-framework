@@ -27,7 +27,7 @@ export interface CertState {
   issuedAt?: string | null;
   /** Directory URL of the CA that issued it (staging vs production). */
   issuer?: string | null;
-  /** Set by `bun run certs renew <domain>`: renew on the next pass. */
+  /** Set by `bun loopar certs renew <domain>`: renew on the next pass. */
   forceRenew?: boolean;
 }
 

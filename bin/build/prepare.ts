@@ -3,7 +3,8 @@
  *
  * Generates a release tag from the current UTC timestamp, writes it to
  * `.release-tag` so the rest of the build chain can pick it up, and creates
- * `build/releases/<tag>/` ready to receive the client/server bundles.
+ * `build/releases/<tag>/` ready to receive the client/server bundles. Also
+ * lists the apps Tailwind scans (app/auto/tailwind-apps.css).
  *
  * Nothing in the live `dist` is touched here. Tenants in production keep
  * serving the previous release while the new one is being built.
@@ -11,6 +12,7 @@
 import fs from 'fs';
 import { makeTag, releaseDir, writeTag, ROOT } from './lib/release.ts';
 import { acquireBuildLock } from 'loopar/bin/build-lock';
+import { writeAppsTailwindSources } from 'loopar/core/loopar/tailwind-sources';
 
 const tag = makeTag();
 
@@ -23,6 +25,7 @@ try {
 }
 fs.mkdirSync(releaseDir(tag), { recursive: true });
 writeTag(tag);
+writeAppsTailwindSources(ROOT); // main.css imports it; a fresh clone has none yet
 
 console.log(`\n📦 Preparing release ${tag}`);
 console.log(`   → ${releaseDir(tag)}\n`);

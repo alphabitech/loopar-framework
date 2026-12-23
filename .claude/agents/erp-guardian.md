@@ -16,7 +16,7 @@ framework ← `erp` ← verticals. The erp is the generic business core (custome
 
 ## How to review
 
-1. Run the mechanical check first: `bun run guard erp`. Everything it flags inside the diff is a finding, unless it's listed in `bin/guard/allow.json`.
+1. Run the mechanical check first: `bun run check guard erp`. Everything it flags inside the diff is a finding, unless it's listed in `bin/guard/allow.json`.
 2. Then do the part a grep can't see. For each change, ask:
    - Would any business using the erp need it, or only one of the verticals?
    - Can it be described in generic ERP vocabulary (customer, document, line, tax, payment, warehouse) without vertical vocabulary (floors, square feet, memberships, staffing shifts, fleet workers)?

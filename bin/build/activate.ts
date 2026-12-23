@@ -17,7 +17,7 @@
  *
  *   3. Prune old releases.
  *      Keep the last N timestamped releases so rollback is just
- *      the TUI's Rollback (SERVER) — or `ln -sfn build/releases/<previous> dist && bun run restart`.
+ *      the TUI's Rollback (SERVER) — or `ln -sfn build/releases/<previous> dist && bun loopar restart`.
  */
 import fs from 'fs';
 import path from 'pathe';

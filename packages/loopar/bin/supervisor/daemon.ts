@@ -688,7 +688,7 @@ async function resurrect() {
   let list: ProcessConfig[] = [];
   try { list = JSON.parse(fs.readFileSync(DUMP_PATH, 'utf8')); }
   catch (e) {
-    console.error(`${stamp()}[supervisor] nothing to bring back: ${(e as Error).message} — start the core and run \`bun run supervisor install\``);
+    console.error(`${stamp()}[supervisor] nothing to bring back: ${(e as Error).message} — start the core and run \`bun loopar supervisor install\``);
     return;
   }
   await Promise.all(list.map(async (saved) => {

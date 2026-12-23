@@ -396,7 +396,7 @@ async function tick() {
     s.statsNote = "";
     s.stats = c ? await c.request<SupervisorStats>("stats").catch((e) => {
       s.statsNote = /unknown command/.test(e?.message || "")
-        ? "the supervisor runs an older version — run `bun run kill`, then `bun run start`"
+        ? "the supervisor runs an older version — run `bun loopar stop --all`, then `bun run start`"
         : e?.message || String(e);
       return null;
     }) : null;

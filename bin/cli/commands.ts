@@ -22,7 +22,7 @@ const [yellow, green, cyan, red, gray, white, bold] = (['yellow', 'green', 'cyan
 const log = console.log;
 
 /**
- * `bun run serve` → boot THE core (the generator).
+ * `bun loopar serve` → boot THE core (the generator).
  *
  * One tenant-less process serves every tenant in-process. Loopar's supervisor
  * (packages/loopar/bin/supervisor/) keeps it running. The core's edge serves
@@ -36,29 +36,29 @@ export async function host() {
   // config/core.json change without dropping requests). Never a hard
   // restart of a live core — see startCoreProcess.
   const ok = await ensureCoreProcess();
-  if (!ok) console.warn(yellow(`⚠️  Core start/reload reported a failure — see: bun run logs`));
+  if (!ok) console.warn(yellow(`⚠️  Core start/reload reported a failure — see: bun loopar logs`));
 
   const { edgeEnabled, edgeConfig } = await import('loopar/core/config/core-config');
   if (!edgeEnabled()) {
     log(gray('Edge off (config/core.json edge.enabled = false) — tenants are served on the core port only.'));
   } else {
     const { httpPort, https } = edgeConfig();
-    log(gray(`Edge: tenant domains on :${httpPort}${https ? ' and HTTPS (`bun run certs` shows the certificates)' : ' (HTTPS off)'}.`));
+    log(gray(`Edge: tenant domains on :${httpPort}${https ? ' and HTTPS (`bun loopar certs` shows the certificates)' : ' (HTTPS off)'}.`));
   }
 
   const { coreEnv } = await import('loopar/core/config/core-config');
   if (ok && coreEnv() === 'production') {
     const { serviceStatus } = await import('loopar/bin/supervisor/service');
     const service = await serviceStatus();
-    if (service.manager && !service.installed) log(yellow('⚠️  Nothing starts Loopar again after a reboot or if its supervisor dies. Once per server: bun run supervisor install'));
+    if (service.manager && !service.installed) log(yellow('⚠️  Nothing starts Loopar again after a reboot or if its supervisor dies. Once per server: bun loopar supervisor install'));
   }
 
-  log(green(`\n✅ Core is up. Turn tenants On to serve them:  bun run tenant on <name>\n`));
+  log(green(`\n✅ Core is up. Turn tenants On to serve them:  bun loopar tenant on <name>\n`));
 }
 
 /**
- * `bun run dev`  → set config/core.json nodeEnv=development, then boot the core.
- * `bun run prod` → same but production (see prod below).
+ * `bun loopar dev`  → set config/core.json nodeEnv=development, then boot the core.
+ * `bun loopar prod` → same but production (see prod below).
  *
  * `serve` (host) boots in whatever mode the config already says; these are
  * the convenience shortcuts that also SET the mode.
@@ -71,9 +71,9 @@ export async function dev() {
 }
 
 /**
- * `bun run prod` → set config/core.json nodeEnv=production, then boot the core.
+ * `bun loopar prod` → set config/core.json nodeEnv=production, then boot the core.
  * Production serves the prebuilt dist and uses cluster mode. Refuses when no
- * build exists — run `bun run build` first (or `bun run dev` to develop).
+ * build exists — run `bun run build` first (or `bun loopar dev` to develop).
  */
 export async function prod() {
   const [{ setCoreMode }, { distIsReady }] = await Promise.all([
@@ -82,7 +82,7 @@ export async function prod() {
   ]);
   if (!distIsReady()) {
     console.error(red('❌ No production build found in dist/.'));
-    console.error(gray('   Run `bun run build` first (or `bun run dev` to run in development).'));
+    console.error(gray('   Run `bun run build` first (or `bun loopar dev` to run in development).'));
     process.exit(1);
   }
   setCoreMode('production');
@@ -91,7 +91,7 @@ export async function prod() {
 }
 
 /**
- * `bun run tenant <on|off|list> [name]` — the switchboard for the core.
+ * `bun loopar tenant <on|off|list> [name]` — the switchboard for the core.
  *
  * The core process is headless: tenants are turned On/Off by their STATUS in
  * sites/<name>/.env. The running core picks up the change within its registry
@@ -128,7 +128,7 @@ export async function tenantCmd(sub?, name?) {
   }
 
   if (!name) {
-    console.error(red(`Usage: bun run tenant ${action} <name>`));
+    console.error(red(`Usage: bun loopar tenant ${action} <name>`));
     process.exit(1);
   }
   if (!tenants().some(t => t.name === name)) {
@@ -201,7 +201,7 @@ export async function logs(target?, extra?) {
     lines = parseInt(extra, 10) || lines;
     name = null;
   } else if (extra && /^-+lines$/.test(extra)) {
-    // `bun run logs <proc> --lines N` puts N in argv[5]; index.js forwards it as `lines`
+    // `bun loopar logs <proc> --lines N` puts N in argv[5]; index.js forwards it as `lines`
     lines = parseInt(process.argv[5], 10) || lines;
   }
 
@@ -217,7 +217,46 @@ export async function logs(target?, extra?) {
   await new Promise((res) => tail.on('close', res));
 }
 
-export async function watch() {
+/** Run a script of this repo in this terminal; its exit code is ours. */
+function pass(args: string[]) {
+  const { exitCode } = Bun.spawnSync([process.execPath, ...args], { cwd: projectPath, stdio: ['inherit', 'inherit', 'inherit'] });
+  process.exit(exitCode ?? 1);
+}
+
+function usage(text: string): never {
+  console.error(red(`\nUsage: ${text}\n`));
+  process.exit(1);
+}
+
+/**
+ * `bun loopar build` → a new release, made live (the same as `bun run build`).
+ *   watch      keep build/staging fresh in the background
+ *   activate   make build/staging the live release
+ *   report     what the first load of a page downloads
+ */
+export async function build(what?: string, ...args: string[]) {
+  if (!what) return pass(['run', 'build']);
+  if (what === 'watch') return watch();
+  if (what === 'activate') return pass(['bin/build/activate-staging.ts']);
+  if (what === 'report') return pass(['bin/build/bundle-report.ts', ...args]);
+  usage('bun loopar build [watch | activate | report]');
+}
+
+/** `bun loopar generate <i18n | globals>` → files of the repo written from its code. */
+export function generate(what?: string, ...args: string[]) {
+  if (what === 'i18n') return pass(['packages/loopar/bin/i18n/extract.ts', ...args]);
+  if (what === 'globals') return pass(['packages/loopar/bin/types/globals.ts']);
+  usage('bun loopar generate <i18n <app|framework> <lang> [--prune] | globals>');
+}
+
+/** `bun loopar user <reset-password | reset-2fa>` → the way back in for someone locked out. */
+export function user(what?: string, tenant?: string, who?: string) {
+  if (what === 'reset-password') return adminReset(tenant, who);
+  if (what === 'reset-2fa') return mfaReset(tenant, who);
+  usage('bun loopar user <reset-password <tenant> [email] | reset-2fa <tenant> <user>>');
+}
+
+async function watch() {
   log(cyan('Starting build-watch under the supervisor...'));
   const ok = await startProcess({
     name: 'build-watch',
@@ -228,18 +267,18 @@ export async function watch() {
   });
   if (ok) {
     log(green('build-watch online — build/staging/ rebuilds on every source edit.'));
-    log(gray('Logs: bun run logs build-watch · Stop: bun run stop build-watch · Deploy snapshot: bun run activate'));
+    log(gray('Logs: bun loopar logs build-watch · Stop: bun loopar stop build-watch · Deploy snapshot: bun loopar build activate'));
   }
 }
 
 /**
- * `bun run supervisor` → is the supervisor running, and does systemd / launchd
+ * `bun loopar supervisor` → is the supervisor running, and does systemd / launchd
  * keep it alive? `install` hands it over to them, `uninstall` takes it back
  * (packages/loopar/bin/supervisor/service-setup.ts).
  */
 export async function supervisor(verb?: string) {
   if (verb && verb !== 'install' && verb !== 'uninstall') {
-    console.error(red(`\n❌ Unknown: supervisor ${verb}`) + gray('  (bun run supervisor [install | uninstall])\n'));
+    console.error(red(`\n❌ Unknown: supervisor ${verb}`) + gray('  (bun loopar supervisor [install | uninstall])\n'));
     process.exit(1);
   }
   if (verb) {
@@ -267,17 +306,17 @@ export async function supervisor(verb?: string) {
   log(`\n  Supervisor  ${dot(!!stats)} ${stats ? `running · pid ${stats.daemon.pid}` : 'not running'}`);
   log(`  Core        ${dot(core?.status === 'online')} ${core?.status ?? 'not running'}${core?.pid ? ` · pid ${core.pid}` : ''}`);
   log(`  Boot        ${{ ok: green('●'), warn: yellow('⚠'), off: gray('○') }[boot.level]} ${boot.text}\n`);
-  if (boot.level === 'warn' && service.manager && !service.foreign && verb !== 'install') log(gray('  bun run supervisor install\n'));
+  if (boot.level === 'warn' && service.manager && !service.foreign && verb !== 'install') log(gray('  bun loopar supervisor install\n'));
 }
 
 /**
- * `bun run mfa-reset <tenant> <user>` → turn 2FA off for a user (name or email)
+ * `bun loopar user reset-2fa <tenant> <user>` → turn 2FA off for a user (name or email)
  * who lost the phone AND the recovery codes. The way back in for the
  * Administrator, who has nobody above to reset it from the desk.
  */
-export async function mfaReset(tenantName?, userName?) {
+async function mfaReset(tenantName?, userName?) {
   if (!tenantName || !userName) {
-    log(red('\nUsage: bun run mfa-reset <tenant> <user>\n'));
+    log(red('\nUsage: bun loopar user reset-2fa <tenant> <user>\n'));
     process.exit(1);
   }
 
@@ -310,14 +349,14 @@ export async function mfaReset(tenantName?, userName?) {
 }
 
 /**
- * `bun run admin-reset <tenant> [email]` → create the Administrator, or give it a
+ * `bun loopar user reset-password <tenant> [email]` → create the Administrator, or give it a
  * new random password. The way back in for a tenant whose install broke after
  * the tables but before the Administrator, and for a forgotten Administrator
  * password. The password is printed once and flagged must-change.
  */
-export async function adminReset(tenantName?, email?) {
+async function adminReset(tenantName?, email?) {
   if (!tenantName) {
-    log(red('\nUsage: bun run admin-reset <tenant> [email]\n'));
+    log(red('\nUsage: bun loopar user reset-password <tenant> [email]\n'));
     process.exit(1);
   }
 
@@ -341,7 +380,7 @@ export async function adminReset(tenantName?, email?) {
       .where({ name: 'Administrator' }).select('email').first();
     const adminEmail = email || existing?.email;
     if (!adminEmail) {
-      return { error: 'there is no Administrator yet, pass its email: bun run admin-reset <tenant> <email>' };
+      return { error: 'there is no Administrator yet, pass its email: bun loopar user reset-password <tenant> <email>' };
     }
 
     const password = crypto.randomBytes(15).toString('base64url') + 'aA1!';
@@ -364,12 +403,12 @@ export async function adminReset(tenantName?, email?) {
   log(green(`\n✅ Administrator ${result.created ? 'created' : 'password reset'} on "${tenantName}" (${result.email}).`));
   log(white('   Temporary password: ') + cyan(result.password));
   log(gray('   It is shown only now; the desk asks to change it after signing in.'));
-  log(gray('   Restart the core (bun run restart) so a running server sees the tenant as installed.\n'));
+  log(gray('   Restart the core (bun loopar restart) so a running server sees the tenant as installed.\n'));
   process.exit(0);
 }
 
 /**
- * `bun run integrity <tenant> [--fix-empty] [--sync] [--json]` → what in the
+ * `bun loopar integrity <tenant> [--fix-empty] [--sync] [--json]` → what in the
  * tenant's data breaks referential integrity (read only): connections to
  * missing records, orphan child rows, '' connections, duplicate names.
  *   --fix-empty  store '' connections as NULL
@@ -378,7 +417,7 @@ export async function adminReset(tenantName?, email?) {
 export async function integrity(tenantName?, argv = []) {
   const flags = new Set(argv.filter((a) => a.startsWith('--')));
   if (!tenantName || tenantName.startsWith('--')) {
-    log(red('\nUsage: bun run integrity <tenant> [--fix-empty] [--sync] [--json]\n'));
+    log(red('\nUsage: bun loopar integrity <tenant> [--fix-empty] [--sync] [--json]\n'));
     process.exit(1);
   }
 
@@ -431,36 +470,50 @@ export async function integrity(tenantName?, argv = []) {
   process.exit(report.total ? 2 : 0);
 }
 
+/** One line per command, by what it is about. The TUI's console shows it too. */
+const HELP: [group: string, commands: [command: string, what: string][]][] = [
+  ['Server', [
+    ['serve', 'start it without the TUI (already running: reload)'],
+    ['prod | dev', 'serve the build | the source, and start'],
+    ['stop [process | --all]', 'stop the core, a process, or everything'],
+    ['restart', 'restart the core (reads config/core.json again)'],
+    ['logs [process]', 'follow the logs'],
+    ['supervisor [install | uninstall]', 'its state; have the system keep it running'],
+    ['delete [process]', 'forget a process'],
+  ]],
+  ['Tenants', [
+    ['tenant [list]', 'every tenant'],
+    ['tenant <on | off> <name>', 'serve it, or not'],
+    ['tenant <grant | revoke> <name>', 'may it manage the others?'],
+    ['backup [create | list | restore | delete]', 'backups (alone: the last of each)'],
+    ['integrity <tenant> [--fix-empty] [--sync]', 'broken links in its data'],
+  ]],
+  ['Users', [
+    ['user reset-password <tenant> [email]', 'the Administrator, with a new password'],
+    ['user reset-2fa <tenant> <user>', 'lost the phone and the recovery codes'],
+  ]],
+  ['HTTPS', [
+    ['certs [renew <domain> | email <address>]', 'certificates'],
+  ]],
+  ['Build', [
+    ['build', 'a new release, made live'],
+    ['build watch', 'keep build/staging fresh in the background'],
+    ['build activate', 'make build/staging the live release'],
+    ['build report', 'what the first page load downloads'],
+  ]],
+  ['Framework', [
+    ['generate i18n <app> <lang>', 'new texts into the dictionary'],
+    ['generate globals', 'types of the elements (after adding one)'],
+  ]],
+];
+
 export function help() {
-  log(cyan('\nLoopar CLI\n'));
-  log(white('Usage: ') + cyan('bun run <command> [siteName]') + gray('  (or: bun bin/cli/index.js <command>)\n'));
-  log(white('Lifecycle:'));
-  log(cyan('  start             ') + gray('Open the interactive tenant manager (TUI) — local entrypoint'));
-  log(cyan('  serve             ') + gray('Headless boot of the core in the mode config/core.json says'));
-  log(cyan('  prod              ') + gray('Set the core to production (guards a build exists) and boot'));
-  log(cyan('  tenant <on|off|list> [name]') + gray('  Turn a tenant on/off or list them'));
-  log(cyan('  tenant <grant|revoke> <name>') + gray('  Grant/revoke the control plane (Tenant Manager)'));
-  log(cyan('  stop [proc]       ') + gray('Stop the core (or a named process, e.g. build-watch)'));
-  log(cyan('  restart           ') + gray('Restart the core (re-reads config/core.json)'));
-  log(cyan('  delete [proc]     ') + gray('Remove the core (or a named process) from the supervisor'));
-  log(cyan('  kill              ') + gray('Stop every process AND the supervisor (clean slate)'));
-  log();
-  log(white('Inspection:'));
-  log(cyan('  tui               ') + gray('Interactive tenant manager (same as bare start)'));
-  log(cyan('  logs [proc]       ') + gray('Tail logs — all processes, or one named process'));
-  log();
-  log(white('Operations:'));
-  log(cyan('  watch             ') + gray('Warm release builder → build/staging (stop: bun run stop build-watch)'));
-  log(cyan('  supervisor [install|uninstall]') + gray('  Is it kept alive by systemd / launchd? Set it up (once per server)'));
-  log(cyan('  mfa-reset <tenant> <user>') + gray('  Turn 2FA off for a user who lost the phone and recovery codes'));
-  log(cyan('  admin-reset <tenant> [email]') + gray('  Create the Administrator or give it a new temporary password'));
-  log(cyan('  backup [create|list|restore|delete]') + gray('  Tenant backups (bun run backup for details)'));
-  log(cyan('  integrity <tenant> [--fix-empty] [--sync]') + gray('  Data integrity report; fix empty links; sync foreign keys'));
-  log(cyan('  certs [renew <domain> | email <address> [--staging|--production]]') + gray('  HTTPS certificates of the edge'));
-  log(cyan('  help              ') + gray('Show this message'));
-  log();
-  log(gray('dev/prod is a GLOBAL core switch (config/core.json → nodeEnv), toggled from'));
-  log(gray('the TUI (CODE section, m) or `bun run prod` — not a per-tenant or per-command mode.'));
-  log(gray('\nAll commands operate on the project-local supervisor at:'));
-  log(gray(`  ${STATE_DIR}\n`));
+  log(`\n${bold('bun loopar')} ${cyan('<command>')}\n`);
+  const width = Math.max(...HELP.flatMap(([, commands]) => commands.map(([command]) => command.length))) + 2;
+  for (const [group, commands] of HELP) {
+    log(white(`${group}:`));
+    for (const [command, what] of commands) log(`  ${cyan(command.padEnd(width))}${gray(what)}`);
+    log();
+  }
+  log(gray('Also: bun start (the TUI) · bun run test · bun run check\n'));
 }
