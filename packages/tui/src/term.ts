@@ -24,6 +24,10 @@ export const A = {
   cursorOn: `${ESC}[?25h`,
   mouseOn: `${ESC}[?1000;1002;1006h`,
   mouseOff: `${ESC}[?1000;1002;1006l`,
+  // Asked again on every frame: another program on this terminal (a test
+  // process, Bun itself) can turn the mouse off without the TUI knowing. The
+  // mode already in use, so a click in progress isn't touched.
+  mouseKeep: `${ESC}[?1002;1006h`,
   // Pasted text arrives marked, so it is never taken for key presses (keys.ts).
   pasteOn: `${ESC}[?2004h`,
   pasteOff: `${ESC}[?2004l`,
@@ -75,6 +79,17 @@ export const link = (text, url) =>
 export const stripAnsi = (s) => s
   .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "") // OSC (hyperlinks, titles)
   .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");           // CSI (colors, cursor)
+
+/**
+ * Text of another process, safe to draw: its colors stay; any other sequence
+ * or control character (move the cursor, clear, reset, mouse off…) goes.
+ */
+export const onlyColors = (s) => String(s ?? "")
+  .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, "")
+  .replace(/\x1b\[([0-9;:?<=>!]*[ -/]*)([@-~])/g, (seq, params, final) => (final === "m" && /^[0-9;:]*$/.test(params) ? seq : ""))
+  .replace(/\x1b(?!\[[0-9;:]*m)[\s\S]?/g, "")
+  .replace(/\t/g, "  ")
+  .replace(/[\x00-\x1a\x1c-\x1f\x7f]/g, "");
 
 /**
  * Terminal cell width of plain text: combining marks/ZWJ/variation selectors

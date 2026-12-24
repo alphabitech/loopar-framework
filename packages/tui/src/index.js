@@ -51,7 +51,7 @@ if (!IS_LIST && process.stdout.isTTY) {
   bootTimer = setInterval(draw, 80);
 }
 
-const { enterScreen, exitScreen, quit, silenced } = await import("./term.ts");
+const { A, enterScreen, exitScreen, quit, silenced } = await import("./term.ts");
 const { state, NO_SUPERVISOR } = await import("./state.ts");
 const { render } = await import("./render.ts");
 const { loadRows, actions } = await import("./actions.ts");
@@ -160,6 +160,9 @@ async function main() {
 
   // The SERVER tab opens first: the server's health and logs.
   if (state.view === "server") openServer();
+
+  // The mouse, also while nothing is drawn (the tests tab at rest).
+  setInterval(() => process.stdout.write(A.mouseKeep), 2000);
 
   // Keep statuses fresh (the server tab polls its own numbers in health.ts).
   setInterval(async () => {

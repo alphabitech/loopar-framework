@@ -1,6 +1,6 @@
 import { workingSlow, spinFrame, workingSecs, allowedWhileWorking } from "./working.ts";
 import { treeRows } from "./tests.ts";
-import { A, LOG, pad, link, stripAnsi, displayWidth, clipLine, PRIMARY_BG } from "./term.ts";
+import { A, LOG, pad, link, onlyColors, stripAnsi, displayWidth, clipLine, PRIMARY_BG } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { graphCells, HERE, ROOT } from "./backup-tree.ts";
 import { showBackupsOf } from "./backups.ts";
@@ -570,7 +570,7 @@ export function logPaneLines(L, width, viewH) {
     const room = width - timeW - pfxW;
     // Keep the app's own ANSI when the line fits; drop it when truncating
     // (slicing mid-escape corrupts the frame).
-    const body = plain.length > room ? plain.slice(0, Math.max(0, room - 1)) + "…" : e.text;
+    const body = plain.length > room ? plain.slice(0, Math.max(0, room - 1)) + "…" : onlyColors(e.text);
     // "[tenant] " stamp (core/server/tenant-log-prefix.ts) in the tenant's color.
     const stamp = e.t ? `[${e.t}] ` : "";
     if (stamp && plain.startsWith(stamp)) {
@@ -664,7 +664,7 @@ function testDetailLines(run, total) {
   const tail = run.output.slice(-12);
   if (tail.length) {
     push("── output ──", A.dim);
-    for (const o of tail) push(`${o.file ? `[${o.file.replace(/^test\//, "")}] ` : ""}${o.text}`, o.stream === "runner" ? LOG.noise : A.dim);
+    for (const o of tail) push(`${o.file ? `[${o.file.replace(/^test\//, "")}] ` : ""}${onlyColors(o.text)}`, o.stream === "runner" ? LOG.noise : A.dim);
   }
   return out;
 }
@@ -1072,5 +1072,5 @@ export function render() {
   }
   drawModal(frame, width, height);
 
-  process.stdout.write(A.clear + frame.slice(0, height).map((l) => clipLine(l, width)).join("\n"));
+  process.stdout.write(A.mouseKeep + A.clear + frame.slice(0, height).map((l) => clipLine(l, width)).join("\n"));
 }

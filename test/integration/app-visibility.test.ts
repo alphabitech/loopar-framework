@@ -3,12 +3,13 @@
  * owner decided, else by whether the repository answers without credentials.
  */
 import "loopar";
+import { mock } from "bun:test";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { tenant, requestContext, sourceLockEnabled } from "loopar";
+import { tenant, requestContext } from "loopar";
 import { bootTestTenant, writeTestApp, type TestTenant } from "loopar/testing";
 import { isSourceLockedAction } from "loopar/core/auth/source-lock";
 import { getJob } from "loopar/core/jobs/jobs";
@@ -117,15 +118,18 @@ test("the control plane sees and installs it there; from then on the workspace h
 });
 
 test("deciding it works with the source locked, and only from the control plane", async () => {
-  process.env.LOOPAR_SOURCE_LOCK = "true"; // on by default in production
+  // On whatever config/core.json says (it wins over the environment).
+  const file = path.join(process.cwd(), "packages/loopar/core/config/core-config.ts");
+  const config = { ...await import(file) };
+  mock.module(file, () => ({ ...config, sourceLockEnabled: () => true }));
   try {
-    assert.equal(sourceLockEnabled(), true);
-    const locked = () => t.run(async () => isSourceLockedAction("App Manager", "visibility"));
-    assert.equal(await locked(), true);
+    const locked = (action: string) => t.run(async () => isSourceLockedAction("App Manager", action));
+    assert.equal(await locked("visibility"), true);
     await tenant.saveTenant({ name: t.name, controlPlane: true });
-    assert.equal(await locked(), false);
+    assert.equal(await locked("visibility"), false);
+    assert.equal(await locked("commit"), true, "the lock is on");
   } finally {
-    delete process.env.LOOPAR_SOURCE_LOCK;
+    mock.module(file, () => config);
     await tenant.saveTenant({ name: t.name, controlPlane: false });
   }
 });
