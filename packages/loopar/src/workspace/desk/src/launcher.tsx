@@ -518,6 +518,7 @@ export function AppLauncher({ apps, activeApp, open = true }: Record<string, any
               </aside>
             )}
       </div>
+      <ManagedBy />
     </div>
   );
 }
@@ -555,6 +556,21 @@ function LauncherPanel({ apps, activeApp }: Record<string, any>) {
 function useDeskApps() {
   const { __META__ } = useWorkspace();
   return (Array.isArray(__META__?.menu_data) ? __META__.menu_data : []).filter(app => app.modules?.length);
+}
+
+/** Who runs this workspace for its owner, when someone does (tenant config `managedBy`). */
+function ManagedBy() {
+  const { __META__ } = useWorkspace();
+  const by = __META__?.managed_by;
+  if (!by?.name) return null;
+  return (
+    <p className="shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
+      {__("Managed by")}{' '}
+      {by.url
+        ? <a className="font-medium text-foreground/80 hover:underline" href={by.url} target="_blank" rel="noreferrer">{by.name}</a>
+        : <span className="font-medium text-foreground/80">{by.name}</span>}
+    </p>
+  );
 }
 
 /** The Start button's face: the company's mark when it has one (white label), else the Loopar logo. */

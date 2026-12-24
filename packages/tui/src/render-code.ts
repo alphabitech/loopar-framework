@@ -12,7 +12,7 @@
 import { A, displayWidth, stripAnsi } from "./term.ts";
 import { state } from "./state.ts";
 import { serverState } from "./health.ts";
-import { codeState, taskProc, taskRunning, runningTask, buildRunning, typeErrors, TASKS, TASK_KEYS, type TaskKey } from "./code.ts";
+import { codeState, taskProc, taskRunning, runningTask, buildRunning, typeErrors, changedApps, TASKS, TASK_KEYS, type TaskKey } from "./code.ts";
 import { headRows, hr, barRows, paintLog, buttonRows, U, UO } from "./render.ts";
 import { fmtDur, since, clock, cut, cut2 } from "./render-server.ts";
 import { coreEnv } from "loopar/core/config/core-config";
@@ -88,9 +88,9 @@ export function renderCode(lines: string[], width: number, height: number) {
     ? ` ${A.bold}⎇ ${g.branch}${A.reset} ${g.changed ? `${A.yellow}· ${g.changed} changed${A.reset}` : `${A.green}· clean${A.reset}`} ${A.dim}· ${cut(g.last, 56)}${A.reset}`
     : ` ${A.dim}⎇ …${A.reset}`;
   const rolledBack = !!b?.releases?.length && !b.releases[0].live && b.releases.some((r) => r.live);
-  const pending = b?.pending?.length
-    ? ` ${A.yellow}· ${b.pending.length} change${b.pending.length === 1 ? "" : "s"} waiting (${cut(b.pending.map((e) => e.app).join(", "), 30)})${A.reset}`
-    : ` ${A.dim}· nothing waiting${A.reset}`;
+  const pending = b?.check?.state === "outdated"
+    ? ` ${A.yellow}· needs a build (${cut(changedApps(b.check), 30)})${A.reset}`
+    : b?.check?.state === "current" ? ` ${A.dim}· matches the code${A.reset}` : "";
   const relLine = !b ? ` ${A.dim}…${A.reset}` : b.tag
     ? ` ${A.dim}live${A.reset} ${A.bold}${when(b.tagAt)}${A.reset} ${A.dim}· built ${fmtDur(since(b.tagAt))} ago · ${b.releases.length} release${b.releases.length === 1 ? "" : "s"}${A.reset}${rolledBack ? ` ${A.yellow}· rolled back${A.reset}` : ""}${pending}`
     : ` ${A.yellow}no release yet${A.reset} ${A.dim}— build one to run in production${A.reset}${pending}`;

@@ -3,7 +3,10 @@
 import { useHandlers } from '@loopar/document';
 import { useForm, FormLayout } from '@loopar/form';
 import loopar from "loopar";
+import { TenantApps } from './tenant-apps';
 import type definition from '../tenant-manager.def.ts';
+
+const SLOTS = { apps: TenantApps };
 
 export const config = { notRequireChanges: true };
 
@@ -24,5 +27,5 @@ export default function TenantManagerForm() {
     },
   });
 
-  return <FormLayout />;
+  return <FormLayout slots={SLOTS} />;
 }

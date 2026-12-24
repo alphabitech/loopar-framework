@@ -24,7 +24,7 @@ import { type SupervisorStats } from "loopar/bin/supervisor/protocol";
 import { serviceStatus, serviceSummary, type ServiceStatus, type ServiceSummary } from "loopar/bin/supervisor/service";
 import { CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { coreEnv } from "loopar/core/config/core-config";
-import { readBuildPending } from "loopar/bin/build-pending";
+import { checkBuild, type BuildStatus } from "loopar/bin/build-inputs";
 import { readBuildLock } from "loopar/bin/build-lock";
 import { listReleases, liveRelease, tagTime } from "loopar/bin/releases";
 import { tenants } from "loopar/bin/tenant/tenant-builder";
@@ -229,14 +229,35 @@ export function systemStats() {
   };
 }
 
+const BUILD_CHECK_EVERY_MS = 20_000;
+let buildCheck: BuildStatus | null = null;
+let buildCheckAt = 0;
+let buildCheckTag: string | null = null;
+
+/** Does the code need a build? Asked on the CODE section only (it compiles the stylesheet, in its own process). */
+function refreshBuildCheck(tag: string | null) {
+  if (state.view !== "code") return;
+  if (tag === buildCheckTag && Date.now() - buildCheckAt < BUILD_CHECK_EVERY_MS) return;
+  if (tag !== buildCheckTag) buildCheck = null;
+  buildCheckTag = tag;
+  buildCheckAt = Date.now();
+  void checkBuild(ROOT).then((status) => {
+    buildCheck = status;
+    const build = S().build;
+    if (build) build.check = status;
+    if (state.view === "code") render();
+  });
+}
+
 export function buildInfo() {
   const releases = listReleases(ROOT);
   const tag = liveRelease(ROOT);
+  if (tag) refreshBuildCheck(tag);
   return {
     tag,
     tagAt: tagTime(tag),
     releases,
-    pending: readBuildPending(ROOT),
+    check: buildCheck,
     lock: readBuildLock(ROOT),
   };
 }

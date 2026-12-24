@@ -1,3 +1,4 @@
+import { recordAppChange } from "../../../../../../core/document/app-history.ts";
 import path from "pathe";
 import fs from "fs";
 import { loopar, fileManage, Op } from "loopar";
@@ -588,8 +589,11 @@ export default class Installer extends BaseDocument {
     if (loopar.__installed__ && loopar.tenantId) {
       snapshot = await this.#safetySnapshot(reinstall ? "updating" : "installing");
     }
+    const from = await this.#installedVersion();
     try {
-      return await this.#install(reinstall);
+      const result = await this.#install(reinstall);
+      recordAppChange({ action: reinstall ? "update" : "install", app: this.app_name, from: reinstall ? from : null, to: header?.version || await this.#installedVersion() });
+      return result;
     } catch (error) {
       if (fresh) await this.#undoFailedInstall(error, snapshot);
       else this.#explainFailedUpdate(error, snapshot);
@@ -598,6 +602,12 @@ export default class Installer extends BaseDocument {
       loopar.installingApp = null;
       jobStepsDone();
     }
+  }
+
+  /** The version this tenant's database is at; null when the app isn't in it (or there is no database yet). */
+  async #installedVersion() {
+    if (!loopar.__installed__) return null;
+    return await loopar.db.getValue("App", "version", this.app_name, { ifNotFound: null }).catch(() => null);
   }
 
   /**

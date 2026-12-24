@@ -1,12 +1,13 @@
 'use strict'
 
+import { assertOffered } from "../../../../../../core/document/app-visibility.ts";
 import crypto from "node:crypto";
 import { loopar, fileManage, BaseController, PermissionManager, tenant } from "loopar";
 import { safeReturnPath } from "../../../../../../core/global/router-utils.ts";
 import { isPrivateIp } from "../../../../../../core/global/storage/upload-guard.ts";
 import { testServerConnection } from "db-env";
 import { connectionFromInstallData } from "../../../../../../core/global/install-connection.ts";
-import { installSiteFromTemplate, defaultSiteName } from "../../forms/installer/template.ts";
+import { installSiteFromTemplate, defaultSiteName, readAppHeader } from "../../forms/installer/template.ts";
 import { startJob, getJob, publicJob, listJobs } from '../../../../../../core/jobs/jobs.ts';
 import { broadcast, onCluster } from '../../../../../../core/cluster/cluster.ts';
 
@@ -275,6 +276,8 @@ export default class SystemController extends BaseController {
       loopar.throw({ status: 409, title: 'Conflict', message: 'App already installed, please refresh the page' });
     }
 
+    // Asked from a desk: a managed workspace installs only what it is offered.
+    if (!reinstall) await assertOffered(model.app_name, readAppHeader(model.app_name));
     await model.install(reinstall);
   }
 

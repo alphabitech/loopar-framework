@@ -2,6 +2,7 @@
 
 import { BaseDocument, fileManage, loopar, tenant } from 'loopar';
 import { buildInstaller } from './builder.ts';
+import { recordAppChange } from 'loopar/core/document/app-history';
 import { recordDevelopment } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 import { themeCSS } from '../../../settings/entities/system-settings/theme-css.ts';
 import fs from 'fs';
@@ -158,11 +159,13 @@ export default class App extends BaseDocument {
   }
 
   async unInstall() {
+    const from = this.version || null;
     await loopar.unInstallApp(this.name);
     // Through loopar: it keeps its in-memory copy in step (a direct file write
     // left the cache stale, and the next setApp wrote the app back).
     await loopar.unsetApp(this.name);
     await this.#releaseWebsite();
+    recordAppChange({ action: 'uninstall', app: this.name, from });
     return await loopar.build();
   }
 

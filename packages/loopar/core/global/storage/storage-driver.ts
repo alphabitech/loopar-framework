@@ -18,6 +18,9 @@
  * safe to switch storages without breaking existing files.
  */
 export class StorageDriver {
+  /** Folder of the tenant's files when it isn't its name (a storage lent to it: inherited.ts). */
+  tenantFolder: string | null = null;
+
   /**
    * Stable identifier for this driver. Must match the value persisted in
    * `File Manager.storage_driver`. Examples: "local", "cloudinary", "s3".
@@ -82,6 +85,15 @@ export class StorageDriver {
    */
   async delete(_params: any): Promise<any> {
     throw new Error(`${this.constructor.name} must implement 'delete(params)'`);
+  }
+
+  /**
+   * Delete everything under the tenant's own folder (the workspace is gone
+   * for good). Returns how many objects went. Only for a storage with a
+   * `tenantFolder`: a folder named after the tenant could be another server's.
+   */
+  async purge(): Promise<number> {
+    throw new Error(`${this.constructor.name} can't delete a tenant's folder`);
   }
 
   /**

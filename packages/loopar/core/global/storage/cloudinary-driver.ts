@@ -85,7 +85,7 @@ export class CloudinaryDriver extends StorageDriver {
    * even when tenantId and app happen to share the same slug.
    */
   #folder({ app, visibility }) {
-    const tenantId = loopar.tenantId || 'default';
+    const tenantId = this.tenantFolder || loopar.tenantId || 'default';
     const appSeg = app && app.length > 0 ? app : 'shared';
     const vis = visibility || 'public';
     return `${this.#folderRoot}/${tenantId}/${appSeg}/${vis}`;

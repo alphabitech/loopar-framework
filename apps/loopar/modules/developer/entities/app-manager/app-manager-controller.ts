@@ -1,12 +1,18 @@
 
 'use strict';
 
-import { SystemController, loopar } from 'loopar';
+import { SystemController, loopar, tenant } from 'loopar';
 
 import { pullApp, pushApp, commitApp, discardApp, publishApp, statusApp, getDiff, cloneRepo, switchVersion, getCwdForApp } from './git-actions.ts';
 import { listVersions, headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 import { onOwnerTenant } from 'loopar/core/auth/source-lock';
-import { enqueueBuild, enqueueInstall, setEmitter, markBuildPending, getBuildPending, getBuildStatus } from '../../build-service.ts';
+import { enqueueBuild, enqueueInstall, setEmitter, getBuildStatus } from '../../build-service.ts';
+import { checkBuild } from 'loopar/bin/build-inputs';
+import { restartCoreProcess } from 'loopar/bin/process-manager';
+import { checkCode, assertAppsLoad } from 'loopar/bin/code-check';
+import { coreEnv } from 'loopar/core/config/core-config';
+import { changedSinceBoot } from 'loopar/core/server/loaded-code';
+import { assertOffered, chooseVisibility } from 'loopar/core/document/app-visibility';
 import { librariesState, prepareLibrariesInstall, markLibrariesInstalled } from 'loopar/core/document/app-libraries';
 import { removeAppFromServer } from './app-removal.ts';
 import { listGitAccounts } from './git-accounts.ts';
@@ -14,7 +20,7 @@ import AppManager from './app-manager.ts';
 import { createMigration, pendingMigrations } from 'loopar/core/document/app-migrations';
 import WorkspaceController from 'loopar/core/controller/workspace-controller';
 import { startJob, getJob, listJobs, canSeeJob, publicJob, jobStep, jobSpan } from 'loopar/core/jobs/jobs';
-import { publishTemplateDemo, defaultDemoDomain, installedDependents, assertAppLibraries } from 'loopar/apps/core/modules/system/forms/installer/template';
+import { publishTemplateDemo, defaultDemoDomain, installedDependents, assertAppLibraries, readAppHeader } from 'loopar/apps/core/modules/system/forms/installer/template';
 
 setEmitter((event, payload) => loopar.emit(event, payload));
 
@@ -136,11 +142,7 @@ export default class AppManagerController extends SystemController {
       scope: `libraries:${appName}`,
       title: `${before === 'missing' ? 'Install' : 'Update'} libraries of ${appName}`,
       immutable: prepared.immutable,
-      onSuccess: () => {
-        markLibrariesInstalled(appName);
-        if (!prepared.hasClient) return;
-        markBuildPending(loopar.pathRoot, { app: appName, reason: 'libraries' });
-      },
+      onSuccess: () => markLibrariesInstalled(appName),
     });
     if (!q.queued) {
       loopar.throw({ status: 409, title: 'Libraries', message: `The libraries of "${appName}" are already being installed.` });
@@ -171,9 +173,7 @@ export default class AppManagerController extends SystemController {
       key: 'app-lifecycle',
       meta: { app: appName, action: 'remove' },
       run: async () => {
-        const result = await removeAppFromServer(appName);
-        // Its client code leaves the bundle.
-        if (result.hadClient) markBuildPending(loopar.pathRoot, { app: appName, reason: 'removed' });
+        await removeAppFromServer(appName);
         jobStep(`${appName} removed from the server`);
         return { app: appName, action: 'remove' };
       },
@@ -190,6 +190,7 @@ export default class AppManagerController extends SystemController {
     // The app's libraries (and its requirements') belong to the server, not
     // to this tenant: refused here, before the job, with what is missing.
     // The installer checks it again for every other way in (provisioning…).
+    if (action === 'install') await assertOffered(appName, readAppHeader(appName));
     if (action !== 'uninstall') await assertAppLibraries(appName);
 
     // Uninstalling an app others need: only as an explicit cascade (the
@@ -230,6 +231,19 @@ export default class AppManagerController extends SystemController {
     });
 
     return { job };
+  }
+
+  /** Offer the app to managed workspaces, or not ('' = as its repository is). The control plane decides. */
+  async actionVisibility() {
+    await this.assertCanManageInstalls();
+    if (!tenant.isControlPlane(loopar.tenantId)) loopar.throw({ status: 403, title: 'Apps', message: 'The control plane decides which apps are offered.' });
+    const appName = this.#requireAppName();
+    const value = String(this.body?.visibility || '');
+    if (!['', 'public', 'private'].includes(value)) loopar.throw({ status: 400, title: 'Apps', message: 'Choose public, private or automatic.' });
+    if (!readAppHeader(appName)) loopar.throw({ code: 404, message: `App ${appName}: not found` });
+    chooseVisibility(appName, (value || null) as 'public' | 'private' | null);
+    return this.success(value === 'private' ? `Managed sites no longer see "${appName}".`
+      : value === 'public' ? `Managed sites can install "${appName}".` : `"${appName}" follows its repository again.`);
   }
 
   /** A background job of this tenant: its owner or the Administrator may follow it. */
@@ -277,47 +291,75 @@ export default class AppManagerController extends SystemController {
     const app_name = this.#requireAppName();
     const result = await pullApp(app_name);
 
-    const restartNote = result.needs_restart
-      ? ' Reload the core to apply (Deploy reloads it).'
-      : '';
     const changesNote = result.files_changed
       ? ` ${result.files_changed} file(s) changed.`
       : ' Already up to date.';
 
-    const buildNote = this.#pendingIfChanged(app_name, result, 'pull');
+    const applyNote = await this.#applyNote(result);
 
     return await this.success(result, {
       notify: {
         type: 'success',
-        message: `Pulled ${app_name}.${changesNote}${restartNote}${buildNote}`
+        message: `Pulled ${app_name}.${changesNote}${applyNote}`
       }
     });
   }
 
   /**
-   * New code on disk (pull, version switch): recorded as waiting for a build,
-   * not built on the spot — the App Manager asks for one build once the apps
-   * are in. Returns the note.
+   * How new code on disk (pull, version switch) reaches the sites: a build
+   * only when it changes what the live one was made of, else a reload. Neither
+   * runs on the spot — the App Manager offers one once the apps are in.
    */
-  #pendingIfChanged(appName, result, reason) {
-    const changed = result.files_changed > 0 || result.needs_restart;
-    if (!changed) return '';
-    markBuildPending(loopar.pathRoot, { app: appName, reason });
-    result.build_pending = true;
-    return ' Build when your apps are in.';
+  async #applyNote(result) {
+    if (!(result.files_changed > 0 || result.needs_restart) || coreEnv() !== 'production') return '';
+    const { state } = await checkBuild(loopar.pathRoot);
+    return state === 'current'
+      ? ' No build needed: reload when your apps are in.'
+      : ' Build when your apps are in.';
   }
 
-  /** What changed since the last full build, and the build running now (the App Manager's banner). */
+  /**
+   * The App Manager's banner: whether the code on disk needs a build or just a
+   * reload, the installed apps that don't work with it, and the build running
+   * now. In development the source is served as
+   * it is: nothing waits.
+   */
   async actionBuildPending() {
     await this.assertCanManageInstalls();
     const { build } = getBuildStatus();
-    return { pending: getBuildPending(loopar.pathRoot), build };
+    if (coreEnv() !== 'production') return { build, pending: { state: 'current', changes: [] }, reload: [], problems: [] };
+    const reload = changedSinceBoot(loopar.pathRoot);
+    const pending = await checkBuild(loopar.pathRoot);
+    // Only when there is something to put live.
+    const waits = reload.length > 0 || pending.state === 'outdated';
+    const { problems } = waits ? await checkCode(loopar.pathRoot) : { problems: [] };
+    return { build, pending, reload, problems };
+  }
+
+  /** The operator saw which apps fail and goes ahead anyway. */
+  #forced() { return [true, 1, '1', 'true'].includes(this.body?.force); }
+
+  /** New code goes live for every site: not if it breaks an installed app (loopar/bin/code-check). */
+  async #assertAppsLoad() {
+    try { await assertAppsLoad(loopar.pathRoot); }
+    catch (e) { loopar.throw({ status: e.status || 500, code: e.code, title: 'Not put live', message: e.message }); }
+  }
+
+  /** Reload the core so it runs the server code on disk (no build: server owner's tenant, source-lock). */
+  async actionReloadCore() {
+    await this.assertCanManageInstalls();
+    if (!this.#forced()) await this.#assertAppsLoad();
+    // After this answer reaches the browser: the core that sends it is the one replaced.
+    setTimeout(() => { restartCoreProcess({ force: true }).catch((e) => console.error('[reload] core restart failed:', e)); }, 600);
+    return this.success('Reloading the core with the new code…', { notify: { type: 'info' } });
   }
 
   /** One full build for everything pulled since the last one (server owner's tenant, source-lock). */
   async actionBuild() {
     await this.assertCanManageInstalls();
-    const q = enqueueBuild({ scope: 'all', cwd: loopar.pathRoot, initiator: loopar.tenantId });
+    const force = this.#forced();
+    if (!force) await this.#assertAppsLoad();
+    const q = enqueueBuild({ scope: 'all', cwd: loopar.pathRoot, initiator: loopar.tenantId, force });
     if (!q.queued && q.reason === 'ALREADY_RUNNING') {
       loopar.throw({ status: 409, title: 'Build', message: 'A full build is already running.' });
     }
@@ -364,13 +406,13 @@ export default class AppManagerController extends SystemController {
     if (!target) loopar.throw({ status: 400, title: 'Versions', message: 'Choose a version.' });
 
     const result = await switchVersion(app_name, String(target));
-    const buildNote = this.#pendingIfChanged(app_name, result, 'version');
+    const applyNote = await this.#applyNote(result);
     const alignNote = result.needs_restart
       ? ` Then align this site's database with ${result.pinned ? 'Rollback / Update' : 'Update'} (v${result.version}).`
       : '';
 
     return await this.success(result, {
-      notify: { type: 'success', message: `${result.message}${buildNote}${alignNote}` },
+      notify: { type: 'success', message: `${result.message}${applyNote}${alignNote}` },
     });
   }
 

@@ -16,8 +16,8 @@ class RequestContextStorage {
    * is THE tenant identity for everything downstream. That's why it lives in
    * AsyncLocalStorage and not on a singleton.
    */
-  run<T>({ req, res, tenant }: RequestStore = {}, next: () => T): T {
-    return this.#storage.run({ req, res, tenant }, next);
+  run<T>({ req, res, tenant, operator }: RequestStore = {}, next: () => T): T {
+    return this.#storage.run({ req, res, tenant, ...(operator ? { operator } : {}) }, next);
   }
 }
 

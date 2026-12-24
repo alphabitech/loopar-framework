@@ -16,6 +16,7 @@ import { execFile } from "child_process";
 import { BUILD_PROCESS_NAME, startTaskProcess, stopProcess } from "loopar/bin/process-manager";
 import { logPaths } from "loopar/bin/supervisor/protocol";
 import { readBuildLock } from "loopar/bin/build-lock";
+import { type BuildStatus } from "loopar/bin/build-inputs";
 import { readTail, STAMP_RE } from "loopar/core/logging/tenant-log";
 import { coreEnv } from "loopar/core/config/core-config";
 import { state, NO_SUPERVISOR } from "./state.ts";
@@ -224,11 +225,17 @@ function confirm(title, question, yesLabel, onYes) {
   return render();
 }
 
+/** "erp, styles": what a build would bring in. */
+export const changedApps = (check: BuildStatus) =>
+  [...new Set(check.changes.map((c) => (c.reason === "styles" ? "styles" : c.app)))].join(", ");
+
 export function requestBuild() {
   if (!canStart("build")) return render();
   let dev = false;
   try { dev = coreEnv() !== "production"; } catch { /* no config */ }
-  const pending = serverState()?.build?.pending?.length ? ` ${serverState()!.build!.pending.length} change(s) wait for it.` : "";
+  const check = serverState()?.build?.check;
+  const pending = check?.state === "outdated" ? ` Changed since the last one: ${changedApps(check)}.`
+    : check?.state === "current" ? " The live one already matches the code: a restart is enough for server changes." : "";
   return confirm("Build", dev
     ? `Build a new release (client + server) and make it the live one?${pending} The server runs in development: the release is used once you switch to production, and the server restarts at the end. It goes on if you close the TUI.`
     : `Build a new release (client + server) and make it the live one?${pending} The server keeps serving the current release while it builds and reloads at the end without a gap. It goes on if you close the TUI.`,

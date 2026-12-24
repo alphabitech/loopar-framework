@@ -16,6 +16,8 @@ import { readDbConfig, dialectOf } from "loopar/core/backup/database";
 import { MIGRATION_TARGETS, targetConfig } from "loopar/core/db-migration/migrate";
 import { connectionFromInstallData } from "loopar";
 import { testServerConnection } from "db-env";
+import { lentFiles, purgeInherited, storageGrant } from "loopar/core/global/storage/inherited";
+import { tenantStorageUsage } from "loopar";
 import type definition from './tenant-manager.def.ts';
 
 
@@ -33,6 +35,23 @@ function mailFields(app) {
       : 'Not connected — run Email Connect on the Mail Domain (control app).',
   };
 }
+
+const gb = (bytes: number) => `${+(bytes / 1024 ** 3).toFixed(2)} GB`;
+
+/** Who runs the workspace, and where and how much it stores. */
+function serviceFields(app) {
+  if (!app) return {};
+  const { limit, used } = tenantStorageUsage(app.name);
+  return {
+    managed_by: app.managedBy?.name || '',
+    managed_by_url: app.managedBy?.url || '',
+    storage_limit: app.limits?.storage_gb || '',
+    lend_storage: app.storage ? 1 : 0,
+    storage_used: `${gb(used)}${limit ? ` of ${gb(limit)}` : ''}${app.storage ? ` · new files go to ${app.storage.entity} of ${app.storage.tenant} (${app.storage.folder})` : ''}`,
+  };
+}
+
+const isOn = (v) => [true, 1, '1', 'true'].includes(v);
 
 export default interface TenantManager extends FieldsOf<typeof definition> {}
 declare global { interface LooparDocuments extends Record<(typeof definition)["name"], TenantManager> {} }
@@ -55,6 +74,7 @@ export default class TenantManager extends BaseDocument {
           control_plane: app?.controlPlane ? 1 : 0,
           template_host: app?.templateHost ? 1 : 0,
           user_limit: app?.limits?.users || '',
+          ...serviceFields(app),
           sites: Object.entries(app?.sites || {}).map(([d, a]) => `${d} = ${a}`).join('\n'),
           redirects: Object.entries(app?.redirects || {}).map(([p, to]) => `${p} = ${to}`).join('\n'),
           ...mailFields(app),
@@ -119,11 +139,12 @@ export default class TenantManager extends BaseDocument {
 
   async __data__() {
     // Never hand tenant secrets to the form; saveTenant keeps them when absent.
-    const { jwtSecret, secretKey, installToken, sites, redirects, controlPlane, templateHost, limits, mail, ...data } = tenant.getTenantData(this.name);
+    const { jwtSecret, secretKey, installToken, sites, redirects, controlPlane, templateHost, limits, mail, managedBy, storage, ...data } = tenant.getTenantData(this.name);
     return {
       ...data,
       ...mailFields({ mail }),
       user_limit: limits?.users || '',
+      ...serviceFields({ name: this.name, limits, managedBy, storage }),
       control_plane: controlPlane ? 1 : 0,
       template_host: templateHost ? 1 : 0,
       sites: Object.entries(sites || {}).map(([d, a]) => `${d} = ${a}`).join('\n'),
@@ -138,12 +159,15 @@ export default class TenantManager extends BaseDocument {
       return loopar.throw({ status: 409, title: 'Conflict', message: 'Tenant already exists, try another name' });
     }
 
+    const stored = tenant.readTenant(this.name);
     await tenant.saveTenant({
       ...await this.rawValues(),
       sites: this.#sitesMap(),
       redirects: this.#redirectsMap(),
       // Other limits (set by a billing app) are kept; an empty value removes this one.
-      limits: { ...(tenant.readTenant(this.name)?.limits || {}), users: this.user_limit },
+      limits: { ...(stored?.limits || {}), users: this.user_limit, storage_gb: this.storage_limit },
+      managedBy: { name: this.managed_by, url: this.managed_by_url },
+      storage: await this.#storage(stored),
       ID: this.id || this.name,
     });
     await tenantOps.refreshRouting();
@@ -153,6 +177,26 @@ export default class TenantManager extends BaseDocument {
     if (this.#isSelf()) await loopar.build();
 
     return true;
+  }
+
+  /**
+   * The storage lent to the workspace. On: this control plane's S3 Storage, in
+   * a folder of its own that never changes. Off: new files stay on this server or in its own storage — those already
+   * in the lent one would be out of reach, so it isn't taken back while any is there.
+   */
+  async #storage(stored) {
+    if (this.lend_storage === undefined || this.lend_storage === null) return stored?.storage ?? null;
+    if (isOn(this.lend_storage)) {
+      if (stored?.storage) return stored.storage;
+      if (this.#isSelf() || stored?.controlPlane) loopar.throw('A control plane uses its own storage: set it in its System Settings.');
+      try { await (await loopar.getDocument('S3 Storage')).buildDriver(); }
+      catch { loopar.throw('Fill in S3 Storage here first (bucket and keys): it is what the workspace would use.'); }
+      return storageGrant(this.name, loopar.tenantId, 'S3 Storage');
+    }
+    if (stored?.storage && lentFiles(this.name) > 0) {
+      loopar.throw(`"${this.name}" has files in the storage lent to it: they would be out of its reach. Move or delete them first.`);
+    }
+    return null;
   }
 
   async start() {
@@ -356,8 +400,14 @@ export default class TenantManager extends BaseDocument {
   }
 
   /** Teardown — drop the database, remove the site, refresh the edge's routing. */
-  async destroy({ removePath = true }: Record<string, any> = {}) {
+  async destroy({ removePath = true, purgeFiles = false }: Record<string, any> = {}) {
     this.#assertDisposable('destroy');
+    // The files it kept in the lent storage go only when asked: a copy of a
+    // workspace restored on another server points to the same ones.
+    if (purgeFiles) {
+      const removed = await purgeInherited(this.name);
+      if (removed) console.log(`[tenant] ${this.name}: ${removed} objects deleted from the lent storage`);
+    }
     await unplugTenant(this.name);
     await tenantOps.destroyTenant(this.name, { removePath });
     tenantRegistry.invalidate();

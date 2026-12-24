@@ -72,6 +72,9 @@ export default class BaseStorage extends BaseDocument {
     if (typeof loopar.applyStorage === 'function') {
       await loopar.applyStorage();
     }
+    // Workspaces this control plane lends it to work with the new settings too.
+    const { refreshBorrowers } = await import('../global/storage/inherited.ts');
+    await refreshBorrowers();
   }
 
   async afterDelete() {

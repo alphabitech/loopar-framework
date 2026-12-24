@@ -309,6 +309,7 @@ export function FileExplorer({ data: initial, onNavigate, picker = null, inlineA
             <DriveButton key={drive.app} drive={drive} active={location.app === drive.app} onClick={() => load({ app: drive.app, folder: "" })} />
           ))}
         </div>
+        <StorageMeter storage={data.storage} />
       </nav>
 
       <div className="relative flex min-w-0 flex-1 flex-col gap-3" tabIndex={-1} {...dropHandlers}>
@@ -449,6 +450,22 @@ export function FileExplorer({ data: initial, onNavigate, picker = null, inlineA
           onMove={(folder) => move(moving, folder)}
         />
       )}
+    </div>
+  );
+}
+
+/** The space of the workspace's plan and how much is taken; nothing when it has no limit. */
+function StorageMeter({ storage }: Record<string, any>) {
+  if (!storage?.limit) return null;
+  const percent = Math.min(100, Math.round((storage.used * 100) / storage.limit));
+  const color = percent >= 100 ? "bg-destructive" : percent >= 80 ? "bg-orange-500" : "bg-primary";
+  return (
+    <div className="mt-3 border-t px-2 pt-3 text-xs text-muted-foreground">
+      <div className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-label={__("Storage")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <div className={cn("h-full rounded-full", color)} style={{ width: `${percent}%` }} />
+      </div>
+      {__("{0} of {1} used", [fileSize(storage.used), fileSize(storage.limit)])}
+      {percent >= 100 && <p className="mt-1 text-destructive">{__("Full: delete files or upgrade the plan to add more.")}</p>}
     </div>
   );
 }

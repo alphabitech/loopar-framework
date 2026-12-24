@@ -2,6 +2,7 @@
 'use strict';
 
 import { BaseDocument, loopar, getRequest, PermissionManager, SCOPE, sourceLockEnabled, optimizeImage, PREVIEW_TRANSFORM } from 'loopar';
+import { reserveStorage, freeStorage, storageUsage } from 'loopar/core/auth/tenant-limits';
 import { mimeOfPath } from 'loopar/core/server/http/mime';
 import fs from "fs";
 import path from 'pathe';
@@ -281,19 +282,33 @@ export default class FileManager extends BaseDocument {
       driverName = driver.name;
       // Upright, without metadata (GPS) and within size — whatever the driver.
       if (file) file.buffer = await optimizeImage(file.buffer, uploadName);
-      result = file
-        ? await driver.upload({
-            buffer: file.buffer,
-            originalName: uploadName,
-            app: this.app,
-            visibility: this.visible || 'public',
-            contentType: file.mimetype || mimeOfPath(uploadName),
-          })
-        : await driver.importFromUrl({
-            url: remote.url,
-            app: this.app,
-            visibility: this.visible || 'public',
-          });
+      // The plan's space (limits.storage_gb). A URL's size is known only once
+      // it is stored: it is taken back out when it doesn't fit.
+      const release = await reserveStorage(file ? file.buffer.length : 0, driver.name);
+      try {
+        result = file
+          ? await driver.upload({
+              buffer: file.buffer,
+              originalName: uploadName,
+              app: this.app,
+              visibility: this.visible || 'public',
+              contentType: file.mimetype || mimeOfPath(uploadName),
+            })
+          : await driver.importFromUrl({
+              url: remote.url,
+              app: this.app,
+              visibility: this.visible || 'public',
+            });
+      } catch (error) {
+        release();
+        throw error;
+      }
+      if (remote) {
+        await reserveStorage(Number(result.bytes) || 0, driver.name).catch(async (error) => {
+          await driver.delete({ externalId: result.externalId, storedName: result.storedName, app: this.app, visibility: this.visible || 'public' });
+          throw error;
+        });
+      }
     }
 
     // LocalDriver may rename on content collision; other drivers keep the name.
@@ -453,6 +468,7 @@ export default class FileManager extends BaseDocument {
 
     // Drop the mirror so the read path stops resolving this asset.
     await this.#deleteMirror();
+    freeStorage();
 
     if (!this.isPrivate) {
       const index = this.folderIndex();
@@ -621,6 +637,8 @@ export default class FileManager extends BaseDocument {
     const slice = items.slice((page - 1) * pageSize, page * pageSize);
 
     return {
+      // The workspace's space, when its plan sets one ({ limit, used } in bytes).
+      storage: storageUsage(),
       drive: app,
       drives: this.drives(),
       writable: drive.writable,

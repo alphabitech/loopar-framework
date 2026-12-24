@@ -130,6 +130,8 @@ The CLI, the TUI and the Tenant Manager in the Desk share the same tenant layer 
 | `bun loopar integrity <tenant> [--fix-empty] [--sync] [--json]` | Data integrity report; fix empty links; sync foreign keys |
 | `bun loopar user reset-password <tenant> [email]` | Create the Administrator or give it a new temporary password |
 | `bun loopar user reset-2fa <tenant> <user>` | Turn 2FA off for a user who lost the phone and the recovery codes |
+| `bun loopar verify` | Does every installed app load with the code on disk? Builds and restarts in production ask it first (`--force` skips it) |
+| `bun loopar build status` | Does the code need a build, or is `bun loopar restart` enough? |
 | `bun loopar build watch` | Keep `build/staging` fresh in the background (stop: `bun loopar stop build-watch`) |
 | `bun loopar build activate` | Make `build/staging` the live release |
 | `bun loopar build report` | What the first load of a page downloads, by source |

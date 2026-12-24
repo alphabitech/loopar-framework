@@ -106,7 +106,7 @@ function normalize(name: string, c: Record<string, any> = {}): TenantConfig {
     // Set when a backup was restored over this tenant: a core still holding
     // the old instance re-initializes it (core/backup).
     restoredAt: c.restoredAt || null,
-    // Caps of the workspace ({ users, domain_suffix }): see core/auth/tenant-limits.ts.
+    // Caps of the workspace ({ users, storage_gb, domain_suffix }): see core/auth/tenant-limits.ts.
     limits: normalizeLimits(c.limits),
     // Data integrity: "strict" (default) or "warn" — see core/global/integrity-mode.ts.
     integrity: normalizeIntegrity(c.integrity),
@@ -114,7 +114,29 @@ function normalize(name: string, c: Record<string, any> = {}): TenantConfig {
     // { notifyTo, senders: { <domain>: { user, password (encrypted), replyTo, connectedAt, source } } }.
     // Written by the control plane (Tenant Manager, Email Connect); the tenant never edits it.
     mail: normalizeMail(c.mail),
+    // Who runs this workspace for its owner ({ name, url }), or null when it
+    // runs itself. Shown in its desk; the control plane can't uninstall its apps.
+    managedBy: normalizeManagedBy(c.managedBy),
+    // Storage lent by a control plane ({ tenant, entity, folder }), or null:
+    // see core/global/storage/inherited.ts. Holds no credentials.
+    storage: normalizeStorage(c.storage),
   };
+}
+
+/** { name, url } or null: a name is required, the url is optional and http(s). */
+export function normalizeManagedBy(value: unknown): { name: string; url: string } | null {
+  const v: Record<string, any> = value && typeof value === 'object' ? value : {};
+  const name = String(v.name || '').trim().slice(0, 80);
+  if (!name) return null;
+  const url = String(v.url || '').trim();
+  return { name, url: /^https?:\/\/[^\s/]+(\/\S*)?$/i.test(url) ? url : '' };
+}
+
+/** { tenant, entity, folder } or null: all three, and a folder that is one path segment. */
+export function normalizeStorage(value: unknown): { tenant: string; entity: string; folder: string } | null {
+  const v: Record<string, any> = value && typeof value === 'object' ? value : {};
+  const [from, entity, folder] = [v.tenant, v.entity, v.folder].map((x) => String(x || '').trim());
+  return from && entity && /^[\w-]+$/.test(folder) ? { tenant: from, entity, folder } : null;
 }
 
 /** { notifyTo, senders } with only usable sender entries (an address and a password). */
@@ -315,6 +337,9 @@ function translatePatch(data: Record<string, any>) {
   if (notify !== undefined) (out.mail = mail || {}).notifyTo = String(notify || '');
   else if (mail) out.mail = mail;
 
+  // null (or an unusable value) removes it; an absent key keeps what is stored.
+  if (data.managedBy !== undefined) out.managedBy = normalizeManagedBy(data.managedBy);
+  if (data.storage !== undefined) out.storage = normalizeStorage(data.storage);
   const cloud: Record<string, any> = {};
   const ce = data.customerEmail ?? data.CUSTOMER_EMAIL;
   if (ce !== undefined) cloud.customerEmail = ce;
@@ -366,6 +391,8 @@ export async function saveTenant(data: Record<string, any> = {}) {
     restoredAt: patch.restoredAt ?? current.restoredAt ?? null,
     cloud: { ...(current.cloud || {}), ...(patch.cloud || {}) },
     mail: mergeMail(current.mail, patch.mail),
+    managedBy: 'managedBy' in patch ? patch.managedBy : current.managedBy,
+    storage: 'storage' in patch ? patch.storage : current.storage,
   };
   if (!isNew) assertDomainLimit(current, next);
   if (!next.controlPlane) delete next.controlPlane;
@@ -378,6 +405,8 @@ export async function saveTenant(data: Record<string, any> = {}) {
   if (next.integrity !== 'warn') delete next.integrity;   // strict is the default
   if (!next.installToken) delete next.installToken;   // empty → scrubbed
   if (!next.restoredAt) delete next.restoredAt;
+  if (!next.managedBy) delete next.managedBy;
+  if (!next.storage) delete next.storage;
   if (!next.mail.notifyTo) delete next.mail.notifyTo;
   if (!Object.keys(next.mail.senders).length) delete next.mail.senders;
   if (!Object.keys(next.mail).length) delete next.mail;

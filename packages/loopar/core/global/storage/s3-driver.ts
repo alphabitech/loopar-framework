@@ -137,7 +137,7 @@ export class S3Driver extends StorageDriver {
   }
 
   #folder({ app, visibility }) {
-    const tenantId = loopar.tenantId || 'default';
+    const tenantId = this.tenantFolder || loopar.tenantId || 'default';
     const appSeg = app && app.length > 0 ? app : 'shared';
     return `${this.#folderRoot}/${tenantId}/${appSeg}/${visibility || 'public'}`;
   }
@@ -228,6 +228,22 @@ export class S3Driver extends StorageDriver {
         // The thumbnail may not exist; the original must go.
         if (key === externalId) throw err;
       }
+    }
+  }
+
+  async purge() {
+    if (!this.tenantFolder) throw new Error('S3Driver.purge: this storage has no folder of its own for the tenant');
+    const prefix = `${this.#folderRoot}/${this.tenantFolder}/`;
+    let removed = 0;
+    // Always the first page: what it lists is deleted before asking again.
+    for (;;) {
+      const page = await this.#call(`list ${prefix}`, this.#client.list({ prefix, maxKeys: 1000 }));
+      const keys = (page?.contents || []).map((o) => o.key).filter((k) => k?.startsWith(prefix));
+      if (!keys.length) return removed;
+      for (let i = 0; i < keys.length; i += 20) {
+        await Promise.all(keys.slice(i, i + 20).map((key) => this.#call(`delete ${key}`, this.#client.delete(key))));
+      }
+      removed += keys.length;
     }
   }
 

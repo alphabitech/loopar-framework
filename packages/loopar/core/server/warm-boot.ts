@@ -27,6 +27,7 @@ import type { EntityRef } from '../types.ts';
 import { tenantRegistry } from './tenant-registry.ts';
 import { stopSiblings } from '../cluster/cluster.ts';
 import { edge } from '../edge/edge.ts';
+import { noteLoadedCode } from './loaded-code.ts';
 
 const TENANT_WARM_TIMEOUT_MS = Number(process.env.TENANT_WARM_TIMEOUT_MS ?? 20000);
 const SHUTDOWN_GRACE_MS = 8000;
@@ -146,6 +147,7 @@ export async function warmAndSignalReady({ server, getOrCreateTenantInstance, ap
 }) {
   const started = Date.now();
   const httpServer = server.httpServer;
+  noteLoadedCode();
 
   try {
     const stats = await warmTenants(getOrCreateTenantInstance, appsBasePath);

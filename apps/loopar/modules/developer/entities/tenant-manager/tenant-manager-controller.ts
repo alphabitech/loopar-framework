@@ -5,6 +5,8 @@ import {BaseController, loopar, tenant} from 'loopar';
 import { restartCoreProcess } from 'loopar/bin/process-manager';
 import { coreEnv, setCoreMode } from 'loopar/core/config/core-config';
 import { distIsReady } from 'loopar/core/server/runtime-mode';
+import { getJob, canSeeJob, publicJob } from 'loopar/core/jobs/jobs';
+import { tenantApps, tenantAppDependents, startTenantAppsJob, type AppAction } from './tenant-apps.ts';
 import { enqueueBuild, enqueueInstall, enqueueActivate, getBuildStatus, setEmitter } from '../../build-service.ts';
 
 setEmitter((event, payload) => loopar.emit(event, payload));
@@ -42,12 +44,57 @@ export default class TenantManagerController extends BaseController {
     // reloads (the Desk itself is served by the core). The supervisor performs
     // the restart, so the current process can safely schedule its own.
     setTimeout(() => {
-      restartCoreProcess().catch(() => { /* best-effort */ });
+      restartCoreProcess().catch((e) => console.error('[core] not restarted:', e?.message || e));
     }, 600);
 
     return this.success(`Core → ${applied}. Restarting… (tenants briefly disconnect)`, {
       notify: { type: 'warning' },
     });
+  }
+
+  // ---- The tenant's apps (the form's Apps tab) --------------------------------
+
+  #appsTenant() {
+    // Changes only by POST: a GET carries no CSRF check.
+    if (['GET', 'HEAD'].includes(String(this.method || '').toUpperCase())) loopar.throw({ code: 404, message: 'Not found' });
+    const name = String(this.name || this.query?.name || '');
+    if (!tenant.tenantNames().includes(name)) loopar.throw({ code: 404, message: `Tenant ${name}: not found` });
+    return name;
+  }
+
+  async #startApps(action: AppAction, apps: string[], options = {}) {
+    return { job: await startTenantAppsJob(this.#appsTenant(), action, apps, options) };
+  }
+
+  #appName() {
+    const app = String(this.body?.app || '').trim();
+    if (!app) loopar.throw({ status: 400, title: 'Apps', message: 'Choose an app.' });
+    return app;
+  }
+
+  async actionApps() { return await tenantApps(this.#appsTenant()); }
+
+  async actionInstallApp() { return await this.#startApps('install', [this.#appName()]); }
+
+  async actionUpdateApp() { return await this.#startApps('update', [this.#appName()]); }
+
+  /** Everything the tenant's database is behind on, requirements first. */
+  async actionUpdateApps() {
+    const { outdated } = await tenantApps(this.#appsTenant());
+    if (!outdated.length) loopar.throw({ status: 409, title: 'Apps', message: 'Its apps are up to date.' });
+    return await this.#startApps('update', outdated);
+  }
+
+  async actionUninstallApp() {
+    return await this.#startApps('uninstall', [this.#appName()], { cascade: [true, 1, '1', 'true'].includes(this.body?.cascade) });
+  }
+
+  async actionAppDependents() { return { dependents: await tenantAppDependents(this.#appsTenant(), this.#appName()) }; }
+
+  async actionJob() {
+    const job = getJob(this.query?.id || this.body?.id);
+    if (!canSeeJob(job)) loopar.throw({ code: 404, title: 'Job', message: 'This job is no longer available (it may have ended before a restart).' });
+    return { job: publicJob(job) };
   }
 
   /** Destination for opening a tenant from the list (desk or install link). */

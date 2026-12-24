@@ -12,7 +12,16 @@
 import fs from 'fs';
 import { makeTag, releaseDir, writeTag, ROOT } from './lib/release.ts';
 import { acquireBuildLock } from 'loopar/bin/build-lock';
+import { assertAppsLoad } from 'loopar/bin/code-check';
 import { writeAppsTailwindSources } from 'loopar/core/loopar/tailwind-sources';
+
+// Before anything else: a release whose apps don't load would go live broken.
+if (process.env.LOOPAR_FORCE_BUILD !== '1') {
+  try { await assertAppsLoad(ROOT); } catch (err) {
+    console.error(`❌ ${(err as Error).message}\n   To build anyway: bun loopar build --force`);
+    process.exit(1);
+  }
+}
 
 const tag = makeTag();
 

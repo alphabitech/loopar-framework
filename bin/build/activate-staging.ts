@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'pathe';
 import { execFileSync } from 'child_process';
+import { assertAppsLoad } from 'loopar/bin/code-check';
 import { ROOT, makeTag, releaseDir, writeTag } from './lib/release.ts';
 
 const STAGING = path.join(ROOT, 'build', 'staging');
@@ -19,6 +20,11 @@ if (
   !fs.existsSync(path.join(STAGING, 'server'))
 ) {
   console.error('❌ build/staging incomplete (missing client/server). Run `bun loopar build watch` first.');
+  process.exit(1);
+}
+
+try { await assertAppsLoad(ROOT); } catch (err) {
+  console.error(`❌ ${(err as Error).message}`);
   process.exit(1);
 }
 

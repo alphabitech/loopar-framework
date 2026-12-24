@@ -49,14 +49,6 @@ function appsRequiring(appName) {
     .filter((name) => parseRequires(readAppHeader(name)?.requires).includes(appName));
 }
 
-const hasClient = (dir, depth = 0) => {
-  if (depth > 6) return false;
-  let entries = [];
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return false; }
-  return entries.some((e) => e.isDirectory() && e.name !== 'node_modules' && !e.name.startsWith('.')
-    && (e.name === 'client' || hasClient(path.join(dir, e.name), depth + 1)));
-};
-
 export async function removeAppFromServer(appName) {
   if (!appName || appName === FRAMEWORK) fail('CANT_REMOVE', 'The framework itself is not removed from here.');
   const dir = loopar.makePath(loopar.pathRoot, 'apps', appName);
@@ -89,7 +81,5 @@ export async function removeAppFromServer(appName) {
   }
 
   jobStep(`Removing apps/${appName}`, 90);
-  const hadClient = hasClient(dir);
   fs.rmSync(dir, { recursive: true, force: true });
-  return { hadClient };
 }

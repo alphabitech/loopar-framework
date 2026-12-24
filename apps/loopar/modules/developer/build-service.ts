@@ -11,37 +11,12 @@
 
 import { spawn } from 'child_process';
 import { trackJob } from 'loopar/core/jobs/jobs';
-import { readBuildPending, addBuildPending, clearBuildPending } from 'loopar/bin/build-pending';
 
 const queue = [];
 let current = null;
 let child = null;
 let history = [];
 let emitFn = null;
-
-// ---- Pending build ----------------------------------------------------------
-// Code that reached the apps folder (a pull, a version switch, an app's
-// libraries or its removal) is not built on the spot: a full build takes
-// minutes and several apps are usually brought in one after the other. Each
-// change is recorded (loopar/bin/build-pending) and the App Manager asks for
-// one build. The build clears it itself (bin/build/activate.ts), wherever it
-// was started from.
-
-let pendingRoot = null;
-
-/** What changed since the last full build: [{ app, reason, at }], oldest first. */
-export function getBuildPending(root = pendingRoot) {
-  if (!root) return [];
-  pendingRoot = root;
-  return readBuildPending(root);
-}
-
-/** Record that `app`'s code changed and the server needs a full build. */
-export function markBuildPending(root, { app, reason }) {
-  pendingRoot = root;
-  addBuildPending(root, app, reason);
-  emit();
-}
 
 export function setEmitter(fn) {
   if (typeof fn === 'function') emitFn = fn;
@@ -54,7 +29,6 @@ export function snapshot() {
   return {
     build: current ? plain(current) : { state: 'idle' },
     queue: queue.map((j) => ({ id: j.id, scope: j.scope })),
-    pending: getBuildPending(),
   };
 }
 
@@ -100,6 +74,7 @@ function runNext() {
       // Don't force NODE_ENV=production for install (it must keep devDependencies).
       ...(isInstall ? {} : { NODE_ENV: 'production' }),
       BUILD_INITIATOR: job.initiator || undefined,
+      LOOPAR_FORCE_BUILD: job.force ? '1' : undefined,
       FORCE_COLOR: '0',
       TENANT_ID: undefined,
       TENANT_PATH: undefined,
@@ -128,9 +103,6 @@ function runNext() {
 
   const finish = (patch) => {
     if (patch.state === 'completed') {
-      // A full build covers every change recorded before it started (its
-      // activate step clears it too; this covers a core that outlives it).
-      if (!isInstall && !isActivate && job.scope === 'all') clearBuildPending(job.cwd, current.startedAt);
       tracked?.finish({ exitCode: patch.exitCode ?? 0 });
       // What follows a successful job (e.g. a build after an app's libraries).
       try { job.onSuccess?.(); } catch (e) { console.error(`[${tag}] after-success step failed:`, e); }
@@ -153,7 +125,7 @@ function runNext() {
   child.on('error', (err) => finish({ state: 'failed', error: err.message }));
 }
 
-export function enqueueBuild({ scope = 'all', cwd, initiator }: Record<string, any> = {}): Record<string, any> {
+export function enqueueBuild({ scope = 'all', cwd, initiator, force = false }: Record<string, any> = {}): Record<string, any> {
   const fullPending =
     (current && current.scope === 'all') || queue.some((j) => j.scope === 'all');
 
@@ -178,7 +150,7 @@ export function enqueueBuild({ scope = 'all', cwd, initiator }: Record<string, a
   }
 
   const tracked = trackJob({ kind: 'build', title: scope === 'all' ? 'Build' : `Build ${scope}`, meta: { scope } });
-  const job = { id: tracked.id, scope, cwd, initiator, tracked };
+  const job = { id: tracked.id, scope, cwd, initiator, force, tracked };
   queue.push(job);
   emit();
   runNext();

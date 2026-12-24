@@ -13,6 +13,7 @@ import { hookManager } from '../HookManager.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { requestContext } from '../server/router/request-context.ts';
 import { tenantRegistry } from '../server/tenant-registry.ts';
+import { currentActor, recordAppChange } from '../document/app-history.ts';
 import { createBackup, restoreBackup, listLocalBackups } from './engine.ts';
 import { readSettingsBare } from './settings.ts';
 import { migrateDatabase, MIGRATION_TARGETS } from '../db-migration/migrate.ts';
@@ -129,6 +130,7 @@ export function startBackupJob({ root = process.cwd(), tenant, settings, kind = 
  * requests, swap the files/DB, re-initialize on the next request.
  */
 export function startRestoreJob({ root = process.cwd(), tenant, file, passphrase, settings }: { root?: string; tenant: string; file: string; passphrase?: string; settings?: BackupSettings }) {
+  const actor = currentActor();
   return startJob(tenant, 'restore', (onStep) => restoreBackup({
     root, tenant, file, passphrase, settings, mode: 'replace', requireMadeHere: true, onStep,
     // Loopar's format: copied into a new database of the tenant's engine by
@@ -158,9 +160,10 @@ export function startRestoreJob({ root = process.cwd(), tenant, file, passphrase
       await new Promise((r) => setTimeout(r, DRAIN_MS));
       await unplugTenant(t);
     },
-    afterSwap: async (t) => {
+    afterSwap: async (t, ok) => {
       tenantRegistry.invalidate();
       reopenTenant(t);
+      if (ok) recordAppChange({ action: 'restore', note: file, ...actor }, t);
     },
   }));
 }

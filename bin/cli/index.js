@@ -37,7 +37,7 @@ const registry = {
   dev:     () => c.dev(),
   prod:    () => c.prod(),
   stop:    () => (rest.includes('--all') ? c.kill() : c.stop(siteName)),
-  restart: () => c.restart(),
+  restart: () => c.restart(...rest), // [--force]
   logs:    () => c.logs(siteName, extraArg),
   supervisor: () => c.supervisor(siteName), // [install | uninstall]
   delete:  () => c.del(siteName),
@@ -48,7 +48,8 @@ const registry = {
   user:    () => c.user(...rest), // reset-password <tenant> [email] | reset-2fa <tenant> <user>
   certs:   async () => (await import('./certs.ts')).certsCmd(rest), // [renew <domain> | email <address>]
   // Code
-  build:    () => c.build(...rest), // [watch | activate | report]
+  verify:   () => c.verify(),
+  build:    () => c.build(...rest), // [--force | status | watch | activate | report]
   generate: () => c.generate(...rest), // i18n | globals
   help:    () => c.help(),
 };

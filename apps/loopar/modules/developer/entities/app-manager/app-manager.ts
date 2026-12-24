@@ -3,8 +3,9 @@
 import fs from 'fs';
 import path from 'path';
 import { BaseDocument, loopar, fileManage, tenant } from 'loopar';
-import { getBuildPending } from '../../build-service.ts';
 import { statusApp, getRemoteUrl } from './git-actions.ts';
+import { readAppHistory } from 'loopar/core/document/app-history';
+import { appVisibility, visibilityChoices, seesOnlyOffered, isOffered } from 'loopar/core/document/app-visibility';
 import { librariesState } from 'loopar/core/document/app-libraries';
 import { headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 import {
@@ -76,6 +77,12 @@ export default class AppManager extends BaseDocument {
       });
     }
 
+    // A managed workspace isn't shown the server's private apps (app-visibility.ts).
+    if (seesOnlyOffered()) {
+      const offered = await Promise.all(rows.map((row) => isOffered(row.name, fileManage.getConfigFile('installer', loopar.makePath('apps', row.folder))?.App)));
+      for (let i = rows.length - 1; i >= 0; i--) if (!offered[i]) rows.splice(i, 1);
+    }
+
     // The framework first, then installed apps, then by name.
     return rows.sort((a, b) =>
       (b.is_framework - a.is_framework) || (b.installed - a.installed) || a.name.localeCompare(b.name));
@@ -84,9 +91,16 @@ export default class AppManager extends BaseDocument {
   /** Remote and working-tree state of the given rows (in place). */
   static async withGitStatus(rows) {
     const installed = installedSources();
+    // Whether managed workspaces are offered each app: the control plane's to see and decide.
+    const decides = tenant.isControlPlane(loopar.tenantId);
+    const choices = decides ? visibilityChoices() : {};
     await Promise.all(rows.map(async (app) => {
       // What this tenant's database was installed from (sites/<tenant>/config/app-sources.json).
       app.installed_source = installed[app.name] || null;
+      if (decides && app.name !== FRAMEWORK && !app.folder_mismatch) {
+        app.visibility = await appVisibility(app.name);
+        app.visibility_choice = choices[app.name] || null;
+      }
       if (!app.has_git && !app.is_framework) {
         app.remote_url = '';
         app.repo_status = null;
@@ -143,9 +157,9 @@ export default class AppManager extends BaseDocument {
       fields: fields || this.getFieldListNames(),
       rows: pageRows,
       dependencies: AppManager.graph(all),
+      // What was installed, updated or removed here, by whom — from this desk or the control plane.
+      history: readAppHistory(),
       // Where code work (git, versions, Get App) runs: the other tenants point there.
-      // Code waiting for a full build (pulls, versions…): the control plane's banner.
-      build_pending: getBuildPending(loopar.pathRoot),
       control_plane: tenant.controlPlaneTenants().map((name) => ({
         name, domain: tenant.readTenant(name)?.domain || `${name}.localhost`,
       })),

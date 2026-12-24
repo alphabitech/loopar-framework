@@ -37,6 +37,8 @@ export interface RequestStore {
   req?: LooparRequest;
   res?: LooparResponse;
   tenant?: TenantEntry;
+  /** Who acts on this tenant from another one (the control plane): it has no session here. */
+  operator?: { tenant: string; user: string | null };
 }
 
 
@@ -143,9 +145,13 @@ export interface TenantConfig {
   cloud: { customerEmail?: string; verifierUrl?: string; verifierToken?: string; [key: string]: unknown };
   restoredAt: string | null;
   /** Caps of the workspace. */
-  limits: { users?: number | string; domain_suffix?: string; [key: string]: unknown };
+  limits: { users?: number | string; storage_gb?: number | string; domain_suffix?: string; [key: string]: unknown };
   integrity: string;
   mail: Record<string, any>;
+  /** Who runs the workspace for its owner (null: nobody else). */
+  managedBy: { name: string; url: string } | null;
+  /** Storage lent by a control plane (core/global/storage/inherited.ts). */
+  storage: { tenant: string; entity: string; folder: string } | null;
   [key: string]: unknown;
 }
 

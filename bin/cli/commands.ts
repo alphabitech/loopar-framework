@@ -29,13 +29,13 @@ const log = console.log;
  * every tenant domain on :80/:443 (core/edge); the machine is prepared for it
  * before each start (bin/edge-setup.ts, called by the process manager).
  */
-export async function host() {
+export async function host({ force = false } = {}) {
   await $`${process.execPath} bin/setup/ensure-site.ts`.quiet().nothrow();
 
   // Stopped → start. Online → graceful reload (picks up a git pull or a
   // config/core.json change without dropping requests). Never a hard
   // restart of a live core — see startCoreProcess.
-  const ok = await ensureCoreProcess();
+  const ok = await ensureCoreProcess({ force }).catch((e) => refused(e));
   if (!ok) console.warn(yellow(`⚠️  Core start/reload reported a failure — see: bun loopar logs`));
 
   const { edgeEnabled, edgeConfig } = await import('loopar/core/config/core-config');
@@ -169,9 +169,20 @@ export async function stop(name?) {
   if (!info) log(gray(`${target} is not running.`));
 }
 
-export async function restart() {
-  await restartCoreProcess();
+/** `--force`: also when an installed app doesn't load with the new code. */
+export async function restart(...args: string[]) {
+  await restartCoreProcess({ force: args.includes('--force') }).catch((e) => refused(e));
 }
+
+/** The running core was kept (process-manager's restartCoreProcess): say why and stop. */
+function refused(e: Error): never {
+  console.error(red(`❌ ${e.message}`));
+  console.error(gray('   The server keeps running the previous code. To go ahead anyway: bun loopar restart --force'));
+  process.exit(1);
+}
+
+/** `bun loopar verify` → does every installed app load with the code on disk? */
+export const verify = () => pass(['bin/build/check-code.ts']);
 
 /**
  * Remove a process from the supervisor — the core by default, or a named
@@ -219,7 +230,7 @@ export async function logs(target?, extra?) {
 
 /** Run a script of this repo in this terminal; its exit code is ours. */
 function pass(args: string[]) {
-  const { exitCode } = Bun.spawnSync([process.execPath, ...args], { cwd: projectPath, stdio: ['inherit', 'inherit', 'inherit'] });
+  const { exitCode } = Bun.spawnSync([process.execPath, ...args], { cwd: projectPath, env: process.env, stdio: ['inherit', 'inherit', 'inherit'] });
   process.exit(exitCode ?? 1);
 }
 
@@ -230,16 +241,22 @@ function usage(text: string): never {
 
 /**
  * `bun loopar build` → a new release, made live (the same as `bun run build`).
+ *   --force    even if an installed app doesn't load with this code
+ *   status     does the code need a build, or is a restart enough?
  *   watch      keep build/staging fresh in the background
  *   activate   make build/staging the live release
  *   report     what the first load of a page downloads
  */
 export async function build(what?: string, ...args: string[]) {
-  if (!what) return pass(['run', 'build']);
+  if (!what || what === '--force') {
+    if (what) process.env.LOOPAR_FORCE_BUILD = '1';
+    return pass(['run', 'build']);
+  }
+  if (what === 'status') return pass(['bin/build/status.ts', ...args]);
   if (what === 'watch') return watch();
   if (what === 'activate') return pass(['bin/build/activate-staging.ts']);
   if (what === 'report') return pass(['bin/build/bundle-report.ts', ...args]);
-  usage('bun loopar build [watch | activate | report]');
+  usage('bun loopar build [--force | status | watch | activate | report]');
 }
 
 /** `bun loopar generate <i18n | globals>` → files of the repo written from its code. */
@@ -497,6 +514,8 @@ const HELP: [group: string, commands: [command: string, what: string][]][] = [
   ]],
   ['Build', [
     ['build', 'a new release, made live'],
+    ['verify', 'does every installed app load with the code on disk?'],
+    ['build status', 'does the code need a build, or is a restart enough?'],
     ['build watch', 'keep build/staging fresh in the background'],
     ['build activate', 'make build/staging the live release'],
     ['build report', 'what the first page load downloads'],

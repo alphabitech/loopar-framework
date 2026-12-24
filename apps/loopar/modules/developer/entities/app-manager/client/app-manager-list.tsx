@@ -3,6 +3,7 @@
 import { ListLayout, useList } from '@loopar/list';
 import loopar from "loopar";
 import { useEffect, useRef, useState } from "react";
+import { AppHistory } from "./app-history";
 
 import { Card } from '@cn/components/ui/card';
 import {
@@ -38,7 +39,7 @@ import {
   HistoryIcon,
   PinIcon,
   TagIcon,
-  PackageIcon,
+  PackageIcon, EyeIcon, EyeOffIcon
 } from 'lucide-react';
 import { AppDependencies } from './app-dependencies';
 import { openJobProgress, useJobEvents, isActiveJob, shouldPoll } from '@@components/job-progress';
@@ -184,14 +185,20 @@ function AppIcon({ app, color, className = "h-11 w-11" }: Record<string, any>) {
   );
 }
 
-function AppCard({app, action}: Record<string, any>) {
+/**
+ * `site`: the card of an app in another site, on the control plane (Tenant
+ * Manager): only what changes that site — install, update, uninstall. The
+ * code work (git, versions, libraries) is the server's, in the App Manager.
+ */
+export function AppCard({ app, action, site = false, canUninstall = true }: Record<string, any>) {
+  const canDo = (verb: string) => !site && award('App Manager', verb);
   const color = loopar.bgColor(app.name);
   const isFramework = !!app.is_framework;
-  const isInstalled = !!(app.installed || isFramework);
+  const isInstalled = !!(app.installed || (isFramework && !site));
   const mismatch = !!app.folder_mismatch;
-  const needsUpdate = !!app.installed && app.installed_version !== app.version;
+  const needsUpdate = !!app.installed && (app.installed_version !== app.version || app.pending_migrations > 0);
   const isRollback = needsUpdate && compareVersion(app.version, app.installed_version) < 0;
-  const hasGitDir = !!(app.has_git || isFramework);
+  const hasGitDir = !site && !!(app.has_git || isFramework);
   const hasRemote = !!app.remote_url;
 
   const status = app.repo_status || null;
@@ -249,7 +256,13 @@ function AppCard({app, action}: Record<string, any>) {
   const remoteHref = !isFramework && /^https?:\/\//.test(app.remote_url || '') ? app.remote_url.replace(/\.git$/, '') : null;
 
   const discard = () => action(app.name, 'discard', repoMode === 'full' ? true : { wasInstalled: app.installed });
+  // Whether managed sites are offered it (control plane only: the server sends it nowhere else).
+  const visibility = !site && app.visibility;
+  const choose = (value: string) => loopar.call('App Manager', 'visibility', { body: { app_name: app.name, visibility: value } }).then(() => loopar.refresh()).catch(() => {});
   const menu = [
+    visibility === 'public' && { key: 'hide', label: __('Hide from managed sites'), icon: EyeOffIcon, tone: 'default', onSelect: () => choose('private') },
+    visibility === 'private' && { key: 'offer', label: __('Offer to managed sites'), icon: EyeIcon, tone: 'default', onSelect: () => choose('public') },
+    visibility && app.visibility_choice && { key: 'auto-visibility', label: __('Offer it as its repository is'), icon: RotateCcwIcon, tone: 'default', onSelect: () => choose('') },
     (repoMode === 'full' || repoMode === 'local') && canSwitchVersion && { key: 'versions', label: __('Versions'), icon: HistoryIcon, tone: 'default', onSelect: () => openVersions(app) },
     (repoMode === 'full' || repoMode === 'local') && canDo('discard') && { key: 'discard', label: __('Discard local changes'), icon: RotateCcwIcon, onSelect: discard },
     // Development: a data migration to ship with the app's next version (app-migrations.js).
@@ -257,7 +270,7 @@ function AppCard({app, action}: Record<string, any>) {
     hasLibs && !libsPending && canLibraries && !mismatch && { key: 'libraries', label: __('Reinstall libraries'), icon: PackageIcon, tone: 'default', onSelect: () => action(app.name, 'libraries') },
     // Not installed here: the folder itself can go (server owner's tenant; the server checks every other site).
     !app.installed && !isFramework && !mismatch && canDo('remove') && { key: 'remove', label: __('Remove from server'), icon: Trash2Icon, onSelect: () => action(app.name, 'remove', true) },
-    app.installed && !isFramework && { key: 'uninstall', label: __('Uninstall'), icon: Trash2Icon, onSelect: () => action(app.name, 'uninstall') },
+    app.installed && !isFramework && canUninstall && { key: 'uninstall', label: __('Uninstall'), icon: Trash2Icon, onSelect: () => action(app.name, 'uninstall') },
   ].filter(Boolean);
 
   return (
@@ -280,6 +293,11 @@ function AppCard({app, action}: Record<string, any>) {
               <span title={__("Framework")} className="flex-shrink-0 text-violet-400"><InfinityIcon className="h-4 w-4" /></span>
             )}
             {!!app.is_template && <Pill tone="blue" className="flex-shrink-0">{__("Template")}</Pill>}
+            {visibility === 'private' && (
+              <span className="flex-shrink-0 text-muted-foreground" title={app.visibility_choice ? __("Managed sites don't see it: you hid it") : __("Managed sites don't see it: its repository is private")}>
+                <EyeOffIcon className="h-3.5 w-3.5" />
+              </span>
+            )}
           </div>
           <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground" title={app.description || undefined}>
             {app.description || <span className="italic opacity-60">{__("No description")}</span>}
@@ -423,7 +441,7 @@ function AppCard({app, action}: Record<string, any>) {
         )}
 
         <div className="ml-auto flex items-center gap-0.5">
-          {isInstalled && (
+          {isInstalled && !site && (
             <Link
               variant="ghost"
               inModal
@@ -682,7 +700,6 @@ function sendAppAction(appName?, action?, optsOrSlide: boolean | Record<string, 
     }
     if (!GIT_VERBS.includes(verb)) return;
     result.then((r) => {
-      // A pull that changed files starts a build: its output is a job too.
       setTimeout(() => loopar.refresh(), 600);
     }).catch(() => {});
   };
@@ -990,32 +1007,45 @@ export const config = {
   },
 };
 
-const PENDING_REASON = { pull: 'pulled', version: 'version changed', libraries: 'libraries', removed: 'removed' };
+const PENDING_REASON = { code: 'client code', removed: 'removed', libraries: 'libraries', styles: 'styles' };
+const NOTHING_PENDING = { state: 'current', changes: [] };
 
 /**
- * Code brought to the server (pulls, versions, libraries, removals) waits for
- * one full build instead of building after each app: this banner lists what
- * changed and starts the build. Control plane only (the server builds once
- * for every site); it goes away when a full build succeeds.
+ * New code on the server (pulled from here or from a console) waits for one
+ * build of everything, or only for a reload when nothing the live build uses
+ * changed: this banner says which and does it. Control plane only (the server
+ * builds once for every site), in production.
  */
 function BuildPendingBanner() {
   const { ctrl } = useList();
-  const pending = ctrl?.Document?.build_pending || [];
+  const [pending, setPending] = useState<Record<string, any>>(NOTHING_PENDING);
+  const [reload, setReload] = useState<string[]>([]);
   const [running, setRunning] = useState(null);
+  const [reloading, setReloading] = useState(false);
+  const [problems, setProblems] = useState<Record<string, any>[]>([]);
   const allowed = canDo('build');
+  const rows = ctrl?.Document?.rows;
 
-  // A full build already running when the page opens (started earlier, or from the Tenant Manager).
+  // Again with each refresh of the list (after a pull). It also brings a full
+  // build already running (started earlier, or from the Tenant Manager).
   useEffect(() => {
     if (!allowed) return;
+    let stale = false;
     loopar.call('App Manager', 'buildPending', { freeze: false, notifyError: false })
       .then((r) => {
-        const b = r?.build;
+        if (stale || !r) return;
+        setPending(r.pending || NOTHING_PENDING);
+        setReload(r.reload || []);
+        setProblems(r.problems || []);
+        setReloading(false);
+        const b = r.build;
         if (b?.state === 'running' && b.scope === 'all' && b.id) {
           setRunning({ id: b.id, kind: 'build', title: 'Build', state: 'running', meta: { scope: 'all' } });
         }
       })
       .catch(() => {});
-  }, [allowed]);
+    return () => { stale = true; };
+  }, [allowed, rows]);
 
   // A full build that ends (from here or the Tenant Manager): read the list again.
   useJobEvents((event) => {
@@ -1026,10 +1056,12 @@ function BuildPendingBanner() {
     if (event.state === 'completed') loopar.refresh({ freeze: false });
   });
 
-  if (!allowed || (!pending.length && !running)) return null;
+  // Can't tell (a release from before builds recorded what they used): build when something was pulled.
+  const needsBuild = pending.state === 'outdated' || (pending.state === 'unknown' && reload.length > 0);
+  if (!allowed || (!needsBuild && !reload.length && !running)) return null;
 
-  const build = () => {
-    loopar.call('App Manager', 'build', { freeze: false })
+  const build = (force = false) => {
+    loopar.call('App Manager', 'build', { body: { force: force ? 1 : 0 }, freeze: false })
       .then((r) => {
         if (!r?.job) return;
         setRunning(r.job);
@@ -1038,16 +1070,67 @@ function BuildPendingBanner() {
       .catch(() => {}); // error already toasted by http.jsx
   };
 
+  const reloadCore = (force = false) => {
+    setReloading(true);
+    loopar.call('App Manager', 'reloadCore', { body: { force: force ? 1 : 0 }, freeze: false })
+      // The new core answers once it is ready; the old one serves until then.
+      .then(() => setTimeout(() => loopar.refresh({ freeze: false }), 12000))
+      .catch(() => setReloading(false));
+  };
+
+  // The new code would break apps that are in use: nothing goes live until they match.
+  if (problems.length && !running) {
+    const broken = [...new Set(problems.map((p) => p.app))].join(', ');
+    const anyway = () => loopar.confirm({
+      title: `${__("Put it live anyway?")}`,
+      content: `<strong>${broken}</strong> ${__("will fail on every site that uses it until its matching version is here.")}`,
+      ok: () => (needsBuild ? build(true) : reloadCore(true)),
+    });
+    return (
+      <div role="alert" className="mb-4 flex flex-wrap items-start gap-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm ring-1 ring-inset ring-red-500/25">
+        <TriangleAlertIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-500" />
+        <div className="min-w-0 flex-1">
+          <span className="font-medium text-red-500">{__("Not ready to go live")}</span>
+          <span className="text-muted-foreground">{' · '}{broken} {__("doesn't work with the new code. The sites keep running the current one: bring the matching version and it can go live.")}</span>
+          <ul className="mt-1 max-h-32 overflow-y-auto font-mono text-[11px] text-muted-foreground">
+            {problems.map((p, i) => <li key={i} className="break-words">{p.file} — {p.message}</li>)}
+          </ul>
+        </div>
+        <Button size="sm" variant="secondary" className="h-8" disabled={reloading} onClick={anyway}>{__("Go live anyway")}</Button>
+      </div>
+    );
+  }
+
+  if (!needsBuild && !running) {
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-sky-500/10 px-3 py-2 text-sm ring-1 ring-inset ring-sky-500/25">
+        <RefreshCcwDotIcon className="h-4 w-4 flex-shrink-0 text-sky-500" />
+        <div className="min-w-0 flex-1">
+          <span className="font-medium text-sky-500">{__("Needs a reload")}</span>
+          <span className="text-muted-foreground">{' · '}{reload.join(', ')}</span>
+          <p className="text-xs text-muted-foreground">
+            {__("The new code doesn't change the build: reloading the server is enough. Bring in every app first.")}
+          </p>
+        </div>
+        <Button size="sm" className="h-8 bg-sky-500 text-white hover:bg-sky-500/80" disabled={reloading} onClick={() => reloadCore()}>
+          {reloading
+            ? <><Loader2Icon className="mr-1.5 h-4 w-4 animate-spin" /> {__("Reloading…")}</>
+            : <><RefreshCcwDotIcon className="mr-1.5 h-4 w-4" /> {__("Reload now")}</>}
+        </Button>
+      </div>
+    );
+  }
+
+  const why = pending.changes.length
+    ? pending.changes.map((c) => c.reason === 'styles' ? __('styles') : `${c.app} (${__(PENDING_REASON[c.reason] || c.reason)})`)
+    : reload;
+
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm ring-1 ring-inset ring-amber-500/25">
       <TriangleAlertIcon className="h-4 w-4 flex-shrink-0 text-amber-500" />
       <div className="min-w-0 flex-1">
         <span className="font-medium text-amber-500">{__("Needs a build")}</span>
-        {pending.length > 0 && (
-          <span className="text-muted-foreground">
-            {' · '}{pending.map((p) => `${p.app} (${__(PENDING_REASON[p.reason] || p.reason)})`).join(', ')}
-          </span>
-        )}
+        {why.length > 0 && <span className="text-muted-foreground">{' · '}{why.join(', ')}</span>}
         <p className="text-xs text-muted-foreground">
           {__("Bring in every app first, then build once: the build applies them to every site on this server.")}
         </p>
@@ -1057,7 +1140,7 @@ function BuildPendingBanner() {
           <Loader2Icon className="mr-1.5 h-4 w-4 animate-spin" /> {__("Building…")}
         </Button>
       ) : (
-        <Button size="sm" className="h-8 bg-amber-500 text-white hover:bg-amber-500/80" onClick={build}>
+        <Button size="sm" className="h-8 bg-amber-500 text-white hover:bg-amber-500/80" onClick={() => build()}>
           <RefreshCcwDotIcon className="mr-1.5 h-4 w-4" /> {__("Build now")}
         </Button>
       )}
@@ -1084,12 +1167,18 @@ function ControlPlaneNote() {
   );
 }
 
+function SiteHistory() {
+  const { ctrl } = useList();
+  return <AppHistory entries={ctrl?.Document?.history} />;
+}
+
 export default function AppManagerList() {
   return (
     <ListLayout actions={actions()} gridTemplate={gridTemplate} gridMinWidth="24rem">
       <ControlPlaneNote />
       <BuildPendingBanner />
       <ActiveJobs />
+      <SiteHistory />
     </ListLayout>
   );
 }

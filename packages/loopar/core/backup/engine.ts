@@ -741,11 +741,16 @@ export async function restoreBackup({ root = process.cwd(), tenant, file, passph
             onStep('database');
             await restoreDatabase(root, target, dialect, path.join(work, manifest.database.file));
           }
+          // What happened to its apps after the backup still happened (app-history.ts).
+          if (mode === 'replace' && fs.existsSync(path.join(previous, 'history'))) {
+            await rmrf(path.join(siteDir(root, target), 'history'));
+            await fs.promises.cp(path.join(previous, 'history'), path.join(siteDir(root, target), 'history'), { recursive: true });
+          }
           // A backup without files only replaced data and config: keep this
           // server's uploads, themes… (everything but what was restored).
           if (mode === 'replace' && !manifest.files?.included) {
             for (const entry of await fs.promises.readdir(previous)) {
-              if (['config.json', 'config', 'database', 'sessions'].includes(entry)) continue;
+              if (['config.json', 'config', 'database', 'sessions', 'history'].includes(entry)) continue;
               await fs.promises.rename(path.join(previous, entry), path.join(siteDir(root, target), entry)).catch(() => {});
             }
           }

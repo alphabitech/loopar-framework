@@ -14,6 +14,7 @@ import {
   reloadProcess,
 } from './supervisor/client.ts';
 import { projectPath, projectName, LOG_DATE_FORMAT, type ProcessConfig } from './supervisor/protocol.ts';
+import { assertAppsLoad } from './code-check.ts';
 
 export { corePort, coreEnv, projectPath, projectName, LOG_DATE_FORMAT };
 export {
@@ -127,8 +128,13 @@ export async function startCoreProcess() {
  * Restart the core, re-reading config/core.json. In production on Linux the
  * new core takes over before the old one drains (no gap, and the old one
  * keeps serving if the new one fails to start); elsewhere a brief restart.
+ *
+ * In production a core that is serving is only replaced when every installed
+ * app loads with the code on disk (code-check.ts): it throws otherwise, and
+ * the current core goes on. `force` skips that check.
  */
-export async function restartCoreProcess() {
+export async function restartCoreProcess({ force = false } = {}) {
+  if (!force && coreEnv() === 'production' && (await coreProcessStatus()) === 'online') await assertAppsLoad(projectPath);
   await prepareMachine();
   const config = coreConfig();
   console.log(styleText('cyan', `${config.overlapReload ? 'Reloading' : 'Restarting'} core "${config.name}"…`));
@@ -137,8 +143,8 @@ export async function restartCoreProcess() {
 }
 
 /** Stopped → start; online → restart with the current code and config/core.json. */
-export async function ensureCoreProcess() {
-  return (await coreProcessStatus()) === 'online' ? restartCoreProcess() : startCoreProcess();
+export async function ensureCoreProcess({ force = false } = {}) {
+  return (await coreProcessStatus()) === 'online' ? restartCoreProcess({ force }) : startCoreProcess();
 }
 
 /**

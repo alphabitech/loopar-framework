@@ -46,6 +46,8 @@ export interface Job {
   title: string;
   key: string | null;
   tenant: string | null;
+  /** The tenant it works on, when it isn't its own (the control plane updating another site). */
+  on?: string | null;
   user: string | null;
   meta: Record<string, any> | null;
   state: JobState;
@@ -77,6 +79,11 @@ export interface JobSpec {
   title?: string;
   key?: string | null;
   meta?: Record<string, any> | null;
+  /**
+   * Another tenant the job works on: `key` locks that one, against its own
+   * jobs too. The job stays its starter's: only they follow it.
+   */
+  on?: string | null;
 }
 
 /** The controls a running job reports through (startJob's `run(ctl)`, trackJob). */
@@ -109,9 +116,9 @@ const now = () => Date.now();
 /** What the client sees of a job. */
 export function publicJob(job: Job | null, { withLog = true } = {}) {
   if (!job) return null;
-  const { id, kind, title, tenant, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta } = job;
+  const { id, kind, title, tenant, on, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta } = job;
   return {
-    id, kind, title, tenant, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta,
+    id, kind, title, tenant, on, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta,
     ...(withLog ? { log: job.log } : { logSize: job.log.length }),
   };
 }
@@ -211,11 +218,12 @@ function setPercent(job: Job, value: unknown) {
 }
 
 /** A job record for work that runs elsewhere (a child process): see trackJob. */
-function createJob({ kind, title, key = null, tenant, user, meta = null }: JobSpec & { tenant?: string | null; user?: string | null }): Job {
+function createJob({ kind, title, key = null, tenant, user, meta = null, on = null }: JobSpec & { tenant?: string | null; user?: string | null }): Job {
   const job: Job = {
     id: crypto.randomUUID(),
     kind, title: title || kind, key,
     tenant: tenant ?? loopar.tenantId ?? null,
+    on,
     user: user ?? loopar.auth?.user?.() ?? null,
     meta,
     state: 'queued',
@@ -238,7 +246,7 @@ function createJob({ kind, title, key = null, tenant, user, meta = null }: JobSp
 function runningWithKey(tenant: string | null, key: string | null): Job | null {
   if (!key) return null;
   for (const job of [...jobs.values(), ...remoteJobs.values()]) {
-    if (job.tenant === tenant && job.key === key && ['queued', 'running'].includes(job.state)) return job;
+    if ((job.on ?? job.tenant) === tenant && job.key === key && ['queued', 'running'].includes(job.state)) return job;
   }
   return null;
 }
@@ -320,17 +328,23 @@ function controls(job: Job): JobControls {
  * request's async context (tenant, user) carries over to the job.
  * Returns the public job (or the running one with the same `key`).
  */
-export function startJob({ kind, title, key = null, meta = null, run }: JobSpec & { run: (ctl: JobControls) => unknown }): ReturnType<typeof publicJob> & { alreadyRunning?: boolean } {
+export function startJob({ kind, title, key = null, meta = null, on = null, run }: JobSpec & { run: (ctl: JobControls) => unknown }): ReturnType<typeof publicJob> & { alreadyRunning?: boolean } {
   const tenant = loopar.tenantId ?? null;
-  const running = runningWithKey(tenant, key);
+  const works = on ?? tenant;
+  const running = runningWithKey(works, key);
+  if (running && running.tenant !== tenant) {
+    // Someone else's: it can't be followed from here.
+    throw Object.assign(new Error(on ? `"${on}" is already being updated from its own desk. Try again when it finishes.` : 'This site is being updated. Try again in a moment.'),
+      { status: 503, code: 'APP_OPERATION_IN_PROGRESS', title: 'Updating', retryable: true });
+  }
   if (running) return { ...publicJob(running), alreadyRunning: true };
 
-  const job = createJob({ kind, title, key, tenant, meta });
+  const job = createJob({ kind, title, key, tenant, meta, on });
   const ctl = controls(job);
 
   setImmediate(() => {
     jobContext.run(ctl, async () => {
-      if (key && tenant) activeByTenant.set(tenant, ctl);
+      if (key && works) activeByTenant.set(works, ctl);
       ctl.start();
       try {
         ctl.finish((await run(ctl)) ?? null);
@@ -341,7 +355,7 @@ export function startJob({ kind, title, key = null, meta = null, run }: JobSpec 
         console.error(`[jobs] ${job.kind} "${job.title}" failed: ${e?.message || e}${rec ? ` (error ${rec.id})` : ''}`);
         ctl.fail(e);
       } finally {
-        if (activeByTenant.get(tenant) === ctl) activeByTenant.delete(tenant);
+        if (activeByTenant.get(works) === ctl) activeByTenant.delete(works);
       }
     });
   });

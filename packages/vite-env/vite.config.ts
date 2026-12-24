@@ -8,6 +8,7 @@ import { compression, defineAlgorithm } from 'vite-plugin-compression2';
 import { constants } from 'zlib';
 import tailwindcss from '@tailwindcss/vite';
 import { looparApps } from './loopar-apps.ts';
+import { buildInputs } from './build-inputs.ts';
 
 const framework = process.cwd();
 
@@ -98,6 +99,7 @@ export default defineConfig(({ command }) => {
     plugins: [
       cssFirst(),
       looparApps(),
+      buildInputs(target),
       tailwindcss(),
       react({
         ...(hasReactCompiler && { compiler: true }),

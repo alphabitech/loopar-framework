@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { buildId } from "../server/build-info.ts";
 import AuthController from "../auth/AuthController.ts";
 import { signWorkspaceToken } from "../auth/workspace-token.ts";
-import { loopar, fileManager, PermissionManager, sidebarDashboards } from "loopar";
+import { loopar, tenant, fileManager, PermissionManager, sidebarDashboards } from "loopar";
 import { shouldServeProduction } from "../server/runtime-mode.ts";
 import { kioskHeadTags } from "../global/kiosk-manifest.ts";
 import { activeAnnouncement } from "../global/announcements.ts";
@@ -112,6 +112,8 @@ interface WorkspacePayload {
   installed_apps?: string[];
   has_website?: boolean;
   brand_mark?: unknown;
+  /** Who runs this workspace for its owner ({ name, url }; null: nobody else). */
+  managed_by?: unknown;
   web_app?: unknown;
   site_languages?: unknown;
   announcement?: unknown;
@@ -151,6 +153,7 @@ export default class WorkspaceController extends AuthController {
       WORKSPACE.has_website = !!loopar.webApp?.name;
       // The company's mark on the Start button (white label); null shows the Loopar logo.
       WORKSPACE.brand_mark = await companyMark();
+      WORKSPACE.managed_by = tenant.readTenant(loopar.tenantId)?.managedBy || null;
     } else if (workspace === "web" || workspace === "kiosk") {
       // Kiosk pages are web pages without the site's navigation: same app (logo, theme).
       // Footer, copyright… in the visitor's language (App translatable fields).

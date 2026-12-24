@@ -201,6 +201,19 @@ export class Loopar extends Document {
       }
     }
 
+    // The storage a control plane lends (storage/inherited.ts): always
+    // registered, and where new files go unless the workspace chose its own.
+    if (tenant.readTenant(this.tenantId)?.storage) {
+      try {
+        const { inheritedDriver } = await import('./global/storage/inherited.ts');
+        const driver = await inheritedDriver(this.tenantId);
+        drivers.push(driver);
+        active ??= driver.name;
+      } catch (err) {
+        console.warn(`[storage] ${this.tenantId}: the control plane's storage can't be used (${err?.message || err}); new uploads go to local.`);
+      }
+    }
+
     if (activeName && activeName !== 'Local' && !entities.includes(activeName)) {
       console.warn(`[storage] "${activeName}" is not a storage; new uploads go to local.`);
     }
