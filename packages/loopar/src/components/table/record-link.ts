@@ -16,3 +16,20 @@ export const recordAction = (Entity?, row = null, { portal = false }: Record<str
 
 export const recordLink = (Entity?, name?, row = null, opts?) =>
   `${recordAction(Entity, row, opts)}?name=${encodeURIComponent(name)}`;
+
+/** May the user duplicate records of this entity? (a new record, filled with the values of one) */
+export const canDuplicate = (Entity: Record<string, any> = {}) =>
+  !!Entity.name && !Entity.read_only && !Entity.is_single && canOn(Entity.name, "create");
+
+/** The new form of `Entity` filled with the values of the record `name`. */
+export const duplicateLink = (Entity?, name?) =>
+  `/desk/${Entity.name}/create?duplicate=${encodeURIComponent(name)}`;
+
+/**
+ * Where the entity itself is edited, or null: in development only (in
+ * production the source lock denies `update` on entities and builders to everyone).
+ */
+export const definitionLink = (Entity: Record<string, any> = {}) =>
+  Entity.name && Entity.built_with && canOn(Entity.built_with, "update")
+    ? `/desk/${Entity.built_with}/update?name=${encodeURIComponent(Entity.name)}`
+    : null;

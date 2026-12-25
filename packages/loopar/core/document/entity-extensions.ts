@@ -37,6 +37,7 @@ import { loopar } from '../loopar.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 import { rewriteIdentifiers } from './field-rename.ts';
 import { relatedLinkField } from './related-list.ts';
+import { duplicateValues } from './duplicate.ts';
 
 const SEP = '__';
 /** Form switch: the base record has this extension. */
@@ -314,6 +315,17 @@ export async function extensionFormData(ext: Extension, name, { user = loopar.au
     data: await formData(ext, pair, false),
     linkTitles: mergeTitles(await pair.baseDoc.linkTitles(), await pair.extDoc.linkTitles()),
   };
+}
+
+/** What a new extension form starts with when it duplicates the base record `name` (document/duplicate.ts). */
+export async function extensionDuplicate(ext: Extension, name, { user = loopar.auth.user() } = {}) {
+  const pair = await loadPair(ext, name, user);
+  const data: Record<string, any> = {};
+  for (const [key, value] of Object.entries(pair.enabled ? await duplicateValues(pair.extDoc) : {})) {
+    if (key !== ext.field) data[key] = value;
+  }
+  for (const [key, value] of Object.entries(await duplicateValues(pair.baseDoc))) data[baseKey(ext, key)] = value;
+  return { data, linkTitles: mergeTitles(await pair.baseDoc.linkTitles(), await pair.extDoc.linkTitles()) };
 }
 
 /**

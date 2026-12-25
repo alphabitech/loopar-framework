@@ -15,6 +15,7 @@ import { readDeskPins } from "../document/desk-pins.ts";
 import { deskKind, entityRelevance } from "../document/desk-destinations.ts";
 import { companyMark } from "../global/company.ts";
 import { assetsVersion, versioned } from "../global/assets-version.ts";
+import { scriptJson } from "../global/script-json.ts";
 import fs from 'fs';
 import type { EntityRef } from '../types.ts';
 import type { ControllerProps } from '../auth/AuthController.ts';
@@ -309,8 +310,7 @@ export default class WorkspaceController extends AuthController {
     if ((__META__.name || this.workspace) === "web") {
       const jsonLd = await organizationJsonLd(this.req).catch(() => null);
       if (jsonLd) {
-        const json = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
-        headTags += `<script type="application/ld+json">${json}</script>`;
+        headTags += `<script type="application/ld+json">${scriptJson(jsonLd)}</script>`;
       }
     }
     const cookieTheme = loopar.cookie.get('vite-ui-theme');
@@ -324,10 +324,8 @@ export default class WorkspaceController extends AuthController {
     let themeVersion = '0';
     try { themeVersion = Math.floor(fs.statSync(loopar.themeCssPath()).mtimeMs).toString(36); } catch {}
 
-    // `<` escaped so a translation can never close the script element.
-    const i18nJson = JSON.stringify(clientI18nPayload(language)).replace(/</g, "\\u003c");
-
     // What each placeholder comment of the template (main.html) becomes.
+    // Data inside a <script> always goes through scriptJson (escapes `<`).
     const slots: Record<string, string> = {
       'ssr-outlet': fragment,
       '__favicon__': `<link rel="icon" href="${faviconSrc || versioned("/assets/public/loopar-favicon.ico")}"/>${kioskTags}`,
@@ -335,14 +333,14 @@ export default class WorkspaceController extends AuthController {
       <link rel="stylesheet" href="/assets/public/theme.css?v=${themeVersion}"/>
     `,
       '__loopar-meta-data__': `
-      <script>window.__LOOPAR_I18N__ = ${i18nJson};window.__LOOPAR_ASSETS_V__ = ${JSON.stringify(assetsVersion())};</script>
+      <script>window.__LOOPAR_I18N__ = ${scriptJson(clientI18nPayload(language))};window.__LOOPAR_ASSETS_V__ = ${scriptJson(assetsVersion())};</script>
       <script id="__loopar-meta-data__" type="application/json">
-        ${JSON.stringify(__META__)}
+        ${scriptJson(__META__)}
       </script>
     `,
       '__loopar-env__': `
       <script>
-        window.process = ${JSON.stringify({
+        window.process = ${scriptJson({
           env: {
             // The tenant identity the client needs is __META__.site (set above);
             // process.env.TENANT_ID no longer exists in the tenant-less core, so

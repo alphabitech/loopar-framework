@@ -4,7 +4,7 @@ import { StateBadge, useWorkflowActions } from "../form/workflow-bar";
 import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
 import { Button } from "@cn/components/ui/button";
-import { PlusIcon, SaveIcon, ArrowBigRight, MenuIcon, GridIcon, KanbanIcon, ListTreeIcon, CalendarIcon, MapIcon, ChartColumnIcon, CheckIcon, PrinterIcon, PanelRightIcon, PencilIcon, FileTextIcon, TextCursorInputIcon } from "lucide-react";
+import { PlusIcon, SaveIcon, ArrowBigRight, MenuIcon, GridIcon, KanbanIcon, ListTreeIcon, CalendarIcon, MapIcon, ChartColumnIcon, CheckIcon, PrinterIcon, PanelRightIcon, PencilIcon, FileTextIcon, TextCursorInputIcon, CopyIcon, SquarePenIcon } from "lucide-react";
 import {Link} from "@link";
 import { useDocument, useViewOptions } from "@loopar/document";
 import { canOn } from "@context/permissions";
@@ -18,6 +18,7 @@ import { ScheduleAction, eventTarget } from "../form/record-events";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
+import { canDuplicate, definitionLink, duplicateLink } from "@@table/record-link.ts";
 import { __ } from "@global/i18n";
 import { RecordTranslationsButton, useRecordTranslations } from "../../components/translation/record-translations";
 
@@ -104,6 +105,29 @@ const RenameAction = ({ Document }: Record<string, any>) => {
 const canRename = (Document?, canUpdate?) =>
   !!(Document.Entity?.is_builder && !Document.isNew && Document.name && canUpdate
     && ["update", "view"].includes(Document.meta?.action));
+
+/** An entry of the "⋯" menu that opens in a new tab: the page the user is on stays as it is. */
+const NewTabEntry = ({ to, icon: Icon, children }: Record<string, any>) => (
+  <Link variant="ghost" className="w-full justify-start" to={to} target="_blank">
+    <Icon className="pr-1" />
+    {children}
+  </Link>
+);
+
+/** "Duplicate" (a saved record) and "Edit Entity" (lists and forms, in development). */
+function documentEntries(Document?) {
+  const { Entity = {}, meta = {}, name } = Document;
+  const onRecord = ["update", "view"].includes(meta.action) && !Document.isNew && !!name;
+  const definition = ["list", "create", "update", "view"].includes(meta.action) ? definitionLink(Entity) : null;
+  return [
+    ...(onRecord && canDuplicate(Entity) ? [["__duplicate", (
+      <NewTabEntry key="__duplicate" to={duplicateLink(Entity, name)} icon={CopyIcon}>{__("Duplicate")}</NewTabEntry>
+    )]] : []),
+    ...(definition ? [["__definition", (
+      <NewTabEntry key="__definition" to={definition} icon={SquarePenIcon}>{__("Edit {0}", [__(Entity.built_with)])}</NewTabEntry>
+    )]] : []),
+  ];
+}
 
 /** "Edit" on a read-only view, for users who may edit the record. */
 function editTarget(Document?) {
@@ -318,7 +342,10 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
     ["__print", <PrintToggle key="__print" Document={Document} />],
     ...(panel?.available ? [["__panel", <PanelToggle key="__panel" panel={panel} />, panel.className]] : []),
   ];
-  const menu = canRename(Document, canUpdate) ? [["__rename", <RenameAction key="__rename" Document={Document} />]] : [];
+  const menu = [
+    ...(canRename(Document, canUpdate) ? [["__rename", <RenameAction key="__rename" Document={Document} />]] : []),
+    ...documentEntries(Document),
+  ];
 
   const primary = hasSave ? <SaveButton /> : planned.primary ? <ActionButton action={planned.primary} variant="default" /> : null;
   const tabs = typeof headerTabs === "function" ? headerTabs() : headerTabs;

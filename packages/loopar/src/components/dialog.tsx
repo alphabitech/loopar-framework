@@ -198,11 +198,15 @@ const MetaDialog = (props?) => {
             no visible title (kept for screen readers), no footer; the close button stays. */}
         <DialogContent className={`sm:max-w-md ${sizes[props.size || "sm"]} flex flex-col ${props.bare ? "gap-0 p-0" : ""}`}>
           <DialogHeader className={props.bare ? "sr-only" : undefined}>
-            <DialogTitle className="flex space-x-2">
-              {props.icon ? props.icon : (props.type && <Icon type={props.type} size={36} className=" opacity-50"/>)}
-              {/* DialogTitle is the heading (an <h2>): the text goes in a span. */}
-              <span className="text-2xl">{props.title}</span>
-            </DialogTitle>
+            {/* titleActions: controls next to the heading, not part of its text. */}
+            <div className="flex items-center gap-2">
+              <DialogTitle className="flex space-x-2">
+                {props.icon ? props.icon : (props.type && <Icon type={props.type} size={36} className=" opacity-50"/>)}
+                {/* DialogTitle is the heading (an <h2>): the text goes in a span. */}
+                <span className="text-2xl">{props.title}</span>
+              </DialogTitle>
+              {props.titleActions}
+            </div>
           </DialogHeader>
           {/* asChild: a <div>, not Radix's <p> — the content holds blocks (paragraphs, lists, forms). */}
           <DialogDescription asChild className={`overflow-auto ${props.size == 'full' ? 'flex min-h-0 flex-1 flex-col' : props.size == 'xl' ? 'max-h-[85vh]' : 'max-h-[80vh]'}`}>

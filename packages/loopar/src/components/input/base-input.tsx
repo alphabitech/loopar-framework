@@ -360,6 +360,14 @@ BaseInput.metaFields = () => {
             description: "Submittable entities: the field can still change once the record is submitted (notes, payment status…). Every other field is locked. Enforced on the server.",
           }
         },
+        on_duplicate: {
+          element: SELECT,
+          data: {
+            label: "When duplicating",
+            options: ["copy", "skip"],
+            description: "What a duplicate of the record does with this field. Empty: copied, unless the field is hidden, read-only or unique. copy: always copied (e.g. a hidden field the form fills). skip: starts at its default (e.g. a status). Passwords, private files and fields the user can't write are never copied.",
+          }
+        },
         in_list_view: { element: SWITCH },
         list_order: {
           element: INPUT,

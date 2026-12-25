@@ -1273,6 +1273,8 @@ export default class CoreDocument {
         id: __ENTITY__.id,
         name: __ENTITY__.name,
         module: __ENTITY__.module,
+        // What it is a record of ("Entity", "Form Builder"…): where its definition is edited.
+        built_with: __REF__.__ENTITY__ || 'Entity',
         title_fields: __ENTITY__.title_fields,
         // View a list opens in until the user picks another (List, Grid, Kanban, Calendar).
         ...(__ENTITY__.default_list_view ? { default_list_view: __ENTITY__.default_list_view } : {}),

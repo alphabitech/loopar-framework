@@ -4,6 +4,7 @@ import { loopar } from "../loopar.ts";
 import type { StructureNode } from "../types.ts";
 import { isMarkdownContent } from "../global/element-definition.ts";
 import { hasMarkdownElements, splitMarkdownElements } from "../global/markdown-elements.ts";
+import { publicRecord } from "./public-record.ts";
 
 const CAROUSEL_LIKE_ELEMENTS = new Set([
   "carousel",
@@ -288,7 +289,7 @@ async function preloadCollection(field, requestContext) {
 
     field.data.preloaded = {
       mode: "list",
-      items: translateRecords(entityName, rows).map(parseRowTags),
+      items: translateRecords(entityName, rows).map(publicRecord),
       total,
       page: pageNum,
       page_size: pageSize,
@@ -341,7 +342,7 @@ async function preloadCollectionView(field, requestContext) {
 
     if (row) {
       const shown = translateRecord(entityName, row);
-      field.data.preloaded = { mode: "detail", item: parseRowTags(shown), fields: schema };
+      field.data.preloaded = { mode: "detail", item: publicRecord(shown), fields: schema };
       if (requestContext) {
         requestContext._anyDetailMatched = true;
         requestContext._detailTitle ??= shown.title || null;
@@ -366,17 +367,6 @@ function clampInt(v, min, max, fallback) {
   const n = parseInt(v, 10);
   if (Number.isNaN(n)) return fallback;
   return Math.max(min, Math.min(max, n));
-}
-
-function parseRowTags(row) {
-  if (!row || typeof row !== "object") return row;
-  if (typeof row.tags === "string") {
-    return {
-      ...row,
-      tags: row.tags.split(",").map(s => s.trim()).filter(Boolean),
-    };
-  }
-  return row;
 }
 
 export const parseDocument = (entity, doc) => {

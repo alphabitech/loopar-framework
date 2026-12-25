@@ -7,7 +7,7 @@ import type { ActionResponse } from './core-controller.ts';
 import { workspaceServesWebPages } from '../global/router-utils.ts';
 import { printPayload } from '../document/print-format.ts';
 import { renameEntity } from '../document/entity-rename.ts';
-import { extendedBy, extensionInfo, extensionList, extensionForm, extensionFormData, saveExtensionForm, baseRelatedNode } from '../document/entity-extensions.ts';
+import { extendedBy, extensionInfo, extensionList, extensionForm, extensionFormData, extensionDuplicate, saveExtensionForm, baseRelatedNode } from '../document/entity-extensions.ts';
 import { readRuntimeMode } from '../server/runtime-mode.ts';
 import { applyTransition, workflowFor } from '../document/workflow.ts';
 import { applyLifecycle } from '../document/document-lifecycle.ts';
@@ -22,6 +22,7 @@ import { importRecords } from '../document/list-import.ts';
 import { bulkUpdateRecords, bulkTransitionRecords } from '../document/list-bulk.ts';
 import { titleize } from "inflection";
 import { addComment } from '../document/comment.ts';
+import { duplicateValues } from '../document/duplicate.ts';
 import { relatedListData } from '../document/related-list.ts';
 import { fieldOptions } from '../document/field-options.ts';
 import type { EntityRef } from '../types.ts';
@@ -138,9 +139,27 @@ export default class BaseController extends CoreController {
     field.value = text.slice(0, 255);
   }
 
+  /** The record a new form duplicates (`create?duplicate=<record>`), checked as one the user may see, or null. */
+  async #duplicateOf(): Promise<string | null> {
+    const name = this.hasData() ? '' : String(this.query?.duplicate ?? '').trim();
+    if (!name) return null;
+    await this.#assertRecordScope(name, PermissionManager.scope(this.document, 'view', loopar.auth.user()));
+    return name;
+  }
+
+  /** Refuses the record `name` when `scope` doesn't reach it (null: the action isn't granted). */
+  async #assertRecordScope(name: string, scope: string | null) {
+    const user = loopar.auth.user();
+    const allowed = scope === SCOPE.OWN ? await this.isOwner(name, user)
+      : scope === SCOPE.PORTAL ? await this.isPortalRecord(name, user)
+      : scope !== null;
+    if (allowed === false) loopar.throw({ code: 403, message: 'You do not have permission over this record' });
+  }
+
   async actionCreate() {
+    const duplicateOf = await this.#duplicateOf();
     const extension = await this.#extension();
-    if (extension) return await this.#extensionForm(extension, null);
+    if (extension) return await this.#extensionForm(extension, null, duplicateOf);
 
     // Field write policy, layer A: applied by newDocument itself (request input).
     const document = await loopar.newDocument(this.document, this.data);
@@ -173,7 +192,14 @@ export default class BaseController extends CoreController {
       }
       
       Object.assign(this.response, await document.__meta__());
-      return await this.render(this.response);
+      if (!duplicateOf) return await this.render(this.response);
+
+      const source = await loopar.getDocument(this.document, duplicateOf);
+      const { data }: Record<string, any> = this.response;
+      return await this.render(this.response, {
+        data: { ...data, ...await duplicateValues(source) },
+        linkTitles: await source.linkTitles(),
+      });
     }
   }
 
@@ -453,9 +479,10 @@ export default class BaseController extends CoreController {
   /**
    * An extension's form works on its base record: `update?name=<base record>`
    * (no base record, no form) or `create` (a new base record with its
-   * extension). Base and extension save together.
+   * extension; `duplicateOf`: starting with that base record's values).
+   * Base and extension save together.
    */
-  async #extensionForm(extension, name) {
+  async #extensionForm(extension, name, duplicateOf = null) {
     if (this.hasData()) {
       const saved = await saveExtensionForm(extension, name || null, this.data);
       if (!name) {
@@ -484,7 +511,11 @@ export default class BaseController extends CoreController {
     }
 
     Object.assign(this.response, await extensionForm(extension, name || null));
-    return await this.render(this.response);
+    if (!duplicateOf) return await this.render(this.response);
+
+    const { data }: Record<string, any> = this.response;
+    const duplicate = await extensionDuplicate(extension, duplicateOf);
+    return await this.render(this.response, { data: { ...data, ...duplicate.data }, linkTitles: duplicate.linkTitles });
   }
 
   /**
@@ -840,14 +871,7 @@ export default class BaseController extends CoreController {
     // like it: the record comes in the query, not as `name`, so the
     // ownership / portal check the authorization does for `name` is done here.
     // (Not when another owner anchors the feed: its controller checked.)
-    if (!documentHistory) {
-      const scope = this.ownerScope();
-      const user = loopar.auth.user();
-      const allowed = scope === SCOPE.OWN ? await this.isOwner(documentName, user)
-        : scope === SCOPE.PORTAL ? await this.isPortalRecord(documentName, user)
-        : true;
-      if (allowed === false) loopar.throw({ code: 403, message: 'You do not have permission over this record' });
-    }
+    if (!documentHistory) await this.#assertRecordScope(documentName, this.ownerScope() ?? SCOPE.ALL);
 
     const ref = (loopar.getRef?.(this.document) || {}) as Partial<EntityRef>;
     return await this.fetchFeed(documentName, {

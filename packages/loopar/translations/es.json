@@ -691,5 +691,11 @@
   "New Dashboard": "Nuevo panel",
   "New Page": "Nueva página",
   "New App Dashboard": "Nuevo panel de la app",
-  "This dashboard is empty. Edit it to add charts, numbers and lists.": "Este panel está vacío. Edítalo para agregar gráficas, números y listas."
+  "This dashboard is empty. Edit it to add charts, numbers and lists.": "Este panel está vacío. Edítalo para agregar gráficas, números y listas.",
+  "Duplicate": "Duplicar",
+  "Edit {0}": "Editar {0}",
+  "Open full page": "Abrir en página completa",
+  "Open in this tab": "Abrir en esta pestaña",
+  "Open in a new tab": "Abrir en una pestaña nueva",
+  "When duplicating": "Al duplicar"
 }

@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Link } from "@link";
 import { Button } from "@cn/components/ui/button";
 import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
-import { MoreHorizontalIcon, PencilIcon, EyeIcon, PrinterIcon, Trash2Icon } from "lucide-react";
+import { MoreHorizontalIcon, CopyIcon, PencilIcon, EyeIcon, PrinterIcon, Trash2Icon } from "lucide-react";
 import { canOn } from "@context/permissions";
 import { useViewOptions } from "@loopar/document";
 import { cn } from "@cn/lib/utils";
+import { canDuplicate, duplicateLink } from "./record-link.ts";
 import { __ } from "@global/i18n";
 
 const Entry = ({ children, className = "" }: Record<string, any>) => (
@@ -60,6 +61,12 @@ export function RowMenu({ row, Entity = {}, onDelete, onEdit }: Record<string, a
             <Link variant="ghost" to={`view?name=${name}`}><EyeIcon />{__("View")}</Link>
           )}
         </Entry>
+        {/* In a new tab: the list stays where it was. */}
+        {canDuplicate(Entity) && (
+          <Entry>
+            <Link variant="ghost" to={duplicateLink(Entity, row.name)} target="_blank"><CopyIcon />{__("Duplicate")}</Link>
+          </Entry>
+        )}
         {canPrint && (
           <Entry>
             <Link variant="ghost" to={`print?name=${name}`}><PrinterIcon />{__("Print")}</Link>

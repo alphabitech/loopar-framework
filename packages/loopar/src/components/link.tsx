@@ -300,7 +300,7 @@ export function Link({
     );
   }
 
-  if (isModal) {
+  if (isModal && !opensBlank) {
     // Inside a modal: navigate the modal's in-memory path on a plain
     // left-click; let modified clicks (new tab, middle-click) use the <a>.
     return (
