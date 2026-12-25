@@ -148,6 +148,22 @@ export function getWorkspaceName(pathname) {
     : 'web';
 }
 
+/**
+ * True when `url` (absolute path, query and hash allowed) belongs to another
+ * workspace than `current`. Each workspace is its own page: going to another
+ * one is always a full load, never a client-side navigation, so the browser
+ * history of one never holds entries of another.
+ *
+ * A kiosk renders the web app's pages without the site around them, so their
+ * links (`/station`) stay in the kiosk.
+ */
+export function leavesWorkspace(url, current) {
+  if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//') || !current) return false;
+  const target = getWorkspaceName(url.split(/[?#]/)[0]);
+  if (target === current) return false;
+  return !(current === 'kiosk' && target === 'web');
+}
+
 export function setDefaultParams(params, workspaceName, { portalHome = null }: Record<string, any> = {}) {
   if (workspaceName === 'portal') {
     // `/portal`: the portal home page when installed, else the profile.

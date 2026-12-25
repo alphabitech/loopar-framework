@@ -20,7 +20,8 @@ type CodeFile = {
 };
 /** An unsaved edit, and the content (its hash) it was made on. */
 type Draft = { content: string; hash: string };
-type Issue = { message: string; line: number; column: number };
+/** `more`: how many others there are after it. */
+type Issue = { message: string; line: number; column: number; more?: number };
 /** A server file that doesn't load with the saved code. */
 type Problem = { app: string; file: string; message: string };
 
@@ -83,6 +84,7 @@ function DocumentCode({ document }: { document: string }) {
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const checkRef = useRef<(() => Promise<Issue[]>) | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   // Server files saved and not running yet, whoever saved them.
   const [unapplied, setUnapplied] = useState<string[]>([]);
@@ -150,10 +152,23 @@ function DocumentCode({ document }: { document: string }) {
     setConflicts((all) => without(all, file));
   };
 
-  const save = (file: CodeFile, sent: Draft) => {
+  /**
+   * Nothing with errors is saved. A syntax error is refused by the server; a
+   * type error here, where the types are: a field that doesn't exist reads as
+   * empty without a word, and shows up much later, in someone's record.
+   */
+  const save = async (file: CodeFile, sent: Draft) => {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
+    // A check that can't run doesn't keep anyone from saving.
+    const errors = await checkRef.current?.().catch(() => []) ?? [];
+    if (errors.length) {
+      setIssues((all) => ({ ...all, [file.file]: { ...errors[0], more: errors.length - 1 } }));
+      savingRef.current = false;
+      setSaving(false);
+      return;
+    }
     loopar.call("Entity", "saveCode", {
       query: { name: document },
       body: { file: file.file, content: sent.content, hash: sent.hash },
@@ -331,6 +346,7 @@ function DocumentCode({ document }: { document: string }) {
           {issue && (
             <div className="border-b border-border px-3 py-2 font-mono text-xs text-destructive">
               {__("Not saved.")} {issue.line}:{issue.column} — {issue.message}
+              {issue.more > 0 && ` (+${issue.more})`}
             </div>
           )}
 
@@ -350,6 +366,7 @@ function DocumentCode({ document }: { document: string }) {
                 if (!editable || (current.exists && content === current.content)) return;
                 save(current, { content, hash: draft?.hash ?? current.hash });
               }}
+              checkRef={checkRef}
             />
           </Suspense>
         </>

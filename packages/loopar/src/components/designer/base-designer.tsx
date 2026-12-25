@@ -1,5 +1,5 @@
 import loopar from "loopar";
-import { BrushIcon, BracesIcon, CodeIcon, CopyIcon, EyeIcon, SparkleIcon, HandGrab, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "lucide-react";
+import { BrushIcon, BracesIcon, CodeIcon, CopyIcon, EllipsisIcon, EyeIcon, SparkleIcon, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "lucide-react";
 import { TranslationsTab, useHasTranslations } from "./translations-tab";
 import { SeoTab, useHasSeo } from "./seo-tab";
 import { CodeTab, useHasCode } from "./code-tab";
@@ -11,6 +11,7 @@ import MetaComponent from "@meta-component";
 import { PreviewModal, guardInteractions } from "./preview-frame";
 import { Maximize2 } from "lucide-react";
 import {Button} from "@cn/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@cn/components/ui/dropdown-menu";
 import Tab from "@tab";
 import Tabs from "@tabs";
 import {usePersist} from "@services/persist-state";
@@ -132,42 +133,34 @@ const hashStr = (s?) => {
   return h.toString(36);
 };
 
-const DesignerButton = () => {
+/** A tool of the bar: its icon says it, its name is the tooltip. */
+const Tool = ({ label, ...props }: Record<string, any>) => (
+  <Button type="button" variant="ghost" size="icon" className="h-9 w-9" title={label} aria-label={label} {...props} />
+);
+
+const PreviewTool = ({ onClick }: Record<string, any>) => {
   const { designerMode, previewInline } = useDesigner();
-  const { sidebarOpen, name } = useDocument();
-
-  if (!designerMode || previewInline) {
-    return <><BrushIcon className="mr-2" /> {__("Design")}</>
-  }
-
-  // Designing with the side panel closed: the button reopens the panel.
-  if (!sidebarOpen) {
-    return <><BrushIcon className="mr-2" /> {__("Design")}</>
-  }
-
-  return <><EyeIcon className="mr-2" /> {__("Preview")}</>
-}
-
-const UnsavedBadge = ({ flags }: Record<string, any>) => {
-  const { unsaved } = useHistoryFlags(flags);
-  return unsaved ? (
-    <div className="mt-1 flex items-center gap-1.5 text-xs text-amber-600">
-      <span className="h-2 w-2 rounded-full bg-amber-500" />
-      <span>{__("Unsaved changes")}</span>
-    </div>
-  ) : null;
+  const { sidebarOpen } = useDocument();
+  // With the side panel closed it brings the panel back.
+  const designing = designerMode && !previewInline && sidebarOpen;
+  return (
+    <Tool label={designing ? __("Preview") : __("Design")} onClick={onClick}>
+      {designing ? <EyeIcon /> : <BrushIcon />}
+    </Tool>
+  );
 };
 
-const UndoRedoButtons = ({ flags, undo, redo }: Record<string, any>) => {
+const UnsavedDot = ({ flags }: Record<string, any>) => {
+  const { unsaved } = useHistoryFlags(flags);
+  return unsaved ? <span role="status" aria-label={__("Unsaved changes")} title={__("Unsaved changes")} className="mx-1 h-2 w-2 rounded-full bg-amber-500" /> : null;
+};
+
+const UndoRedoTools = ({ flags, undo, redo }: Record<string, any>) => {
   const { canUndo, canRedo } = useHistoryFlags(flags);
   return (
     <>
-      <Button variant="secondary" title={__("Undo (Ctrl+Z)")} disabled={!canUndo} onClick={undo}>
-        <Undo2/>
-      </Button>
-      <Button variant="secondary" title={__("Redo (Ctrl+Shift+Z)")} disabled={!canRedo} onClick={redo}>
-        <Redo2/>
-      </Button>
+      <Tool label={__("Undo (Ctrl+Z)")} disabled={!canUndo} onClick={undo}><Undo2 /></Tool>
+      <Tool label={__("Redo (Ctrl+Shift+Z)")} disabled={!canRedo} onClick={redo}><Redo2 /></Tool>
     </>
   );
 };
@@ -973,9 +966,7 @@ export const BaseDesigner = (props?) => {
     }
   }, []);
 
-  const handleSetMeta = useCallback((e?) => {
-    e.preventDefault();
-
+  const handleSetMeta = useCallback(() => {
     !designerMode && loopar.prompt({
       title: "META",
       label: "JSON META object",
@@ -1062,64 +1053,44 @@ export const BaseDesigner = (props?) => {
               onComplete={setMeta}
               getCurrentDesign={getCurrentDesign}
             />
-          <div className="flex w-full flex-row justify-between pt-2 px-2 pb-0">
-            <div>
-              <h2 className="text-3xl">{data.label}</h2>
-              {draftConflict ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-destructive">
-                  <span>{__("A local draft from an earlier version was found (the server content has changed).")}</span>
-                  <button type="button" className="underline" onClick={() => applyDraft(conflictDraftRef.current)}>{__("Restore anyway")}</button>
-                  <button type="button" className="underline" onClick={discardDraft}>{__("Discard")}</button>
-                </div>
-              ) : <UnsavedBadge flags={historyFlags} />}
+          {draftConflict && (
+            <div className="flex flex-wrap items-center gap-2 px-2 py-1 text-xs text-destructive">
+              <span>{__("A local draft from an earlier version was found (the server content has changed).")}</span>
+              <button type="button" className="underline" onClick={() => applyDraft(conflictDraftRef.current)}>{__("Restore anyway")}</button>
+              <button type="button" className="underline" onClick={discardDraft}>{__("Discard")}</button>
             </div>
-            <div className="space-x-1">
-              <UndoRedoButtons flags={historyFlags} undo={undo} redo={redo} />
-              {/* <Button
-                className={dragEnabled ? 'bg-red-500' : 'bg-secondary'}
-                onClick={() => {
-                  setDragEnable && setDragEnable(!dragEnabled);
-                }}
-              >
-                <HandGrab/>
-              </Button> */}
-              <Button
-                variant="secondary"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  !designerMode && handleChangeMode();
-                }}
-              >
-                <DesignerButton/>
-              </Button>
-              <Button variant="secondary" title={__("Insert a JSON META")} onClick={handleSetMeta}>
-                <BracesIcon className="mr-2" />
-                {__("META")}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                title={__("Copy the design's META")}
-                aria-label={__("Copy the design's META")}
-                onClick={copyMeta}
-              >
-                <CopyIcon />
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => setSendingPrompt(true)}
-              >
-                <SparkleIcon className="mr-2" />
-                {__("Design AI")}
-              </Button>
-            </div>
-          </div>
+          )}
           <Tabs
             data={{ name: selfKey}}
             key={selfKey}
             asChild={true}
             canCustomize={false}
+            actions={(tab) => (
+              <>
+                <UnsavedDot flags={historyFlags} />
+                {/* What acts on the canvas, with the canvas. */}
+                {tab === `${selfKey}-designer_tab` && (
+                  <>
+                    <UndoRedoTools flags={historyFlags} undo={undo} redo={redo} />
+                    <PreviewTool onClick={() => { !designerMode && handleChangeMode(); }} />
+                  </>
+                )}
+                <Tool label={__("Design AI")} onClick={() => setSendingPrompt(true)}><SparkleIcon /></Tool>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Tool label={__("More options")}><EllipsisIcon /></Tool>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={handleSetMeta}>
+                      <BracesIcon className="mr-2 h-4 w-4" /> {__("Insert a JSON META")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={copyMeta}>
+                      <CopyIcon className="mr-2 h-4 w-4" /> {__("Copy the design's META")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
           >
             {[
             <Tab
@@ -1248,27 +1219,7 @@ export const Designer = (props?) => {
   
   return (
     <div className="">
-      <div className="flex w-full flex-row justify-between pt-2 px-2 pb-0">
-        <div>
-          <h2 className="text-3xl">{data.label}</h2>
-        </div>
-        <div className="space-x-1 pointer-events-none">
-          <Button variant="secondary">
-            <BrushIcon className="mr-2" />
-            {__("Design")}
-          </Button>
-          <Button variant="secondary">
-            <BracesIcon className="mr-2" />
-            {__("META")}
-          </Button>
-          <Button
-            variant="secondary"
-          >
-            <SparkleIcon className="mr-2" />
-            {__("Design AI")}
-          </Button>
-        </div>
-      </div>
+      <h2 className="px-2 pt-2 text-sm font-medium">{data.label}</h2>
       <div className="w-full p-2">
         <div className="flex items-center bg-slate-700/50 justify-center h-[60px]">
           <h1 className="text-center text-2xl font-bold">{__("Design area")}</h1>

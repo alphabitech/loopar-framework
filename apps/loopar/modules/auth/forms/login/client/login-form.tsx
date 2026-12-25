@@ -9,6 +9,7 @@ import { Button } from '@cn/components/ui/button';
 import { Input } from '@cn/components/ui/input';
 import { cn } from '@cn/lib/utils';
 import { SystemHeader } from '@workspace/system/system-shell';
+import { useWorkspace } from '@workspace/workspace-context';
 import { __ } from "loopar";
 import type definition from '../login.def.ts';
 
@@ -103,7 +104,8 @@ function OAuthButtons({ initial, inModal, onClose, onMfaRequired, remember }: Re
         loopar.emit('auth:changed');
         return;
       }
-      window.location.assign(data.landing || '/');
+      // Replace, like the password login: "back" must not return to the login.
+      window.location.replace(data.landing || '/');
     };
 
     window.addEventListener('message', onMessage);
@@ -321,6 +323,7 @@ export default function LoginForm() {
   const { inModal, onClose, Document } = useDocument();
   const { send, setError, getValue } = useForm<typeof definition>();
   const navigate = useNavigate();
+  const { workspace } = useWorkspace();
   // Second step (2FA code). Starts on after a full-page OAuth / claim flow
   // that redirected here with ?mfa=1; set after mount to keep SSR in sync.
   const [mfaStep, setMfaStep] = useState(false);
@@ -328,8 +331,10 @@ export default function LoginForm() {
 
   useEffect(() => {
     // Normalize to /auth/login WITHOUT stripping the ?redirect= return URL.
+    // Only on the auth pages: the form also opens in the desk (/desk/Login/update),
+    // where this left an /auth/login entry in the desk's history.
     if (inModal) return;
-    if (window.location.pathname !== '/auth/login') {
+    if (workspace === 'auth' && window.location.pathname !== '/auth/login') {
       navigate('/auth/login' + window.location.search, { replace: true });
     }
     const params = new URLSearchParams(window.location.search);

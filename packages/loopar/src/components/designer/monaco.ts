@@ -103,10 +103,23 @@ export async function loadTypes(document: string, file: string, content: string,
   return () => { if (current !== name || renamed || types.files.length) show(name); };
 }
 
-/** Resolves once the file, as it is now, has been checked. Monaco says when problems change, not when it is done. */
-export async function checked(uri: monaco.Uri) {
-  const worker = await (await ts.getTypeScriptWorker())(uri);
-  await worker.getSemanticDiagnostics(uri.toString());
+export type TypeIssue = { message: string; line: number; column: number };
+
+/**
+ * The type errors of a file as it is now, once it has been checked (Monaco
+ * says when problems change, not when it is done). JavaScript has none: its
+ * types are not checked.
+ */
+export async function typeErrors(model: monaco.editor.ITextModel): Promise<TypeIssue[]> {
+  if (!/\.tsx?$/.test(model.uri.path)) return [];
+  const worker = await (await ts.getTypeScriptWorker())(model.uri);
+  const found = await worker.getSemanticDiagnostics(model.uri.toString());
+  if (model.isDisposed()) return [];
+  return found.filter((d) => d.category === 1).map((d) => {
+    const { lineNumber, column } = model.getPositionAt(d.start ?? 0);
+    const text = d.messageText;
+    return { message: typeof text === "string" ? text : text.messageText, line: lineNumber, column };
+  });
 }
 
 /** The module names a source imports: when they change, it may need other types. */

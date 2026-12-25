@@ -30,7 +30,7 @@ const TabContent = ({element, parent, onDrop}: Record<string, any>) => {
 }
 
 function TabFn(props?){
-  const {id, elementsDict, node, data, asChild = false, canCustomize, setElements, parent} = props;
+  const {id, elementsDict, node, data, asChild = false, canCustomize, setElements, parent, actions} = props;
 
   const {designerMode, isDesigner, handleEditElement, handleDeleteElement} = useDesigner();
   const tabsActive = useTabActive();
@@ -100,7 +100,8 @@ function TabFn(props?){
       orientation={vertical ? "vertical" : "horizontal"}
       className={cn("w-full", vertical && "flex flex-col gap-4 md:flex-row")}
     >
-      <div className={cn("flex items-center justify-between overflow-x-auto overflow-y-hidden", vertical && "md:items-start md:overflow-visible")}>
+      <div className={cn("flex items-center", vertical && "md:items-start", actions && "gap-2 border-b border-border pb-1")}>
+      <div className={cn("flex min-w-0 flex-1 items-center justify-between overflow-x-auto overflow-y-hidden", vertical && "md:items-start md:overflow-visible")}>
         <TabsList className={cn(
           "inline-flex items-center gap-1 no-drag bg-transparent",
           vertical && "md:h-auto md:flex-col md:items-stretch",
@@ -160,6 +161,8 @@ function TabFn(props?){
             <PlusIcon size={16}/>
           </Button>
         )}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-1">{actions(elementsDict.find((tab) => getKey(tab) === currentTab)?.data?.name)}</div>}
       </div>
       
       {elementsDict.map((element, index) => {
@@ -230,6 +233,8 @@ export default function MetaTabs(props?){
         canCustomize={props.canCustomize}
         parent={parentKey}
         tabsClassName={props.tabsClassName}
+        // Beside the tabs, on their line: gets the name of the one shown.
+        actions={props.actions}
       />
     </div>
   )

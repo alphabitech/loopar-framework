@@ -1,5 +1,5 @@
 import HTTP from '@@tools/router/http';
-import { getWorkspaceName, VALID_WORKSPACES } from '@global/router-utils';
+import { getWorkspaceName, leavesWorkspace, VALID_WORKSPACES } from '@global/router-utils';
 import { navTrace } from './nav-trace.ts';
 
 export default class Router extends HTTP {
@@ -93,13 +93,22 @@ export default class Router extends HTTP {
   }
 
   /**
-   * Navigates to a route using react-router.
+   * Navigates to a route using react-router (a full load when it belongs to
+   * another workspace).
    * @param {string} to - Absolute or relative path to the active workspace.
    * @param {{ replace?: boolean, state?: any }} [options]
    */
   navigate(to?, options: Record<string, any> = {}) {
     const target = this.#resolveUrl(to);
     navTrace('navigate', { to: target, ...(target !== to ? { requested: to } : {}), router: !!this.#navigate });
+
+    // Another workspace is another page: loaded whole, without going through the
+    // router (it would leave an entry of that workspace in this page's history).
+    if (typeof window !== 'undefined' && leavesWorkspace(target, this.workspace)) {
+      if (options.replace) window.location.replace(target);
+      else window.location.assign(target);
+      return;
+    }
 
     if (this.#navigate) {
       this.#navigate(target, options);

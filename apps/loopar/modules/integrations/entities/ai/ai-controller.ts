@@ -10,8 +10,9 @@ export default class AIController extends SingleController {
 
   async actionPrompt() {
     const ai = await loopar.getDocument("AI");
-    const { prompt, document_type } = this.body || {};
+    // `current`: the design to change, when it is not a new one.
+    const { prompt, document_type, current } = this.body || {};
 
-    return await ai.prompt({ prompt, document_type });
+    return await ai.prompt({ prompt, document_type, current });
   }
 }

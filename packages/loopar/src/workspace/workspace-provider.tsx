@@ -11,19 +11,34 @@ import Emitter from "@services/emitter/emitter";
 import { LoopSocket } from "@services/realtime/LoopSocket";
 import { navTrace } from "@@tools/router/nav-trace";
 import { versionWatch } from "@@tools/version/version-watch";
-import { getWorkspaceName } from "@global/router-utils";
+import { leavesWorkspace } from "@global/router-utils";
 import { WorkspaceNavContext, WorkspaceProviderContext } from "./workspace-context";
 
-// Workspaces with their own shell and URL prefix.
-const SHELL_WORKSPACES = ["desk", "portal", "kiosk"];
 const CROSS_LOAD_KEY = "loopar:cross-workspace-load";
 
 /**
- * True when `path` belongs to another workspace's shell. If the full load
- * lands right back here (the server kept this workspace for that URL), the
- * same target within a few seconds goes on as a normal fetch instead of
- * reloading in a loop.
+ * The path this page was fully loaded for because it belonged to another
+ * workspace, when the server answered it with this same page anyway: loading
+ * it again would loop, so it goes on as a normal fetch.
  */
+const keptPath = (() => {
+  if (typeof window === "undefined") return null;
+  try {
+    const asked = sessionStorage.getItem(CROSS_LOAD_KEY);
+    sessionStorage.removeItem(CROSS_LOAD_KEY);
+    return asked === window.location.pathname ? asked : null;
+  } catch { return null; }
+})();
+
+/** Loads `path` whole when it belongs to another workspace; false when it doesn't. */
+function loadOtherWorkspace(path, search, current) {
+  if (path === keptPath || !leavesWorkspace(path, current)) return false;
+  try { sessionStorage.setItem(CROSS_LOAD_KEY, path); } catch { return false; /* no loop guard: don't risk it */ }
+  navTrace("leave-workspace", { from: current, to: path + search });
+  window.location.replace(path + search);
+  return true;
+}
+
 /** How long a page requested ahead of a click is reused. */
 const PREFETCH_TTL_MS = 10_000;
 
@@ -45,17 +60,6 @@ function isPrefetchable(url?, workspace?) {
 function takePrefetch(cache?, url?) {
   const hit = cache.get(url);
   return hit && Date.now() - hit.at < PREFETCH_TTL_MS ? hit.promise : null;
-}
-
-function leavesWorkspace(path?, current?) {
-  const target = getWorkspaceName(path);
-  if (target === current || !SHELL_WORKSPACES.includes(target)) return false;
-  try {
-    const [lastPath, at] = String(sessionStorage.getItem(CROSS_LOAD_KEY) || "").split("|");
-    if (lastPath === path && Date.now() - Number(at) < 5000) return false;
-    sessionStorage.setItem(CROSS_LOAD_KEY, `${path}|${Date.now()}`);
-  } catch { /* storage blocked: the workspace check alone decides */ }
-  return true;
 }
 
 /** Read the current public session (JWT is httpOnly → ask the server). */
@@ -379,11 +383,11 @@ export function WorkspaceProvider({
     const targetPath = rawPath || '/';
     const targetSearch = rawSearch ? `?${rawSearch}` : '';
 
-    // A route into another workspace's shell (website → /portal/…, /desk/…)
-    // is another page: load it whole. Fetched as a document of THIS
-    // workspace, the server looked for it among this one's pages (404).
-    if (primary && leavesWorkspace(targetPath, __WORKSPACE_NAME__)) {
-      window.location.replace(targetPath + targetSearch);
+    // A route of another workspace is another page: load it whole. Fetched as
+    // a document of THIS workspace, the server looked for it among this one's
+    // pages (404). Links and loopar.navigate() already do it themselves; this
+    // covers what reaches the router directly (back/forward).
+    if (primary && loadOtherWorkspace(targetPath, targetSearch, __WORKSPACE_NAME__)) {
       return new Promise(() => {}); // page is unloading
     }
 

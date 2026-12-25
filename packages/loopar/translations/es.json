@@ -739,5 +739,6 @@
   "Server code saved, not running yet: it will when the server starts again.": "Código de servidor guardado, aún sin aplicar: lo hará cuando el servidor se reinicie.",
   "Not applied: the server goes on with the previous code, because these files don't load.": "No se aplicó: el servidor sigue con el código anterior, porque estos archivos no cargan.",
   "The server is taking long to start again. Check its log.": "El servidor tarda en volver a arrancar. Revisa su log.",
-  "The changes could not be applied.": "No se pudieron aplicar los cambios."
+  "The changes could not be applied.": "No se pudieron aplicar los cambios.",
+  "More options": "Más opciones"
 }

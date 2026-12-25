@@ -7,7 +7,7 @@ import { useWorkspace } from "@workspace/workspace-context";
 import { activeLink } from "@workspace/defaults";
 import { useDesigner } from "@context/designer-context";
 import { VARIANTS } from "./base/ComponentDefaults";
-import { RouteParsing, setDefaultParams, buildUrl } from "@global/router-utils";
+import { RouteParsing, setDefaultParams, buildUrl, leavesWorkspace } from "@global/router-utils";
 import { isExternalTarget, safeTarget } from "@global/link-target";
 import { EntryModal } from "@loopar/entry-modal-host";
 import { currentLanguage, localizePath } from "@global/i18n";
@@ -314,6 +314,22 @@ export function Link({
           }
           handleClick(e);
         }}
+        key={renderizableProps.key || url}
+      >
+        {children}
+      </a>
+    );
+  }
+
+  // Another workspace is another page: a plain link, so the router never puts
+  // an entry of that workspace in this page's history.
+  if (leavesWorkspace(url, workspace)) {
+    return (
+      <a
+        {...commonProps}
+        href={url}
+        {...(opensBlank ? { target: "_blank" } : {})}
+        onClick={handleClick}
         key={renderizableProps.key || url}
       >
         {children}

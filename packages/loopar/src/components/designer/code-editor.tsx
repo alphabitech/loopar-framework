@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { CircleXIcon, TriangleAlertIcon } from "lucide-react";
 import { __ } from "@global/i18n";
-import { monaco, type CodeProject, uriOf, applyTheme, checkTypes, loadTypes, checked, importsOf } from "./monaco.ts";
+import { monaco, type CodeProject, uriOf, applyTheme, checkTypes, loadTypes, typeErrors, importsOf, type TypeIssue } from "./monaco.ts";
 
 /**
  * A source file in Monaco, for the designer's "Code" tab. Loaded when the tab
@@ -25,6 +25,8 @@ type Props = {
   onChange?: (value: string) => void;
   /** Takes the text as it is: the last keys may not have been rendered yet. */
   onSave?: (value: string) => void;
+  /** Filled with a function that checks the text as it is and gives its type errors. */
+  checkRef?: RefObject<(() => Promise<TypeIssue[]>) | null>;
 };
 
 /** How long after the last key the types of a new import are asked for. */
@@ -32,7 +34,7 @@ const IMPORTS_DELAY = 600;
 /** Monaco starts checking half a second after the last key. */
 const CHECK_DELAY = 550;
 
-export default function CodeEditor({ document: name, file, value, revision = 0, readOnly = false, project = null, fill = false, issue = null, onChange, onSave }: Props) {
+export default function CodeEditor({ document: name, file, value, revision = 0, readOnly = false, project = null, fill = false, issue = null, onChange, onSave, checkRef }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const external = useRef(false);
@@ -84,6 +86,7 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
 
     let live = true;
     let asked = "";
+    let typesReady = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let checkTimer: ReturnType<typeof setTimeout> | undefined;
     let turn = 0;
@@ -93,7 +96,7 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
       setChecking(true);
       clearTimeout(checkTimer);
       checkTimer = setTimeout(() => {
-        checked(uri).catch(() => {}).then(() => { if (live && mine === turn) setChecking(false); });
+        typeErrors(model).catch(() => {}).then(() => { if (live && mine === turn) setChecking(false); });
       }, CHECK_DELAY);
     };
     const syncTypes = async () => {
@@ -106,6 +109,7 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
         if (!live) return;
         use();
         checkTypes(true);
+        typesReady = true;
         setTypes("ready");
         check();
       } catch {
@@ -113,7 +117,15 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
       }
     };
     checkTypes(false);
-    if (project) syncTypes();
+    let synced = project ? syncTypes() : Promise.resolve();
+    // Without its types (they could not be loaded) nothing can be said of it.
+    if (checkRef) checkRef.current = async () => {
+      if (!project) return [];
+      clearTimeout(timer);
+      await synced;
+      await (synced = syncTypes());
+      return live && typesReady ? typeErrors(model) : [];
+    };
 
     const listeners = [
       model.onDidChangeContent((e) => {
@@ -121,7 +133,7 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
         if (!project) return;
         check();
         clearTimeout(timer);
-        timer = setTimeout(syncTypes, IMPORTS_DELAY);
+        timer = setTimeout(() => { synced = syncTypes(); }, IMPORTS_DELAY);
         // An opened string takes a value of its type: a field, an option.
         if (!external.current && /^(['"])\1?$/.test(e.changes[0]?.text)) {
           setTimeout(() => live && code.trigger("code-tab", "editor.action.triggerSuggest", {}), 0);
@@ -137,6 +149,7 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
 
     return () => {
       live = false;
+      if (checkRef) checkRef.current = null;
       clearTimeout(timer);
       clearTimeout(checkTimer);
       dark.disconnect();
