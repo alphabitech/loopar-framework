@@ -30,6 +30,7 @@
     "integrations-env": "workspace:*",
     "isbot": "5.2.2",
     "markdown": "workspace:*",
+    "monaco-editor": "0.58.0",
     "radix-env": "workspace:*",
     "react-env": "workspace:*",
     "server-env": "workspace:*",

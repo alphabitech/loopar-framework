@@ -187,6 +187,12 @@
       "@base-designer": [
         "./packages/loopar/src/components/designer/base-designer.tsx"
       ],
+      "@code-editor": [
+        "./packages/loopar/src/components/designer/code-editor.tsx"
+      ],
+      "@code-tab": [
+        "./packages/loopar/src/components/designer/code-tab.tsx"
+      ],
       "@design-element": [
         "./packages/loopar/src/components/designer/design-element.tsx"
       ],
@@ -207,6 +213,9 @@
       ],
       "@history-flags": [
         "./packages/loopar/src/components/designer/history-flags.ts"
+      ],
+      "@monaco": [
+        "./packages/loopar/src/components/designer/monaco.ts"
       ],
       "@navigator": [
         "./packages/loopar/src/components/designer/navigator.tsx"

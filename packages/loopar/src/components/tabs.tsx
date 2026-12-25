@@ -12,6 +12,7 @@ import { getNodeKey } from "@global/prune-doc-structure";
 import React from "react";
 import { rootProps } from "./base/root-props.ts";
 import { cn } from "@cn/lib/utils";
+import { TabActiveContext, useTabActive } from "@context/tab-active-context";
 import { useComponentDefaults } from "./base/ComponentDefaults.tsx";
 
 const TabContent = ({element, parent, onDrop}: Record<string, any>) => {
@@ -32,6 +33,7 @@ function TabFn(props?){
   const {id, elementsDict, node, data, asChild = false, canCustomize, setElements, parent} = props;
 
   const {designerMode, isDesigner, handleEditElement, handleDeleteElement} = useDesigner();
+  const tabsActive = useTabActive();
   const vertical = data?.orientation === "vertical";
   const underline = data?.variant === "underline";
   const getIdentifier = (id?) => `${id}${designerMode ? '-designer' : ''}`;
@@ -162,9 +164,18 @@ function TabFn(props?){
       
       {elementsDict.map((element, index) => {
         const tabKey = getKey(element);
+        // A tab with state of its own (the designer: its undo history) is hidden, not unmounted.
+        const kept = !!element.data?.keep_mounted;
         return (
-          <TabsContent key={tabKey} value={tabKey} className={cn("space-y-2", vertical && "md:mt-0 md:flex-1")}>
-            <TabContent element={element} parent={parent + index}/>
+          <TabsContent
+            key={tabKey}
+            value={tabKey}
+            forceMount={kept || undefined}
+            className={cn("space-y-2", vertical && "md:mt-0 md:flex-1", kept && "data-[state=inactive]:hidden")}
+          >
+            <TabActiveContext.Provider value={tabsActive && currentTab === tabKey}>
+              <TabContent element={element} parent={parent + index}/>
+            </TabActiveContext.Provider>
           </TabsContent>
         );
       })}

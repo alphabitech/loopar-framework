@@ -92,17 +92,20 @@ export function looparApps() {
     },
     configureServer(server: any) {
       const appsDir = path.join(root, 'apps') + path.sep;
-      const affects = (file: string) => {
+      const affects = (file: string, isFolder: boolean) => {
         if (!file.startsWith(appsDir)) return false;
         const rel = file.slice(appsDir.length).split(path.sep);
         // A test's throwaway app (core/testing/leftovers.ts) comes and goes
         // while tests run: never a reason to reload the open pages.
         if (TEST_APP_PATTERN.test(rel[0])) return false;
-        // A new/removed app folder, or a view/element file.
-        return rel.length === 1 || rel.includes('client') || rel[1] === 'elements';
+        // A new/removed app folder, or a view/element file. Not the folders these
+        // are in: each file says so itself, and saving a new entity makes its
+        // (empty) client/ — a reload then would cut the save's own navigation.
+        if (rel.length === 1) return true;
+        return !isFolder && (rel.includes('client') || rel[1] === 'elements');
       };
-      const refresh = (file: string) => {
-        if (!affects(file)) return;
+      const refresh = (file: string, isFolder: boolean) => {
+        if (!affects(file, isFolder)) return;
         for (const env of Object.values(server.environments || {}) as any[]) {
           const graph = env.moduleGraph;
           if (!graph) continue;
@@ -112,7 +115,7 @@ export function looparApps() {
         }
         server.ws?.send?.({ type: 'full-reload' });
       };
-      for (const event of ['add', 'unlink', 'addDir', 'unlinkDir']) server.watcher.on(event, refresh);
+      for (const event of ['add', 'unlink', 'addDir', 'unlinkDir']) server.watcher.on(event, (file: string) => refresh(file, event.endsWith('Dir')));
     },
   };
 }

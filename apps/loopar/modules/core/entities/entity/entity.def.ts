@@ -14,184 +14,193 @@ export default defineEntity({
   require_login_to_comment: 0,
   doc_structure: [
     {
-      node: "4ps72lnjo",
-      element: ROW,
-      data: { name: "row8_el85411390938612", id: "row33_el11550581721781", layout: "[50,50]" },
+      node: "document_tabs",
+      element: TABS,
+      data: { name: "document_tabs" },
       elements: [
         {
-          node: "xvwkgru7s",
-          element: COL,
-          data: { name: "col13_el367973701739", id: "col65_el525618670316" },
+          node: "definition_tab",
+          element: TAB,
+          data: { name: "definition_tab", label: "Definition" },
           elements: [
             {
-              node: "ak0osaypv",
-              element: INPUT,
-              data: {
-                label: "Name",
-                name: "name",
-                required: 1,
-                unique: 1,
-                in_list_view: 1,
-                searchable: 1,
-                id: "input2_el449405028637",
-                write_policy: "create_only",
-              },
-            },
-            {
-              node: "g16r8ah6y",
-              element: CONNECTION,
-              data: { label: "Module", name: "module", in_list_view: 1, searchable: 1, options: "Module", required: 1 },
-            },
-            {
-              node: "gwoeyqk8e",
-              element: SELECT,
-              data: {
-                label: "Default List View",
-                name: "default_list_view",
-                options: `List
+              node: "4ps72lnjo",
+              element: ROW,
+              data: { name: "row8_el85411390938612", id: "row33_el11550581721781", layout: "[50,50]" },
+              elements: [
+                {
+                  node: "xvwkgru7s",
+                  element: COL,
+                  data: { name: "col13_el367973701739", id: "col65_el525618670316" },
+                  elements: [
+                    {
+                      node: "ak0osaypv",
+                      element: INPUT,
+                      data: {
+                        label: "Name",
+                        name: "name",
+                        required: 1,
+                        unique: 1,
+                        in_list_view: 1,
+                        searchable: 1,
+                        id: "input2_el449405028637",
+                        write_policy: "create_only",
+                      },
+                    },
+                    {
+                      node: "g16r8ah6y",
+                      element: CONNECTION,
+                      data: { label: "Module", name: "module", in_list_view: 1, searchable: 1, options: "Module", required: 1 },
+                    },
+                    {
+                      node: "gwoeyqk8e",
+                      element: SELECT,
+                      data: {
+                        label: "Default List View",
+                        name: "default_list_view",
+                        options: `List
 Grid`,
-                id: "select5_el307215824504",
-                default_value: "List",
-              },
-            },
-            {
-              node: "datakind01",
-              element: SELECT,
-              data: {
-                label: "Data kind",
-                name: "data_kind",
-                id: "selectDataKind01",
-                options: `config:Configuration
+                        id: "select5_el307215824504",
+                        default_value: "List",
+                      },
+                    },
+                    {
+                      node: "datakind01",
+                      element: SELECT,
+                      data: {
+                        label: "Data kind",
+                        name: "data_kind",
+                        id: "selectDataKind01",
+                        options: `config:Configuration
 master:Master data
 transaction:Transaction`,
-                description: "What its records are, for Clear data (Tenant Manager): configuration is never cleared, master data (customers, suppliers, items) only on request, transactions always. Child tables follow their parent; empty means never cleared.",
-              },
+                        description: "What its records are, for Clear data (Tenant Manager): configuration is never cleared, master data (customers, suppliers, items) only on request, transactions always. Child tables follow their parent; empty means never cleared.",
+                      },
+                    },
+                  ],
+                },
+                {
+                  node: "kz59pp5oj",
+                  element: COL,
+                  data: { name: "col16_el91579990146", id: "col66_el13988022401" },
+                  elements: [
+                    {
+                      node: "7j78cm39a",
+                      element: SWITCH,
+                      data: {
+                        label: "Is single",
+                        name: "is_single",
+                        in_list_view: 1,
+                        searchable: 1,
+                        id: "switch4_el70054748420",
+                      },
+                    },
+                    {
+                      node: "z9l7wox23",
+                      element: SWITCH,
+                      data: { label: "Is static", name: "is_static", id: "switch5_el1267853991014", searchable: 1 },
+                    },
+                    {
+                      node: "switch17_el291687428828",
+                      element: SWITCH,
+                      data: { animation_duration: 1000, label: "Is Virtual", name: "is_virtual" },
+                    },
+                    {
+                      node: "readonly01",
+                      element: SWITCH,
+                      data: {
+                        animation_duration: 1000,
+                        label: "Read only",
+                        name: "read_only",
+                        description: "Records are written only by the app's own flows (webhooks, jobs, actions). The desk shows them read-only: no New, Edit or Save, even for the Administrator. Deleting stays allowed.",
+                      },
+                    },
+                    {
+                      node: "8wnsa7698",
+                      element: SWITCH,
+                      data: { label: "Include in Installer", name: "include_in_installer", id: "switch157_el55941902404" },
+                    },
+                    {
+                      node: "insertonly01",
+                      element: SWITCH,
+                      data: {
+                        label: "Installer: insert only",
+                        name: "installer_insert_only",
+                        id: "switchInsertOnly01",
+                        description: "Records shipped in the installer are seed data: installing or updating the app adds the missing ones and never overwrites the ones a workspace already has (its own prices, settings, catalogs).",
+                      },
+                    },
+                    {
+                      node: "switch158_el80987377460",
+                      element: SWITCH,
+                      data: { label: "Is Child", name: "is_child", searchable: 1 },
+                    },
+                    {
+                      node: "switch9_el1128933621631",
+                      element: SWITCH,
+                      data: { name: "is_builder", label: "Is Builder" },
+                    },
+                    {
+                      node: "enblhist01",
+                      element: SWITCH,
+                      data: {
+                        animation_duration: 1000,
+                        id: "switchEnHist01",
+                        label: "Enable history",
+                        name: "enable_history",
+                        description: "Track audit history for this entity and show it in the form sidebar.",
+                      },
+                    },
+                    {
+                      element: SWITCH,
+                      data: {
+                        label: "Submittable",
+                        name: "is_submittable",
+                        id: "switchSubmittable01",
+                        description: "Records are drafted, then submitted: a submitted record can't be edited (except fields marked \"Editable after submit\") nor deleted, only cancelled; a cancelled one is amended into a new draft.",
+                      },
+                    },
+                    {
+                      node: "enblcmnt01",
+                      element: SWITCH,
+                      data: {
+                        animation_duration: 1000,
+                        id: "switchEnCmnt01",
+                        label: "Enable comments",
+                        name: "enable_comments",
+                        description: "Allow comments on this entity (form sidebar + public web). Guest comments are held for approval.",
+                      },
+                    },
+                    {
+                      node: "reqlogincmt01",
+                      element: SWITCH,
+                      data: {
+                        animation_duration: 1000,
+                        id: "switchReqLogin01",
+                        label: "Require login to comment",
+                        name: "require_login_to_comment",
+                        description: "When on, only signed-in users can comment (no guest comments).",
+                      },
+                    },
+                    {
+                      node: "input7_el774227096999",
+                      element: INPUT,
+                      data: { label: "__Builder__", name: "__builder__", hidden: 1 },
+                    },
+                  ],
+                },
+              ],
             },
           ],
         },
         {
-          node: "kz59pp5oj",
-          element: COL,
-          data: { name: "col16_el91579990146", id: "col66_el13988022401" },
+          node: "designer_tab",
+          element: TAB,
+          data: { name: "designer_tab", label: "Designer", keep_mounted: 1 },
           elements: [
-            {
-              node: "7j78cm39a",
-              element: SWITCH,
-              data: {
-                label: "Is single",
-                name: "is_single",
-                in_list_view: 1,
-                searchable: 1,
-                id: "switch4_el70054748420",
-              },
-            },
-            {
-              node: "z9l7wox23",
-              element: SWITCH,
-              data: { label: "Is static", name: "is_static", id: "switch5_el1267853991014", searchable: 1 },
-            },
-            {
-              node: "switch17_el291687428828",
-              element: SWITCH,
-              data: { animation_duration: 1000, label: "Is Virtual", name: "is_virtual" },
-            },
-            {
-              node: "readonly01",
-              element: SWITCH,
-              data: {
-                animation_duration: 1000,
-                label: "Read only",
-                name: "read_only",
-                description: "Records are written only by the app's own flows (webhooks, jobs, actions). The desk shows them read-only: no New, Edit or Save, even for the Administrator. Deleting stays allowed.",
-              },
-            },
-            {
-              node: "8wnsa7698",
-              element: SWITCH,
-              data: { label: "Include in Installer", name: "include_in_installer", id: "switch157_el55941902404" },
-            },
-            {
-              node: "insertonly01",
-              element: SWITCH,
-              data: {
-                label: "Installer: insert only",
-                name: "installer_insert_only",
-                id: "switchInsertOnly01",
-                description: "Records shipped in the installer are seed data: installing or updating the app adds the missing ones and never overwrites the ones a workspace already has (its own prices, settings, catalogs).",
-              },
-            },
-            {
-              node: "switch158_el80987377460",
-              element: SWITCH,
-              data: { label: "Is Child", name: "is_child", searchable: 1 },
-            },
-            {
-              node: "switch9_el1128933621631",
-              element: SWITCH,
-              data: { name: "is_builder", label: "Is Builder" },
-            },
-            {
-              node: "enblhist01",
-              element: SWITCH,
-              data: {
-                animation_duration: 1000,
-                id: "switchEnHist01",
-                label: "Enable history",
-                name: "enable_history",
-                description: "Track audit history for this entity and show it in the form sidebar.",
-              },
-            },
-            {
-              element: SWITCH,
-              data: {
-                label: "Submittable",
-                name: "is_submittable",
-                id: "switchSubmittable01",
-                description: "Records are drafted, then submitted: a submitted record can't be edited (except fields marked \"Editable after submit\") nor deleted, only cancelled; a cancelled one is amended into a new draft.",
-              },
-            },
-            {
-              node: "enblcmnt01",
-              element: SWITCH,
-              data: {
-                animation_duration: 1000,
-                id: "switchEnCmnt01",
-                label: "Enable comments",
-                name: "enable_comments",
-                description: "Allow comments on this entity (form sidebar + public web). Guest comments are held for approval.",
-              },
-            },
-            {
-              node: "reqlogincmt01",
-              element: SWITCH,
-              data: {
-                animation_duration: 1000,
-                id: "switchReqLogin01",
-                label: "Require login to comment",
-                name: "require_login_to_comment",
-                description: "When on, only signed-in users can comment (no guest comments).",
-              },
-            },
-            {
-              node: "input7_el774227096999",
-              element: INPUT,
-              data: { label: "__Builder__", name: "__builder__", hidden: 1 },
-            },
+            { node: "aqydbydnm", element: DESIGNER, data: { label: "Doc Designer", name: "doc_structure" } },
           ],
         },
-      ],
-    },
-    { node: "aqydbydnm", element: DESIGNER, data: { label: "Doc Designer", name: "doc_structure" } },
-    {
-      node: "i18n_translations",
-      element: TEXTAREA,
-      data: { label: "Translations", name: "translations", id: "textarea_i18n_translations", hidden: 1 },
-    },
-    {
-      node: "tabs1_el787683885563",
-      element: TABS,
-      data: { label: "Settings" },
-      elements: [
         {
           node: "tab_el87572452549",
           element: TAB,
@@ -367,6 +376,11 @@ own:This entity's tab`,
           ],
         },
       ],
+    },
+    {
+      node: "i18n_translations",
+      element: TEXTAREA,
+      data: { label: "Translations", name: "translations", id: "textarea_i18n_translations", hidden: 1 },
     },
     {
       node: "nky01uhbb",

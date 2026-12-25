@@ -57,6 +57,8 @@ const CONTROL_PLANE_ALLOWED = {
  * tenant that holds the Git Accounts.
  */
 const OWNER_ONLY = {
+  // The designer's saved code goes live by starting the core again, like App Manager's reload.
+  entity: new Set(["applycode"]),
   appmanager: new Set([
     "pull", "clone", "publishdemo", "switchversion", "versions", "libraries", "remove",
     "build", "buildpending", "reloadcore", "commit", "push", "discard", "publish", "gitaccounts", "diff", "newmigration", "visibility",
@@ -69,6 +71,7 @@ const CLIENT_DENIED_ACTIONS = [
   "changeprotected", "transition", "bulktransition",
 ];
 const CLIENT_DENIED_EXTRA = {
+  entity: ["code", "codetypes", "savecode", "applycode"],
   appmanager: ["pull", "clone", "publishdemo", "switchversion", "libraries", "remove", "build", "reloadcore", "commit", "push", "discard", "publish"],
 };
 

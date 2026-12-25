@@ -20,7 +20,7 @@ import { acceptsFile } from '../global/file-accept.ts';
 import { purgePrivateFiles } from '../global/private-files.ts';
 import { guardedChanges, comparable, GUARDED_POLICIES, WRITE_POLICY } from '../global/field-policy.ts';
 import { policyMapOf, lockStructure } from '../auth/field-access.ts';
-import { isSourceLocked } from '../auth/source-lock.ts';
+import { isSourceDocument, isSourceLocked } from '../auth/source-lock.ts';
 import { geoFields, addressText, coordinatesOf, samePlace, roundCoordinate } from '../global/geo.ts';
 import { deleteExtensionRows } from './entity-extensions.ts';
 import type { DocumentEntity, DocumentProps, EntityRef, StructureNode } from '../types.ts';
@@ -1280,6 +1280,8 @@ export default class CoreDocument {
         ...(__ENTITY__.default_list_view ? { default_list_view: __ENTITY__.default_list_view } : {}),
         doc_structure: __ENTITY__.doc_structure,
         ...((this as Record<string, any>).is_builder ? {is_builder: true} : {}),
+        // Its records are app source (entities, pages, forms…): files, with their code.
+        ...(isSourceDocument(__ENTITY__.name) ? { is_source: true } : {}),
         is_single: __ENTITY__.is_single,
         enable_history: loopar.utils.trueToBinary(__REF__.enable_history),
         enable_comments: loopar.utils.trueToBinary(__REF__.enable_comments),

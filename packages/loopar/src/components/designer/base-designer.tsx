@@ -1,10 +1,12 @@
 import loopar from "loopar";
-import { BrushIcon, BracesIcon, EyeIcon, SparkleIcon, HandGrab, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "lucide-react";
+import { BrushIcon, BracesIcon, CodeIcon, CopyIcon, EyeIcon, SparkleIcon, HandGrab, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "lucide-react";
 import { TranslationsTab, useHasTranslations } from "./translations-tab";
 import { SeoTab, useHasSeo } from "./seo-tab";
+import { CodeTab, useHasCode } from "./code-tab";
 import { BaseFormContext } from "@form-context";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { DesignerContext, useDesigner } from "@context/designer-context";
+import { useTabActive } from "@context/tab-active-context";
 import MetaComponent from "@meta-component";
 import { PreviewModal, guardInteractions } from "./preview-frame";
 import { Maximize2 } from "lucide-react";
@@ -19,8 +21,6 @@ import {useDocument} from "@loopar/document";
 import elementManage from "@@tools/element-manage";
 import {DragAndDropProvider} from "../droppable/DragAndDropContext.tsx";
 import {Prompt} from "./src/prompt/Prompt.tsx";
-// The META tab's viewer: loaded when the tab opens, not with the designer.
-const MarkdownPreview = lazy(() => import('../markdown/preview.tsx'));
 import {elementsNames, documentContextName} from "@global/element-definition";
 import {OrphanColumnsManager} from "./src/OrphanColumnsManager.tsx"
 import { ElementStore, ElementStoreContext } from "./element-store.ts";
@@ -176,11 +176,16 @@ export const BaseDesigner = (props?) => {
   const {data, node, metaComponents} = props;
   const [activeId] = useState(null);
   const {designerMode} = useDesigner();
-  const {name, entity, sidebarOpen, handleSetSidebarOpen} = useDocument();
+  const {name, entity, sidebarOpen: panelOpen, handleSetSidebarOpen} = useDocument();
+  // In a tab that isn't the one shown: its docked panel and its shortcuts wait.
+  const active = useTabActive();
+  const sidebarOpen = panelOpen && active;
   // The layout's translations live in the document's `translations` field.
   const hasTranslations = useHasTranslations();
   // Website pages keep their search/social settings in the document's `seo` field.
   const hasSeo = useHasSeo();
+  // An app's document has its source files next to the design.
+  const hasCode = useHasCode(data?.name);
   const [dragEnabled, setDragEnable] = useState(true);
 
   const [updatingElementName, setUpdatingElementName] = usePersist(name + "updatingElementName");
@@ -270,6 +275,7 @@ export const BaseDesigner = (props?) => {
   stateRef.current.updatingElementName = updatingElementName;
   stateRef.current.designerModeType = designerModeType;
   stateRef.current.sidebarOpen = sidebarOpen;
+  stateRef.current.active = active;
   stateRef.current.selfKey = selfKey;
   stateRef.current.onChange = props.onChange;
   stateRef.current.handleSetSidebarOpen = handleSetSidebarOpen;
@@ -630,6 +636,16 @@ export const BaseDesigner = (props?) => {
     return storeRef.current.reconcileTree(stateRef.current.localMetaComponents);
   }, []);
 
+  const copyMeta = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(getCurrentDesign(), null, 2));
+      loopar.notify(__("META copied"), "success");
+    } catch {
+      // No clipboard outside https / localhost.
+      loopar.notify(__("The browser did not allow copying"), "error");
+    }
+  }, [getCurrentDesign]);
+
   const deleteElement = useCallback((element?) => {
     const removeElement = (elements?) => {
       return elements.filter((el) => {
@@ -918,7 +934,7 @@ export const BaseDesigner = (props?) => {
 
   useEffect(() => {
     const onKey = (e?) => {
-      if (stateRef.current.previewOpen || stateRef.current.previewInline) return;
+      if (!stateRef.current.active || stateRef.current.previewOpen || stateRef.current.previewInline) return;
       const ae = document.activeElement as HTMLElement;
       if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable)) return;
 
@@ -1077,9 +1093,18 @@ export const BaseDesigner = (props?) => {
               >
                 <DesignerButton/>
               </Button>
-              <Button variant="secondary" onClick={handleSetMeta}>
+              <Button variant="secondary" title={__("Insert a JSON META")} onClick={handleSetMeta}>
                 <BracesIcon className="mr-2" />
                 {__("META")}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                title={__("Copy the design's META")}
+                aria-label={__("Copy the design's META")}
+                onClick={copyMeta}
+              >
+                <CopyIcon />
               </Button>
               <Button
                 variant="secondary"
@@ -1098,7 +1123,7 @@ export const BaseDesigner = (props?) => {
           >
             {[
             <Tab
-              label={<div className="flex"><BrushIcon className="h-6 w-6 pr-2" /> {__("Designer")}</div>}
+              label={<div className="flex"><BrushIcon className="h-6 w-6 pr-2" /> {__("Canvas")}</div>}
               name={`${selfKey}-designer_tab`}
               key={`${selfKey}-designer_tab`}
             >
@@ -1156,21 +1181,15 @@ export const BaseDesigner = (props?) => {
                 </DesignerContext.Provider>
               </PreviewModal>
             </Tab>,
-            <Tab
-              label={<div className="flex"><BracesIcon className="h-6 w-6 pr-2" /> {__("META")}</div>}
-              name={`${selfKey}-meta_tab`}
-              key={`${selfKey}-meta_tab`}
-            >
-              <div className="max-h-[720px] overflow-x-auto">
-                <div
-                  className="contents w-full prose dark:prose-invert"
-                >
-                  <Suspense fallback={null}>
-                    <MarkdownPreview source={`\`\`\`json\n${JSON.stringify(metaComponents, null, 2)}\n\`\`\``} />
-                  </Suspense>
-                </div>
-              </div>
-            </Tab>,
+            hasCode && (
+              <Tab
+                label={<div className="flex"><CodeIcon className="h-6 w-6 pr-2" /> {__("Code")}</div>}
+                name={`${selfKey}-code_tab`}
+                key={`${selfKey}-code_tab`}
+              >
+                <CodeTab />
+              </Tab>
+            ),
             <Tab
               label={<div className="flex"><BrushCleaning className="h-6 w-6 pr-2" /> {__("Clean")}</div>}
               name={`${selfKey}-clean_tab`}

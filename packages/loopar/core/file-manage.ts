@@ -3,6 +3,7 @@ import { loopar } from "./loopar.ts";
 import fs, { access, existsSync } from 'fs';
 import { pathToFileURL } from 'url';
 import { findSource, isSourceExtension, sourcePath, SOURCE_FILE_RE, GENERATED_SOURCE_EXTENSION } from './source-files.ts';
+import { classTemplate } from './source-templates.ts';
 import { readDefinition } from './global/definition-file.ts';
 
 class FileManage {
@@ -170,31 +171,20 @@ class FileManage {
   }
 
   /**
-   * Writes a class file. `FIELDS` (an entity name) adds the declarations that
+   * Writes a class file (source-templates.ts). `FIELDS` (an entity name) adds the declarations that
    * give the model its entity's fields, read from its definition
    * (<name>.def.ts), and register it in LooparDocuments under the entity's
    * name (read from the definition too: the line is the same in every model).
    */
   async makeClass(destiny, name, { IMPORTS = {}, EXTENDS = null, FIELDS = null }: { IMPORTS?: Record<string, string>; EXTENDS?: string | null; FIELDS?: string | null } = {}, importer_type = '', ext = GENERATED_SOURCE_EXTENSION) {
-    const _EXTENDS = EXTENDS ? ` extends ${EXTENDS}` : '';
-    const CONSTRUCTOR = EXTENDS ? `super(props);` : 'Object.assign(this, props);';
-
     name = this.className(name);
-    const fileName = this.fileName(name);
-
-    const o = importer_type === 'default' ? '' : '{';
-    const c = importer_type === 'default' ? '' : '}';
-
-    const classContent = `
-'use strict';
-
-${Object.entries(IMPORTS).map(([ref, file]) => `import ${o}${ref}${c} from '${file}';`).join('\n')}${FIELDS ? `\nimport type definition from './${fileName.replace(/\.js$/, '')}.def.ts';` : ''}
-
-${FIELDS ? `export default interface ${name} extends FieldsOf<typeof definition> {}\ndeclare global { interface LooparDocuments extends Record<(typeof definition)["name"], ${name}> {} }\n\n` : ''}export default class ${name}${_EXTENDS} {
-    constructor(props){
-        ${CONSTRUCTOR}
-    }
-}`;
+    const classContent = classTemplate({
+      name,
+      imports: IMPORTS,
+      defaultImports: importer_type === 'default',
+      extend: EXTENDS,
+      fieldsOf: FIELDS ? this.fileName(name).replace(/\.js$/, '') : null,
+    });
 
     return await this.makeFile(destiny, name, classContent, ext);
   }
