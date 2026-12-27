@@ -65,6 +65,14 @@ const OWNER_ONLY = {
   ]),
 };
 
+/**
+ * Documents that are not source with actions that change it: the assistant
+ * writes entities, apps and code from its conversations.
+ */
+const SOURCE_ACTIONS = {
+  aiconversation: new Set(["mine", "open", "say", "attach", "stop", "source", "build", "design", "discard", "undo"]),
+};
+
 /** Writes the client hides on locked documents (cosmetic: the server enforces). */
 const CLIENT_DENIED_ACTIONS = [
   "create", "update", "delete", "bulkdelete", "bulkupdate", "rename", "import",
@@ -117,6 +125,7 @@ export function isOwnerOnlyAction(document, action) {
 /** Would `action` on `document` change app source while the lock is on (or is it owner-only code work here)? */
 export function isSourceLockedAction(document, action) {
   if (isOwnerOnlyAction(document, action)) return true;
+  if (SOURCE_ACTIONS[normDoc(document)]?.has(normAct(action))) return sourceLockEnabled();
   if (!isSourceLocked(document)) return false;
   return !allowedWhileLocked(normDoc(document), normAct(action));
 }
@@ -137,6 +146,7 @@ export function sourceLockedKeys() {
       if (!allowedWhileLocked(doc, act)) keys.push(`${doc}:${act}`);
     }
   }
+  for (const [doc, acts] of Object.entries(SOURCE_ACTIONS)) for (const act of acts) keys.push(`${doc}:${act}`);
   return [...new Set([...keys, ...ownerOnly])];
 }
 

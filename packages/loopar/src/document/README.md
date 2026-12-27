@@ -74,6 +74,16 @@ No file at all? The entry renders `DefaultView` = its layout with defaults.
 Rules: framework API comes through hooks; your own data and callbacks go
 through props of your own components. Views never receive props.
 
+## The dock (right side of the desk)
+
+One room on the right for one panel at a time: the record's details, the
+designer's panel, the AI assistant (`components/dock`). A panel is drawn where
+it belongs, inside `<DockPanel id>`, and offered in the tabs with
+`useDockEntry(id, { available, show, hide })`. The page makes room for whatever
+says `data-docked-panel` (`desk-workspace`), in the server's HTML too. The width
+(`--dock-width`) and what each kind of screen shows (`design`, `record`) are
+kept in the workspace's cookie. Never fix another panel to the right edge.
+
 ## Hooks reference
 
 All hooks accept inline objects/functions (they keep a ref and subscribe by key), so
@@ -174,6 +184,11 @@ type: private, or shared with everyone who can open the list (`Saved View` entit
 on a schedule (daily, weekly, monthly; job `saved-view-emails`): a table inline and the
 whole of it as CSV.
 
+**Data reports.** What a list can't group — fields of linked records, child rows, a period against
+the one before, formulas — is a `Data Report` record (`global/report-spec.ts`,
+`core/document/report-data.ts`, `components/data-report/`). It keeps the question; the figures are
+read as whoever looks at them. The `report_card` element puts it in a dashboard.
+
 **Print.** The Report view prints as a sheet (`document/print/print.css`): paper, or the
 browser's "Save as PDF".
 
@@ -188,7 +203,8 @@ controller. Prefer events; override only when the built-in behaviour must be rep
 **View options** (React state, read by chrome/layouts): `slots` `actions` `rowActions` `handlers`
 `columns` `gridTemplate` `summary` `status` `headerTabs` `canUpdate` `readOnly`
 `hasSidebar` `hasHeader` `hasBreadcrumb` `hasHistory` `hasSearchForm` `hasSelectAll`
-`hasSelectRow` `disabledSearchFields` `onlyList` `onlyGrid`.
+`hasSelectRow` `disabledSearchFields` `onlyList` `onlyGrid` `titleField` `hasPrint`.
+`titleField`: the field that titles a record whose `name` says nothing.
 `has*` flags are opt-out: everything is on unless a `config` or a layout prop says `false`.
 `canUpdate` is opt-in: only the `form` entry grants it.
 `rowActions(row)` → `{ key: node }`: extra entries on top of each list row's "⋯" menu (above Edit/View · Print · Delete).

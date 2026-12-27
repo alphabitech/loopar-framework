@@ -11,7 +11,8 @@ import { __ } from "@global/i18n";
  */
 function DashboardBody({ ctrl, children }: Record<string, any>) {
   const { spacing = {} } = useDocument();
-  const gap = Number(spacing.gap ?? 1);
+  // An app without one has "": the default, as rows do.
+  const gap = parseFloat(spacing.gap);
   const elements = ctrl.__STRUCTURE__;
 
   return (

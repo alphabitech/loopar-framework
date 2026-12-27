@@ -20,6 +20,8 @@ export const VIEW_OPTION_KEYS = [
   "onlyList", "onlyGrid",
   // false: rows are not records to open (no link to the form, no row menu).
   "openRecords",
+  // The field a record is titled by, when its name says nothing; false: the header doesn't offer to print it.
+  "titleField", "hasPrint",
 ];
 
 /** Keyed options merge by key instead of replacing the whole map. */

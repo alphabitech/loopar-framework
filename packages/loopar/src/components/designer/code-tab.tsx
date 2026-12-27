@@ -2,10 +2,12 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import loopar from "loopar";
 import { useDocument } from "@loopar/document";
 import { award } from "@context/permissions";
+import { useDesigner } from "@context/designer-context";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
-import { Loader2Icon, LockIcon, Maximize2Icon, Minimize2Icon, RefreshCcwDotIcon, SaveIcon } from "lucide-react";
+import { Loader2Icon, LockIcon, RefreshCcwDotIcon, SaveIcon } from "lucide-react";
 import { __ } from "@global/i18n";
+import { dragCode, setCodeOpen } from "../assistant/code-context";
 
 // Monaco: loaded when the tab opens, not with the designer, and only in the browser.
 const CodeEditor = import.meta.env.SSR ? () => null : lazy(() => import("./code-editor.tsx"));
@@ -85,7 +87,7 @@ function DocumentCode({ document }: { document: string }) {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const checkRef = useRef<(() => Promise<Issue[]>) | null>(null);
-  const [fullScreen, setFullScreen] = useState(false);
+  const { fullScreen } = useDesigner();
   // Server files saved and not running yet, whoever saved them.
   const [unapplied, setUnapplied] = useState<string[]>([]);
   const [applying, setApplying] = useState(false);
@@ -106,20 +108,6 @@ function DocumentCode({ document }: { document: string }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { writeDrafts(document, drafts); }, [document, drafts]);
 
-  // Over the whole page: it doesn't scroll behind, and Escape leaves (inside
-  // the editor, Escape is the editor's: it closes its suggestions).
-  useEffect(() => {
-    if (!fullScreen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFullScreen(false); };
-    const { overflow } = window.document.body.style;
-    window.addEventListener("keydown", onKey);
-    window.document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.document.body.style.overflow = overflow;
-    };
-  }, [fullScreen]);
-
   const canSave = award("Entity", "saveCode");
   const canApply = award("Entity", "applyCode");
 
@@ -132,6 +120,12 @@ function DocumentCode({ document }: { document: string }) {
   const issue = current ? issues[current.file] : undefined;
   const conflict = current ? conflicts[current.file] : undefined;
   const editable = !!current?.editable && canSave;
+
+  /** A file as it is here, for the assistant. */
+  const given = (f: CodeFile) => ({ path: `${folder}/${f.file}`, content: drafts[f.file]?.content ?? f.content, unsaved: !!drafts[f.file], exists: f.exists });
+  // What is being looked at goes with what is asked to the assistant.
+  useEffect(() => { setCodeOpen(current ? { file: given(current), beside: (files || []).filter((f) => f.exists && f !== current).map((f) => f.file) } : null); }, [files, folder, current?.file, drafts]);
+  useEffect(() => () => setCodeOpen(null), []);
 
   const without = <T,>(all: Record<string, T>, file: string) => {
     const { [file]: _gone, ...rest } = all;
@@ -245,9 +239,8 @@ function DocumentCode({ document }: { document: string }) {
   if (!files) return <p className="p-4 text-sm text-muted-foreground">{__("Loading…")}</p>;
 
   return (
-    <div className={fullScreen ? "fixed inset-0 z-[100] flex flex-col bg-background" : "overflow-hidden rounded border border-border"}>
+    <div className="overflow-hidden rounded border border-border">
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border p-1.5">
-        {fullScreen && <span className="px-2 text-sm font-semibold">{document}</span>}
         {groups.map((g) => {
           const unsaved = files.some((f) => f.group === g.name && drafts[f.file]);
           return (
@@ -260,6 +253,9 @@ function DocumentCode({ document }: { document: string }) {
                 g.name === group && "bg-muted font-medium text-foreground"
               )}
               onClick={() => setGroup(g.name)}
+              draggable
+              title={__("Drag it to the assistant to ask about it")}
+              onDragStart={(e) => dragCode(e, given(files.find((f) => f.group === g.name && f.file === picked[g.name]) || files.find((f) => f.group === g.name)))}
             >
               {__(g.label)}
               {unsaved && <span className="h-2 w-2 rounded-full bg-amber-500" title={__("Unsaved changes")} />}
@@ -278,16 +274,6 @@ function DocumentCode({ document }: { document: string }) {
               {current.exists ? __("Save code") : __("Create file")}
             </Button>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            title={fullScreen ? __("Exit full screen") : __("Full screen")}
-            aria-label={fullScreen ? __("Exit full screen") : __("Full screen")}
-            onClick={() => setFullScreen(!fullScreen)}
-          >
-            {fullScreen ? <Minimize2Icon className="h-4 w-4" /> : <Maximize2Icon className="h-4 w-4" />}
-          </Button>
         </div>
       </div>
 
@@ -331,7 +317,7 @@ function DocumentCode({ document }: { document: string }) {
               >
                 {inGroup.map((f) => <option key={f.file} value={f.file}>{f.file}{drafts[f.file] ? " •" : ""}</option>)}
               </select>
-            ) : <span className="font-mono text-foreground">{current.file}</span>}
+            ) : <span className="cursor-grab font-mono text-foreground" draggable onDragStart={(e) => dragCode(e, given(current))}>{current.file}</span>}
             {!editable && <span className="flex items-center gap-1"><LockIcon className="h-3 w-3" /> {__("Read only")}</span>}
             {!current.exists && <span>{__("Not created yet: this is its starting point.")}</span>}
           </div>
@@ -359,7 +345,7 @@ function DocumentCode({ document }: { document: string }) {
               revision={revision}
               readOnly={!editable}
               project={editable ? (current.file.startsWith("client/") ? "client" : "server") : null}
-              fill={fullScreen}
+              tall={fullScreen}
               issue={issue}
               onChange={(content) => edit(current, content)}
               onSave={(content) => {

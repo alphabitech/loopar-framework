@@ -73,6 +73,7 @@ declare global {
   const RATING: "rating";
   const RECENT_DOCUMENTS: "recent_documents";
   const RELATED_LIST: "related_list";
+  const REPORT_CARD: "report_card";
   const REVIEW: "review";
   const ROW: "row";
   const SECTION: "section";

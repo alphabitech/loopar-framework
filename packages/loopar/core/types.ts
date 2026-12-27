@@ -152,6 +152,8 @@ export interface TenantConfig {
   managedBy: { name: string; url: string } | null;
   /** Storage lent by a control plane (core/global/storage/inherited.ts). */
   storage: { tenant: string; entity: string; folder: string } | null;
+  /** The control plane that lends it its AI (apps/loopar/modules/ai/ai-included.ts). */
+  ai: { tenant: string } | null;
   [key: string]: unknown;
 }
 

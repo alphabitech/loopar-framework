@@ -13,6 +13,7 @@
     "otpauth": "9.5.2",
     "qrcode": "1.5.4",
     "stripe": "23.1.0",
+    "unpdf": "3.1.0",
     "zxing-wasm": "3.1.6"
   }
 }

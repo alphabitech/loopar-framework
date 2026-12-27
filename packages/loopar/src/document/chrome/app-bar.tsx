@@ -18,7 +18,7 @@ import { ScheduleAction, eventTarget } from "../form/record-events";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
-import { canDuplicate, definitionLink, duplicateLink } from "@@table/record-link.ts";
+import { canDuplicate, definitionLink, duplicateLink, isShown } from "@@table/record-link.ts";
 import { __ } from "@global/i18n";
 import { RecordTranslationsButton, useRecordTranslations } from "../../components/translation/record-translations";
 
@@ -53,7 +53,7 @@ function goToTarget(Document?) {
     return `/desk/${data.name}/${data.is_single ? "update" : "list"}`;
   }
   if (["Page Builder", "View Builder", "Print Format Builder", "Dashboard Builder"].includes(Entity.name)) return `/desk/${data.name}/view`;
-  if (Entity.name === "Dashboard" && meta.action !== "view") return `/desk/Dashboard/view?name=${encodeURIComponent(data.name)}`;
+  if (isShown(Entity.name) && meta.action !== "view") return `/desk/${Entity.name}/view?name=${encodeURIComponent(data.name)}`;
   return null;
 }
 
@@ -186,7 +186,8 @@ const SaveState = ({ Document }: Record<string, any>) => {
   const form = useContext(BaseFormContext);
   const { canUpdate } = useViewOptions();
   if (!form || !canUpdate || !["create", "update"].includes(Document?.meta?.action)) return null;
-  if (Document.isNew) return <Pill>{__("Not saved")}</Pill>;
+  // A single one has nothing to be created: it is always there.
+  if (Document.isNew && !Document.Entity?.is_single) return <Pill>{__("Not saved")}</Pill>;
   return <DirtyPill control={form.control} />;
 };
 
@@ -244,13 +245,13 @@ function ViewSwitch({ Document, viewType, viewTypeToggle, setViewType }: Record<
   );
 }
 
-function headerTitle(Document?, contextName?) {
+function headerTitle(Document?, contextName?, titleField?) {
   const { Entity = {}, data = {} } = Document;
   if (Document.__MODULE__) return __(Document.__MODULE__.description || Document.__MODULE__.name || Document.__MODULE__);
   if (contextName === "print") return __("Print");
   if (contextName === "list" || contextName === "module" || Entity.is_single) return __(Entity.name);
   if (Document.isNew) return __("New {0}", [__(Entity.name)]);
-  return Document.name || data.name || __(Entity.name);
+  return (titleField && data[titleField]) || Document.name || data.name || __(Entity.name);
 }
 
 /** Record state next to the title: the view's `status` option, else the workflow state. */
@@ -270,8 +271,8 @@ const PanelToggle = ({ panel }: Record<string, any>) => (
     className={cn("px-2", panel.open && "bg-accent text-accent-foreground ring-1 ring-border")}
     onClick={(e) => { e.preventDefault(); panel.toggle(); }}
     aria-pressed={panel.open}
-    aria-label={__("Details")}
-    title={__("Details")}
+    aria-label={panel.open ? __("Close the panel") : __("Open the panel")}
+    title={panel.open ? __("Close the panel") : __("Open the panel")}
   >
     <PanelRightIcon />
   </Button>
@@ -286,7 +287,7 @@ const PanelToggle = ({ panel }: Record<string, any>) => (
  */
 export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyView, panel, hasBreadcrumb }: Record<string, any>) {
   const {
-    actions = {}, status, headerTabs, onlyGrid, onlyList, canUpdate, hasListSettings,
+    actions = {}, status, headerTabs, onlyGrid, onlyList, canUpdate, hasListSettings, titleField, hasPrint,
   } = useViewOptions();
   const { inModal, docRef, nested } = useDocument();
   const { workspace } = useWorkspace();
@@ -294,7 +295,7 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
 
   const contextName = ["create", "update"].includes(meta.action) ? "form" : meta.action;
   const isList = contextName === "list";
-  const title = headerTitle(Document, contextName);
+  const title = headerTitle(Document, contextName, titleField);
   // A document inside another one (a page's contact form): the outer document owns the trail.
   const crumbs = useTrail(Document, !inModal && !nested && hasBreadcrumb !== false ? "document" : null);
   // The desk shows it in its top bar (DeskTrail, workspace/desk/src/top-nav); other workspaces have none.
@@ -312,7 +313,7 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
     ...normalizeActions(actions),
     ...(goTo ? [{
       key: "__goto", pin: true, icon: ArrowBigRight, to: goTo,
-      label: __("Go to {0}", [__(loopar.utils.Capitalize(Document.data?.name))]),
+      label: titleField ? __("See it") : __("Go to {0}", [__(loopar.utils.Capitalize(Document.data?.name))]),
     }] : []),
     // Read-only view: Edit is the primary unless the view names another one.
     ...(edit ? [{ key: "__edit", primary: true, icon: PencilIcon, label: __("Edit"), to: edit }] : []),
@@ -339,8 +340,7 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
     ...(recordTranslations && canUpdate ? [["__translations", <RecordTranslationsButton key="__translations" />]] : []),
   ];
   const toggles = [
-    ["__print", <PrintToggle key="__print" Document={Document} />],
-    ...(panel?.available ? [["__panel", <PanelToggle key="__panel" panel={panel} />, panel.className]] : []),
+    ...(hasPrint !== false ? [["__print", <PrintToggle key="__print" Document={Document} />]] : []),
   ];
   const menu = [
     ...(canRename(Document, canUpdate) ? [["__rename", <RenameAction key="__rename" Document={Document} />]] : []),
@@ -386,6 +386,8 @@ export function AppBar({ Document, viewTypeToggle, setViewType, viewType, applyV
           toggles={toggles}
           menu={menu}
           primary={primary}
+          // Last in the row, next to what it opens.
+          end={panel?.available ? <PanelToggle panel={panel} /> : null}
         />
       </div>
       {tabs && <div className="-mt-3 min-w-0 overflow-x-auto border-b" data-print-hide>{tabs}</div>}

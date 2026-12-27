@@ -505,6 +505,7 @@ export const CORE_ELEMENTS = {
     { element: "module_cards", icon: "LayoutGrid", droppable: false },
     { element: "app_links", icon: "LayoutList", droppable: false },
     { element: "chart", icon: "ChartColumn", droppable: false },
+    { element: "report_card", icon: "ChartNoAxesCombined", droppable: false },
     { element: "setup_checklist", icon: "ListChecks", droppable: false },
     { element: "recent_documents", icon: "History", droppable: false },
     { element: "desk_greeting", icon: "Hand", droppable: false },
@@ -946,122 +947,6 @@ export const AIStructureSchema = (document_type) => {
     }
   };
 };
-
-// Normalizes an AI-generated structure before it enters the designer: strips
-// nulls/empties, coerces booleans to 1/0, drops duplicated node keys.
-export const sanitizeAIStructure = (structure, seen = new Set()) => {
-  if (!Array.isArray(structure)) return [];
-
-  return structure.map((el) => {
-    if (!el || typeof el !== "object" || !el.element) return null;
-
-    const data: Record<string, any> = {};
-    for (const [k, v] of Object.entries(el.data || {})) {
-      if (v == null || v === "") continue;
-      data[k] = typeof v === "boolean" ? (v ? 1 : 0) : v;
-    }
-
-    // `label` is the text of controls and fields only: elements whose content
-    // has no label (headings, cards…) don't keep the one the schema forces.
-    const def = elementsDict[el.element]?.def;
-    if (def && !def.isWritable && !(def.content && "label" in def.content)) delete data.label;
-
-    const out: { element: string; data: Record<string, any>; node?: string; elements?: unknown[] } = { element: el.element, data };
-
-    if (typeof el.node === "string" && el.node && !seen.has(el.node)) {
-      out.node = el.node;
-      seen.add(el.node);
-    }
-
-    const children = sanitizeAIStructure(el.elements || [], seen);
-    if (children.length) out.elements = children;
-
-    return out;
-  }).filter(Boolean);
-};
-
-export const AIPrompt = (prompt, document_type, current = null) => {
-  const exampleJSON = [
-    {
-      element: "row",
-      elements: [
-        {
-          element: "col",
-          elements: [
-            {
-              element: "input",
-              data: {
-                label: "Name",
-                name: "name"
-              }
-            },
-            {
-              element: "input",
-              data: {
-                label: "Input 1",
-                name: "input1"
-              }
-            }
-          ]
-        },
-        {
-          element: "col",
-          elements: [
-            {
-              element: "input",
-              data: {
-                label: "Input 2",
-                name: "input2"
-              }
-            },
-            {
-              element: "input",
-              data: {
-                label: "Input 3",
-                name: "input3"
-              }
-            }
-          ]
-        }
-      ],
-    }
-  ];
-
-  const elements = aiAllowedElements(document_type);
-  // Which texts each allowed element shows, from its content schema.
-  const contentGuide = elements
-    .map((name) => {
-      const content = elementsDict[name]?.def?.content;
-      return content ? `${name}: ${Object.keys(content).filter((p) => ["title", "text", "label", "description", "items", "value"].includes(p)).join(", ")}` : null;
-    })
-    .filter((line) => line && !line.endsWith(": "))
-    .join("; ");
-
-  const editInstructions = current ? `
-        You will receive the CURRENT design. Apply the request to it and return the FULL updated design:
-        keep the "node" value of every element you keep, set "node" to null on new elements, and omit elements the request removes.` : "";
-
-  const userContent = current
-    ? `Current design:\n${JSON.stringify(current)}\n\nApply the following request to the current design:"${prompt}"`
-    : `Resolve the following request:"${prompt}"`;
-
-  return {
-    system: {
-      role: 'developer',
-      content:
-        `You are a strict JSON generator: example: ${JSON.stringify(exampleJSON)}. ALWAYS output valid JSON ONLY, nothing else (no commentary, no trailing commas, no explanation). If you cannot produce valid JSON, output {"error":"<short description>"} only.
-        All elements MUST be objects with keys: "element" (string), data (object) {label, name}. If the element can have children, include an "elements" array. Follow the exact structure shown in examples.
-        Use strict the following elements only: ${elements.join(",")}.
-        If you need to use a element like: ${ [...new Set(Object.keys(inputType))].join(", ")} strict use element="input" and set format in data.format: ${ [...new Set(Object.keys(inputType))].join(", ")}.
-        Use element="select" for a fixed list (options: one per line, value:Label) and element="connection" for records of another entity (options: the entity name).
-        Visible texts use one vocabulary: "title" = main text of a block, "text" = body text, "label" = text of a control or form field, "description" = secondary text, "items" = a list (one entry per line), "value" = Markdown. A heading also takes "level" (one h1 per page). Texts per element: ${contentGuide}.${editInstructions}
-        `,
-    },
-    user: {
-      content: userContent
-    }
-  }
-}
 
 export const GlobalEnvironment = () => {
   global.VALIDATION_ERROR = { code: 400, title: 'Validation error' };

@@ -120,7 +120,15 @@ function normalize(name: string, c: Record<string, any> = {}): TenantConfig {
     // Storage lent by a control plane ({ tenant, entity, folder }), or null:
     // see core/global/storage/inherited.ts. Holds no credentials.
     storage: normalizeStorage(c.storage),
+    // The control plane that answers its reports and help (`limits.ai_cents`): apps/loopar/modules/ai/ai-included.ts.
+    ai: normalizeAI(c.ai),
   };
+}
+
+/** { tenant } or null. */
+export function normalizeAI(value: unknown): { tenant: string } | null {
+  const from = String((value as any)?.tenant || '').trim();
+  return from ? { tenant: from } : null;
 }
 
 /** { name, url } or null: a name is required, the url is optional and http(s). */
@@ -340,6 +348,7 @@ function translatePatch(data: Record<string, any>) {
   // null (or an unusable value) removes it; an absent key keeps what is stored.
   if (data.managedBy !== undefined) out.managedBy = normalizeManagedBy(data.managedBy);
   if (data.storage !== undefined) out.storage = normalizeStorage(data.storage);
+  if (data.ai !== undefined) out.ai = normalizeAI(data.ai);
   const cloud: Record<string, any> = {};
   const ce = data.customerEmail ?? data.CUSTOMER_EMAIL;
   if (ce !== undefined) cloud.customerEmail = ce;
@@ -393,6 +402,7 @@ export async function saveTenant(data: Record<string, any> = {}) {
     mail: mergeMail(current.mail, patch.mail),
     managedBy: 'managedBy' in patch ? patch.managedBy : current.managedBy,
     storage: 'storage' in patch ? patch.storage : current.storage,
+    ai: 'ai' in patch ? patch.ai : current.ai,
   };
   if (!isNew) assertDomainLimit(current, next);
   if (!next.controlPlane) delete next.controlPlane;
@@ -407,6 +417,7 @@ export async function saveTenant(data: Record<string, any> = {}) {
   if (!next.restoredAt) delete next.restoredAt;
   if (!next.managedBy) delete next.managedBy;
   if (!next.storage) delete next.storage;
+  if (!next.ai) delete next.ai;
   if (!next.mail.notifyTo) delete next.mail.notifyTo;
   if (!Object.keys(next.mail.senders).length) delete next.mail.senders;
   if (!Object.keys(next.mail).length) delete next.mail;

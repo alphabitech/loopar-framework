@@ -88,7 +88,7 @@ export default function RelatedList(props?) {
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
                   <th className="px-4 py-2 font-medium">{__("Name")}</th>
-                  {fields.map((f) => <th key={f} className="px-4 py-2 font-medium">{humanize(f)}</th>)}
+                  {fields.map((f) => <th key={f} className="px-4 py-2 font-medium">{result.headers?.[f] || humanize(f)}</th>)}
                 </tr>
               </thead>
             )}
@@ -114,7 +114,11 @@ export default function RelatedList(props?) {
         <EntryModal
           initialPath={modal}
           onClose={() => { setModal(null); load(); }}
-          onSaved={() => load()}
+          onSaved={() => {
+            // Created: it is in the list. An open one stays, to go on with it.
+            if (/\/create(\?|$)/.test(modal)) setModal(null);
+            load();
+          }}
         />
       )}
     </div>

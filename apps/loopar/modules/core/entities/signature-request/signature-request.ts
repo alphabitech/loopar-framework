@@ -1,7 +1,8 @@
 'use strict';
 
 import crypto from 'crypto';
-import { BaseDocument, loopar, getRequest, snapshotHTML } from 'loopar';
+import { BaseDocument, loopar, getRequest, snapshotHTML, __ } from 'loopar';
+import { siteDefaultLanguage, withLanguage } from 'loopar/core/server/i18n';
 import type definition from './signature-request.def.ts';
 
 /** Page that renders the signing screen; a website menu row (router only) points at it. */
@@ -170,18 +171,28 @@ export default class SignatureRequest extends BaseDocument {
         maxAttempts: 1,
         onFailed: (error) => this.#emailFailed(error),
         to: this.signer_email,
-        subject: `${this.title} — please review and ${this.wording().verb}`,
-        html: `<p>Hello ${escapeHTML(this.signer_name)},</p>
-<p>${escapeHTML(company)} sent you <strong>${escapeHTML(this.title)}</strong> ${this.wording().invite}.</p>
-${message ? `<p>${escapeHTML(message)}</p>` : ''}
-<p><a href="${url}" style="background:#15803d;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Review and ${this.wording().verb}</a></p>
-<p style="color:#666;font-size:12px">This link is personal and expires on ${escapeHTML(String(toISO(this.expires_at)).slice(0, 10))}. If the button doesn't work, copy this address:<br>${url}</p>`,
+        ...(withLanguage(siteDefaultLanguage(), () => this.#linkEmail(url, company, message)) as { subject: string; html: string }),
       });
       return true;
     } catch (e) {
       console.warn(`[signature] email to ${this.signer_email} failed:`, e.message);
       return false;
     }
+  }
+
+  /** What the signer reads, in the language of the site. */
+  #linkEmail(url, company, message) {
+    const approve = this.purpose === 'Approval';
+    const title = `<strong>${escapeHTML(this.title)}</strong>`;
+    const button = approve ? __('Review and approve') : __('Review and sign');
+    return {
+      subject: approve ? __('{0} — please review and approve', [this.title]) : __('{0} — please review and sign', [this.title]),
+      html: `<p>${__('Hello {0},', [escapeHTML(this.signer_name)])}</p>
+<p>${approve ? __('{0} sent you {1} to review and approve online.', [escapeHTML(company), title]) : __('{0} sent you {1} to review and sign electronically.', [escapeHTML(company), title])}</p>
+${message ? `<p>${escapeHTML(message)}</p>` : ''}
+<p><a href="${url}" style="background:#15803d;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">${button}</a></p>
+<p style="color:#666;font-size:12px">${__("This link is personal and expires on {0}. If the button doesn't work, copy this address:", [escapeHTML(String(toISO(this.expires_at)).slice(0, 10))])}<br>${url}</p>`,
+    };
   }
 
   async #emailFailed(error) {

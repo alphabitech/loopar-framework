@@ -82,7 +82,6 @@
   --spacing-collapse-sidebar-width: 80px;
   /* Right side of a desk document: the record panel and the designer's panel
      take the same room, so switching between them never moves the content. */
-  --spacing-side-panel-width: 336px;
   --spacing-header-height: 3rem;
   --spacing-web-header-height: 5rem;
   --spacing-footer-height: 4rem;

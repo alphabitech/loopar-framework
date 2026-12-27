@@ -40,6 +40,7 @@ import DashboardController from "./core/controller/dashboard-controller.ts";
 import { listAppDashboards, deskHomes, deskElementData } from "./core/document/dashboard.ts";
 import { MODULE_SECTIONS, moduleSection, entityRelevance } from "./core/document/desk-destinations.ts";
 import { chartData, getChart, sidebarDashboards } from "./core/document/dashboard-data.ts";
+import { checkReport, reportResult, reportFields, readScope, childTables, parentsOf, linkTarget, optionValues } from "./core/document/report-data.ts";
 import { listPrintFormats, getPrintFormat, getLetterhead, printSnapshot, snapshotHTML } from "./core/document/print-format.ts";
 import { printKind, formatPrintValue } from "./core/global/print-value.ts";
 import { getCompany, companyBrand, formatAddress, colorToHex } from "./core/global/company.ts";
@@ -51,9 +52,7 @@ import { getRequest, getResponse, requestContext } from "./core/server/router/re
 import {
   elementsNames,
   elementsDict,
-  AIPrompt,
   AIStructureSchema,
-  sanitizeAIStructure,
   COLUMN_FORMAT,
   COLUMN_FORMATS,
   resolveColumnFormat,
@@ -232,6 +231,14 @@ export {
   moduleSection,
   entityRelevance,
   chartData,
+  checkReport,
+  reportResult,
+  reportFields,
+  readScope,
+  childTables,
+  parentsOf,
+  linkTarget,
+  optionValues,
   getChart,
   sidebarDashboards,
   listPrintFormats,
@@ -252,9 +259,7 @@ export {
   elementsDict,
   MetaComponents,
   CoreInstaller,
-  AIPrompt,
   AIStructureSchema,
-  sanitizeAIStructure,
   parseDocument,
   COLUMN_FORMAT,
   COLUMN_FORMATS,

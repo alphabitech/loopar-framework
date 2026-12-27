@@ -31,6 +31,36 @@
       "@loopar/print": [
         "./packages/loopar/src/document/print"
       ],
+      "@@assistant/*": [
+        "./packages/loopar/src/components/assistant/*"
+      ],
+      "@@assistant": [
+        "./packages/loopar/src/components/assistant"
+      ],
+      "@assistant-activity": [
+        "./packages/loopar/src/components/assistant/assistant-activity.tsx"
+      ],
+      "@assistant-history": [
+        "./packages/loopar/src/components/assistant/assistant-history.tsx"
+      ],
+      "@assistant-plan": [
+        "./packages/loopar/src/components/assistant/assistant-plan.tsx"
+      ],
+      "@assistant-reports": [
+        "./packages/loopar/src/components/assistant/assistant-reports.tsx"
+      ],
+      "@assistant-source": [
+        "./packages/loopar/src/components/assistant/assistant-source.tsx"
+      ],
+      "@assistant-store": [
+        "./packages/loopar/src/components/assistant/assistant-store.ts"
+      ],
+      "@assistant-text": [
+        "./packages/loopar/src/components/assistant/assistant-text.tsx"
+      ],
+      "@assistant": [
+        "./packages/loopar/src/components/assistant/assistant.tsx"
+      ],
       "@@base/*": [
         "./packages/loopar/src/components/base/*"
       ],
@@ -133,6 +163,18 @@
       "@useClickOutside": [
         "./packages/loopar/src/components/color-picker/useClickOutside.tsx"
       ],
+      "@@data-report/*": [
+        "./packages/loopar/src/components/data-report/*"
+      ],
+      "@@data-report": [
+        "./packages/loopar/src/components/data-report"
+      ],
+      "@report-plot": [
+        "./packages/loopar/src/components/data-report/report-plot.tsx"
+      ],
+      "@report-result": [
+        "./packages/loopar/src/components/data-report/report-result.tsx"
+      ],
       "@@date/*": [
         "./packages/loopar/src/components/date/*"
       ],
@@ -153,33 +195,6 @@
       ],
       "@@src": [
         "./packages/loopar/src/components/meta/src"
-      ],
-      "@@AI/*": [
-        "./packages/loopar/src/components/designer/src/AI/*"
-      ],
-      "@@AI": [
-        "./packages/loopar/src/components/designer/src/AI"
-      ],
-      "@@local/*": [
-        "./packages/loopar/src/components/designer/src/AI/local/*"
-      ],
-      "@@local": [
-        "./packages/loopar/src/components/designer/src/AI/local"
-      ],
-      "@Gemini": [
-        "./packages/loopar/src/components/designer/src/AI/local/Gemini.tsx"
-      ],
-      "@@prompt/*": [
-        "./packages/loopar/src/components/designer/src/prompt/*"
-      ],
-      "@@prompt": [
-        "./packages/loopar/src/components/designer/src/prompt"
-      ],
-      "@Scaner": [
-        "./packages/loopar/src/components/designer/src/prompt/src/Scaner.tsx"
-      ],
-      "@Prompt": [
-        "./packages/loopar/src/components/designer/src/prompt/Prompt.tsx"
       ],
       "@OrphanColumnsManager": [
         "./packages/loopar/src/components/designer/src/OrphanColumnsManager.tsx"
@@ -243,6 +258,18 @@
       ],
       "@use-desk-element": [
         "./packages/loopar/src/components/desk/use-desk-element.ts"
+      ],
+      "@@dock/*": [
+        "./packages/loopar/src/components/dock/*"
+      ],
+      "@@dock": [
+        "./packages/loopar/src/components/dock"
+      ],
+      "@dock-panel": [
+        "./packages/loopar/src/components/dock/dock-panel.tsx"
+      ],
+      "@dock-store": [
+        "./packages/loopar/src/components/dock/dock-store.ts"
       ],
       "@@droppable/*": [
         "./packages/loopar/src/components/droppable/*"
@@ -780,6 +807,9 @@
       ],
       "@related-list": [
         "./packages/loopar/src/components/related-list.tsx"
+      ],
+      "@report-card": [
+        "./packages/loopar/src/components/report-card.tsx"
       ],
       "@review": [
         "./packages/loopar/src/components/review.tsx"

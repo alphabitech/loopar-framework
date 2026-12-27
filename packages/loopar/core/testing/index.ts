@@ -137,7 +137,10 @@ export function writeTestApp(root: string, name: string, entities: Record<string
       doc_structure: doc_structure || entityStructure(fields, { isChild: !!Number(props.is_child) }),
       __ENTITY__: "Entity",
     });
-    for (const [file, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), content);
+    for (const [file, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), content);
+    }
     documents[`Entity:${entityName}`] = { __root__: `/apps/${name}/modules/${name}/entities/${folder}` };
   }
 

@@ -80,6 +80,10 @@ function dateToken(_, base, shift) {
   return isoDay(d);
 }
 
+/** A filter's value with its tokens (@me, @today…) resolved. */
+export const resolveTokens = (value, user = loopar.auth.user()) =>
+  value === "@me" ? user : typeof value === "string" ? value.replace(DATE_TOKEN, dateToken) : value;
+
 /** How a field of `ref` compares (global/list-filters.ts), or null when it can't be filtered. */
 function deskFieldKind(ref, field) {
   if (["id", "name", CREATED_BY_COLUMN, "__document_status__"].includes(field)) return "text";
@@ -110,7 +114,7 @@ export function parseDeskFilter(raw, ref) {
     const { field, op } = parseFilterKey(key);
     const kind = deskFieldKind(ref, field);
     if (!kind) continue;
-    const typed = value === "@me" ? loopar.auth.user() : typeof value === "string" ? value.replace(DATE_TOKEN, dateToken) : value;
+    const typed = resolveTokens(value);
     if (!op) {
       out.equal[field] = typed;
       continue;

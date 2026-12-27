@@ -57,6 +57,7 @@ async function linkResolver(entity) {
  *   dryRun   validate everything, write nothing
  *   updateOnly  (with "upsert") a row whose `name` doesn't exist fails
  *               instead of creating a record
+ *   onSaved  told each record written
  *
  * The acting user needs `create` to add and `update` to change (an 'own'
  * scope reaches only the records they created).
@@ -64,13 +65,14 @@ async function linkResolver(entity) {
  * → { total, created, updated, failed, issues: [{ row, message }], dry_run }
  *   `row` counts as the file does: the header is row 1.
  */
-export async function importRecords(entity: string, { records = [], mode = 'insert', dryRun = false, updateOnly = false }: {
+export async function importRecords(entity: string, { records = [], mode = 'insert', dryRun = false, updateOnly = false, onSaved = null }: {
   /** Rows of the file: column → text. */
   records?: Record<string, unknown>[];
   mode?: string;
   dryRun?: boolean;
   /** Change existing records only (bulk update). */
   updateOnly?: boolean;
+  onSaved?: ((document: any) => void) | null;
 } = {}, user = loopar.auth?.user?.()) {
   const ref = loopar.getRef(entity);
   if (!ref || ref.is_single || ref.is_child || ref.is_virtual || ref.read_only) {
@@ -146,14 +148,16 @@ export async function importRecords(entity: string, { records = [], mode = 'inse
         }
         const { name: _key, ...changes } = values;
         const document = await loopar.getDocument(entity, name, changes);
-        dryRun ? await document.validate() : await document.save();
+        if (dryRun) await document.validate();
+        else { await document.save(); onSaved?.(document); }
         result.updated++;
       } else {
         if (updateOnly) { fail(index, `${entity} ${name ?? ''} not found.`); continue; }
         if (!createScope) { fail(index, 'You do not have permission to create records.'); continue; }
         const document = await loopar.newDocument(entity, values);
         // A record without a name gets one when it is saved (naming series).
-        dryRun ? await document.validate({ skipName: !name }) : await document.save();
+        if (dryRun) await document.validate({ skipName: !name });
+        else { await document.save(); onSaved?.(document); }
         result.created++;
       }
     } catch (e) {

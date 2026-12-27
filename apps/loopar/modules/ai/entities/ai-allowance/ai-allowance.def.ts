@@ -1,0 +1,33 @@
+// The entity's definition, written by the Loopar designer.
+export default defineEntity({
+  name: "AI Allowance",
+  module: "AI",
+  default_list_view: "List",
+  data_kind: "transaction",
+  is_single: 0,
+  is_static: 0,
+  is_virtual: 0,
+  read_only: 1,
+  include_in_installer: 0,
+  is_child: 0,
+  is_builder: 0,
+  enable_history: 0,
+  enable_comments: 0,
+  require_login_to_comment: 0,
+  doc_structure: [
+    { node: "aial_name", element: INPUT, data: { name: "name", label: "Name", required: 1, unique: 1, hidden: 1, write_policy: "create_only" } },
+    { node: "aial_workspace", element: INPUT, data: { name: "workspace", label: "Workspace", in_list_view: 1, searchable: 1, list_order: 1 } },
+    { node: "aial_period", element: INPUT, data: { name: "period", label: "Month", in_list_view: 1, searchable: 1, list_order: 2, description: "Or trial: what a plan without AI gives once." } },
+    { node: "aial_percent", element: INPUT, data: { name: "percent", label: "Used (%)", format: "int", in_list_view: 1, list_order: 3 } },
+    { node: "aial_spent", element: INPUT, data: { name: "spent", label: "Spent (USD)", format: "decimal", in_list_view: 1, list_order: 4 } },
+    { node: "aial_included", element: INPUT, data: { name: "included", label: "Included (USD)", format: "decimal", in_list_view: 1, list_order: 5 } },
+    { node: "aial_questions", element: INPUT, data: { name: "questions", label: "Questions", format: "int", in_list_view: 1, list_order: 6 } },
+    { node: "aial_in", element: INPUT, data: { name: "input_tokens", label: "Tokens sent", format: "int" } },
+    { node: "aial_cached", element: INPUT, data: { name: "cached_tokens", label: "Of them, already read", format: "int" } },
+    { node: "aial_out", element: INPUT, data: { name: "output_tokens", label: "Tokens answered", format: "int" } },
+    // Millionths of a dollar: what is added, so that nothing is lost rounding.
+    { node: "aial_micros", element: INPUT, data: { name: "spent_micros", label: "Spent", format: "int", hidden: 1 } },
+  ],
+  resources: [],
+  __ENTITY__: "Entity",
+});

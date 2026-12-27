@@ -17,6 +17,7 @@ import React, {
 } from "react";
 import { dataInterface } from "@global/element-definition";
 import { useFormulas } from "@@tools/use-formulas";
+import { compileFormula, computeFormulas, fetchIfEmptyFields, formulaFields } from "@global/formula";
 import { useFormDraft } from "@@tools/version/use-form-draft";
 import { loopar } from "loopar";
 import * as z from "zod";
@@ -81,6 +82,21 @@ export type LooparFormImperativeApi = {
   form: UseFormReturn<FieldValues>;
 };
 
+
+/**
+ * `values` with the computed fields it lacks. Not the ones that read a linked
+ * record (the server answers those) nor the ones that only fill an empty field.
+ */
+const withComputed = (values: FieldValues | undefined, STRUCTURE: FormStructureElement[] | undefined): FieldValues | undefined => {
+  const optional = new Set(fetchIfEmptyFields(STRUCTURE));
+  const formulas = Object.fromEntries(Object.entries(formulaFields(STRUCTURE)).filter(([name, formula]) => {
+    const compiled = compileFormula(formula);
+    return !optional.has(name) && !compiled.error && !compiled.refs.length;
+  }));
+  if (!Object.keys(formulas).length) return values;
+  const missing = Object.entries(computeFormulas(formulas, values ?? {})).filter(([name]) => [undefined, null, ""].includes(values?.[name]));
+  return missing.length ? { ...values, ...Object.fromEntries(missing) } : values;
+};
 
 const FILE_ELEMENTS = new Set<string>([IMAGE_INPUT, FILE_INPUT]);
 
@@ -241,8 +257,13 @@ export const FormProvider = ({
     [STRUCTURE],
   );
 
+  // A new record has no computed values yet: they are worked out before the
+  // first render, on the server too. Left to useFormulas (after mounting), the
+  // page would come with them empty and the browser would find them filled.
+  const [initialValues] = useState(() => withComputed(values, STRUCTURE));
+
   const form = useForm<FieldValues>({
-    defaultValues: values,
+    defaultValues: initialValues,
     resolver: zodResolver(FormSchema),
   });
 

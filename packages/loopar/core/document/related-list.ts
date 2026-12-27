@@ -14,6 +14,7 @@
  * the user's list permission on the related entity.
  */
 import { loopar } from '../loopar.ts';
+import { __ } from '../global/i18n.ts';
 import { scopedQuery } from './dashboard.ts';
 import { PermissionManager } from '../auth/PermissionManager.ts';
 
@@ -53,7 +54,7 @@ export async function relatedLinkField(related, parent, named = null) {
 /**
  * Rows of the related list `nodeKey` of the record `parentName` of
  * `parentEntity`, as `user` sees them:
- *   { entity, link_field, fields, rows, titles, labels, total, can_create }
+ *   { entity, link_field, fields, headers, rows, titles, labels, total, can_create }
  *   | { denied: true } | { issue }
  */
 export async function relatedListData(parentEntity, parentName, nodeKey, user = loopar.auth.user()) {
@@ -96,6 +97,7 @@ export async function relatedListData(parentEntity, parentName, nodeKey, user = 
     entity: q.ref.__NAME__,
     link_field: linkField,
     fields,
+    headers: Object.fromEntries(fields.map((f) => [f, __(q.ref.__FIELD_META__?.[f]?.label || loopar.utils.Capitalize(f.replaceAll('_', ' ')))])),
     rows,
     titles,
     labels,

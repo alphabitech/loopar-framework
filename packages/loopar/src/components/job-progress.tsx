@@ -20,19 +20,21 @@ import { LoopSocket } from "@services/realtime/LoopSocket";
  * Realtime is the fast path. While a job is active its state is also read
  * from the server: every few seconds when the socket is down (or there is no
  * user to route events to, as in the setup wizard), and only after a long
- * silence when it is up (a socket connected but not in the room).
+ * silence when it is up (a socket connected but not in the room), less and
+ * less often: a job can be quiet for minutes (an AI model thinking).
  * `endpoint`: where to read the job — { entity, action } (default action "job").
  */
 
 const POLL_MS = 2000;
 const QUIET_MS = 2500;
-const QUIET_CONNECTED_MS = 8000;
+const QUIET_CONNECTED_MS = 15000;
+const QUIET_MAX_MS = 120000;
 
 /** Should a follower read the job from the server now? */
-export function shouldPoll(lastEventAt?, { realtime = true }: Record<string, any> = {}) {
+export function shouldPoll(lastEventAt?, { realtime = true, quiet: needed = QUIET_CONNECTED_MS }: Record<string, any> = {}) {
   const quiet = Date.now() - (lastEventAt || 0);
   if (!realtime || !LoopSocket.connected) return true;
-  return quiet >= QUIET_CONNECTED_MS;
+  return quiet >= needed;
 }
 
 const ACTIVE = ["queued", "running"];
@@ -52,10 +54,13 @@ export function useJob(initial?, { entity, action = "job", realtime = true }: Re
   const jobRef = useRef(job);
   jobRef.current = job;
   const lastEvent = useRef(0);
+  const wait = useRef(QUIET_CONNECTED_MS);
 
   useEffect(() => {
     if (!id || !entity) return;
     let alive = true;
+    lastEvent.current = Date.now();
+    wait.current = QUIET_CONNECTED_MS;
     // The server's copy is complete (state + whole log): it replaces ours.
     // Silent: a poll that fails (a busy server mid-install) just tries again.
     const read = () => loopar.call(entity, action, { query: { id }, freeze: false, notifyError: false })
@@ -73,14 +78,24 @@ export function useJob(initial?, { entity, action = "job", realtime = true }: Re
     const timer = setInterval(() => {
       if (!isActiveJob(jobRef.current)) return;
       if (Date.now() - lastEvent.current < QUIET_MS) return;
-      if (shouldPoll(lastEvent.current, { realtime })) read();
+      if (!shouldPoll(lastEvent.current, { realtime, quiet: wait.current })) return;
+      if (realtime && LoopSocket.connected) {
+        lastEvent.current = Date.now();
+        wait.current = Math.min(wait.current * 2, QUIET_MAX_MS);
+      }
+      read();
     }, POLL_MS);
-    return () => { alive = false; clearInterval(timer); };
+    // What was sent while the socket was down is asked for as soon as it is back.
+    const socket = LoopSocket.get();
+    const back = () => { if (isActiveJob(jobRef.current)) read(); };
+    socket?.on("connect", back);
+    return () => { alive = false; clearInterval(timer); socket?.off("connect", back); };
   }, [id, entity, action, realtime]);
 
   useJobEvents((event) => {
     if (!event || event.id !== id) return;
     lastEvent.current = Date.now();
+    wait.current = QUIET_CONNECTED_MS;
     setJob((prev) => {
       const { lines = [], ...state } = event;
       return { ...(prev || {}), ...state, log: [...(prev?.log || []), ...lines] };

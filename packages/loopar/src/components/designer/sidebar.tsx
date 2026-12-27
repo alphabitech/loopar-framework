@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { BrushIcon, EyeIcon, XIcon, SaveIcon, HandGrab, Undo2, Redo2, Plus, ListTree, SlidersHorizontal, Maximize2 } from "lucide-react";
+import { BrushIcon, EyeIcon, SaveIcon, HandGrab, Undo2, Redo2, Plus, ListTree, SlidersHorizontal, Maximize2 } from "lucide-react";
 import { cn } from "@cn/lib/utils";
 import { Navigator } from "./navigator";
 import { useDesigner } from "@context/designer-context";
@@ -11,6 +11,7 @@ import {useDocument} from "@loopar/document";
 import { getNodeKey } from "@global/prune-doc-structure";
 import { __ } from "@global/i18n";
 import { useHistoryFlags } from "./history-flags.ts";
+import { DockPanel } from "../dock/dock-panel";
 
 function Button({...props}: Record<string, any>){
   return (
@@ -21,7 +22,7 @@ function Button({...props}: Record<string, any>){
 }
 
 export const Sidebar = memo(() => {
-  const { handleSetSidebarOpen, sidebarOpen, docRef } = useDocument();
+  const { docRef } = useDocument();
   const { handleChangeMode, designerModeType, updatingElement, dragEnabled, setDragEnable, undo, redo, historyFlags, sidebarView, setSidebarView, previewInline, openPreview } = useDesigner();
   const { canUndo, canRedo } = useHistoryFlags(historyFlags);
 
@@ -35,13 +36,8 @@ export const Sidebar = memo(() => {
   ];
 
   return (
-    <div
-      // Fixed on the right: the desk layout (document/chrome/desk-ui) keeps room for it and hides the record panel.
-      data-docked-panel
-      className="w-side-panel-width max-w-full mt-header-height pb-header-height bg-background dark:bg-background-dark border-l border-border dark:border-border-dark"
-      style={{position: "fixed", top: 0, right: 0, zIndex: 30, height: "100vh"}}
-    >
-      <div className="flex flex-col p-1 w-full h-full">
+    <DockPanel id="designer">
+      <div className="flex min-h-0 w-full flex-1 flex-col p-1">
         <div className='flex items-center gap-1 pb-1'>
           <Button 
             size="icon" 
@@ -95,19 +91,6 @@ export const Sidebar = memo(() => {
           >
             <SaveIcon className="h-5 w-5" />
           </Button>
-          <Button
-            size="icon"
-            variant="secondary"
-            className="ml-auto"
-            title={__("Close")}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleSetSidebarOpen(false);
-            }}
-          >
-            <XIcon className="h-5 w-5" />
-          </Button>
         </div>
         <Separator/>
         {!previewInline && <div role="tablist" className="grid grid-cols-3 gap-1 py-1">
@@ -158,6 +141,6 @@ export const Sidebar = memo(() => {
           }
         </div>
       </div>
-    </div>
+    </DockPanel>
   );
 });

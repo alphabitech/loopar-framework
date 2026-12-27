@@ -18,8 +18,8 @@ type Props = {
   readOnly?: boolean;
   /** Whose types it is checked with; without it, only the syntax is. */
   project?: CodeProject | null;
-  /** Takes the height it is given instead of its own. */
-  fill?: boolean;
+  /** The designer is full screen: almost all of it. */
+  tall?: boolean;
   /** Where the last save found a mistake: the cursor goes there. */
   issue?: { line: number; column: number } | null;
   onChange?: (value: string) => void;
@@ -34,7 +34,7 @@ const IMPORTS_DELAY = 600;
 /** Monaco starts checking half a second after the last key. */
 const CHECK_DELAY = 550;
 
-export default function CodeEditor({ document: name, file, value, revision = 0, readOnly = false, project = null, fill = false, issue = null, onChange, onSave, checkRef }: Props) {
+export default function CodeEditor({ document: name, file, value, revision = 0, readOnly = false, project = null, tall = false, issue = null, onChange, onSave, checkRef }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const external = useRef(false);
@@ -190,7 +190,7 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
 
   return (
     <>
-      <div className={fill ? "min-h-0 flex-1" : "h-[65vh]"} ref={host} />
+      <div className={tall ? "h-[calc(100vh-12.5rem)]" : "h-[65vh]"} ref={host} />
       {project && (
         <div className="flex h-8 shrink-0 items-center gap-3 border-t border-border px-3 text-xs text-muted-foreground" aria-live="polite">
           {types === "loading" && __("Loading types…")}

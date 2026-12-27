@@ -1,5 +1,5 @@
 import loopar from "loopar";
-import { BrushIcon, BracesIcon, CodeIcon, CopyIcon, EllipsisIcon, EyeIcon, SparkleIcon, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "lucide-react";
+import { BrushIcon, BracesIcon, CodeIcon, CopyIcon, EllipsisIcon, EyeIcon, Maximize2, Minimize2, PanelRightIcon, BrushCleaning, Undo2, Redo2, LanguagesIcon, SearchIcon } from "lucide-react";
 import { TranslationsTab, useHasTranslations } from "./translations-tab";
 import { SeoTab, useHasSeo } from "./seo-tab";
 import { CodeTab, useHasCode } from "./code-tab";
@@ -9,7 +9,6 @@ import { DesignerContext, useDesigner } from "@context/designer-context";
 import { useTabActive } from "@context/tab-active-context";
 import MetaComponent from "@meta-component";
 import { PreviewModal, guardInteractions } from "./preview-frame";
-import { Maximize2 } from "lucide-react";
 import {Button} from "@cn/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@cn/components/ui/dropdown-menu";
 import Tab from "@tab";
@@ -19,15 +18,20 @@ import {cn} from "@cn/lib/utils";
 import { isEqual } from "es-toolkit/predicate";
 import { Sidebar } from "./sidebar";
 import {useDocument} from "@loopar/document";
+import { useAssistantDocked } from "../assistant/assistant-store";
+import { closeDock, offered, openDock, setDockFullScreen, useDock, useDockEntry } from "../dock/dock-store";
 import elementManage from "@@tools/element-manage";
+import { pageScroller } from "@@tools/page-scroller";
 import {DragAndDropProvider} from "../droppable/DragAndDropContext.tsx";
-import {Prompt} from "./src/prompt/Prompt.tsx";
 import {elementsNames, documentContextName} from "@global/element-definition";
 import {OrphanColumnsManager} from "./src/OrphanColumnsManager.tsx"
 import { ElementStore, ElementStoreContext } from "./element-store.ts";
 import { createHistoryFlags, useHistoryFlags } from "./history-flags.ts";
 import { getNodeKey, pruneDocStructure } from "@global/prune-doc-structure";
 import Emitter from "@services/emitter/emitter";
+import { AssistantMarks, reveal } from "./assistant-marks";
+import { openDesigner } from "../assistant/design-context";
+import type { Marks } from "../assistant/design-context";
 import { __ } from "@global/i18n";
 
 const updateE = (structure?, data?, node?, merge?) => {
@@ -152,7 +156,7 @@ const PreviewTool = ({ onClick }: Record<string, any>) => {
 
 const UnsavedDot = ({ flags }: Record<string, any>) => {
   const { unsaved } = useHistoryFlags(flags);
-  return unsaved ? <span role="status" aria-label={__("Unsaved changes")} title={__("Unsaved changes")} className="mx-1 h-2 w-2 rounded-full bg-amber-500" /> : null;
+  return unsaved ? <span role="status" data-unsaved-design aria-label={__("Unsaved changes")} title={__("Unsaved changes")} className="mx-1 h-2 w-2 rounded-full bg-amber-500" /> : null;
 };
 
 const UndoRedoTools = ({ flags, undo, redo }: Record<string, any>) => {
@@ -165,14 +169,38 @@ const UndoRedoTools = ({ flags, undo, redo }: Record<string, any>) => {
   );
 };
 
+/** Full screen covers the header's button of the dock: it goes here meanwhile. */
+const DockTool = ({ designing }: { designing: boolean }) => {
+  const dock = useDock();
+  const assistant = useAssistantDocked();
+  if (!offered(dock).length) return null;
+  const shown = assistant ? "assistant" : designing ? "designer" : null;
+  return (
+    <Tool label={shown ? __("Close the panel") : __("Open the panel")} aria-pressed={!!shown} onClick={() => { if (shown) closeDock(shown); else openDock(); }}>
+      <PanelRightIcon />
+    </Tool>
+  );
+};
+
+/** Its panel in the dock, offered where the canvas is (not with the code or the translations). */
+const DesignerPanel = ({ shown, available }: { shown: boolean; available: boolean }) => {
+  const { inModal, handleSetSidebarOpen } = useDocument();
+  useDockEntry("designer", { available: available && !inModal, show: () => handleSetSidebarOpen(true), hide: () => handleSetSidebarOpen(false) });
+  return shown ? <Sidebar/> : null;
+};
+
+/** The document whose designer is full screen: a refresh of the document mounts it again. */
+let fullScreenOf: string | null = null;
+
 export const BaseDesigner = (props?) => {
   const {data, node, metaComponents} = props;
   const [activeId] = useState(null);
   const {designerMode} = useDesigner();
-  const {name, entity, sidebarOpen: panelOpen, handleSetSidebarOpen} = useDocument();
+  const {name, entity, docRef, sidebarOpen: panelOpen, handleSetSidebarOpen} = useDocument();
   // In a tab that isn't the one shown: its docked panel and its shortcuts wait.
   const active = useTabActive();
   const sidebarOpen = panelOpen && active;
+  const assistantDocked = useAssistantDocked();
   // The layout's translations live in the document's `translations` field.
   const hasTranslations = useHasTranslations();
   // Website pages keep their search/social settings in the document's `seo` field.
@@ -180,6 +208,16 @@ export const BaseDesigner = (props?) => {
   // An app's document has its source files next to the design.
   const hasCode = useHasCode(data?.name);
   const [dragEnabled, setDragEnable] = useState(true);
+  // Over the whole page, for the canvas and the code alike.
+  const [fullScreen, setFullScreen] = useState(() => fullScreenOf === `${entity}/${name}`);
+  useEffect(() => { fullScreenOf = fullScreen ? `${entity}/${name}` : null; }, [fullScreen, entity, name]);
+  useEffect(() => {
+    if (!fullScreen) return;
+    setDockFullScreen(true);
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    return () => { setDockFullScreen(false); document.body.style.overflow = overflow; };
+  }, [fullScreen]);
 
   const [updatingElementName, setUpdatingElementName] = usePersist(name + "updatingElementName");
   // Side panel view: "elements" (palette) | "navigator" | "properties".
@@ -191,8 +229,6 @@ export const BaseDesigner = (props?) => {
   // changed them while their Suspense boundaries were still hydrating, and
   // React threw the server HTML away and rendered the whole form again).
   const [designerModeType, setDesignerModeType] = usePersist(name + "designer-mode-type", designerMode ? undefined : "designer");
-  const [sendingPrompt, setSendingPrompt] = useState(false);
-  const [currentPrompt, setCurrentPrompt] = useState("Generate a form that allows me to manage inventory data");
   const [updatingFromEditor, setUpdatingFromEditor] = useState(false);
   const selfKey = node || data.key;
 
@@ -210,6 +246,8 @@ export const BaseDesigner = (props?) => {
   };
 
   const serverBaseHashRef = useRef(null);
+  /** The server's structure as it came: what the field holds again once every change is undone. */
+  const serverBaseRef = useRef("[]");
   // Hashes of the JSON this designer itself emitted through onChange. The
   // parent (designer.jsx) feeds field.value straight back as metaComponents,
   // so every edit ECHOES into the prop — those echoes must never be mistaken
@@ -230,7 +268,8 @@ export const BaseDesigner = (props?) => {
     const base = fixMeta(metaComponents || []);
     // Hash the RAW server meta (not the fixMeta'd tree): deterministic by
     // construction and immune to anything fixMeta fills in.
-    serverBaseHashRef.current = hashStr(JSON.stringify(metaComponents || []));
+    serverBaseRef.current = JSON.stringify(metaComponents || []);
+    serverBaseHashRef.current = hashStr(serverBaseRef.current);
     return base;
   });
   const commitTimerRef = useRef(null);
@@ -269,6 +308,7 @@ export const BaseDesigner = (props?) => {
   stateRef.current.designerModeType = designerModeType;
   stateRef.current.sidebarOpen = sidebarOpen;
   stateRef.current.active = active;
+  stateRef.current.fullScreen = fullScreen;
   stateRef.current.selfKey = selfKey;
   stateRef.current.onChange = props.onChange;
   stateRef.current.handleSetSidebarOpen = handleSetSidebarOpen;
@@ -356,7 +396,8 @@ export const BaseDesigner = (props?) => {
     // recorded base hash. The old check (isEqual of the fixMeta'd local tree
     // vs the raw prop) was almost always unequal, so any parent re-render
     // with a fresh prop reference clobbered local edits and history.
-    const nextHash = hashStr(JSON.stringify(metaComponents || []));
+    const nextJson = JSON.stringify(metaComponents || []);
+    const nextHash = hashStr(nextJson);
     if (nextHash !== serverBaseHashRef.current) {
       // Echo of our own edit coming back through the form -> not a server
       // change: keep local state, history and the draft untouched.
@@ -364,6 +405,7 @@ export const BaseDesigner = (props?) => {
       const next = fixMeta(metaComponents || []);
       storeRef.current.populate(next);
       const baseJson = JSON.stringify(storeRef.current.reconcileTree(next));
+      serverBaseRef.current = nextJson;
       serverBaseHashRef.current = nextHash;
       historyRef.current = { stack: [baseJson], index: 0 };
       setLocalMetaComponents(next);
@@ -423,11 +465,11 @@ export const BaseDesigner = (props?) => {
     });
   }, [updatingElementName, localMetaComponents, findElement]);
 
-  const scheduleCommit = useCallback(() => {
-    if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
-    commitTimerRef.current = setTimeout(() => {
+  /** The canvas, as one more step of the history, in the form. */
+  const commit = useCallback((tree?: any[]) => {
+      if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
       commitTimerRef.current = null;
-      const reconciled = storeRef.current.reconcileTree(stateRef.current.localMetaComponents);
+      const reconciled = storeRef.current.reconcileTree(tree ?? stateRef.current.localMetaComponents);
       const json = JSON.stringify(reconciled);
 
       const h = historyRef.current;
@@ -448,10 +490,14 @@ export const BaseDesigner = (props?) => {
         } catch {}
       }
       setHasUnsavedChanges(dirty);
-      rememberEmitted(json);
-      stateRef.current.onChange?.(json);
-    }, 300);
+      const value = dirty ? json : serverBaseRef.current;
+      rememberEmitted(value);
+      stateRef.current.onChange?.(value);
   }, [syncHistory, draftKey, rememberEmitted]);
+  const scheduleCommit = useCallback(() => {
+    if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
+    commitTimerRef.current = setTimeout(() => commit(), 300);
+  }, [commit]);
 
   // External content loaded INTO the design as a user edit (history entry,
   // unsaved badge, draft, echo-filtered onChange) — never as a server reset,
@@ -473,6 +519,34 @@ export const BaseDesigner = (props?) => {
     return () => { Emitter.off("designer:load", onLoad); };
   }, [data?.name, scheduleCommit]);
 
+  // The assistant reads this canvas and puts there what it proposes.
+  const [marks, setMarks] = useState<(Marks & { at: number }) | null>(null);
+  const designed = data?.name === "doc_structure" && (entity === "Entity" || entity === "Page Builder") ? entity : null;
+  stateRef.current.docRef = docRef;
+  useEffect(() => {
+    if (!designed) return;
+    return openDesigner({
+      name: name || null,
+      type: designed,
+      called: () => String(stateRef.current.docRef?.getValue?.("name") ?? ""),
+      tree: () => storeRef.current.reconcileTree(stateRef.current.localMetaComponents),
+      unsaved: () => historyFlags.get().unsaved || commitTimerRef.current !== null,
+      put: (elements, { added, changed, removed }, fields = {}) => {
+        const form = stateRef.current.docRef;
+        // The name and the module the user chose stay.
+        for (const [field, value] of Object.entries(fields)) if (!["name", "module"].includes(field) || !form?.getValue?.(field)) form?.setValue?.(field, value);
+        // What was being typed is a step of its own: undoing this doesn't take it.
+        if (commitTimerRef.current) commit();
+        const next = fixMeta(elements);
+        storeRef.current.populate(next);
+        setLocalMetaComponents(next);
+        commit(next);
+        setMarks({ added, changed, removed, at: historyRef.current.index });
+        reveal(canvasRef.current, [...added, ...changed]);
+      },
+    });
+  }, [designed, name, commit, historyFlags]);
+
   const applyHistory = useCallback((json?) => {
     if (commitTimerRef.current) { clearTimeout(commitTimerRef.current); commitTimerRef.current = null; }
     const state = JSON.parse(json);
@@ -486,8 +560,9 @@ export const BaseDesigner = (props?) => {
       } catch {}
     }
     setHasUnsavedChanges(dirty);
-    rememberEmitted(json);
-    stateRef.current.onChange?.(json);
+    const value = dirty ? json : serverBaseRef.current;
+    rememberEmitted(value);
+    stateRef.current.onChange?.(value);
 
     const selKey = stateRef.current.updatingElementName;
     if (selKey && selKey !== "null") {
@@ -506,6 +581,7 @@ export const BaseDesigner = (props?) => {
     const h = historyRef.current;
     if (h.index <= 0) return;
     h.index -= 1;
+    setMarks((m) => (m && h.index < m.at ? null : m));
     applyHistory(h.stack[h.index]);
     syncHistory();
   }, [applyHistory, syncHistory]);
@@ -796,7 +872,7 @@ export const BaseDesigner = (props?) => {
         inFrame && listen(el.ownerDocument.defaultView);
         const delta = topOf(el) - anchor.offset;
         if (Math.abs(delta) > 1) {
-          (inFrame ? el.ownerDocument.defaultView : window).scrollBy(0, delta);
+          (inFrame ? el.ownerDocument.defaultView : pageScroller()).scrollBy(0, delta);
           stable = 0;
         } else {
           stable++;
@@ -943,7 +1019,11 @@ export const BaseDesigner = (props?) => {
       }
 
       const selKey = stateRef.current.updatingElementName;
-      if (!selKey || selKey === "null") return;
+      if (!selKey || selKey === "null") {
+        // Nothing selected to let go of: Escape leaves the full screen (unless a dialog or a menu took it).
+        if (e.key === "Escape" && !e.defaultPrevented && stateRef.current.fullScreen) setFullScreen(false);
+        return;
+      }
 
       if (e.key === "Escape") {
         handleEditElement(null);
@@ -1016,6 +1096,7 @@ export const BaseDesigner = (props?) => {
     undo,
     redo,
     historyFlags,
+    fullScreen,
   }), [
     isDesigner,
     designerModeType,
@@ -1039,20 +1120,18 @@ export const BaseDesigner = (props?) => {
     previewInline,
     updatingFromEditor,
     dragEnabled,
+    fullScreen,
   ]);
 
   return (
     <ElementStoreContext.Provider value={storeRef.current}>
     <DesignerContext.Provider value={contextValue}>
       <BaseFormContext.Provider value={{} as any}>
-        <div className="">
-            <Prompt
-              defaultPrompt={currentPrompt}
-              open={sendingPrompt}
-              onClose={() => setSendingPrompt(false)}
-              onComplete={setMeta}
-              getCurrentDesign={getCurrentDesign}
-            />
+        <div
+          data-full-screen={fullScreen || undefined}
+          // Under dialogs and menus (z-50), over the desk's bars (z-40).
+          className={fullScreen ? cn("fixed inset-0 z-[45] overflow-y-auto bg-background", assistantDocked ? "lg:pr-[var(--dock-width)]" : "lg:has-[[data-docked-panel]]:pr-[var(--dock-width)]") : ""}
+        >
           {draftConflict && (
             <div className="flex flex-wrap items-center gap-2 px-2 py-1 text-xs text-destructive">
               <span>{__("A local draft from an earlier version was found (the server content has changed).")}</span>
@@ -1075,7 +1154,9 @@ export const BaseDesigner = (props?) => {
                     <PreviewTool onClick={() => { !designerMode && handleChangeMode(); }} />
                   </>
                 )}
-                <Tool label={__("Design AI")} onClick={() => setSendingPrompt(true)}><SparkleIcon /></Tool>
+                <Tool label={fullScreen ? __("Exit full screen") : __("Full screen")} onClick={() => setFullScreen(!fullScreen)}>
+                  {fullScreen ? <Minimize2 /> : <Maximize2 />}
+                </Tool>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Tool label={__("More options")}><EllipsisIcon /></Tool>
@@ -1089,6 +1170,7 @@ export const BaseDesigner = (props?) => {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                {fullScreen && <DockTool designing={sidebarOpen && tab === `${selfKey}-designer_tab`} />}
               </>
             )}
           >
@@ -1098,6 +1180,7 @@ export const BaseDesigner = (props?) => {
               name={`${selfKey}-designer_tab`}
               key={`${selfKey}-designer_tab`}
             >
+              {marks && <AssistantMarks marks={marks} flags={historyFlags} onUndo={undo} onEnd={() => setMarks(null)} />}
               <div
                 ref={canvasRef}
                 aria-busy={switchingPreview || undefined}
@@ -1126,7 +1209,7 @@ export const BaseDesigner = (props?) => {
                         </div>
                       </DesignerContext.Provider>
                     </div>
-                    {sidebarOpen && <Sidebar/>}
+                    <DesignerPanel shown={sidebarOpen} available={active && !designerMode} />
                   </>
                 ) : (
                   <DragAndDropProvider
@@ -1135,7 +1218,7 @@ export const BaseDesigner = (props?) => {
                     node={selfKey}
                     onDrop={setMeta}
                   >
-                    {sidebarOpen && <Sidebar/>}
+                    <DesignerPanel shown={sidebarOpen} available={active && !designerMode} />
                   </DragAndDropProvider>
                 )}
               </div>
@@ -1190,7 +1273,7 @@ export const BaseDesigner = (props?) => {
               ),
               hasTranslations && (
                 <Tab
-                  label={<div className="flex"><LanguagesIcon className="h-6 w-6 pr-2" /> {__("Translations")}</div>}
+                  label={<span title={__("Translations")}><LanguagesIcon className="h-4 w-4" aria-hidden="true" /><span className="sr-only">{__("Translations")}</span></span>}
                   name={`${selfKey}-translations_tab`}
                   key={`${selfKey}-translations_tab`}
                 >

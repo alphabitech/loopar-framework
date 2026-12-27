@@ -138,14 +138,15 @@ const MenuEntries = ({ entries, className = "" }: Record<string, any>) => entrie
 
 /**
  * Header toolbar, left to right:
- *   row actions · Actions ▾ · custom controls · utilities · toggles · ⋯ · primary
+ *   row actions · Actions ▾ · custom controls · utilities · toggles · ⋯ · primary · end
  * - `actions`: planned view actions (planActions).
  * - `utilities`: `[key, node]` icon buttons (schedule, translations…): row on sm+, "⋯" on phones.
- * - `toggles`: `[key, node, className?]` always in the row (print, record panel).
+ * - `toggles`: `[key, node, className?]` always in the row (print).
+ * - `end`: after everything, at the edge (the dock's button).
  * - `menu`: `[key, node]` document commands, always in "⋯" (rename…).
  * - `primary`: node, the only filled button.
  */
-export function Toolbar({ actions, utilities = [], toggles = [], menu = [], primary = null, className = "" }: Record<string, any>) {
+export function Toolbar({ actions, utilities = [], toggles = [], menu = [], primary = null, end = null, className = "" }: Record<string, any>) {
   const [open, setOpen] = useState(false);
   const { visible = [], menu: overflow = [], custom = [] }: Record<string, any> = actions || {};
   const customEntries = custom.map((a) => [a.key, a.render]);
@@ -198,6 +199,7 @@ export function Toolbar({ actions, utilities = [], toggles = [], menu = [], prim
       )}
 
       {primary && <div className="flex shrink-0 flex-row items-center gap-[6px] empty:hidden">{primary}</div>}
+      {end}
     </div>
   );
 }

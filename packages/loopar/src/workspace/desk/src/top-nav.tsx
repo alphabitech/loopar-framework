@@ -3,6 +3,7 @@ import { UserInfo } from "./user-info"
 import { CommandPalette } from "./command-palette"
 import { DebugChip } from "./debug-chip"
 import { NotificationBell } from "./notification-bell"
+import { AssistantButton } from "@assistant"
 import { AppCrumb } from "./app-crumb"
 import { DeskLauncher } from "./launcher"
 import { DeskTrail } from "../../../document/chrome/trail"
@@ -32,6 +33,7 @@ export function TopNav() {
           <nav className="flex items-center space-x-3">
             {/* Phones: no room next to the trail and the user's tools. */}
             <span className="contents max-sm:hidden"><DebugChip /></span>
+            <AssistantButton />
             <NotificationBell />
             <ThemeToggle />
             <UserInfo />

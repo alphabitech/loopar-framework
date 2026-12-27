@@ -33,6 +33,7 @@
     "packages/loopar/core/global/list-filters.ts",
     "packages/loopar/core/global/list-import.ts",
     "packages/loopar/core/global/list-report.ts",
+    "packages/loopar/core/global/report-spec.ts",
     "packages/loopar/core/global/list-settings.ts",
     "packages/loopar/core/global/markdown-elements.ts",
     "packages/loopar/core/global/page-seo.ts",

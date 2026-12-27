@@ -3,7 +3,7 @@ import { readNavTrace } from "@@tools/router/nav-trace";
 import * as dateUtils from "@global/date-utils";
 import * as Helpers from "@global/helper";
 import scriptManager from "@@tools/script-manager";
-import { elementsDict, AIPrompt, AIStructureSchema, sanitizeAIStructure } from "@global/element-definition";
+import { elementsDict } from "@global/element-definition";
 import Emitter from '@services/emitter/emitter';
 import { versionWatch } from "@@tools/version/version-watch";
 import animation from "./loopar/animation.ts";
@@ -323,4 +323,4 @@ class Loopar {
 
 const loopar = new Loopar();
 export default loopar;
-export { loopar, elementsDict, AIPrompt, AIStructureSchema, sanitizeAIStructure, __ };
+export { loopar, elementsDict, __ };

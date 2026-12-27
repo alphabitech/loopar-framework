@@ -3,7 +3,7 @@ import * as React from "react"
 import { cn } from "@cn/lib/utils"
 
 export interface TextareaProps
-  extends React.TextareaHTMLAttributes<HTMLTextAreaElement> { }
+  extends React.ComponentProps<"textarea"> { }
 
 const Textarea = ({ className, ...props }: TextareaProps) => (
   <textarea

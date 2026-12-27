@@ -66,6 +66,24 @@ export default class Installer extends CoreInstaller {
       ],
     },
     {
+      name: "Report User",
+      description: "Sees the reports and makes their own. The figures are always of what each person may see: this role gives no access to data.",
+      grants: [
+        ...["list", "view", "search", "create"].map((action) => ({ document: "Data Report", action })),
+        ...["update", "delete"].map((action) => ({ document: "Data Report", action, scope: "own" })),
+      ],
+    },
+    {
+      name: "Assistant User",
+      description: "Asks the AI assistant for reports, dashboards and help. It never sees or changes the code, and each question has a cost: see the limit in AI.",
+      includes: ["Report User"],
+      grants: [
+        { document: "AI Conversation", action: "ask" },
+        ...["list", "view", "search", "create"].map((action) => ({ document: "Dashboard", action })),
+        ...["update", "delete"].map((action) => ({ document: "Dashboard", action, scope: "own" })),
+      ],
+    },
+    {
       name: "Web User",
       description: "Portal / website account. Apps grant their own documents here, usually with scope 'own'.",
       grants: [],

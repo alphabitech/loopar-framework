@@ -32,13 +32,15 @@ function useServerSync(ctrl?, Document = ctrl.Document) {
 
   useEffect(() => {
     if (data === appliedRef.current) return;
+    const previous = appliedRef.current || {};
     appliedRef.current = data;
     const form = ctrl.Form;
     if (!form || !data) return;
 
-    // Unsaved edits: what react-hook-form marks dirty (tracked on every change).
+    // Unsaved edits: what react-hook-form marks dirty (tracked on every change),
+    // except what was changed and put back, in another form of the same value.
     const current = form.getValues();
-    const edited = Object.keys(current).filter((k) => form.getFieldState(k).isDirty);
+    const edited = Object.keys(current).filter((k) => form.getFieldState(k).isDirty && !sameValue(current[k], previous[k]));
 
     form.reset({ ...(form.formState.defaultValues || {}), ...data });
     for (const k of edited) {

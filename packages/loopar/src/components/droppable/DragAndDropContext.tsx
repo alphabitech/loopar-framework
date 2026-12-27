@@ -1,3 +1,4 @@
+import { pageScroller } from "@@tools/page-scroller";
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { DragAndDropContext, DOWN, UP } from "./drag-and-drop-context";
 import { DragGhost } from "./DragGhost.tsx";
@@ -237,9 +238,9 @@ export const DragAndDropProvider = (props?) => {
       const dir = verticalDirectionRef.current;
 
       if (dir === UP && draggedTop <= scrollBuffer) {
-        window.scrollTo(0, window.scrollY - scrollSpeed);
+        pageScroller().scrollBy(0, -scrollSpeed);
       } else if (dir === DOWN && draggedBottom > window.innerHeight - scrollBuffer) {
-        window.scrollBy(0, scrollSpeed);
+        pageScroller().scrollBy(0, scrollSpeed);
       }
     };
 

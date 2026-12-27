@@ -1,3 +1,4 @@
+import { isComputedField } from "@global/formula";
 import loopar from "loopar";
 import BaseInput, { useBaseInput } from "@base-input";
 import {MetaComponent} from "@meta-component";
@@ -144,6 +145,17 @@ function blankRow(structure?) {
   return row;
 }
 
+/** The fields of a child that its formulas compute (one that only fills an empty field is edited like any other). */
+function computedNames(structure?) {
+  const names = new Set<string>();
+  const walk = (nodes = []) => nodes.forEach((el) => {
+    if (el.data?.name && isComputedField(el.data)) names.add(el.data.name);
+    walk(el.elements);
+  });
+  walk(structure);
+  return names;
+}
+
 /** Opens the row form; turns red while a required field outside the grid is empty. */
 function EditRowButton({ index, required, onEdit }: Record<string, any>) {
   const { control } = useFormContext();
@@ -192,12 +204,18 @@ function RowEditDialog({ structure, index, count, form, onApply, onNavigate, onC
   // The same row object comes back changed in place: follow its content.
   const rowContent = JSON.stringify(row ?? null);
 
+  // Computed fields don't travel between the two: each side computes its own
+  // from the same values. Passed on, the one behind would put its old result
+  // back in the other, which computes it again, without end.
+  const computed = useMemo(() => computedNames(structure), [structure]);
+
   // This form → the row.
-  const writeThrough = useCallback((values?) => {
-    if (!values) return;
+  const writeThrough = useCallback((all?) => {
+    if (!all) return;
+    const values = Object.fromEntries(Object.entries(all).filter(([key]) => !computed.has(key)));
     known.current = { ...known.current, ...cloneDeep(values) };
     onApply(index, values);
-  }, [index, onApply]);
+  }, [index, onApply, computed]);
 
   // The row → this form: only what changed outside since this form last saw it.
   useEffect(() => {
@@ -205,7 +223,7 @@ function RowEditDialog({ structure, index, count, form, onApply, onNavigate, onC
     if (!inner || !row) return;
     const current = inner.getValues();
     for (const [key, value] of Object.entries(row)) {
-      if (key === "id" || isEqual(value, known.current?.[key]) || isEqual(value, current[key])) continue;
+      if (key === "id" || computed.has(key) || isEqual(value, known.current?.[key]) || isEqual(value, current[key])) continue;
       inner.setValue(key, value, { shouldDirty: true });
     }
     known.current = { ...known.current, ...cloneDeep(row) };

@@ -18,6 +18,7 @@ import { connectionFromInstallData } from "loopar";
 import { testServerConnection } from "db-env";
 import { lentFiles, purgeInherited, storageGrant } from "loopar/core/global/storage/inherited";
 import { tenantStorageUsage } from "loopar";
+import { includedAI } from "../../../ai/ai-included.ts";
 import type definition from './tenant-manager.def.ts';
 
 
@@ -46,9 +47,18 @@ function serviceFields(app) {
     managed_by: app.managedBy?.name || '',
     managed_by_url: app.managedBy?.url || '',
     storage_limit: app.limits?.storage_gb || '',
+    ai_limit: app.limits?.ai_cents ? app.limits.ai_cents / 100 : '',
     lend_storage: app.storage ? 1 : 0,
     storage_used: `${gb(used)}${limit ? ` of ${gb(limit)}` : ''}${app.storage ? ` · new files go to ${app.storage.entity} of ${app.storage.tenant} (${app.storage.folder})` : ''}`,
   };
+}
+
+/** What it used of the AI lent to it (ai/ai-included.ts). */
+async function aiUsed(app) {
+  if (!app?.ai) return '';
+  const used = await includedAI(app.name);
+  if (used) return `${used.percent}% ${used.trial ? 'of its trial' : 'this month'}`;
+  return app.limits?.ai_cents || app.limits?.ai_trial_cents ? `None: the model for reports and help of ${app.ai.tenant} needs its key and its prices.` : '';
 }
 
 const isOn = (v) => [true, 1, '1', 'true'].includes(v);
@@ -75,6 +85,7 @@ export default class TenantManager extends BaseDocument {
           template_host: app?.templateHost ? 1 : 0,
           user_limit: app?.limits?.users || '',
           ...serviceFields(app),
+          ai_used: await aiUsed(app),
           sites: Object.entries(app?.sites || {}).map(([d, a]) => `${d} = ${a}`).join('\n'),
           redirects: Object.entries(app?.redirects || {}).map(([p, to]) => `${p} = ${to}`).join('\n'),
           ...mailFields(app),
@@ -139,12 +150,13 @@ export default class TenantManager extends BaseDocument {
 
   async __data__() {
     // Never hand tenant secrets to the form; saveTenant keeps them when absent.
-    const { jwtSecret, secretKey, installToken, sites, redirects, controlPlane, templateHost, limits, mail, managedBy, storage, ...data } = tenant.getTenantData(this.name);
+    const { jwtSecret, secretKey, installToken, sites, redirects, controlPlane, templateHost, limits, mail, managedBy, storage, ai, ...data } = tenant.getTenantData(this.name);
     return {
       ...data,
       ...mailFields({ mail }),
       user_limit: limits?.users || '',
       ...serviceFields({ name: this.name, limits, managedBy, storage }),
+      ai_used: await aiUsed({ name: this.name, ai, limits }),
       control_plane: controlPlane ? 1 : 0,
       template_host: templateHost ? 1 : 0,
       sites: Object.entries(sites || {}).map(([d, a]) => `${d} = ${a}`).join('\n'),
@@ -165,7 +177,8 @@ export default class TenantManager extends BaseDocument {
       sites: this.#sitesMap(),
       redirects: this.#redirectsMap(),
       // Other limits (set by a billing app) are kept; an empty value removes this one.
-      limits: { ...(stored?.limits || {}), users: this.user_limit, storage_gb: this.storage_limit },
+      limits: { ...(stored?.limits || {}), users: this.user_limit, storage_gb: this.storage_limit, ...(this.#aiSent() ? { ai_cents: Math.round(Number(this.ai_limit) * 100) || '' } : {}) },
+      ...(this.#aiSent() && Number(this.ai_limit) > 0 && !stored?.ai && !this.#isSelf() ? { ai: { tenant: loopar.tenantId } } : {}),
       managedBy: { name: this.managed_by, url: this.managed_by_url },
       storage: await this.#storage(stored),
       ID: this.id || this.name,
@@ -178,6 +191,8 @@ export default class TenantManager extends BaseDocument {
 
     return true;
   }
+
+  #aiSent() { return this.ai_limit !== undefined && this.ai_limit !== null; }
 
   /**
    * The storage lent to the workspace. On: this control plane's S3 Storage, in

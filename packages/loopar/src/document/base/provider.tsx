@@ -1,16 +1,24 @@
 import React from "react";
-import { useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { usePersist } from "@services/persist-state";
 import { ViewOptionsProvider } from "./view-options";
 import { DocumentContext, useDocument } from "./document-context";
+import { SCREEN_DEFAULT, screenKey } from "../../components/dock/dock-store";
+import { leaveDock, useAssistantDocked } from "../../components/assistant/assistant-store";
 
 export const DocumentProvider = ({ ctrl, Document = ctrl.Document, layout, options, children }: Record<string, any>) => {
   // A document rendered inside another one (a page's contact form) doesn't
   // set the page title: the outer document does.
   const nested = !!useContext(DocumentContext)?.ctrl;
-  // The designer's side panel: open until the user closes it.
-  const [sidebarOpen, setSidebarOpen] = usePersist(Document.name + "sidebarOpen", true);
   const { inModal, onClose, onSaved }: Record<string, any> = ctrl.props || {};
+  // The designer's panel: in the dock until the user puts another there, or none.
+  const [panel, setPanel] = usePersist(screenKey("design"), SCREEN_DEFAULT.design, { scope: "workspace" });
+  const assistant = useAssistantDocked();
+  const sidebarOpen = panel === "designer" && (inModal || !assistant);
+  const setSidebarOpen = useCallback((open: boolean) => {
+    setPanel(open ? "designer" : "none");
+    if (open) leaveDock();
+  }, [setPanel]);
 
   const value = useMemo(() => ({
     ctrl,

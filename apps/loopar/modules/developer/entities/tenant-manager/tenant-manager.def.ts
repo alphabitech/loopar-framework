@@ -175,6 +175,38 @@ export default defineEntity({
               ],
             },
             {
+              node: "row_tenant_ai",
+              element: ROW,
+              data: { layout: "[50,50]" },
+              elements: [
+                {
+                  node: "col_tenant_ai_limit",
+                  element: COL,
+                  data: {},
+                  elements: [
+                    {
+                      node: "input_tenant_ai_limit",
+                      element: INPUT,
+                      data: {
+                        label: "AI included per month (USD)",
+                        name: "ai_limit",
+                        format: "decimal",
+                        description: "What its reports and help may cost each month with the model of this control plane (AI settings). It sees the share used, never the money. Empty: none.",
+                      },
+                    },
+                  ],
+                },
+                {
+                  node: "col_tenant_ai_used",
+                  element: COL,
+                  data: {},
+                  elements: [
+                    { node: "input_tenant_ai_used", element: INPUT, data: { label: "AI used", name: "ai_used", write_policy: "display_only" } },
+                  ],
+                },
+              ],
+            },
+            {
               node: "row_tenant_managed",
               element: ROW,
               data: { layout: "[50,50]" },

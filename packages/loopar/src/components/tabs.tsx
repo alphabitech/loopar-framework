@@ -122,7 +122,8 @@ function TabFn(props?){
                   underline && "rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none"
                 )}
                 onMouseDown={(e) => {
-                  if (!designerMode) return;
+                  // The designer's own tabs (canvas, code) aren't of the design.
+                  if (!isCustomizable) return;
                   // Designer: select the tab and open its properties without starting a drag.
                   e.preventDefault();
                   e.stopPropagation();

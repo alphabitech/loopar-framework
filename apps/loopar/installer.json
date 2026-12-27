@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "8.1.0"
+    "version": "8.7.0"
   },
   "documents": {
     "Entity:Module": {
@@ -21,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "8.1.0",
+      "version": "8.7.0",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -254,14 +254,22 @@
     "Entity:File Manager": {
       "__root__": "/apps/loopar/modules/core/entities/file-manager"
     },
+    "Module:AI": {
+      "name": "AI",
+      "description": "AI",
+      "app_name": "loopar",
+      "app_description": "Loopar",
+      "icon": "Sparkles",
+      "in_sidebar": 1
+    },
     "Entity:AI Attribute": {
-      "__root__": "/apps/loopar/modules/integrations/entities/ai-attribute"
+      "__root__": "/apps/loopar/modules/ai/entities/ai-attribute"
     },
     "Entity:AI Model": {
-      "__root__": "/apps/loopar/modules/integrations/entities/ai-model"
+      "__root__": "/apps/loopar/modules/ai/entities/ai-model"
     },
     "Entity:AI Provider": {
-      "__root__": "/apps/loopar/modules/integrations/entities/ai-provider"
+      "__root__": "/apps/loopar/modules/ai/entities/ai-provider"
     },
     "Entity:Tenant Manager": {
       "__root__": "/apps/loopar/modules/developer/entities/tenant-manager"
@@ -390,7 +398,22 @@
       "__root__": "/apps/loopar/modules/web/entities/form-submission"
     },
     "Entity:AI": {
-      "__root__": "/apps/loopar/modules/integrations/entities/ai"
+      "__root__": "/apps/loopar/modules/ai/entities/ai"
+    },
+    "Entity:AI Conversation Document": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-conversation-document"
+    },
+    "Entity:AI Allowance": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-allowance"
+    },
+    "Entity:AI Comparison": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-comparison"
+    },
+    "Entity:AI Usage": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-usage"
+    },
+    "Entity:AI Conversation": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-conversation"
     },
     "Entity:Letterhead": {
       "__root__": "/apps/loopar/modules/core/entities/letterhead"
@@ -421,6 +444,9 @@
     },
     "Entity:User Directory": {
       "__root__": "/apps/loopar/modules/auth/entities/user-directory"
+    },
+    "Entity:Data Report": {
+      "__root__": "/apps/loopar/modules/core/entities/data-report"
     },
     "Entity:Dashboard Chart": {
       "__root__": "/apps/loopar/modules/core/entities/dashboard-chart"
@@ -535,6 +561,9 @@
     "Entity:Turnstile": "link",
     "Entity:Altcha": "link",
     "Entity:Form Submission": "link",
+    "Entity:AI Allowance": "link",
+    "Entity:AI Comparison": "link",
+    "Entity:AI Usage": "link",
     "Entity:AI": "link",
     "Entity:Letterhead": "link",
     "Entity:Post": "link",
@@ -546,6 +575,7 @@
     "Entity:Scheduled Job": "link",
     "Entity:Signature Request": "link",
     "Entity:User Directory": "link",
+    "Entity:Data Report": "link",
     "Entity:Dashboard Chart": "link",
     "Entity:Dashboard": "link",
     "Entity:Legal Notice": "link",

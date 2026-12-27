@@ -24,13 +24,8 @@ declare global {
     __looparPageId?: string;
     /** Cloudflare Turnstile widget API. */
     turnstile?: any;
-    /** Chrome's built-in AI (Prompt API), when present. */
-    LanguageModel?: any;
     /** Scroll bookkeeping of the header (last Y position and direction). */
     lastY?: number;
     verticalDirection?: string;
   }
-
-  /** Chrome's built-in AI (Prompt API), read as a global where present. */
-  var LanguageModel: any;
 }

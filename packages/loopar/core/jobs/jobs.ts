@@ -71,6 +71,10 @@ export interface Job {
   lastEmit?: number;
   emitTimer?: ReturnType<typeof setTimeout> | null;
   onceResults?: Map<string, unknown>;
+  /** It can be stopped now (JobControls.stoppable), and what it is writing (JobControls.live). */
+  stoppable?: boolean;
+  live?: string | null;
+  abort?: AbortController;
 }
 
 /** What starts a job: `key` is a lock per tenant (one running job per key). */
@@ -96,6 +100,12 @@ export interface JobControls {
   range(from: number, to: number): void;
   log(message: unknown, level?: string): void;
   progress(done: number, total: number, label?: string | null): void;
+  /** Aborted when somebody stops the job (stopJob): the work listens to it, nothing is killed. */
+  signal: AbortSignal;
+  /** Whether it may be stopped from here on. It may not unless it says so. */
+  stoppable(value: boolean): void;
+  /** What it is writing right now, whole each time; the next step or the end clears it. */
+  live(text: string | null): void;
   finish(result?: unknown): void;
   fail(error: unknown): void;
 }
@@ -116,9 +126,9 @@ const now = () => Date.now();
 /** What the client sees of a job. */
 export function publicJob(job: Job | null, { withLog = true } = {}) {
   if (!job) return null;
-  const { id, kind, title, tenant, on, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta } = job;
+  const { id, kind, title, tenant, on, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta, stoppable = false, live = null } = job;
   return {
-    id, kind, title, tenant, on, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta,
+    id, kind, title, tenant, on, user, key, state, step, progress, percent, result, error, errorLink, startedAt, finishedAt, meta, stoppable, live,
     ...(withLog ? { log: job.log } : { logSize: job.log.length }),
   };
 }
@@ -237,6 +247,7 @@ function createJob({ kind, title, key = null, tenant, user, meta = null, on = nu
     sentLines: 0,
     startedAt: null,
     finishedAt: null,
+    abort: new AbortController(),
   };
   jobs.set(job.id, job);
   prune();
@@ -255,6 +266,7 @@ function runningWithKey(tenant: string | null, key: string | null): Job | null {
 function controls(job: Job): JobControls {
   return {
     id: job.id,
+    signal: job.abort!.signal,
     start() {
       job.state = 'running';
       job.startedAt = now();
@@ -262,6 +274,7 @@ function controls(job: Job): JobControls {
     },
     step(message, percent = null) {
       job.step = String(message ?? '');
+      job.live = null;
       // A new step closes the previous one's counter.
       job.progress = null;
       job.range = null;
@@ -303,7 +316,16 @@ function controls(job: Job): JobControls {
       }
       emit(job);
     },
+    stoppable(value) {
+      job.stoppable = value;
+      emit(job);
+    },
+    live(text) {
+      job.live = text;
+      emit(job);
+    },
     finish(result = null) {
+      Object.assign(job, { live: null, stoppable: false });
       job.state = 'completed';
       job.percent = 100;
       job.result = result;
@@ -312,6 +334,7 @@ function controls(job: Job): JobControls {
     },
     fail(failure) {
       const error = failure as { message?: string; link?: { label?: string; to?: string } } | null;
+      Object.assign(job, { live: null, stoppable: false });
       job.state = 'failed';
       job.error = error?.message || String(failure || 'Failed');
       // Where to go from here, when the failure names it ({ label, to }).
@@ -371,6 +394,16 @@ export function trackJob({ kind, title, key = null, meta = null }: JobSpec) {
   const job = createJob({ kind, title, key, meta });
   return { job: publicJob(job), ...controls(job) };
 }
+
+/** Asks a job to stop. False when it can't be stopped (now, or at all). */
+export function stopJob(job: Job | null): boolean {
+  if (!job?.stoppable || !['queued', 'running'].includes(job.state)) return false;
+  // It runs in another core: that one has its controls.
+  if (job.remote) broadcast('jobs:stop', { id: job.id });
+  else job.abort?.abort();
+  return true;
+}
+onCluster('jobs:stop', ({ id }: { id: string }) => { stopJob(jobs.get(id) ?? null); });
 
 export function getJob(id: string): Job | null {
   return jobs.get(id) || remoteJobs.get(id) || null;
