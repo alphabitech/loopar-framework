@@ -19,6 +19,7 @@ import {
   type ProcessConfig, type ProcessInfo, type ProcessStatus, type SupervisorStats,
 } from './protocol.ts';
 import { sampleTrees } from './stats.ts';
+import { noteInstance } from '../agent/instances.ts';
 
 /** A log file being written, rotated when it grows past ROTATE_BYTES. */
 interface LogFile {
@@ -810,6 +811,7 @@ server.on('error', (e) => {
 server.listen(SOCKET_PATH, async () => {
   listening = true;
   try { fs.writeFileSync(PID_PATH, String(process.pid)); } catch { /* informative only */ }
+  try { noteInstance(process.cwd()); } catch { /* the Builder can be told by hand */ }
   await swept;
   if (AS_SERVICE && !shuttingDown) await resurrect();
 });

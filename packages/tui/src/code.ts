@@ -21,7 +21,7 @@ import { readTail, STAMP_RE } from "loopar/core/logging/tenant-log";
 import { coreEnv } from "loopar/core/config/core-config";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { stripAnsi } from "./term.ts";
-import { render } from "./render.ts";
+import { render } from "./screen.ts";
 import { notice, errText } from "./notice.ts";
 import { serverState, ensureSupervisor, sampleNow } from "./health.ts";
 

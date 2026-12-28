@@ -128,7 +128,7 @@ test("it explores, corrects what the check refuses and proposes; nothing is writ
 test("a question comes back as a message, without a plan", () => t.run(async () => {
   answers = [{ content: "¿En qué módulo?" }];
   const { result } = await ask("Quiero pedidos");
-  assert.deepEqual(result, { message: "¿En qué módulo?" });
+  assert.deepEqual(result, { message: "¿En qué módulo?", topics: [] });
 }));
 
 test("a model that never gets to a plan stops", () => t.run(async () => {
@@ -267,7 +267,7 @@ test("code: wrong types, a field that doesn't exist and code of something not bu
   const file = "probe-client.ts";
   const code = (body: any) => only({ code: [{ entity: "Probe Client", file, purpose: "x", ...body }] });
   const model = (line: string) => code({ edits: [{ old: "    super(props);\n  }\n", new: `    super(props);\n  }\n\n  async beforeSave() {\n    ${line}\n  }\n` }] });
-  answers = [uses("code_guide"), uses("read_code", { entity: "Probe Client", file }), uses("propose_plan", model("this.emial = 'x';")), uses("propose_plan", model("this.email = String(this.email || '').trim().toLowerCase();"))];
+  answers = [uses("read_topic", { names: ["code"] }), uses("read_code", { entity: "Probe Client", file }), uses("propose_plan", model("this.emial = 'x';")), uses("propose_plan", model("this.email = String(this.email || '').trim().toLowerCase();"))];
   const { state, result, error } = await ask("correos en minúsculas");
   assert.equal(state, "completed", error);
   const said = requests.at(-1).messages.filter((m) => m.role === "tool").map((m) => m.content);
@@ -372,13 +372,13 @@ test("it reads long files in parts, shared files and what is searched; nothing o
   const root = path.join(process.cwd(), "apps/loopar/modules/ai");
 
   const [list, shared, found, folder] = await results(
-    uses("read_code", { entity: "AI" }), uses("read_file", { path: "apps/loopar/modules/ai/diff-lines.ts" }),
-    uses("search_code", { text: "export function DIFFLINES", folder: "apps/loopar" }), uses("read_file", { path: "apps/loopar/modules/ai" }),
+    uses("read_code", { entity: "AI" }), uses("read_file", { path: "apps/loopar/modules/ai/open-code.ts" }),
+    uses("search_code", { text: "export function OPENCODE", folder: "apps/loopar" }), uses("read_file", { path: "apps/loopar/modules/ai" }),
   );
-  assert.ok(list.shared_by_its_module.includes("apps/loopar/modules/ai/diff-lines.ts"));
+  assert.ok(list.shared_by_its_module.includes("apps/loopar/modules/ai/open-code.ts"));
   assert.match(shared.content, /^1\| /);
   assert.equal(found.found.length, 1);
-  assert.match(found.found[0], /^apps\/loopar\/modules\/ai\/diff-lines\.ts:\d+: export function diffLines/);
+  assert.match(found.found[0], /^apps\/loopar\/modules\/ai\/open-code\.ts:\d+: export/);
   assert.ok(folder.folder.includes("entities/"));
 
   // A long one says it isn't whole, and its parts add up to the file.

@@ -71,6 +71,13 @@ const WRITTEN = /\[(?:What|The plan) I proposed|"(?:reports|entities|pages|code|
 /** `cached`: what of the input the provider had already read, when it says so. */
 export interface Usage { input: number; output: number; cached?: number }
 
+/** A tool it may end with, and what it says while it is checked. */
+export interface Proposing<P> { name: string; step: () => string; check: (args: any) => Promise<{ proposed: P; problems: string[] }> }
+
+/** What the model gets when it asks for a topic (topics.ts): from there on it has its tools too. */
+export interface Added<P> { result: Record<string, unknown>; titles: string[]; tools: Record<string, Tool>; definitions: unknown[]; proposals: Proposing<P>[] }
+export const READ_TOPIC = "read_topic";
+
 export interface Chat<P> {
   system: string;
   history: Turn[];
@@ -78,8 +85,9 @@ export interface Chat<P> {
   now?: string;
   tools: Record<string, Tool>;
   definitions: unknown[];
-  /** The tools it may end with, and what each says while it is checked. */
-  proposals: { name: string; step: () => string; check: (args: any) => Promise<{ proposed: P; problems: string[] }> }[];
+  proposals: Proposing<P>[];
+  /** What it can ask for on the way. `ownerOf`: the topic a tool it doesn't have yet is of. */
+  topics?: { read: (names: string[]) => Added<P>; ownerOf: (tool: string) => string | null } | null;
   /** Another AI Model than the site's. */
   model?: string | null;
   signal?: AbortSignal;
@@ -91,8 +99,18 @@ export interface Chat<P> {
   quiet?: boolean;
 }
 
-export async function converse<P>({ system, history, now = "", tools, definitions, proposals, model = null, signal, onStep = () => {}, onResult = () => {}, onUsage = () => {}, quiet = false }: Chat<P>): Promise<{ message: string; proposed: P | null }> {
+export async function converse<P>({ system, history, now = "", tools: looking, definitions: given, proposals: ending, topics = null, model = null, signal, onStep = () => {}, onResult = () => {}, onUsage = () => {}, quiet = false }: Chat<P>): Promise<{ message: string; proposed: P | null }> {
   const ai = await loopar.getDocument("AI");
+  // What a topic brings goes after the rest: the provider has already read what comes before.
+  const tools = { ...looking }, definitions = [...given], proposals = [...ending];
+  const add = (names: string[]) => {
+    const more = topics!.read(names);
+    if (more.titles.length) step(__("Looking up: {0}", [more.titles.join(", ")]));
+    Object.assign(tools, more.tools);
+    definitions.push(...more.definitions);
+    proposals.push(...more.proposals);
+    return more.result;
+  };
   const chat: any[] = [{ role: "system", content: system }, ...history];
   // At the end, not in the system's: what the provider already read of the conversation still counts as read.
   const last = chat.at(-1);
@@ -103,19 +121,16 @@ export async function converse<P>({ system, history, now = "", tools, definition
   // What it writes is shown as it comes, a few times a second.
   let shown = 0;
   const onText = (text: string) => { if (Date.now() - shown > 250) { shown = Date.now(); job?.live(text); } };
-  // Its reasoning isn't shown, only that it goes on: how many words so far.
-  const onThinking = (text: string) => { if (Date.now() - shown > 1000) { shown = Date.now(); job?.progress(text.split(/\s+/).length, 0); } };
 
   let readSoFar = 0;
-  let news = 0;
   let corrected = 0;
+  // While it thinks over what it read, what it looked up last stays in sight.
+  step(__("Reading your request"));
   for (let turn = 0; turn < MAX_TURNS; turn++) {
-    step(turn ? __("Thinking over what it read ({0} KB)", [Math.max(1, Math.round(news / 1024))]) : __("Reading your request"));
-    news = 0;
-    const answer = await ai.chat({ messages: chat, tools: definitions as any[], model, signal, onText, onThinking, onUsage });
+    const answer = await ai.chat({ messages: chat, tools: definitions as any[], model, signal, onText, onUsage });
     const calls = (answer.tool_calls ?? []).filter((c) => c.type === "function");
     if (!calls.length && WRITTEN.test(String(answer.content ?? "")) && corrected++ < 2) {
-      chat.push(answer, { role: "user", content: `[Note of the application: that was only text, the user can't use it. Call ${proposals.map((p) => p.name).join(" or ")} with it.]` });
+      chat.push(answer, { role: "user", content: `[Note of the application: that was only text, the user can't use it. Call ${proposals.length ? `${proposals.map((p) => p.name).join(" or ")} with it` : `${READ_TOPIC} of what it is about, and then its tool`}.]` });
       continue;
     }
     if (!calls.length) return { message: String(answer.content ?? "").replace(AS_TEXT, "").trim() || "I have no answer for that. Could you say it another way?", proposed: null };
@@ -137,19 +152,24 @@ export async function converse<P>({ system, history, now = "", tools, definition
           const { proposed, problems } = await proposal.check(args);
           if (problems.length) result = { problems };
           else { done = { proposed }; result = { ok: true }; }
+        } else if (topics && name === READ_TOPIC) {
+          result = add((Array.isArray(args.names) ? args.names : [args.names ?? args.name]).map(String));
         } else if (Object.hasOwn(tools, name) && (readSoFar > MAX_READ || turn > LAST_READING_TURN)) {
           result = { error: "No more can be read in this request. Answer or propose with what you have, and tell the user what is left to look at." };
         } else if (Object.hasOwn(tools, name)) {
           step(tools[name].step(args));
           result = await tools[name].run(args);
           onResult(name, args, result);
-        } else result = { error: `There is no tool "${name}".` };
+        } else {
+          // It knows it from another time in the conversation: what it needs to use it, and once more.
+          const owner = topics?.ownerOf(String(name)) ?? null;
+          result = { error: owner ? `"${name}" is of the topic "${owner}", that you hadn't read. Here it is: call it now.` : `There is no tool "${name}".`, ...(owner ? add([owner]) : {}) };
+        }
       } catch (e) {
         result = { error: plain(e) };
       }
       const content = asResult(result);
       readSoFar += content.length;
-      news += content.length;
       chat.push({ role: "tool", tool_call_id: call.id, content });
     }
     if (done) return { message: String(answer.content ?? "").trim(), proposed: done.proposed };

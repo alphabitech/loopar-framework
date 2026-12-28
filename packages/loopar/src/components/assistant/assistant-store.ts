@@ -60,10 +60,12 @@ export interface Message {
   activity?: Activity;
   files?: string[];
   /** Reports to save or not (ai/report-helper.ts). */
-  proposal?: { reports: { title: string; description?: string; update?: string }[]; dashboard?: { name: string; action: "create" | "add" } };
+  proposal?: { reports: { title: string; description?: string; update?: string; /** What to say when nothing matches, and whether nothing did. */ if_none?: string; none?: boolean }[]; dashboard?: { name: string; action: "create" | "add" } };
   saved?: { reports: { name: string; title: string }[]; dashboard?: string };
   /** To be done with a button (ai/prepared-actions.ts), and what was done. */
   prepared?: { action: string; done?: { document: string; name: string; title: string; link?: string; said: string[] } };
+  /** Who answered, when it isn't the one for everybody (ai/agents.ts). */
+  by?: string;
   /** Files given with it (ai/attachments.ts). */
   attached?: Attached[];
   /** Code files that were in the editor. */
@@ -112,13 +114,15 @@ interface State {
   messages: Message[];
   /** Who answers it: chosen when it starts. */
   model: Model | null;
+  /** The agent chosen (ai/agents.ts); null: the one for everybody. */
+  agent: string | null;
   job: Record<string, any> | null;
   /** What is being written: another panel may take its place meanwhile. */
   draft: string;
 }
 
 const KEY = "loopar-assistant";
-const EMPTY: State = { open: false, view: "side", kind: "build", report: null, name: null, title: null, about: null, group: null, pinned: false, before: null, messages: [], model: null, job: null, draft: "" };
+const EMPTY: State = { open: false, view: "side", kind: "build", report: null, name: null, title: null, about: null, group: null, pinned: false, before: null, messages: [], model: null, agent: null, job: null, draft: "" };
 const listeners = new Set<() => void>();
 let state = EMPTY;
 let loaded = false;
@@ -140,9 +144,11 @@ export function setAssistant(next: Partial<State> | ((s: State) => Partial<State
 }
 
 /** Another conversation. */
-export const NEW = { name: null, title: null, about: null, group: null, pinned: false, before: null, messages: [], model: null, job: null, report: null };
+export const NEW = { name: null, title: null, about: null, group: null, pinned: false, before: null, messages: [], model: null, agent: null, job: null, report: null };
 /** A new conversation about a saved report. */
 export const askAbout = (report: string) => setAssistant({ ...NEW, group: "*", open: true, kind: "help", report });
+/** A new conversation with one of the agents. */
+export const askAgent = (kind: Kind, agent: string) => setAssistant({ ...NEW, group: "*", open: true, kind, agent });
 
 const subscribe = (fn: () => void) => {
   listeners.add(fn);

@@ -1,21 +1,9 @@
+import { useState } from "react";
 import BaseInput, { useBaseInput } from "@base-input";
 import { parseDate, isValidDate } from "@global/date-utils";
 import loopar from "loopar";
 
-import { cn } from "@cn/lib/utils"
-import { Button } from "@cn/components/ui/button"
-import {
-  FormControl,
-  FormDescription,
-  FormLabel,
-} from "@cn/components/ui/form"
-
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@cn/components/ui/popover"
-
+import { PickerField } from "@@date/picker-field";
 import BaseTimePicker from "@@date/time-picker";
 
 import { Clock } from "lucide-react";
@@ -31,6 +19,7 @@ const toHHmm = (val?) => {
 };
 
 export default function TimePicker(props?) {
+  const [open, setOpen] = useState(false);
   const { renderInput, data={} } = useBaseInput(props);
 
   return renderInput(field => {
@@ -44,32 +33,20 @@ export default function TimePicker(props?) {
       field.onChange({ target: { value: result } });
     };
 
+    const clearHandler = () => field.onChange({ target: { value: null } });
+
     return (
-      <div className="flex flex-col">
-        <FormLabel>{data.label}</FormLabel>
-        <Popover>
-          <PopoverTrigger asChild>
-            <FormControl>
-              <Button
-                variant="field"
-                className={cn(
-                  "w-full sm:w-[240px] pl-3 text-left font-normal",
-                  !display && "text-muted-foreground"
-                )}
-              >
-                {display ?? <span>{__("Pick a Time")}</span>}
-                <Clock className="ml-auto h-4 w-4 opacity-50" />
-              </Button>
-            </FormControl>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <BaseTimePicker value={initialHour} handleChange={setTimeHandler}/>
-          </PopoverContent>
-        </Popover>
-        <FormDescription>
-          {data.description}
-        </FormDescription>
-      </div>
+      <PickerField
+        data={data}
+        text={display}
+        placeholder={__("Pick a Time")}
+        icon={<Clock />}
+        onClear={clearHandler}
+        open={open}
+        onOpenChange={setOpen}
+      >
+        <BaseTimePicker value={initialHour} handleChange={setTimeHandler}/>
+      </PickerField>
     )
   })
 }

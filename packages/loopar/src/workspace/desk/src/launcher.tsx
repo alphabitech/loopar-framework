@@ -286,7 +286,7 @@ function AppTile({ app, active, badge, creates, pinned, onPin }: Record<string, 
             </span>
           )}
         </span>
-        <span className={cn("line-clamp-2 w-full break-words leading-tight", active && "font-semibold")}>{__(appLabel(app))}</span>
+        <span className={cn("line-clamp-3 w-full break-words leading-tight", active && "font-semibold")}>{__(appLabel(app))}</span>
       </Link>
       <AppMenu app={app} creates={creates} pinned={pinned} onPin={onPin} />
     </div>

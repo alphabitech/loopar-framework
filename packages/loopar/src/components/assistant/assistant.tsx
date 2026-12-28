@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import loopar from "loopar";
-import { AppWindowIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, ArrowLeftIcon, HistoryIcon, Maximize2Icon, PanelRightIcon, PinIcon, RotateCcwIcon, SquareIcon, SquarePenIcon, ServerIcon, SparklesIcon, Undo2Icon, XIcon } from "lucide-react";
+import { AppWindowIcon, ArrowRightIcon, CheckIcon, ArrowLeftIcon, HistoryIcon, Maximize2Icon, PanelRightIcon, PinIcon, RotateCcwIcon, SquarePenIcon, ServerIcon, SparklesIcon, Undo2Icon, XIcon } from "lucide-react";
 import { Button } from "@cn/components/ui/button";
-import { Textarea } from "@cn/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@cn/components/ui/dropdown-menu";
 import { cn } from "@cn/lib/utils";
 import { award } from "@context/permissions";
@@ -14,9 +13,13 @@ import { isActiveJob, useJob } from "../job-progress";
 import { NEW, assistantNow, setAssistant, useAssistant } from "./assistant-store";
 import { keyOf, labelOf, useSubject } from "./assistant-about";
 import { asSent, inDesigner, useInDesigner } from "./design-context";
+import { ModelName } from "./assistant-model";
+import { AgentPicker } from "./assistant-agent";
+import type { AgentOption } from "./assistant-agent";
 import { AssistantIncluded } from "./assistant-included";
 import type { Included } from "./assistant-included";
-import { AttachedFiles, AttachButton, useAttach } from "./assistant-attach";
+import { AttachedFiles, useAttach } from "./assistant-attach";
+import { AssistantComposer } from "./assistant-composer";
 import { CODE_DRAG, CodeFiles, droppedCode, useCodeOpen } from "./code-context";
 import type { OpenCode } from "./code-context";
 import { DockPanel } from "../dock/dock-panel";
@@ -128,7 +131,7 @@ interface BubbleProps {
 }
 
 /** It waits for the user to decide: another conversation doesn't take its place by itself. */
-const undecided = (m?: Message) => !!m && ((m.plan && !m.closed && !m.designed) || (m.proposal && !m.saved && !m.discarded) || (m.prepared && !m.prepared.done && !m.discarded) || m.restart);
+const undecided = (m?: Message) => !!m && ((m.plan && !m.closed && !m.designed) || (m.proposal && !m.saved && !m.discarded && !m.proposal.reports.every((r) => r.none)) || (m.prepared && !m.prepared.done && !m.discarded) || m.restart);
 
 function Bubble({ message, busy, last, onBuild, onDiscard, onUndo, onApply, onDesign, onNext, onOpenFile, latest, onPreview, onSave, request, onDone }: BubbleProps) {
   const designing = useInDesigner();
@@ -136,17 +139,18 @@ function Bubble({ message, busy, last, onBuild, onDiscard, onUndo, onApply, onDe
   const mine = message.role === "user";
   return (
     <div className={cn("w-fit max-w-full rounded-lg px-3 py-2 text-sm", mine ? "ml-auto max-w-[85%] bg-primary text-primary-foreground" : "bg-muted", message.error && "border border-destructive/40 bg-destructive/10", (message.proposal || message.prepared) && "w-full")}>
+      {message.by && <p className="pb-0.5 text-xs font-medium text-primary">{message.by}</p>}
       {message.activity && <Worked activity={message.activity} />}
       {!!message.attached?.length && <AttachedFiles files={message.attached} />}
       {!!message.code?.length && <CodeFiles paths={message.code} />}
-      {mine || message.error ? !!message.content && <p className="whitespace-pre-wrap break-words">{message.content}</p> : <Words text={message.content} files={message.files} onOpen={onOpenFile} />}
+      {mine || message.error ? !!message.content && <p className="whitespace-pre-wrap break-words">{message.content}</p> : !message.proposal && <Words text={message.content} files={message.files} onOpen={onOpenFile} />}
       {message.built?.map((b) => (
         <Link key={`${b.kind}/${b.name}/${b.file}`} to={href(b)} variant="link" size="sm" className="flex h-auto w-fit items-center gap-1 whitespace-normal p-0 pt-1 text-left text-primary">
           <CheckIcon className="h-3.5 w-3.5 shrink-0" /> {b.file ? `${b.name}, ${b.file}` : b.name}
         </Link>
       ))}
       {message.plan && <PlanCard message={message} inDesigner={designing} onDesign={() => onDesign(message)} onBuild={onBuild} onDiscard={() => onDiscard(message)} onRenew={onNext} />}
-      {message.proposal && <ProposedReports message={message} latest={latest} busy={busy} load={(i) => onPreview(message, i)} onSave={() => onSave(message)} onDiscard={() => onDiscard(message)} />}
+      {message.proposal && <ProposedReports message={message} summary={<Words text={message.content} files={message.files} onOpen={onOpenFile} />} latest={latest} busy={busy} load={(i) => onPreview(message, i)} onSave={() => onSave(message)} onDiscard={() => onDiscard(message)} />}
       {message.prepared && <PreparedCard message={message} latest={latest} busy={busy} request={request} onDone={onDone} onDiscard={() => onDiscard(message)} />}
       {(message.undo || message.restart || message.next) && (
         <div className="flex flex-wrap gap-1.5 pt-2">
@@ -167,10 +171,13 @@ function Bubble({ message, busy, last, onBuild, onDiscard, onUndo, onApply, onDe
   );
 }
 
-interface About { model: Model | null; models?: Model[]; needs_update?: boolean; conversations: Conversation[]; left?: { limit: number; left: number } | null; examples?: string[]; included?: Included | null }
+interface About { model: Model | null; models?: Model[]; needs_update?: boolean; conversations: Conversation[]; left?: { limit: number; left: number } | null; agents?: AgentOption[]; included?: Included | null }
+
+/** Who can answer, as it was last told: opened again, it is there at once. */
+const known: Partial<Record<Kind, About>> = {};
 
 function Panel() {
-  const { name, title, about: subject, group, pinned, before, messages, job, open, view, draft: text, model: talking, report: asked, ...state } = useAssistant();
+  const { name, title, about: subject, group, pinned, before, messages, job, open, view, draft: text, model: talking, agent: who, report: asked, ...state } = useAssistant();
   const kind = kindFor(state.kind);
   const helping = kind === "help";
   const request = requestAs(kind);
@@ -194,7 +201,7 @@ function Panel() {
   const setText = (draft: string) => setAssistant({ draft });
   const [asking, setAsking] = useState(false);
   const [listing, setListing] = useState(false);
-  const [about, setAbout] = useState<About | null>(null);
+  const [about, setAbout] = useState<About | null>(() => known[kind] || null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   /** For the next new conversation; without one, the site's. */
@@ -234,7 +241,7 @@ function Panel() {
       if (r.included !== undefined) setAbout((a) => (a ? { ...a, included: r.included } : a));
       return r;
     })
-    .then((r) => setAssistant((s) => (s.name === which ? { title: r.conversation.title, about: r.conversation.about, messages: r.conversation.messages, model: r.conversation.model, job: r.job } : {})));
+    .then((r) => setAssistant((s) => (s.name === which ? { title: r.conversation.title, about: r.conversation.about, agent: r.conversation.agent, messages: r.conversation.messages, model: r.conversation.model, job: r.job } : {})));
 
   // A reload, or a page that was closed: it goes on where it was.
   useEffect(() => {
@@ -256,7 +263,7 @@ function Panel() {
     return () => { window.removeEventListener("focus", look); document.removeEventListener("visibilitychange", look); };
   }, [waiting, name]);
 
-  const switchTo = (next: Kind) => { choseOn(pathname + search); setListing(false); setAbout(null); setAssistant({ ...NEW, kind: next }); };
+  const switchTo = (next: Kind) => { choseOn(pathname + search); setListing(false); setAbout(known[next] || null); setAssistant({ ...NEW, kind: next }); };
 
   const show = (which: string, more: Record<string, any> = {}) => {
     setListing(false);
@@ -266,14 +273,18 @@ function Panel() {
   };
   const start = () => { setListing(false); setOffer(null); setAssistant({ ...NEW, group: at_key }); };
 
-  const mine = () => request("mine", here ? { document: here.name, type: here.type } : {}, false) as Promise<About>;
+  const mine = () => request("mine", here ? { document: here.name, type: here.type } : {}, false).then((r: About) => {
+    known[kind] = { model: r.model, models: r.models, agents: r.agents, needs_update: r.needs_update, conversations: [] };
+    return r;
+  });
   /** The last conversation about what is on the screen, or an empty one. */
   const follow = (found: About | null) => {
-    const { name: shownNow, title: called } = assistantNow();
+    const { name: shownNow, title: called, agent: chosenAgent } = assistantNow();
     const latest = found?.conversations.find((c) => c.about && keyOf(c.about) === keyOf(here));
     const left = shownNow && called ? { before: { name: shownNow, title: called } } : {};
     if (latest) show(latest.name, left);
-    else { setOffer(null); setAssistant({ ...NEW, group: at_key, ...left }); }
+    // Chosen and not asked yet: it is still the one.
+    else { setOffer(null); setAssistant({ ...NEW, group: at_key, ...left, ...(shownNow ? {} : { agent: chosenAgent }) }); }
   };
   // Another screen brings its conversations, unless that would interrupt: what is being
   // answered, written or waits for a decision stays, and the others are offered.
@@ -319,7 +330,7 @@ function Panel() {
     const drawn = canvas && canvas.name === entity ? asSent(canvas) : null;
     asked_with.current = drawn && JSON.stringify(drawn.elements);
     setDragged([]);
-    run("say", { name, content, ...(helping ? { open: screen, report, record } : { open: entity || screen, designing: !!entity, record }), ...(drawn ? { design: drawn } : {}), ...(code.length && !more.auto ? { code, beside: inEditor?.beside } : {}), ...(!name && model && !model.included ? { model: model.name } : {}), ...(attached?.length ? { files: attached.map((f) => f.id) } : {}), ...rest });
+    run("say", { name, content, ...(who ? { agent: who } : {}), ...(helping ? { open: screen, report, record } : { open: entity || screen, designing: !!entity, record }), ...(drawn ? { design: drawn } : {}), ...(code.length && !more.auto ? { code, beside: inEditor?.beside } : {}), ...(!name && model && !model.included ? { model: model.name } : {}), ...(attached?.length ? { files: attached.map((f) => f.id) } : {}), ...rest });
   };
 
   const stop = () => {
@@ -420,12 +431,18 @@ function Panel() {
 
   const last = messages[messages.length - 1];
   const models = about?.models || [];
-  const model = talking || models.find((m) => m.name === chosen) || about?.model || models[0] || null;
+  const agents = about?.agents || [];
+  const agent = agents.find((a) => a.key === who) || agents[0] || null;
+  const model = talking || models.find((m) => m.name === chosen) || agent?.model || about?.model || models[0] || null;
   // Nobody is answering what was said last: the server stopped in the middle.
   const proposals = messages.filter((m) => m.proposal || (m.prepared && !m.discarded));
   const left = about?.left;
   const created = about?.conversations.find((c) => c.use === "created" && c.name !== name && c.name !== before?.name);
   const unanswered = !busy && last?.role === "user" && !last.id.startsWith("local-");
+  // What is on the screen is what "this" means in the message.
+  const hint = helping
+    ? report ? __("Ask about this report") : here ? __("Ask about {0}", [record && screen ? record : labelOf(here)]) : __("What do you want to know?")
+    : entity || here?.type === "App" || here?.type === "Module" ? __("Ask for a change in {0}", [entity ? __(entity) : labelOf(here!)]) : __("What do you want to build?");
   const PlaceIcon = VIEWS.find((v) => v.view === view)!.Icon;
   return (
     <>
@@ -450,10 +467,12 @@ function Panel() {
         inputRef.current?.focus();
       }}
       onClose={big ? () => setAssistant({ open: false }) : undefined}
-      title={<>
-        {__("AI assistant")}
-        {model && <span className="font-normal text-muted-foreground" title={helping ? toldOnly(model) : sent(model)}> · {model.included ? __("Of your plan") : model.name}</span>}
-      </>}
+      title={(
+        <>
+          <span className="sr-only">{__("AI assistant")}</span>
+          {model ? <ModelName model={model} models={models} included={!!about?.model?.included} open={!name && !listing} busy={busy} note={helping ? toldOnly(model) : sent(model)} onChange={setChosen} /> : about && <span aria-hidden>{__("AI assistant")}</span>}
+        </>
+      )}
       actions={<>
         <Button type="button" variant={listing ? "secondary" : "ghost"} size="icon" aria-pressed={listing} title={__("Conversations")} aria-label={__("Conversations")} onClick={() => setListing(!listing)}>
           <HistoryIcon className="h-4 w-4" />
@@ -510,11 +529,12 @@ function Panel() {
               <div className="space-y-2 pt-6 text-center text-sm text-muted-foreground">
                 {helping ? (
                   <>
-                    <p>{__("Ask me for a report or a dashboard of what you see here, in your own words, or how something is done.")}</p>
-                    <p>{__("You see the figures first, and save it only if it serves you.")}</p>
+                    {agent && agent !== agents[0] ? <p><span className="block font-medium text-foreground">{agent.title}</span>{agent.description}</p>
+                      : <p>{__("Ask me for a report or a dashboard of what you see here, in your own words, or how something is done.")}</p>}
+                    {agent?.reports !== false && <p>{__("You see the figures first, and save it only if it serves you.")}</p>}
                     {model && (
                       <div className="flex flex-wrap justify-center gap-1.5 pt-2">
-                        {[...(about?.examples || []).slice(0, 5), __("What reports can you make for me?"), __("Make me a dashboard with what matters most"), ...(screen ? [__("How does this screen work?")] : [])].map((t) => (
+                        {[...(agent?.examples || []).slice(0, 5), ...(agent?.reports !== false ? [__("What reports can you make for me?"), __("Make me a dashboard with what matters most")] : []), ...(screen ? [__("How does this screen work?")] : [])].map((t) => (
                           <Button key={t} type="button" size="sm" variant="outline" className="h-auto min-h-7 whitespace-normal py-1" disabled={busy} onClick={() => send(t)}>{t}</Button>
                         ))}
                       </div>
@@ -522,6 +542,7 @@ function Panel() {
                   </>
                 ) : (
                   <>
+                    {agent && agent !== agents[0] && <p><span className="block font-medium text-foreground">{agent.title}</span>{agent.description}</p>}
                     <p>{__("Tell me what you need: a whole app, a module, an entity, a page, or what a form should do. I propose it, and nothing is created until you approve it.")}</p>
                     <p>{__("I can also change what you have.")}</p>
                   </>
@@ -562,62 +583,25 @@ function Panel() {
             </div>
           </div>
 
-          <footer className="border-t border-border p-2">
+          <footer className="p-2 pt-1">
             <div className="mx-auto max-w-5xl">
-            {here && here.type !== "Data Report" && !(helping && record && screen) && <p className="truncate px-1 pb-1 text-xs text-muted-foreground">{__("About: {0}", [labelOf(here)])}</p>}
-            {helping && (report || (left && left.left <= 10)) && (
-              <p className="flex justify-between gap-2 px-1 pb-1 text-xs text-muted-foreground">
-                <span>{report && __("About this report")}</span>
-                {left && left.left <= 10 && <span>{__("{0} questions left today", [left.left])}</span>}
-              </p>
-            )}
+            {helping && left && left.left <= 10 && <p className="px-2 pb-1 text-right text-xs text-muted-foreground">{__("{0} questions left today", [left.left])}</p>}
             {helping && model?.included && about?.included && <AssistantIncluded included={about.included} />}
-            {!name && (models.length > 1 || (about?.model?.included && !!models.length)) && (
-              <label className="flex items-center gap-1.5 px-1 pb-1.5 text-xs text-muted-foreground">
-                {__("Answered by")}
-                <select className="min-w-0 flex-1 truncate rounded border border-border bg-background px-1.5 py-1 text-xs text-foreground" value={model?.name ?? ""} disabled={busy} title={__("For the whole conversation. Start another one to change it.")} onChange={(e) => setChosen(e.target.value)}>
-                  {!model && <option value="" />}
-                  {about?.model?.included && <option value="">{__("AI of your plan")}</option>}
-                  {models.map((m) => <option key={m.name} value={m.name}>{m.provider && m.provider !== m.name ? `${m.name} (${m.provider})` : m.name}</option>)}
-                </select>
-              </label>
-            )}
-            {(!!giving.files.length || giving.reading) && (
-              <div className="px-1 pb-1.5">
-                <AttachedFiles files={giving.files} reading={giving.reading} onRemove={giving.remove} />
-                {model && <p className="pt-1 text-xs text-muted-foreground">{giving.files.some((f) => f.kind !== "sheet") ? __("{0} will receive what is in the photos and PDFs.", [model.provider || model.name]) : __("{0} will only receive the names of its columns, never the rows.", [model.provider || model.name])}</p>}
-              </div>
-            )}
-            {helping && record && screen && <p className="truncate px-1 pb-1 text-xs text-muted-foreground" title={__("The assistant is told that one is open, not which: Loopar finds it.")}>{__("About: {0}", [`${__(screen)} · ${record}`])}</p>}
-            {!!code.length && <CodeFiles paths={code.map((f) => f.path)} onRemove={dropCode} />}
-            <div className="flex items-end gap-1.5">
-              <AttachButton disabled={busy || giving.reading} onPick={giving.add} />
-              <Textarea
-                ref={inputRef}
-                value={text}
-                rows={2}
-                maxLength={10000}
-                aria-label={__("Message")}
-                placeholder={helping ? __("What do you want to know?") : __("What do you want to build?")}
-                className="max-h-48 min-h-[3.5rem] resize-none [field-sizing:content]"
-                onChange={(e) => setText(e.target.value)}
-                onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); giving.add([...e.clipboardData.files]); } }}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-                  e.preventDefault();
-                  submit();
-                }}
-              />
-              {busy && stoppable ? (
-                <Button type="button" size="icon" variant="secondary" aria-label={__("Stop")} title={__("Stop")} disabled={stopping} onClick={stop}>
-                  <SquareIcon className="h-3.5 w-3.5 fill-current" />
-                </Button>
-              ) : (
-                <Button type="button" size="icon" aria-label={__("Send")} title={__("Send")} disabled={(!text.trim() && !giving.files.length) || busy || giving.reading} onClick={submit}>
-                  <ArrowUpIcon className="h-4 w-4" />
-                </Button>
+            <AssistantComposer
+              input={inputRef} text={text} onText={setText} onSend={submit} onFiles={giving.add}
+              hint={hint} note={helping && !report && record && screen ? `${__(screen)} · ${record}. ` + __("The assistant is told that one is open, not which: Loopar finds it.") : undefined}
+              busy={busy} reading={giving.reading} ready={(!!text.trim() || !!giving.files.length) && !busy && !giving.reading}
+              onStop={busy && stoppable ? stop : undefined} stopping={stopping}
+              with={(!!giving.files.length || giving.reading || !!code.length) && (
+                <>
+                  {(!!giving.files.length || giving.reading) && <AttachedFiles files={giving.files} reading={giving.reading} onRemove={giving.remove} />}
+                  {!!giving.files.length && model && <p className="pb-0.5 text-xs text-muted-foreground">{giving.files.some((f) => f.kind !== "sheet") ? __("{0} will receive what is in the photos and PDFs.", [model.provider || model.name]) : __("{0} will only receive the names of its columns, never the rows.", [model.provider || model.name])}</p>}
+                  {!!code.length && <CodeFiles paths={code.map((f) => f.path)} onRemove={dropCode} />}
+                </>
               )}
-            </div>
+            >
+              {agent && agents.length > 1 && <AgentPicker agents={agents} value={agent} disabled={busy} onChange={(key) => setAssistant({ agent: key })} />}
+            </AssistantComposer>
             </div>
           </footer>
         </>

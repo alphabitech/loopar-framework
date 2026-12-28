@@ -13,12 +13,12 @@ import { fieldCodeUsages } from "loopar/core/document/field-rename";
 import { parseRequires } from "loopar/apps/core/modules/system/forms/installer/template";
 import { elementsDict } from "loopar/core/global/element-definition";
 import { checkEntities, key, list, on, text, walk } from "./entity-spec.ts";
-import { withoutNumbers } from "./source-reader.ts";
+import { withoutNumbers } from "loopar/core/ai/source-reader";
 import type { EntitySpec, PlanContext } from "./entity-spec.ts";
 import { fingerprint, isOpen, onlyChange } from "./open-design.ts";
 import type { OpenDesign } from "./open-design.ts";
-import { diffLines } from "./diff-lines.ts";
-import type { DiffLine } from "./diff-lines.ts";
+import { diffLines } from "loopar/core/ai/diff-lines";
+import type { DiffLine } from "loopar/core/ai/diff-lines";
 
 export interface AppSpec { name: string; description?: string; icon?: string; has_website?: boolean; requires?: string[] }
 /** `label`: what the menu shows (Loopar keeps it in the module's description). */
@@ -78,7 +78,7 @@ function checkElements(raw: unknown, old: Map<string, any>, say: (m: string) => 
   const visit = (nodes: unknown, parent: string | null): any[] => list(nodes).flatMap((n) => {
     if (++count > MAX.nodes) return [];
     const element = String(n?.element ?? "").toLowerCase();
-    if (!allowed.has(element)) { say(`there is no element "${text(n?.element, 60)}": use those of page_guide.`); return []; }
+    if (!allowed.has(element)) { say(`there is no element "${text(n?.element, 60)}": use those of the topic pages.`); return []; }
     if (parent && !elementIsDroppable(parent)) { say(`${parent} holds no elements: put ${element} next to it.`); return []; }
     const kept = typeof n.node === "string" && !seen.has(n.node) ? old.get(n.node) : null;
     if (kept) seen.add(n.node);

@@ -30,6 +30,9 @@ const streamed = (message: any) => {
   return `${deltas.map((delta) => `data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`).join("")}${usage}data: [DONE]\n\n`;
 };
 
+/** The tool is of a topic it hadn't read: it was given now, and the model calls it once more. */
+const again = (asked: any) => /that you hadn't read/.test(String(asked.messages.at(-1).content));
+let lastAnswer: any = null;
 before(async () => {
   server = http.createServer((req, res) => {
     let body = "";
@@ -39,7 +42,8 @@ before(async () => {
       requests.push(asked);
       if (asked.model === "strict" && asked.stream_options) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "Unknown parameter: stream_options" } })); }
       res.setHeader("content-type", "text/event-stream");
-      return res.end(streamed(answers.shift() ?? { content: "Listo." }));
+      lastAnswer = again(asked) ? lastAnswer : answers.shift() ?? { content: "Listo." };
+      return res.end(streamed(lastAnswer));
     });
   });
   await new Promise<void>((r) => { server.listen(0, "127.0.0.1", r); });
@@ -92,7 +96,7 @@ const ask = async (what: string, data: any = {}) => {
 const last = async (name: string) => (await ask("open", { name })).conversation.messages.at(-1);
 let n = 0;
 const uses = (name: string, args: any = {}) => ({ tool_calls: [{ id: `call${++n}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
-const told = () => requests.at(-1).messages.filter((m) => m.role === "tool").map((m) => JSON.parse(m.content));
+const told = () => requests.at(-1).messages.filter((m) => m.role === "tool").map((m) => JSON.parse(m.content)).filter((r) => !r.topics);
 const sales = { title: "Ventas por artículo", entity: "Probe Order Line", of: "Probe Order", groups: [{ field: "article" }], values: [{ key: "sales", label: "Ventas", fn: "sum", field: "amount" }] };
 const propose = (more = {}, report = {}) => uses("propose_reports", { summary: "Lo vendido por artículo.", reports: [{ ...sales, ...report }], ...more });
 
@@ -273,4 +277,17 @@ test("each day has its questions; the cheaper model answers, and what is used is
   await assert.rejects(async () => ask("say", { content: "tres" }), /used your 2 questions/);
   const [used] = await loopar.db.getAll("AI Usage", ["questions", "input_tokens", "output_tokens", "kind"], { owner_user: "leo2" });
   assert.deepEqual([Number(used.questions), Number(used.input_tokens), Number(used.output_tokens), used.kind], [2, 200, 14, "help"]);
+}));
+
+test("when nothing matches, what it means was said beforehand, and the model isn't told of it later", () => t.run(async () => {
+  const ai = await loopar.getDocument("AI") as any; ai.daily_questions = 0; await ai.save();
+  answers = [propose({}, { if_none: "No vendiste nada.", filters: { "article": "no such thing" } })];
+  const { name } = await ask("say", { content: "¿qué vendí?" });
+  const m = (await ask("open", { name })).conversation.messages.at(-1);
+  assert.deepEqual([m.proposal.reports[0].if_none, m.proposal.reports[0].none], ["No vendiste nada.", true]);
+  requests.length = 0;
+  answers = [propose({}, { if_none: "No vendiste nada." })];
+  await ask("say", { name, content: "todo" });
+  assert.ok(!/"none":true/.test(JSON.stringify(requests[0].messages).replaceAll("\\", "")));
+  assert.equal((await ask("open", { name })).conversation.messages.at(-1).proposal.reports[0].none, undefined);
 }));

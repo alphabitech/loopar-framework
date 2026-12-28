@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  args, trueValue, trueToBinary, JSONparse, Capitalize, avatar, decamelize, toEntityKey, kebabToPascal,
+  args, trueValue, trueToBinary, JSONparse, Capitalize, avatar, decamelize, projectPath, toEntityKey, kebabToPascal,
 } from "../../packages/loopar/core/global/helper.ts";
 
 test("args(): positional arguments map onto the schema", () => {
@@ -58,4 +58,13 @@ test("decamelize(): spaces separate words, whatever the case of the next word", 
   assert.equal(decamelize("Gym POS"), "gym-pos");
   assert.equal(decamelize("Point of SaleController.js"), "point-of-sale-controller.js");
   assert.equal(decamelize("  Cash   Shift "), "cash-shift");
+});
+
+test("projectPath(): names inside the project as on disk; the folder it is in, as it is", () => {
+  const root = "/srv/My Loopar";
+  assert.equal(projectPath(root, `${root}/apps/Night Shift/NightShiftController`), `${root}/apps/night-shift/night-shift-controller`);
+  assert.equal(projectPath(root, root), root);
+  assert.equal(projectPath(root, projectPath(root, `${root}/sites/dev`)), `${root}/sites/dev`, "made from another one");
+  assert.equal(projectPath(root, "/apps/Night Shift"), "/apps/night-shift");
+  assert.equal(projectPath(root, "/srv/My Loopar Two/apps"), "/srv/my-loopar-two/apps", "one that only starts the same");
 });

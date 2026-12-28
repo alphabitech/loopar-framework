@@ -6,7 +6,7 @@ import type { Activity } from "./assistant-store";
 /** 0:09, 1:04: always as wide, so nothing moves while it counts. */
 export const lasted = (seconds: number) => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.floor(Math.max(0, seconds)) % 60).padStart(2, "0")}`;
 
-interface Line { t: number; text: string; said?: boolean }
+interface Line { text: string; said?: boolean }
 
 const Lines = memo(function Lines({ lines }: { lines: Line[] }) {
   return (
@@ -15,7 +15,6 @@ const Lines = memo(function Lines({ lines }: { lines: Line[] }) {
         <li key={i} className="flex items-start gap-1.5">
           <CheckIcon className="mt-0.5 h-3 w-3 shrink-0 text-primary/70" />
           <span className="min-w-0 flex-1 break-words">{l.text}</span>
-          <span className="shrink-0 tabular-nums opacity-70">{lasted(l.t)}</span>
         </li>
       )))}
     </ol>
@@ -37,10 +36,9 @@ export function Working({ job }: { job?: Record<string, any> }) {
   const log = job?.log;
   const count = log?.length || 0;
   const lines = useMemo<Line[]>(() => (log || []).filter((l) => l.level === "step" || l.level === "said")
-    .map((l) => ({ t: (l.t - (start ?? l.t)) / 1000, text: l.message, said: l.level === "said" })), [log, count, start]);
+    .map((l) => ({ text: l.message, said: l.level === "said" })), [log, count]);
   const last = lines.findLastIndex((l) => !l.said);
   const done = useMemo(() => lines.filter((_, i) => i !== last), [lines, last]);
-  const words = job?.progress && !job.progress.total ? job.progress.done : 0;
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [done.length]);
   return (
     <div className="rounded-lg border border-border text-xs">
@@ -48,7 +46,6 @@ export function Working({ job }: { job?: Record<string, any> }) {
       <div className="flex items-start gap-1.5 p-2 pr-3">
         <Loader2Icon className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-primary" />
         <span role="status" className="min-w-0 flex-1 break-words">{lines[last]?.text || job?.step || __("Starting…")}</span>
-        {words > 1 && <span className="shrink-0 tabular-nums text-muted-foreground" aria-hidden>{__("thought {0} words", [words.toLocaleString()])}</span>}
         {start && <Clock start={start} />}
       </div>
     </div>

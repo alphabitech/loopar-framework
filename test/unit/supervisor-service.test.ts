@@ -27,7 +27,7 @@ case "$verb" in
     cmd=$(sed -n 's/^ExecStart=//p' "$U/$n"); dir=$(sed -n 's/^WorkingDirectory=//p' "$U/$n")
     rm -f "$R/$n.stop"
     ( cd "$dir"; while :; do
-        $cmd & echo $! > "$R/$n.pid"; wait $!; code=$?
+        eval "exec $cmd" & echo $! > "$R/$n.pid"; wait $!; code=$?
         [ $code -eq 0 ] || [ -f "$R/$n.stop" ] && break
         sleep 0.3
       done; rm -f "$R/$n.pid" ) >/dev/null 2>&1 </dev/null &

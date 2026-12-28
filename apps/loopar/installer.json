@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "8.7.0"
+    "version": "8.8.0"
   },
   "documents": {
     "Entity:Module": {
@@ -21,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "8.7.0",
+      "version": "8.8.0",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -406,6 +406,12 @@
     "Entity:AI Allowance": {
       "__root__": "/apps/loopar/modules/ai/entities/ai-allowance"
     },
+    "Entity:AI Agent": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-agent"
+    },
+    "Entity:AI Topic": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-topic"
+    },
     "Entity:AI Comparison": {
       "__root__": "/apps/loopar/modules/ai/entities/ai-comparison"
     },
@@ -562,6 +568,8 @@
     "Entity:Altcha": "link",
     "Entity:Form Submission": "link",
     "Entity:AI Allowance": "link",
+    "Entity:AI Agent": "link",
+    "Entity:AI Topic": "link",
     "Entity:AI Comparison": "link",
     "Entity:AI Usage": "link",
     "Entity:AI": "link",

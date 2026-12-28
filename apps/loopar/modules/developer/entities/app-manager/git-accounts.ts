@@ -52,6 +52,20 @@ export async function resolveGitAccount(remoteUrl, user = loopar.auth.user()) {
 }
 
 /**
+ * The account for `remoteUrl` among everybody's: only one that matches the
+ * repository's owner. For whoever has the server itself (the terminal's
+ * builder), where no user is signed in.
+ */
+export async function resolveServerAccount(remoteUrl) {
+  const owner = parseGithubRemote(remoteUrl)?.owner?.toLowerCase();
+  if (!owner) return null;
+  const rows = await loopar.db.getAll('Git Account', ['name', 'username', 'owners', '__created_by__']);
+  const of = (r) => [r.username, ...String(r.owners || '').split('\n')].map((o) => String(o || '').trim().toLowerCase());
+  const found = rows.find((r) => of(r)[0] === owner) || rows.find((r) => of(r).includes(owner));
+  return found ? await loadGitAccount(found.name, found.__created_by__) : null;
+}
+
+/**
  * GIT_ASKPASS helper: answers git's username/password prompts from env vars
  * set per command, so the token never lands in .git/config, the remote URL
  * or the process arguments. Lives under node_modules/.cache (private to the

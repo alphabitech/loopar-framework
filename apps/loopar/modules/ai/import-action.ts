@@ -119,6 +119,7 @@ async function save(data: Asked, choices: Choices) {
 
 export const importAction: AssistantAction<Asked> = {
   name: "import",
+  title: () => __("Import lists from Excel or CSV"),
   available: () => writableNames("import").length > 0,
   example: () => __("Import a list from Excel"),
   working: () => __("Preparing the import"),

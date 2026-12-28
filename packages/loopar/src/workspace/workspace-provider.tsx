@@ -78,6 +78,9 @@ async function fetchSession() {
 
 
 
+/** The record a view shows: its name, or the slug of a collection's item (`/services/collection?detailSlug=…`). */
+const recordOf = (Document?) => Document?.name ?? Document?.__DETAIL_SLUG__;
+
 /** The module a document belongs to (the sidebar and the app rail highlight it). */
 function moduleOfDocument(Document?: Record<string, any> | null): string | null {
   if (!Document) return null;
@@ -179,7 +182,7 @@ export function WorkspaceProvider({
     metaCacheRef.current = {};
     for (const doc of Object.values(props.Documents || {})) {
       const instance = doc?.Document?.instance;
-      if (instance && doc.key) metaCacheRef.current[instance] = { key: doc.key, name: doc.Document?.name, Document: doc.Document };
+      if (instance && doc.key) metaCacheRef.current[instance] = { key: doc.key, name: recordOf(doc.Document), Document: doc.Document };
     }
   }
   const lastFetchedPath = useRef(null);
@@ -344,12 +347,13 @@ export function WorkspaceProvider({
       // record of the same form (User A → User B, a renamed record) gets its
       // own slot, so its form mounts with its values instead of keeping the
       // previous record's. The same record (refresh, list paging) keeps it.
-      const key = r.name == null || r.name === cached.name ? cached.key : `${cached.key}:${r.name}`;
+      const record = recordOf(r);
+      const key = record == null || record === cached.name ? cached.key : `${cached.key}:${record}`;
       __META__ = { ...cached, key };
     } else {
       __META__ = {
         key: r.key,
-        name: r.name,
+        name: recordOf(r),
         Document: r,
       }
       cache[r.instance] = __META__

@@ -11,7 +11,9 @@ import { distIsReady } from "loopar/core/server/runtime-mode";
 import { restartCoreProcess, startCoreProcess, coreProcessStatus, killDaemon } from "loopar/bin/process-manager";
 import { silenced, quit } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
-import { render } from "./render.ts";
+import { render } from "./screen.ts";
+import { openUrl } from "./open-url.ts";
+import { openWizard } from "./wizard.ts";
 import { resetLogBus } from "./logs.ts";
 import { showServerLogs, afterSupervisorRestart, refreshServer, serverState } from "./health.ts";
 import { serviceStatus } from "loopar/bin/supervisor/service";
@@ -66,38 +68,6 @@ export async function loadRows(withStatus = true) {
 }
 
 // ─── Open in browser ────────────────────────────────────────────────────────
-
-/**
- * Can a browser opened here be seen by whoever uses this terminal? Not over
- * SSH (it would open on the server's screen, if it has one), nor on a Linux
- * without a graphical session.
- */
-function hasBrowser() {
-  const display = !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
-  if (display) return true;
-  if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return false;
-  return process.platform === "darwin" || process.platform === "win32" || !!process.env.WSL_DISTRO_NAME;
-}
-
-/** Open `url` in the browser; false when there is none (the caller shows the URL). */
-export function openUrl(url): Promise<boolean> {
-  if (!hasBrowser()) return Promise.resolve(false);
-  const [cmd, args] =
-    process.platform === "darwin" ? ["open", [url]] :
-    process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] :
-    ["xdg-open", [url]];
-  // A missing command is reported by the "error" event, not thrown; without
-  // a listener it would end the TUI.
-  return new Promise((resolve) => {
-    try {
-      const child = spawn(cmd, args, { stdio: "ignore", detached: true });
-      child.once("error", () => resolve(false));
-      child.once("spawn", () => { child.unref(); resolve(true); });
-    } catch (_) {
-      resolve(false);
-    }
-  });
-}
 
 /** Open a tenant's URL, or show it when no browser can be opened from here. */
 async function openTenant(sel) {
@@ -555,46 +525,6 @@ export async function run(action) {
   }
 
   return execute(action, sel.name);
-}
-
-/**
- * Open the modal wizard. `opts`: { body, submitLabel, submitColor, border } —
- * explanatory text above the field, the last step's button and the colors
- * (defaults: the New-tenant look).
- */
-export function openWizard(title, steps, onDone, opts = {}) {
-  state.mode = "create";
-  state.message = "";
-  state.wizard = { title, steps, idx: 0, onDone, ...opts };
-  state.input = steps[0].value || "";
-  render();
-}
-
-const collectedWizard = (w) =>
-  Object.fromEntries(w.steps.map((s) => [s.key, s.value]));
-
-export function advanceWizard() {
-  const w = state.wizard;
-  if (!w) return;
-  const st = w.steps[w.idx];
-  const v = state.input.trim();
-  const valid = st.validate ? st.validate(v, collectedWizard(w)) : true;
-  if (valid !== true) {
-    state.message = valid; state.messageKind = "error";
-    return render();
-  }
-  st.value = v;
-  state.message = "";
-  if (w.idx < w.steps.length - 1) {
-    w.idx++;
-    const next = w.steps[w.idx];
-    if (!next.value && next.default) next.value = next.default(collectedWizard(w));
-    state.input = next.value || "";
-    return render();
-  }
-  state.wizard = null;
-  state.mode = "list";
-  w.onDone(collectedWizard(w));
 }
 
 async function createTenant(data, startAfter) {

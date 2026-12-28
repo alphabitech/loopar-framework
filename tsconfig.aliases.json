@@ -37,14 +37,35 @@
       "@@assistant": [
         "./packages/loopar/src/components/assistant"
       ],
+      "@assistant-about": [
+        "./packages/loopar/src/components/assistant/assistant-about.ts"
+      ],
       "@assistant-activity": [
         "./packages/loopar/src/components/assistant/assistant-activity.tsx"
+      ],
+      "@assistant-agent": [
+        "./packages/loopar/src/components/assistant/assistant-agent.tsx"
+      ],
+      "@assistant-attach": [
+        "./packages/loopar/src/components/assistant/assistant-attach.tsx"
+      ],
+      "@assistant-composer": [
+        "./packages/loopar/src/components/assistant/assistant-composer.tsx"
       ],
       "@assistant-history": [
         "./packages/loopar/src/components/assistant/assistant-history.tsx"
       ],
+      "@assistant-included": [
+        "./packages/loopar/src/components/assistant/assistant-included.tsx"
+      ],
+      "@assistant-model": [
+        "./packages/loopar/src/components/assistant/assistant-model.tsx"
+      ],
       "@assistant-plan": [
         "./packages/loopar/src/components/assistant/assistant-plan.tsx"
+      ],
+      "@assistant-prepared": [
+        "./packages/loopar/src/components/assistant/assistant-prepared.tsx"
       ],
       "@assistant-reports": [
         "./packages/loopar/src/components/assistant/assistant-reports.tsx"
@@ -60,6 +81,12 @@
       ],
       "@assistant": [
         "./packages/loopar/src/components/assistant/assistant.tsx"
+      ],
+      "@code-context": [
+        "./packages/loopar/src/components/assistant/code-context.tsx"
+      ],
+      "@design-context": [
+        "./packages/loopar/src/components/assistant/design-context.ts"
       ],
       "@@base/*": [
         "./packages/loopar/src/components/base/*"
@@ -181,6 +208,15 @@
       "@@date": [
         "./packages/loopar/src/components/date"
       ],
+      "@calendar-locale": [
+        "./packages/loopar/src/components/date/calendar-locale.ts"
+      ],
+      "@date-limits": [
+        "./packages/loopar/src/components/date/date-limits.ts"
+      ],
+      "@picker-field": [
+        "./packages/loopar/src/components/date/picker-field.tsx"
+      ],
       "@time-picker": [
         "./packages/loopar/src/components/date/time-picker.tsx"
       ],
@@ -198,6 +234,9 @@
       ],
       "@OrphanColumnsManager": [
         "./packages/loopar/src/components/designer/src/OrphanColumnsManager.tsx"
+      ],
+      "@assistant-marks": [
+        "./packages/loopar/src/components/designer/assistant-marks.tsx"
       ],
       "@base-designer": [
         "./packages/loopar/src/components/designer/base-designer.tsx"

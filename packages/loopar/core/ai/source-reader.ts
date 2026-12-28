@@ -1,17 +1,17 @@
 /**
- * What the assistant reads of the source: any code file of the apps and of
- * the framework, in parts when it is long, and a search through all of it.
+ * What the assistant reads of the source: any code file of the apps and of the
+ * framework, in parts when it is long, and a search through all of it.
  * Only code: no sites, no configuration, nothing hidden.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { loopar } from "loopar";
 
 /** What a result may measure, as JSON: under the cut of the conversation. */
 const PART = 36000;
 const MAX_LINE = 2000;
 const MAX_FOUND = 60;
 const MAX_FILE = 2_000_000;
+const ROOT = process.cwd();
 const ROOTS = ["apps", "packages/loopar"];
 const CODE = /\.(ts|tsx|js|jsx|css)$/;
 const SKIP = new Set(["node_modules", "dist", "build", "uploads", "backups", "sites", "coverage"]);
@@ -52,10 +52,10 @@ function locate(given: unknown): string | null {
   const relative = path.posix.normalize(String(given ?? "").trim().replace(/^\/+/, "").replace(/\/+$/, ""));
   const root = ROOTS.find((r) => relative === r || relative.startsWith(`${r}/`));
   if (!root || relative.slice(root.length).split("/").some((p) => p && hidden(p))) return null;
-  const file = path.join(loopar.pathRoot, relative);
+  const file = path.join(ROOT, relative);
   try {
     const real = fs.realpathSync(file);
-    const base = fs.realpathSync(loopar.pathRoot);
+    const base = fs.realpathSync(ROOT);
     const inside = path.relative(base, real).split(path.sep).join("/");
     // A link may not lead out of the code either.
     return ROOTS.some((r) => inside === r || inside.startsWith(`${r}/`)) && !inside.split("/").some(hidden) ? file : null;
@@ -78,7 +78,7 @@ export function readSource(given: unknown, from?: unknown) {
 export function wholeSource(given: unknown) {
   const file = locate(given);
   if (!file || !CODE.test(file) || !fs.statSync(file).isFile() || fs.statSync(file).size > MAX_FILE) return null;
-  return { path: path.relative(loopar.pathRoot, file).split(path.sep).join("/"), content: fs.readFileSync(file, "utf8") };
+  return { path: path.relative(ROOT, file).split(path.sep).join("/"), content: fs.readFileSync(file, "utf8") };
 }
 
 /** The code files of a module that belong to none of its documents: what they share. */
@@ -113,13 +113,13 @@ export async function searchCode(query: unknown, folder?: unknown) {
     if ((await fs.promises.stat(file)).size > MAX_FILE) return;
     const content = await fs.promises.readFile(file, "utf8");
     if (!content.toLowerCase().includes(wanted)) return;
-    const name = path.relative(loopar.pathRoot, file).split(path.sep).join("/");
+    const name = path.relative(ROOT, file).split(path.sep).join("/");
     content.split("\n").forEach((line, i) => {
       if (!line.toLowerCase().includes(wanted)) return;
       if (++total <= MAX_FOUND) found.push(`${name}:${i + 1}: ${clip(line.trim(), 200)}`);
     });
   };
   if (start && fs.statSync(start).isFile()) { if (CODE.test(start)) await look(start); }
-  else for (const root of start ? [start] : ROOTS.map((r) => path.join(loopar.pathRoot, r))) for await (const file of codeIn(root)) await look(file);
+  else for (const root of start ? [start] : ROOTS.map((r) => path.join(ROOT, r))) for await (const file of codeIn(root)) await look(file);
   return { found, ...(total > found.length ? { more: total - found.length, hint: "Search in a folder, or for a longer text." } : {}) };
 }

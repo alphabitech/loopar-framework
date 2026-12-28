@@ -3,7 +3,7 @@
 import { $ } from 'bun';
 import fs from 'fs';
 import { loopar } from 'loopar';
-import { resolveGitAccount, loadGitAccount, getAskpassScript } from './git-accounts.ts';
+import { resolveGitAccount, loadGitAccount, getAskpassScript, resolveServerAccount } from './git-accounts.ts';
 import { getRepository, createRepository } from './github-api.ts';
 import { tagName, versionAt } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 
@@ -106,6 +106,12 @@ async function accountFor(cwd) {
     return null;
   }
   return await resolveGitAccount(url);
+}
+
+/** The account this server has for an app's repository, whoever added it (the terminal's builder has no user). */
+export async function serverAccount(name) {
+  const url = await getRemoteUrl(name);
+  return url ? await resolveServerAccount(url) : null;
 }
 
 /** A working tree pinned to a version (detached HEAD) has no branch to commit to or pull into. */
@@ -272,11 +278,12 @@ export async function pullApp(name) {
   };
 }
 
-export async function pushApp(name) {
+/** `dirty`: push the commits although other files are still uncommitted. */
+export async function pushApp(name, { account = null, dirty = false }: { account?: Awaited<ReturnType<typeof loadGitAccount>> | null; dirty?: boolean } = {}) {
   const { cwd, isFramework } = getCwdForApp(name);
   const status = await getStatus(cwd);
 
-  if (!status.clean) {
+  if (!status.clean && !dirty) {
     fail(409, 'DIRTY',
       `Uncommitted changes${isFramework ? ' in monorepo' : ` in apps/${name}`}: ` +
       `commit them before pushing.`);
@@ -290,7 +297,7 @@ export async function pushApp(name) {
 
   // No upstream yet (first push, or a publish whose push failed): set it.
   // --follow-tags: the version tags of the pushed commits go with them.
-  const pushOut = await git(cwd, status.upstream ? ['push', '--follow-tags'] : ['push', '--follow-tags', '-u', 'origin', status.branch], await accountFor(cwd));
+  const pushOut = await git(cwd, status.upstream ? ['push', '--follow-tags'] : ['push', '--follow-tags', '-u', 'origin', status.branch], account ?? await accountFor(cwd));
 
   return {
     is_framework: isFramework,

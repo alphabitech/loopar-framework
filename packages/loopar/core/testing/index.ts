@@ -155,7 +155,10 @@ export function writeTestApp(root: string, name: string, entities: Record<string
     fs.writeFileSync(path.join(appDir, "installer.js"),
       "import { CoreInstaller } from 'loopar';\n\nexport default class installer extends CoreInstaller {}\n");
   }
-  for (const [file, content] of Object.entries(appFiles || {})) fs.writeFileSync(path.join(appDir, file), content);
+  for (const [file, content] of Object.entries(appFiles || {})) {
+    fs.mkdirSync(path.dirname(path.join(appDir, file)), { recursive: true });
+    fs.writeFileSync(path.join(appDir, file), content);
+  }
   return name;
 }
 

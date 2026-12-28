@@ -6,6 +6,7 @@ import { Link } from "@link";
 import Icon from "@icon";
 import { BrushIcon, ChevronDownIcon, ChevronUpIcon, FileCogIcon, LayoutDashboardIcon, LayoutGridIcon, ListIcon } from "lucide-react";
 import { useWorkspace } from "@workspace/workspace-context";
+import { appLabel } from "@workspace/desk/src/app-label";
 import { useDocument } from "@loopar/document";
 import { useDesigner } from "@context/designer-context";
 import { __ } from "@global/i18n";
@@ -164,9 +165,9 @@ export default function AppLinks(props?) {
             {app.icon ? <Icon data={{ icon: app.icon }} className="h-6 w-6" /> : <LayoutGridIcon className="h-6 w-6" />}
           </span>
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{__(humanize(app.name))}</h1>
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{__(appLabel(app))}</h1>
             <p className="truncate text-sm text-muted-foreground">
-              {app.description && app.description.toLowerCase() !== humanize(app.name).toLowerCase() && <>{__(app.description)} · </>}
+              {app.description && app.description.trim().toLowerCase() !== appLabel(app).toLowerCase() && <>{__(app.description)} · </>}
               {modules.length} {__(modules.length === 1 ? "module" : "modules")}
             </p>
           </div>

@@ -20,6 +20,16 @@ import { CREATED_BY_COLUMN } from '../global/audit.ts';
  * that person may see them, and shows them in a card (`view`) where the person
  * chooses and corrects. Nothing is written until they press a button: `save`
  * makes the record, and `steps` is what can be done with it after (to send it).
+ *
+ * The same file says what the app knows and who answers for it:
+ *
+ *   export const topics: AssistantTopic[] = [{ name: "collections", … }];
+ *   export const agents: AssistantAgent[] = [{ name: "accountant", … }];
+ *
+ * A topic is told to the model only when it is needed (apps/loopar/modules/ai/topics.ts):
+ * until then it has one line of it, so another app costs nothing to who
+ * doesn't ask about it. An agent is who answers, with some topics at hand; the
+ * site's administrator adjusts it, or makes others (entity AI Agent).
  */
 
 /** A value of the card. `shown` can't be changed. `key`: what `choices` calls it. */
@@ -81,6 +91,8 @@ export interface GivenFile { id: string; name: string; kind: 'image' | 'pdf' | '
 export interface AssistantAction<Data = any> {
   /** snake_case: the model calls it as propose_<name>. */
   name: string;
+  /** What it does, for who chooses what an agent may do. */
+  title?: () => string;
   /** Whether this person can use it here. */
   available: () => boolean;
   /** What it offers in an empty conversation, as the person would ask for it. */
@@ -109,32 +121,90 @@ export interface AssistantAction<Data = any> {
   after?: (done: Done) => Promise<ActionButton[]>;
 }
 
+/** Something the app knows, and the actions that go with it. */
+export interface AssistantTopic {
+  /** snake_case: the model asks for it by this name. */
+  name: string;
+  title: () => string;
+  /** For the model, one line: what it is about and when it needs it, in the words people use. It is always told. */
+  when: string;
+  /** For the model, what to know to answer well: how the app does it, what counts and what doesn't. Told when it is needed. */
+  guide?: string | (() => string);
+  /** Names of `actions` of this file: their tools come with it. */
+  actions?: string[];
+  /** Topics that always come with it, of any app: `reports` when what is asked about it are figures. */
+  needs?: string[];
+  /** On the screens of these it comes from the start. */
+  entities?: string[];
+  /** And with a file of this kind. */
+  files?: GivenFile['kind'][];
+  /** `build`: for who changes the site. */
+  kind?: 'help' | 'build';
+  available?: () => boolean;
+}
+/** Who answers. What it says never lets it do more than the person who asks. */
+export interface AssistantAgent {
+  name: string;
+  title: () => string;
+  /** What it is good for, for the person who chooses it. */
+  description: () => string;
+  kind?: 'help' | 'build';
+  /** For the model: how it works, what it looks at first. */
+  instructions?: string;
+  /** What it may use: a topic, `topic/action`, or `topic/*` for all its actions. Without it, everything. */
+  skills?: string[];
+  available?: () => boolean;
+}
+
 // apps/<app>/assistant.ts or .js
 const APP_FILE = 'assistant';
-const loaded = new Map<string, Promise<AssistantAction[]>>();
+interface Shipped { actions: AssistantAction[]; topics: AssistantTopic[]; agents: AssistantAgent[] }
+const NONE: Shipped = { actions: [], topics: [], agents: [] };
+const NAME = /^[a-z][a-z_]{1,40}$/;
+const loaded = new Map<string, Promise<Shipped>>();
 
 function load(app: string) {
   // Production keeps the module; development re-imports so edits show up.
   const dev = !shouldServeProduction();
   if (loaded.has(app) && !dev) return loaded.get(app)!;
   const file = findSource(path.join(loopar.pathRoot, 'apps', app, APP_FILE));
-  const promise = !file ? Promise.resolve([]) : import(`${pathToFileURL(file).href}${dev ? `?t=${Date.now()}` : ''}`)
-    .then((mod) => ((mod.actions ?? []) as AssistantAction[]).filter((a) => /^[a-z][a-z_]{1,40}$/.test(a?.name) && typeof a.view === 'function' && typeof a.save === 'function'))
+  const promise = !file ? Promise.resolve(NONE) : import(`${pathToFileURL(file).href}${dev ? `?t=${Date.now()}` : ''}`)
+    .then((mod) => ({
+      actions: ((mod.actions ?? []) as AssistantAction[]).filter((a) => NAME.test(a?.name) && typeof a.view === 'function' && typeof a.save === 'function'),
+      topics: ((mod.topics ?? []) as AssistantTopic[]).filter((t) => NAME.test(t?.name) && typeof t.title === 'function' && !!t.when),
+      agents: ((mod.agents ?? []) as AssistantAgent[]).filter((a) => NAME.test(a?.name) && typeof a.title === 'function'),
+    }))
     .catch((e) => {
       console.warn(`[assistant] ${app}/${APP_FILE}: ${e?.message || e}`);
-      return [];
+      return NONE;
     });
   loaded.set(app, promise);
   return promise;
 }
 
+const apps = () => Object.keys(loopar.installedApps || {}).sort();
+
 /** What this person can have prepared: of every installed app. */
 export async function assistantActions(): Promise<AssistantAction[]> {
   const out = new Map<string, AssistantAction>();
-  for (const app of Object.keys(loopar.installedApps || {}).sort()) {
-    for (const action of await load(app)) if (!out.has(action.name) && action.available()) out.set(action.name, action);
+  for (const app of apps()) {
+    for (const action of (await load(app)).actions) if (!out.has(action.name) && action.available()) out.set(action.name, action);
   }
   return [...out.values()];
+}
+
+/** What the installed apps know, and whose it is. The first app with a name keeps it. */
+export async function assistantTopics(): Promise<(AssistantTopic & { app: string })[]> {
+  const out = new Map<string, AssistantTopic & { app: string }>();
+  for (const app of apps()) for (const topic of (await load(app)).topics) if (!out.has(topic.name) && (topic.available?.() ?? true)) out.set(topic.name, { ...topic, app });
+  return [...out.values()];
+}
+
+/** The agents of the installed apps. `key`: how the site knows it. */
+export async function assistantAgents(): Promise<(AssistantAgent & { app: string; key: string })[]> {
+  const out: (AssistantAgent & { app: string; key: string })[] = [];
+  for (const app of apps()) for (const agent of (await load(app)).agents) if (agent.available?.() ?? true) out.push({ ...agent, app, key: `${app}/${agent.name}` });
+  return out;
 }
 
 /* ------------------------------------------------------ finding by words */

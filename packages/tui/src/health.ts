@@ -34,7 +34,7 @@ import { backupLib } from "./lazy.ts";
 import { edgeEnabled, edgeConfig } from "loopar/core/config/core-config";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { silenced } from "./term.ts";
-import { render } from "./render.ts";
+import { render } from "./screen.ts";
 import { notice } from "./notice.ts";
 import { openLogs, closeLogs, reloadLogs } from "./logs.ts";
 import { taskLog, tasksSampled, initCode } from "./code.ts";

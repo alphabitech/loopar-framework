@@ -13,6 +13,10 @@
  *   request   { id, cmd, ...args }
  *   response  { id, ok: true, result } | { id, ok: false, error, code? }
  *   event     { event: 'message', name, data }   (after `subscribe`)
+ *
+ * The Builder reads the socket and the logs of any Loopar from outside, with
+ * its own version of this: `ping`, `stats` and the log files only grow
+ * (../agent/contract.ts).
  */
 import path from 'node:path';
 

@@ -18,34 +18,9 @@
 import { A, displayWidth, stripAnsi } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { serverState, bootSummary, HISTORY } from "./health.ts";
-import { pill, headRows, infoRows, padCells, hr, barRows, paintLog, buttonRows, logPaneLines, U, UO } from "./render.ts";
+import { buttonRows, barRows, cut, cut2, fmtBytes, fmtCpu, fmtDur, headRows, hr, infoRows, key, logPaneLines, padCells, paintLog, pill, since, title, clock, U, UO } from "./ui.ts";
 import { CORE_PROCESS_NAME, BUILD_PROCESS_NAME } from "loopar/bin/process-manager";
 import { corePort, coreEnv } from "loopar/core/config/core-config";
-
-// ─── formatting ──────────────────────────────────────────────────────────────
-
-export function fmtBytes(n: number | null | undefined) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  if (n >= 1024 ** 4) return `${(n / 1024 ** 4).toFixed(1)} TB`;
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`;
-  if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`;
-  return `${Math.max(0, Math.round(n / 1024))} KB`;
-}
-
-export function fmtDur(secs: number | null | undefined) {
-  if (secs == null || !Number.isFinite(secs)) return "—";
-  const s = Math.max(0, Math.floor(secs));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ${String(s % 60).padStart(2, "0")}s`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ${String(m % 60).padStart(2, "0")}m`;
-  return `${Math.floor(h / 24)}d ${h % 24}h`;
-}
-
-export const fmtCpu = (v: number | null | undefined) => (v == null ? "…" : `${v >= 100 ? Math.round(v) : v.toFixed(1)}%`);
-export const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
-export const since = (ms: number | null | undefined) => (ms ? (Date.now() - ms) / 1000 : null);
 
 /** green under 70%, yellow under 90%, red above. */
 const levelColor = (pct: number) => (pct >= 90 ? A.red : pct >= 70 ? A.yellow : A.green);
@@ -86,9 +61,6 @@ function spark(values: number[], w: number, floor = 1, color = A.cyan, relative 
   return cells.map((v) => (v === null ? `${A.gray}·${A.reset}` : `${color}${SPARK[level(v)]}${A.reset}`)).join("");
 }
 
-export const cut = (t: string, n: number) => (n <= 0 ? "" : t.length > n ? t.slice(0, Math.max(0, n - 1)) + "…" : t);
-export const title = (t: string, extra = "") => `${A.bold}${A.gray}${t}${A.reset}${extra ? ` ${A.dim}${extra}${A.reset}` : ""}`;
-export const key = (k: string) => `${A.dim}${k.padEnd(9)}${A.reset}`;
 const rcol = (t: string, w: number) => " ".repeat(Math.max(0, w - displayWidth(stripAnsi(t)))) + t;
 
 // ─── sections ────────────────────────────────────────────────────────────────
@@ -367,11 +339,4 @@ export function renderServer(lines: string[], width: number, height: number) {
   lines.push(state.message
     ? ` ${icon} ${msgColor}${state.message}${A.reset}`
     : ` ${A.dim}↑↓ scroll · End follow · z expand · a scope · r restart · i supervisor · Tab sections (build, dev/prod: CODE)${A.reset}`);
-}
-
-/** Cut an ANSI line to `w` cells (keeps colors when it fits, drops them when cut). */
-export function cut2(line: string, w: number) {
-  const plain = stripAnsi(line);
-  if (displayWidth(plain) <= w) return line;
-  return cut(plain, w);
 }

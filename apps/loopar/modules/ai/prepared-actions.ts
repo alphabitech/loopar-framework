@@ -26,10 +26,10 @@ export interface Prepared {
 }
 interface Said { prepared?: Prepared; discarded?: boolean; attached?: Attached[] }
 
-const PREFIX = "propose_";
+export const PREFIX = "propose_";
 const lastOf = <M extends Said>(messages: M[], action: string) => [...messages].reverse().find((m) => m.prepared?.action === action);
 
-/** The tools of what this person can have prepared, and how to use them. */
+/** The tools of what this person can have prepared. */
 export function preparing(actions: AssistantAction[], messages: Said[], open: OpenRecord | null = null) {
   const files = [...messages].reverse().flatMap((m) => m.attached ?? []);
   return {
@@ -48,14 +48,12 @@ export function preparing(actions: AssistantAction[], messages: Said[], open: Op
         return { proposed: { prepared: { action: a.name, summary: cut(String(args?.summary ?? "").trim(), 1000), data, choices, ...(over ? { over } : {}) } as Prepared }, problems };
       },
     })),
-    guide: !actions.length ? "" : `
-
-Preparing things for the user:
-${actions.map((a) => a.guide.trim()).join("\n")}
-- It is shown in a card. Loopar looks for the records the user named and puts the prices; there the user chooses, corrects and completes, and presses the button that saves or sends it. You aren't told what it found: don't guess it, and say that it is in the card.
-- You never save nor send anything: never say it is done. To change what you prepared, call the tool again with all of it.`,
   };
 }
+
+/** What goes with any of them. */
+export const HOW_PREPARED = `- What a propose_ tool prepares is shown in a card. Loopar looks for the records the user named and puts the prices; there the user chooses, corrects and completes, and presses the button that saves or sends it. You aren't told what it found: don't guess it, and say that it is in the card.
+- You never save nor send anything: never say it is done. To change what you prepared, call the tool again with all of it.`;
 
 /** What the model is reminded of about it. */
 export const noteOf = ({ action, data, done }: Prepared, discarded?: boolean) =>

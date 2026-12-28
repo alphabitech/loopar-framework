@@ -83,6 +83,7 @@ async function alike(w: Writable, record: Record<string, string>) {
 
 export const recordAction: AssistantAction<Asked> = {
   name: "record",
+  title: () => __("Add records"),
   available: () => writableNames().length > 0,
   example: () => __("Add a new record"),
   working: () => __("Preparing the record"),

@@ -20,6 +20,9 @@ let requests: any[] = [];
 let user = "Administrator";
 let blind = false;
 
+/** The tool is of a topic it hadn't read: it was given now, and the model calls it once more. */
+const again = (asked: any) => /that you hadn't read/.test(String(asked.messages.at(-1).content));
+let lastAnswer: any = null;
 before(async () => {
   server = http.createServer((req, res) => {
     let body = "";
@@ -27,7 +30,8 @@ before(async () => {
     req.on("end", () => {
       requests.push(JSON.parse(body));
       if (blind) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: "Failed to deserialize: unknown variant `image_url`, expected `text`" } })); }
-      const args = answers.shift();
+      const args = again(requests.at(-1)) ? lastAnswer : answers.shift();
+      lastAnswer = args;
       const delta = args ? { tool_calls: [{ index: 0, id: `c${requests.length}`, type: "function", function: { name: args.tool, arguments: JSON.stringify({ summary: "Mira la tarjeta.", ...args }) } }] } : { content: "Listo." };
       const chunk = (more: any) => `data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", choices: [], ...more })}\n\n`;
       res.setHeader("content-type", "text/event-stream");

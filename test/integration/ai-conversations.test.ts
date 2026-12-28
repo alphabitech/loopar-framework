@@ -187,7 +187,7 @@ test("an answer can be stopped while the model thinks; it can be asked again", (
   while (getJob(job.id).state === "running") await new Promise((ok) => { setTimeout(ok, 10); });
   hung!.end();
   const last = (await messages(name)).at(-1);
-  assert.deepEqual([last.stopped, !!last.error, last.activity.steps.length], [true, false, 3]);
+  assert.deepEqual([last.stopped, !!last.error, last.activity.steps.length], [true, false, 2]);
   assert.deepEqual(await call("stop", { name }), { stopped: false });
 
   // What the model reads doesn't have it.

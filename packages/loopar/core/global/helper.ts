@@ -52,6 +52,17 @@ function decamelize(text, { separator = '-', preserveConsecutiveUppercase = fals
     .toLowerCase();
 }
 
+/**
+ * A path of the project with its names as they are on disk ("Night Shift" →
+ * night-shift). `root`, the folder the project is in, keeps its own: it may
+ * have capitals or spaces, and it isn't ours to rename.
+ */
+function projectPath(root: string, full: string) {
+  if (full === root) return full;
+  const inside = full.startsWith(`${root}/`);
+  return inside ? root + decamelize(full.slice(root.length)) : decamelize(full);
+}
+
 function kebabToPascal(kebabString) {
   return kebabString
     .split('-')
@@ -400,6 +411,7 @@ export {
   humanize,
   JSONparse,
   decamelize,
+  projectPath,
   avatar,
   randomString,
   avatarLetter,

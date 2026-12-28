@@ -22,5 +22,6 @@ export function useSubject(): Subject | null {
   return { type: "Entity", name: document };
 }
 
-export const keyOf = (s: Subject | null) => (s ? `${NAMED[s.type.toLowerCase()] || ""}:${s.name.toLowerCase()}` : null);
+/** The page of a module goes by its name alone (/desk/billing): from here it can't be told from an entity. */
+export const keyOf = (s: Subject | null) => (s ? `${s.type === "Module" ? "" : NAMED[s.type.toLowerCase()] || ""}:${s.name.toLowerCase()}` : null);
 export const labelOf = (s: Subject) => (NAMED[s.type.toLowerCase()] ? `${__(s.type)} · ${s.name}` : __(s.name));

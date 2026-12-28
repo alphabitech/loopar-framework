@@ -7,8 +7,9 @@ import { quit } from "./term.ts";
 import { workingModal, hideWorking, allowedWhileWorking } from "./working.ts";
 import { closeNotice } from "./notice.ts";
 import { state, findButton } from "./state.ts";
-import { render } from "./render.ts";
-import { run, advanceWizard, submitModal } from "./actions.ts";
+import { render } from "./screen.ts";
+import { run, submitModal } from "./actions.ts";
+import { advanceWizard } from "./wizard.ts";
 import { closeLogs } from "./logs.ts";
 import {
   openTests, closeTests, runAll, runCore, runOwner, runUnit, runIntegration, runSelection, runFailed,

@@ -47,11 +47,9 @@ test("only the well named actions this person can use are told to the model", ()
   const actions = await assistantActions();
   assert.deepEqual(actions.map((a) => a.name), ["import", "record", "order"], "the site's own, and the app's");
   const own = actions.filter((a) => a.name === "order");
-  const { definitions, proposals, guide } = preparing(own, []);
+  const { definitions, proposals } = preparing(own, []);
   assert.equal((definitions[0] as any).function.name, "propose_order");
-  assert.match(guide, /- Use it\./);
   assert.deepEqual((await proposals[0].check({})).problems, ["It says nothing."]);
-  assert.equal(preparing([], []).guide, "");
 }));
 
 test("it is done once, only as it was seen, and what is saved isn't saved again", () => t.run(async () => {

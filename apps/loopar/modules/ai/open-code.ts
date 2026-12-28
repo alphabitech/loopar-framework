@@ -4,7 +4,7 @@
  * next one brings the file as it is by then.
  */
 import { loopar, PermissionManager } from "loopar";
-import { part, wholeSource } from "./source-reader.ts";
+import { part, wholeSource } from "loopar/core/ai/source-reader";
 
 export interface OpenCode { path: string; content: string; /** Not saved: the file on disk is another. */ unsaved: boolean; exists: boolean }
 

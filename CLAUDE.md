@@ -51,6 +51,25 @@ by convention, `loopar.api`).
 - The `framework-guardian` and `erp-guardian` agents (`.claude/agents/`)
   review a diff against this rule; run them before committing such a change.
 
+## How an app is made: the guide
+
+`packages/loopar/guide/`, one topic per file: read the one of what you are
+about to write (model, routes, definition, client, permissions…). It is also
+what the Loopar Builder reads, from each Loopar of its own version, so:
+
+- A change in how apps are written (a hook, a base action, a field setting, a
+  convention) changes its topic in the same commit. Only what the code doesn't
+  say by itself; under 8,000 characters each.
+- Its examples with a file name are one app that `test/integration/guide.test.ts`
+  installs, runs and type-checks. What it claims without an example gets a line there.
+- An app may have its own `apps/<app>/guide/`, for the apps built on it.
+
+## The Loopar Builder
+
+A project of its own, one program for every Loopar of a machine, each of its
+own version. It asks this one through `packages/loopar/bin/agent.ts`, and its
+contract (`bin/agent/contract.ts`) only grows. The guide it reads as files. Nothing here depends on it.
+
 ## Source files: TypeScript
 
 All the code is TypeScript (`.ts` / `.tsx`): the framework, the root `bin/`

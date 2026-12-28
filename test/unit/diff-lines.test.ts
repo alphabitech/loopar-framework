@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diffLines } from "../../apps/loopar/modules/ai/diff-lines.ts";
+import { diffLines } from "../../packages/loopar/core/ai/diff-lines.ts";
 
 const show = (a: string, b: string) => diffLines(a, b).map((l) => l.t + l.s);
 

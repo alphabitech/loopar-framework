@@ -18,15 +18,18 @@ import { assertPlan, assist } from "./assistant.ts";
 import { buildPlan, undoPlan } from "./plan-build.ts";
 import type { Built } from "./plan-build.ts";
 import { PAGE, changedSince } from "./plan-spec.ts";
-import { wholeSource } from "./source-reader.ts";
+import { wholeSource } from "loopar/core/ai/source-reader";
 import type { Plan } from "./plan-spec.ts";
-import { help, preview, saveProposal } from "./report-helper.ts";
+import { help, helpTopics, preview, saveProposal } from "./report-helper.ts";
 import type { Proposal, Saved } from "./report-helper.ts";
 import { assistantActions, openRecord } from "loopar/core/document/assistant-actions";
 import type { OpenRecord } from "loopar/core/document/assistant-actions";
 import { openCode, tellCode } from "./open-code.ts";
 import { canvasOf, fingerprint, intoDesign, newDesign, onlyChange, openDesign } from "./open-design.ts";
 import type { OpenDesign } from "./open-design.ts";
+import { DEFAULTS, agentOf, agentsFor } from "./agents.ts";
+import type { Agent } from "./agents.ts";
+import { allowedTopics } from "./topics.ts";
 import { attach, attachedBy, dropAttached } from "./attachments.ts";
 import type { Attached } from "./attachments.ts";
 import { act, cardOf, saidOf } from "./prepared-actions.ts";
@@ -71,6 +74,10 @@ export interface Message {
   activity?: Activity;
   /** The code files it read: what a name in the answer refers to. */
   files?: string[];
+  /** What it needed to know (topics.ts): it has it for the rest of the conversation. */
+  topics?: string[];
+  /** Who answered, when it isn't the one for everybody. */
+  by?: string;
   /** help: the reports it proposes, and what they were saved as. */
   proposal?: Proposal;
   saved?: Saved;
@@ -99,7 +106,7 @@ const message = (role: Message["role"], content: string, more: Partial<Message> 
 
 /** The site has the conversations' table: it comes with the update of the loopar app. */
 const installed = async () => await loopar.db.hasTable(CONVERSATION) && await loopar.db.hasTable(DOCUMENTS)
-  && await loopar.db.knex.schema.hasColumn(CONVERSATION, "about");
+  && await loopar.db.knex.schema.hasColumn(CONVERSATION, "agent");
 const assertInstalled = async () => {
   if (!await installed()) loopar.throw({ code: 409, message: "Update the loopar app first (App Manager): the assistant keeps its conversations in it." });
 };
@@ -116,7 +123,7 @@ const messagesOf = (doc: any): Message[] => { try { return JSON.parse(doc.messag
 const usedOf = async (doc: any): Promise<Used[]> => ((await doc.documents) || []).map(({ document_type, document, use }: any) => ({ document_type, document, use }));
 
 /** Adds messages (and the documents they are about) to a conversation as it is now. */
-async function append(name: string, added: Message[], used: Used[] = [], change: (all: Message[]) => void = () => {}, about: About | null = null) {
+async function append(name: string, added: Message[], used: Used[] = [], change: (all: Message[]) => void = () => {}, about: About | null = null, agent: Agent | null = null) {
   const doc = await loopar.getDocument(CONVERSATION, name) as any;
   const all = messagesOf(doc);
   change(all);
@@ -127,6 +134,7 @@ async function append(name: string, added: Message[], used: Used[] = [], change:
   for (const m of all) if (m.closed && m.plan) m.plan.code = m.plan.code.map((c) => ({ ...c, content: "" }));
   doc.messages = JSON.stringify(all.slice(-MAX_KEPT));
   doc.last_at = new Date().toISOString();
+  if (agent) doc.agent = agent.key;
   if (about) Object.assign(doc, { about_type: about.type, about: about.name });
 
   const uses = new Map((await usedOf(doc)).map((u) => [`${u.document_type}:${u.document}`, u]));
@@ -164,11 +172,18 @@ export interface About { type: string; name: string }
 const NAMED = ["App", "Module", "Data Report"];
 const DESIGNED = ["Entity", PAGE];
 
+/** The page of a module goes by its name alone: /desk/billing. */
+async function moduleCalled(name: unknown) {
+  if (!name || loopar.getRef(String(name))) return null;
+  const wanted = String(name).toLowerCase();
+  return (await loopar.db.getAll("Module", ["name"]) as { name: string }[]).find((m) => m.name.toLowerCase() === wanted)?.name ?? null;
+}
+
 /** The same the browser works out from its address (assistant-about.ts). Null: nothing in particular. */
-function aboutOf(screen: unknown, record: unknown, report: unknown): About | null {
+async function aboutOf(screen: unknown, record: unknown, report: unknown): Promise<About | null> {
   if (report) return { type: "Data Report", name: String(report).slice(0, 140) };
   const ref = screen ? loopar.getRef(String(screen)) as any : null;
-  if (!ref) return null;
+  if (!ref) { const module = await moduleCalled(screen); return module ? { type: "Module", name: module } : null; }
   const type = ref.__NAME__ as string;
   if (NAMED.includes(type)) return record ? { type, name: String(record).slice(0, 140) } : null;
   if (!DESIGNED.includes(type)) return { type: typeOf(type), name: type };
@@ -196,10 +211,11 @@ const mayChoose = (kind: Kind) => kind === "build" || PermissionManager.can("AI"
 export async function history({ document: asked = null, type = null }: { document?: string | null; type?: string | null } = {}, kind: Kind = "build") {
   // An app and an entity can have the same name; an entity's may come as the address has it.
   const named = NAMED.includes(String(type)) ? String(type) : null;
-  const document = asked && (named ? String(asked) : (loopar.getRef(String(asked)) as any)?.__NAME__ ?? String(asked));
+  const document = asked && (named ? String(asked) : (loopar.getRef(String(asked)) as any)?.__NAME__ ?? await moduleCalled(asked) ?? String(asked));
   const model = kind === "help" ? await whoHelps() : await modelName();
   const models = mayChoose(kind) ? await usableModels() : [];
-  if (!await installed()) return { conversations: [], model, models, needs_update: true };
+  if (!await installed()) return { conversations: [], model, models, agents: [], needs_update: true };
+  const agents = await agentsShown(kind);
 
   let ids: number[] | null = null;
   const uses = new Map<number, Use>();
@@ -212,7 +228,20 @@ export async function history({ document: asked = null, type = null }: { documen
     .where((w) => (kind === "help" ? w.where({ kind }) : w.where({ kind }).orWhereNull("kind").orWhere({ kind: "" })));
   if (ids) query.where((w) => w.where({ about: document, ...(named ? { about_type: named } : {}) }).orWhereIn("id", ids!));
   const rows = await query.orderBy("last_at", "desc").limit(LISTED).select("id", "name", "title", "last_at", "about", "about_type");
-  return { conversations: rows.map((r: any) => ({ name: r.name, title: r.title, at: r.last_at, ...(r.about ? { about: { type: r.about_type, name: r.about } } : {}), ...(uses.has(Number(r.id)) ? { use: uses.get(Number(r.id)) } : {}) })), model, models };
+  return { conversations: rows.map((r: any) => ({ name: r.name, title: r.title, at: r.last_at, ...(r.about ? { about: { type: r.about_type, name: r.about } } : {}), ...(uses.has(Number(r.id)) ? { use: uses.get(Number(r.id)) } : {}) })), model, models, agents };
+}
+
+/** The agents this person can choose, as the browser shows them: who reads what they write, and what they could ask for. */
+async function agentsShown(kind: Kind) {
+  const topics = kind === "help" ? await helpTopics() : [];
+  const actions = kind === "help" ? await assistantActions() : [];
+  return Promise.all((await agentsFor(kind)).map(async ({ key, title, description, model, skills }) => {
+    const parts = new Set(allowedTopics(topics, skills).flatMap((t) => t.parts.map((p) => p.name)));
+    return {
+      key, title, description, model: model ? await modelName(model) : null,
+      ...(kind === "help" ? { reports: parts.has("reports"), examples: actions.filter((a) => a.example && parts.has(a.name)).map((a) => a.example!()) } : {}),
+    };
+  }));
 }
 
 /** Who answers: what is written, and what it looks up, goes there. Null: nobody yet. */
@@ -248,7 +277,7 @@ export async function open(name: string, kind: Kind = "build") {
   const running = runningJob(name);
   return {
     conversation: {
-      name: doc.name, title: doc.title, about: doc.about ? { type: doc.about_type, name: doc.about } : null, model: kind === "help" ? await whoHelps(doc.ai_model) : await modelName(doc.ai_model),
+      name: doc.name, title: doc.title, about: doc.about ? { type: doc.about_type, name: doc.about } : null, agent: doc.agent || null, model: kind === "help" ? await whoHelps(doc.ai_model) : await modelName(doc.ai_model),
       messages: await Promise.all(messagesOf(doc).map(async ({ restart, plan, prepared, ...m }) => ({
         ...m,
         // The card is asked for apart, as it is now.
@@ -296,22 +325,25 @@ async function answer(name: string, { screen = null, report = null, record = nul
   const onStep = (text: string, said?: boolean) => { if (steps.length < MAX_STEPS) steps.push({ t: since(), text, ...(said ? { said } : {}) }); };
   const kind: Kind = doc.kind === "help" ? "help" : "build";
   const spent = { input: 0, output: 0 };
+  const agent = await agentOf(kind, doc.agent);
+  const by = agent && agent.key !== DEFAULTS[kind] ? { by: agent.title } : {};
   const onUsage = (u: { input: number; output: number }) => { spent.input += u.input; spent.output += u.output; };
   job?.stoppable(true);
   try {
     if (kind === "help") {
-      const { message: content, proposal, prepared } = await help({ messages: messagesOf(doc).filter((m) => !m.error && !m.stopped), report, screen, record, code, model: doc.ai_model || await helpModel() || INCLUDED, signal: job?.signal, onStep, onUsage });
-      await append(name, [message("assistant", content, { ...(proposal ? { proposal } : {}), ...(prepared ? { prepared } : {}), ...how() })]);
+      const { message: content, topics, proposal, prepared } = await help({ agent, messages: messagesOf(doc).filter((m) => !m.error && !m.stopped), report, screen, record, place, code, model: doc.ai_model || await helpModel() || INCLUDED, signal: job?.signal, onStep, onUsage });
+      await append(name, [message("assistant", content, { ...(proposal ? { proposal } : {}), ...(prepared ? { prepared } : {}), ...(topics.length ? { topics } : {}), ...by, ...how() })]);
       return;
     }
-    const { message: content, plan, uncommitted } = await assist({
+    const { message: content, topics, plan, uncommitted } = await assist({
+      agent,
       messages: messagesOf(doc).filter((m) => !m.error && !m.stopped), entity: screen, design, place, code,
       model: doc.ai_model || null, signal: job?.signal,
       onStep, onUsage,
       onFile: (file) => files.add(file),
       onRead: (document) => used.set(document, { document_type: typeOf(document), document, use: "read" }),
     });
-    await append(name, [message("assistant", content, { plan, ...how(), ...(uncommitted?.length ? { uncommitted } : {}) })], [...used.values()]);
+    await append(name, [message("assistant", content, { plan, ...(topics.length ? { topics } : {}), ...by, ...how(), ...(uncommitted?.length ? { uncommitted } : {}) })], [...used.values()]);
   } catch (e) {
     const stopped = !!job?.signal.aborted;
     if (!stopped) console.error("[assistant]", e?.message || e);
@@ -335,15 +367,17 @@ export function source(path: string) {
 }
 
 /** Says something in a conversation (a new one without `name`) and has it answered. `retry`: answers the last message again. */
-export async function say({ name = null, content = "", open: screen = null, report = null, model = null, files = null, record = null, designing = true, design = null, code = null, beside = null, retry = false, auto = false }: Record<string, any>, kind: Kind = "build") {
+export async function say({ name = null, content = "", open: screen = null, report = null, model = null, files = null, record = null, designing = true, design = null, agent: who = null, code = null, beside = null, retry = false, auto = false }: Record<string, any>, kind: Kind = "build") {
   await assertInstalled();
   const said = String(content ?? "").trim().slice(0, MAX_MESSAGE);
   if (!said && !files?.length && !(retry && name)) return loopar.throw({ code: 400, message: "There is no message." });
   const kept = name ? await own(String(name), kind) : null;
   if (kind === "help") await assertHelpLeft();
+  // Chosen for the conversation, and it can be another one later. The one asked for that isn't there any more, or never was, is the one for everybody.
+  const agent = await agentOf(kind, who ?? kept?.agent);
   // Another company's model hasn't been told what was said: it is chosen once, for the whole conversation.
   const ai = await loopar.getDocument("AI") as any;
-  const chosen = kept?.ai_model ? kept.ai_model as string : String((mayChoose(kind) && model) || (kind === "help" ? await helpModel() : ai.ai_model) || "") || null;
+  const chosen = kept?.ai_model ? kept.ai_model as string : String((mayChoose(kind) && model) || (!kept && agent?.model) || (kind === "help" ? await helpModel() : ai.ai_model) || "") || null;
   if (!kept && mayChoose(kind) && model && !(await usableModels()).some((m) => m.name === chosen)) return loopar.throw({ code: 400, message: `The AI model "${chosen}" can't be used: check its provider and its key.` });
   // Not configured: said now, before anything is kept.
   const included = kind === "help" && !chosen ? await includedAI() : null;
@@ -354,22 +388,22 @@ export async function say({ name = null, content = "", open: screen = null, repo
 
   const on = await openRecord(ref?.__NAME__, record);
   const files_open = openCode(code);
-  const about = aboutOf(designing && kind === "build" ? "Entity" : screen, designing && kind === "build" ? screen : record, report);
+  const about = await aboutOf(designing && kind === "build" ? "Entity" : screen, designing && kind === "build" ? screen : record, report);
   const now: Screen = {
     design: kind === "help" ? null : designing ? openDesign(ref, design) : newDesign(design),
     screen: kind === "help" || designing ? ref?.__NAME__ ?? null : null, report: report ? String(report) : null, record: kind === "help" ? on : null,
     code: tellCode(files_open, (Array.isArray(beside) ? beside : []).slice(0, 40).map((f) => String(f).slice(0, 200))),
     // An app or a module goes by its name; of the site's records only what they are.
-    place: kind === "help" || designing || !ref ? "" : on && ["App", "Module"].includes(on.document) ? `The user has the ${on.document.toLowerCase()} "${on.name}" open: "this" or "here" is it, unless they say otherwise.` : `The user is on the screen of "${ref.__NAME__}" (its list or one of its records): "this" is that entity, unless they say otherwise.`,
+    place: about?.type === "Module" && !ref ? `The user is on the page of the module "${about.name}".` : kind === "help" || designing || !ref ? "" : on && ["App", "Module"].includes(on.document) ? `The user has the ${on.document.toLowerCase()} "${on.name}" open: "this" or "here" is it, unless they say otherwise.` : `The user is on the screen of "${ref.__NAME__}" (its list or one of its records): "this" is that entity, unless they say otherwise.`,
   };
   let id = kept ? kept.name as string : null;
   if (id) assertIdle(id);
   const attached = attachedBy(files);
   if (!id) {
-    const doc = await loopar.newDocument(CONVERSATION, { title: (said || attached.map((f) => f.name).join(", ")).replace(/\s+/g, " ").slice(0, 80), owner_user: me(), kind, ai_model: chosen, messages: "[]", about_type: about?.type ?? null, about: about?.name ?? null }) as any;
+    const doc = await loopar.newDocument(CONVERSATION, { title: (said || attached.map((f) => f.name).join(", ")).replace(/\s+/g, " ").slice(0, 80), owner_user: me(), kind, ai_model: chosen, agent: agent?.key ?? null, messages: "[]", about_type: about?.type ?? null, about: about?.name ?? null }) as any;
     await doc.save();
     id = doc.name as string;
-  }
+  } else if (agent && who && agent.key !== (kept!.agent || DEFAULTS[kind])) await append(id, [], [], undefined, null, agent);
   if (said || attached.length) await append(id, [message("user", said, { ...(auto ? { auto: true } : {}), ...(attached.length ? { attached } : {}), ...(files_open.length ? { code: files_open.map((f) => f.path) } : {}) })], used);
   await count(kind, { questions: 1 });
   if (included) await countIncluded();
@@ -492,9 +526,9 @@ async function alone<T>(name: string, run: () => Promise<T>): Promise<T> {
 
 /** What a user of the site may do with their conversations about reports and help. */
 export const HELP: Record<string, (data: Record<string, any>) => Promise<unknown>> = {
-  mine: async (d) => ({ ...await history({ document: d.document, type: d.type }, "help"), left: await helpLeft(), ...await share(), examples: (await assistantActions()).flatMap((a) => (a.example ? [a.example()] : [])) }),
+  mine: async (d) => ({ ...await history({ document: d.document, type: d.type }, "help"), left: await helpLeft(), ...await share() }),
   open: (d) => open(String(d.name ?? ""), "help"),
-  say: (d) => say({ name: d.name, content: d.content, open: d.open, report: d.report, record: d.record, code: d.code, beside: d.beside, model: d.model, files: d.files, retry: d.retry }, "help"),
+  say: (d) => say({ name: d.name, content: d.content, open: d.open, report: d.report, record: d.record, code: d.code, beside: d.beside, model: d.model, agent: d.agent, files: d.files, retry: d.retry }, "help"),
   attach: async (d) => ({ files: await attach(d.__REQ_FILES__) }),
   stop: (d) => stop(String(d.name ?? ""), "help"),
   remove: (d) => remove(String(d.name ?? ""), "help"),

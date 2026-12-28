@@ -12,6 +12,9 @@
  * Modules:
  *   term.ts    ANSI, screen lifecycle, quit
  *   state.ts   shared mutable state
+ *   ui.ts      buttons, text and modals
+ *   screen.ts  "draw again", for whoever changes what is shown
+ *   wizard.ts  questions in a modal
  *   render.ts  frame drawing + clickable regions (tabs, sidebar + panel, modals)
  *   actions.ts tenant actions, dispatcher, wizard/confirm flows
  *   logs.ts    log-tail tab (the supervisor's log files + its live stream)
@@ -54,6 +57,8 @@ if (!IS_LIST && process.stdout.isTTY) {
 const { A, enterScreen, exitScreen, quit, silenced } = await import("./term.ts");
 const { state, NO_SUPERVISOR } = await import("./state.ts");
 const { render } = await import("./render.ts");
+const { setRender } = await import("./screen.ts");
+setRender(render);
 const { loadRows, actions } = await import("./actions.ts");
 const { onData } = await import("./input.ts");
 const { notice, errText } = await import("./notice.ts");

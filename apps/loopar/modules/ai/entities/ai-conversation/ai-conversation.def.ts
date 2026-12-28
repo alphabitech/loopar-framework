@@ -71,6 +71,8 @@ export default defineEntity({
     // Its group: an entity or page, a module, an app or a report (ai/conversations.ts).
     { node: "aic_about_type", element: INPUT, data: { name: "about_type", label: "About (type)", hidden: 1 } },
     { node: "aic_about", element: INPUT, data: { name: "about", label: "About", in_list_view: 1, searchable: 1 } },
+    // Who answers (ai/agents.ts); empty, the one for everybody.
+    { node: "aic_agent", element: INPUT, data: { name: "agent", label: "Agent", hidden: 1 } },
     // ISO, with its zone: the same instant whatever the database makes of its own dates.
     { node: "aic_last", element: INPUT, data: { name: "last_at", label: "Last message", hidden: 1 } },
     {

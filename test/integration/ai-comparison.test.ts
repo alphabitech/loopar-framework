@@ -113,7 +113,7 @@ test("each model answers the same, and the grades are kept", () => t.run(async (
   assert.deepEqual(good.price, { input: 1, output: 2, cached: 1 });
   assert.deepEqual(results.skipped, ["Drafts?"]);
   // Two things said: both are paid.
-  assert.deepEqual([good.graded[1].input, good.graded[1].cached], [2000, 800]);
+  assert.deepEqual([good.graded[1].input, good.graded[1].cached], [3000, 1200]);
   const [row] = await loopar.db.getAll("AI Comparison", ["summary", "state"], {});
   assert.match(row.summary, /Good 3\/3/);
 }));

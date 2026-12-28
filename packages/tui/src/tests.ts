@@ -22,7 +22,7 @@
 import { runTests, listTestFiles } from "loopar/core/debug/test-runner";
 import { watchProcess, CORE_PROCESS_NAME } from "loopar/bin/process-manager";
 import { state } from "./state.ts";
-import { render } from "./render.ts";
+import { render } from "./screen.ts";
 import { notice, errText } from "./notice.ts";
 import { askCore } from "./core-ipc.ts";
 

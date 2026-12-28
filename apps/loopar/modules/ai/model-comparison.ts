@@ -208,7 +208,7 @@ async function askOne(q: Asked, model: string, signal: AbortSignal): Promise<Gra
     for (const content of turnsOf(q)) {
       messages.push({ role: "user", content });
       last = await help({ messages, model, quiet: true, signal: AbortSignal.any([signal, waited]), onUsage: (u) => { spent.input += u.input; spent.output += u.output; spent.cached += u.cached || 0; } });
-      messages.push({ role: "assistant", content: last.message, ...(last.proposal ? { proposal: last.proposal } : {}) });
+      messages.push({ role: "assistant", content: last.message, topics: last.topics, ...(last.proposal ? { proposal: last.proposal } : {}) });
     }
     const took = seconds(started);
     const reports = last?.proposal?.reports ?? [];

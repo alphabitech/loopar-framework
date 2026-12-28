@@ -23,6 +23,7 @@ import { isRestoring, maintenanceReason, unplugTenant } from "../backup/core-ops
 import { installBackupIpc } from "../backup/ipc.ts";
 import { installHealthIpc } from "./health-ipc.ts";
 import { installTestIpc } from "../debug/test-ipc.ts";
+import { installBuilderIpc } from "./builder-ipc.ts";
 import { PermissionManager } from "../auth/PermissionManager.ts";
 import { broadcast, clustered, isPrimaryCore, onCluster } from "../cluster/cluster.ts";
 import type { ViteDevServer } from "vite";
@@ -459,6 +460,8 @@ export class Server extends Router {
     installHealthIpc(() => this.httpServer);
     // …and runs tests for its Tests tab, the same runs the desk's Debugger shows.
     installTestIpc();
+    // …and answers the Loopar Builder (bin/agent.ts): an app's Git account, its push, a new app.
+    installBuilderIpc();
 
     // PORT was checked in initialize(): a number.
     try {

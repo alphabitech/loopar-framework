@@ -132,12 +132,17 @@ const AnalogTimePicker: React.ElementType = (props: PropsInterface) => {
     dispatch({ type: "SET_AMPM", amPm: next });
   };
 
+  // The parent's handler is new on every render: only a moved hand reports a
+  // time, or a parent render (the field was cleared) would set it again.
+  const handleChangeRef = useRef(handleChange);
+  useEffect(() => { handleChangeRef.current = handleChange; }, [handleChange]);
+
   useEffect(() => {
     if (!userInteracted.current || designerMode) return;
     const hh = String(state.hour24).padStart(2, "0");
     const mm = String(state.minute).padStart(2, "0");
-    handleChange?.(`${hh}:${mm}`);
-  }, [state.hour24, state.minute, handleChange, designerMode]);
+    handleChangeRef.current?.(`${hh}:${mm}`);
+  }, [state.hour24, state.minute, designerMode]);
 
   const calculateMarkPosition = (index: number, isHourMark: boolean) => {
     const angle = (index * (isHourMark ? 30 : 6)) * (Math.PI / 180);

@@ -14,7 +14,11 @@ import { PAGE, changedSince, checkPlan, modules, readPage, sourceOf } from "./pl
 import type { Plan } from "./plan-spec.ts";
 import { isOpen } from "./open-design.ts";
 import type { OpenDesign } from "./open-design.ts";
-import { part, readSource, searchCode, sharedFiles } from "./source-reader.ts";
+import { allTopics, allowedTopics, atHand, topicKit, usedIn } from "./topics.ts";
+import type { Topic } from "./topics.ts";
+import { roleOf } from "./agents.ts";
+import type { Agent } from "./agents.ts";
+import { part, readSource, searchCode, sharedFiles } from "loopar/core/ai/source-reader";
 import { B, N, S, asHistory, converse, cut, tool } from "./chat-loop.ts";
 import type { Attached } from "./attachments.ts";
 import type { Tool, Usage } from "./chat-loop.ts";
@@ -22,7 +26,7 @@ import { CODE_GUIDE, pageGuide } from "./assistant-guide.ts";
 
 const MAX_MESSAGES = 24;
 
-export interface ChatMessage { role: "user" | "assistant"; content: string; plan?: Plan; discarded?: boolean; designed?: boolean; attached?: Attached[] }
+export interface ChatMessage { role: "user" | "assistant"; content: string; plan?: Plan; discarded?: boolean; designed?: boolean; topics?: string[]; attached?: Attached[] }
 
 const isField = (node: any) => fieldIsWritable(node) as boolean;
 
@@ -49,7 +53,7 @@ function readEntity(name: string, open: OpenDesign | null = null) {
 }
 
 /** The tools, with the design on the screen as it is there. */
-const toolsFor = (open: OpenDesign | null): Record<string, Tool> => ({
+export const toolsFor = (open: OpenDesign | null): Record<string, Tool> => ({
   ...TOOLS,
   read_entity: { ...TOOLS.read_entity, run: (a) => readEntity(String(a?.name ?? ""), open) },
   read_page: { ...TOOLS.read_page, run: (a) => readPageOf(a, open) },
@@ -80,12 +84,10 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   read_entity: { step: (a) => __("Reading {0}", [cut(a?.name, 60)]), run: (a) => readEntity(String(a?.name ?? "")) },
-  page_guide: { step: () => __("Preparing the page"), run: () => pageGuide() },
   read_page: {
     step: (a) => __("Reading {0}", [cut(a?.name, 60)]),
     run: (a) => readPageOf(a),
   },
-  code_guide: { step: () => __("Preparing the code"), run: () => CODE_GUIDE },
   read_code: {
     step: (a) => __("Reading {0}", [cut(`${a?.entity}${a?.file ? `, ${a.file}` : ""}`, 80)]),
     run: (a) => {
@@ -115,13 +117,11 @@ const TOOLS: Record<string, Tool> = {
 };
 
 
-const TOOL_DEFINITIONS = [
+export const TOOL_DEFINITIONS = [
   tool("list_modules", "The modules of the site, their app and their entities."),
   tool("find_entities", "Entities whose name contains any of these words (names are in English).", { query: S("Words, e.g. \"customer client\"") }, ["query"]),
   tool("read_entity", "The fields and settings of an entity.", { name: S("Its name") }, ["name"]),
-  tool("page_guide", "How a page is written and the elements it can have. Read it before proposing a page."),
   tool("read_page", "The design of a page.", { name: S("Its name") }, ["name"]),
-  tool("code_guide", "How the code of an entity is written. Read it before proposing code."),
   tool("read_code", "The source files of an entity or page, or the content of one.", { entity: S("Its name"), file: S("Path as listed. Without it: the list"), from: N("First line, to go on with a long file") }, ["entity"]),
   tool("read_file", "Any other code file of the apps or the framework, or what a folder has: what a module shares, what a file imports.", { path: S("From the root: apps/<app>/modules/<module>/<file>.ts"), from: N("First line, to go on with a long file") }, ["path"]),
   tool("search_code", "Where a text is in the code: who defines or calls a function, what answers an action.", { text: S("Exact text, e.g. a function's name"), folder: S("Only in this folder or file: apps/<app>. Without it: everywhere") }, ["text"]),
@@ -136,7 +136,7 @@ const TOOL_DEFINITIONS = [
     }, required: ["name", "app"] } },
     pages: { type: "array", items: { type: "object", properties: {
       action: S("", { enum: ["create", "edit"] }), name: S("About Us"), module: S("create: its module"), purpose: S("One sentence, in the user's language"),
-      menu: S("Its label in the website's menu, only in a new app"), elements: { type: "array", items: { type: "object" }, description: "The whole page (page_guide)" },
+      menu: S("Its label in the website's menu, only in a new app"), elements: { type: "array", items: { type: "object" }, description: "The whole page, as the topic pages says" },
     }, required: ["action", "name", "elements"] } },
     code: { type: "array", description: "Only of entities and pages that exist", items: { type: "object", properties: {
       entity: S("Its entity or page"), file: S("As read_code lists it"), purpose: S("What changes, in the user's language. One sentence"),
@@ -190,7 +190,7 @@ const TOOL_DEFINITIONS = [
   }, ["summary"]),
 ];
 
-const SYSTEM = `You help build business applications in Loopar, a framework where each kind of record (a customer, a booking) is an "entity": a definition with fields that gives a table, a form and a list. Entities live in modules, and modules in apps. An app may have a website, made of pages.
+export const SYSTEM = `You help build business applications in Loopar, a framework where each kind of record (a customer, a booking) is an "entity": a definition with fields that gives a table, a form and a list. Entities live in modules, and modules in apps. An app may have a website, made of pages.
 
 You can create apps, modules, entities and pages; add, change and remove fields of an entity; change a page; and write an entity's code (its form, model and controller). You can't write anything yourself: explore with the tools, then call propose_plan, which the user approves before it is built.
 
@@ -206,7 +206,7 @@ How to work:
 - Every record already has a unique "name", its author and its dates: never add fields for them.
 - A list of rows inside a record (the lines of an order) is a child entity plus a "table" field pointing to it. A relation to a record with its own life is a "link".
 - Amounts of money are "currency"; states are a "select" with a default; a value that comes from others is a "formula" of its field, not code.
-- Code only for behavior: rules, buttons, what happens on saving. Read code_guide and the files first. For a page, page_guide.
+- Code only for behavior: rules, buttons, what happens on saving. Read the topic "code" and the files first. For a page, the topic "pages".
 - Before proposing code, run it in your head with a real case, event by event: who types 15 types 1 and then 15, and each key calls the handler. When what you replace has a comment with its reason, the new code has to respect that reason too.
 - Only propose_plan shows a plan. Never write one in your answer, nor say something is changed, without calling it in that same answer.
 - If propose_plan answers with problems, fix all of them and call it again.
@@ -245,8 +245,30 @@ async function uncommittedApps(plan: Plan) {
   return dirty as string[];
 }
 
+/** What it can plan, each with what it has to know. The ones without `when` need nothing said. */
+const BUILDS: Topic<Plan>[] = [
+  { name: "apps", title: "Apps and modules", when: "", guide: () => "", parts: [], entities: [], files: [], from: null },
+  { name: "entities", title: "Entities and their fields", when: "", guide: () => "", parts: [], entities: [], files: [], from: null },
+  { name: "pages", title: "Pages", when: "how a page is written and the elements it can have. Before proposing one, or a change of one.", guide: pageGuide, parts: [], entities: [PAGE], files: [], from: null },
+  { name: "code", title: "Code of entities and pages", when: "how the code of an entity is written: its form, model and controller. Before proposing code, or changing it.", guide: () => CODE_GUIDE, parts: [], entities: [], files: [], from: null },
+];
+/** Everything there is to know and do building, for this person. */
+export const buildTopics = () => allTopics({ kind: "build", own: BUILDS.map((t) => ({ ...t, title: __(t.title) })) });
+const PLANNED: Record<string, (keyof Plan)[]> = { apps: ["apps", "modules"], entities: ["entities"], pages: ["pages"], code: ["code"] };
+
+/** propose_plan with only what this agent may build. */
+function planTool(cannot: string[]) {
+  const definition = TOOL_DEFINITIONS.at(-1)!;
+  if (!cannot.length) return definition;
+  const { parameters, ...f } = definition.function as any;
+  const gone = cannot.flatMap((c) => PLANNED[c]!) as string[];
+  return { ...definition, function: { ...f, parameters: { ...parameters, properties: Object.fromEntries(Object.entries(parameters.properties).filter(([k]) => !gone.includes(k))) } } };
+}
+
 export interface Asked {
   messages: ChatMessage[];
+  /** Who answers (agents.ts). */
+  agent?: Agent | null;
   /** What is being designed on the screen. */
   entity?: string | null;
   /** Its canvas, saved or not. */
@@ -274,15 +296,23 @@ function tellNew({ name, structure, creating }: OpenDesign) {
 }
 
 /** One answer of the assistant: a message, and a plan when it proposes one. */
-export async function assist({ messages, entity, design = null, place = "", code = "", model = null, signal, onRead = () => {}, onFile = () => {}, onStep = () => {}, onUsage = () => {} }: Asked): Promise<{ message: string; plan?: Plan; uncommitted?: string[] }> {
+export async function assist({ messages, agent = null, entity, design = null, place = "", code = "", model = null, signal, onRead = () => {}, onFile = () => {}, onStep = () => {}, onUsage = () => {} }: Asked): Promise<{ message: string; topics: string[]; plan?: Plan; uncommitted?: string[] }> {
+  const topics = allowedTopics(await buildTopics(), agent?.skills) as Topic<Plan>[];
+  const cannot = Object.keys(PLANNED).filter((k) => !topics.some((t) => t.name === k));
+  const drawing = design?.creating === PAGE || (entity && (loopar.getRef(entity) as any)?.__ENTITY__ === PAGE);
+  const kit = topicKit(topics, atHand(topics, { used: [...usedIn(topics, messages), ...(code ? ["code"] : [])], screen: drawing ? PAGE : null }));
   const open = entity ? loopar.getRef(entity) : null;
   const { message, proposed } = await converse<Plan>({
-    system: SYSTEM + (open ? `\n\nThe user has the ${open.__ENTITY__ === PAGE ? "page" : "entity"} "${open.__NAME__}" open: "this" is it, unless they say otherwise.${design?.unsaved ? " It has changes in the designer that aren't saved: what you read of it is with them." : ""} A plan that only changes it is seen in its designer before it is saved, so small steps are fine.` : design?.creating ? `\n\n${tellNew(design)}` : place ? `\n\n${place}` : ""),
-    now: code, history: await history(messages), tools: toolsFor(design), definitions: TOOL_DEFINITIONS, model, signal, onStep, onUsage,
-    proposals: [{
+    system: SYSTEM + (cannot.length ? `\n\nHere you can't plan ${cannot.map((c) => PLANNED[c]!.join(" nor ")).join(", ")}: if they ask for it, say so in one sentence.` : "") + roleOf(agent) + kit.text + (open ? `\n\nThe user has the ${open.__ENTITY__ === PAGE ? "page" : "entity"} "${open.__NAME__}" open: "this" is it, unless they say otherwise.${design?.unsaved ? " It has changes in the designer that aren't saved: what you read of it is with them." : ""} A plan that only changes it is seen in its designer before it is saved, so small steps are fine.` : design?.creating ? `\n\n${tellNew(design)}` : place ? `\n\n${place}` : ""),
+    now: code, history: await history(messages), tools: { ...toolsFor(design), ...kit.tools }, definitions: [...TOOL_DEFINITIONS.slice(0, -1), ...(cannot.length === Object.keys(PLANNED).length ? [] : [planTool(cannot)]), ...kit.definitions], topics: kit.topics, model, signal, onStep, onUsage,
+    proposals: cannot.length === Object.keys(PLANNED).length ? [] : [{
       name: "propose_plan",
       step: () => __("Checking the plan"),
-      check: async (args) => { const { plan, problems } = await checkPlan(args, design); return { proposed: plan, problems }; },
+      check: async (args) => { 
+        const { plan, problems } = await checkPlan(args, design);
+        const beyond = cannot.filter((c) => PLANNED[c]!.some((k) => (plan[k] as unknown[])?.length));
+        return { proposed: plan, problems: [...problems, ...beyond.map((c) => `You can't plan ${PLANNED[c]!.join(" nor ")} here: leave it out and say so.`)] };
+      },
     }],
     onResult: (_name, args, result) => {
       if (/^(apps|packages)\//.test(result?.file ?? "")) onFile(result.file);
@@ -290,8 +320,8 @@ export async function assist({ messages, entity, design = null, place = "", code
       if (read) onRead(read.__NAME__);
     },
   });
-  if (!proposed) return { message };
-  return { message: proposed.summary || message, plan: proposed, uncommitted: await uncommittedApps(proposed) };
+  if (!proposed) return { message, topics: kit.used() };
+  return { topics: kit.used(), message: proposed.summary || message, plan: proposed, uncommitted: await uncommittedApps(proposed) };
 }
 
 /** The plan, checked again: the site may have changed since it was proposed. */

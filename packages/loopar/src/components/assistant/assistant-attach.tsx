@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FileSpreadsheetIcon, FileTextIcon, ImageIcon, Loader2Icon, PaperclipIcon, XIcon } from "lucide-react";
+import { FileSpreadsheetIcon, FileTextIcon, ImageIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@cn/components/ui/button";
 import { __ } from "@global/i18n";
 import type { Attached } from "./assistant-store";
@@ -75,7 +75,7 @@ export function AttachButton({ disabled, onPick }: { disabled: boolean; onPick: 
   return (
     <>
       <input ref={input} type="file" multiple hidden accept={ACCEPT} aria-label={__("Attach files")} onChange={(e) => { onPick([...(e.target.files || [])]); e.target.value = ""; }} />
-      <Button type="button" size="icon" variant="ghost" disabled={disabled} aria-label={__("Attach files")} title={__("Attach a photo, a PDF or a spreadsheet")} onClick={() => input.current?.click()}><PaperclipIcon className="h-4 w-4" /></Button>
+      <Button type="button" size="icon" variant="ghost" className="h-8 w-8 rounded-full" disabled={disabled} aria-label={__("Attach files")} title={__("Attach a photo, a PDF or a spreadsheet")} onClick={() => input.current?.click()}><PlusIcon className="h-5 w-5" /></Button>
     </>
   );
 }

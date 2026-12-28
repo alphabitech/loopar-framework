@@ -9,7 +9,7 @@
  * shows it). Ctrl+C always quits the TUI.
  */
 import { state } from "./state.ts";
-import { render } from "./render.ts";
+import { render } from "./screen.ts";
 
 const SLOW_MS = 60_000;
 const TICK_MS = 250;

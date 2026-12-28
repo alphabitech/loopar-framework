@@ -6,6 +6,7 @@ import { canOn } from "@context/permissions";
 import { useWorkspace } from "@workspace/workspace-context";
 import { __ } from "@global/i18n";
 import { useDeskContext } from "@workspace/desk/src/desk-context";
+import { appLabel } from "@workspace/desk/src/app-label";
 
 /*
  * Desk trail (breadcrumbs): app › module › … — shown in the desk top bar
@@ -43,13 +44,7 @@ function findModule(apps?, moduleName?) {
   return {};
 }
 
-/** Short app name for the trail: its description when short, else the rail label (name). */
-const appCrumbLabel = (app?) => {
-  const description = __(app.description || "");
-  return description && description.length <= 24 ? description : humanize(app.name);
-};
-
-const appCrumb = (app?) => ({ app: true, label: appCrumbLabel(app), title: __(app.description || humanize(app.name)), to: appHomePath(app) });
+const appCrumb = (app?) => ({ app: true, label: __(appLabel(app)), title: __(app.description || appLabel(app)), to: appHomePath(app) });
 
 /**
  * An app's home — its own Dashboard, or the generic App Home (`?app=`) —

@@ -5,6 +5,7 @@ import { useWorkspace } from "@workspace/workspace-context";
 import { award } from "@context/permissions";
 import { calendarOf } from "./views";
 import { REPORT_PARAMS } from "@global/list-report";
+import { localeWeekStart } from "@@date/calendar-locale";
 
 /**
  * Calendar view of a list: the entity's records by date (global/calendar.ts
@@ -20,17 +21,6 @@ const EVENT = "Event";
 const Spinner = () => (
   <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
 );
-
-/** 0 (Sunday) … 6: first day of the week where the user is. */
-function localeWeekStart() {
-  try {
-    const locale = new Intl.Locale(navigator.language);
-    const info = typeof (locale as any).getWeekInfo === "function" ? (locale as any).getWeekInfo() : (locale as any).weekInfo;
-    return info?.firstDay ? info.firstDay % 7 : 0;
-  } catch {
-    return 0;
-  }
-}
 
 export function CalendarView({ ctrl }: Record<string, any>) {
   const Document = ctrl.Document;

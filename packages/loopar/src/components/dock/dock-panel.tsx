@@ -107,7 +107,7 @@ export function DockPanel({ id, title, actions, floating = null, hidden = false,
       {...props}
     >
       {!floating && docked && <Resizer />}
-      <header className="flex shrink-0 items-center gap-1 border-b border-border py-1.5 pl-2 pr-1.5 [&_button]:h-8 [&_button]:w-8 [&_button]:shrink-0">
+      <header className="flex shrink-0 items-center gap-1 border-b border-border py-1.5 pl-2 pr-1.5 [&_button:not(h2_button)]:h-8 [&_button:not(h2_button)]:w-8 [&_button:not(h2_button)]:shrink-0">
         {others.length > 1 ? (
           <div role="group" aria-label={__("Panels")} className="flex shrink-0 items-center gap-0.5">
             {others.map((e) => {

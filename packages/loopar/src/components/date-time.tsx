@@ -1,29 +1,20 @@
+import { useState } from "react";
 import BaseInput, { useBaseInput } from "@base-input";
-import loopar from "loopar";
 import { format } from 'date-fns';
 import { parseDate, isValidDate } from "@global/date-utils";
 
-import { cn } from "@cn/lib/utils"
-import { Button } from "@cn/components/ui/button"
 import { Calendar } from "@cn/components/ui/calendar"
-import {
-  FormControl,
-  FormDescription,
-  FormLabel,
-} from "@cn/components/ui/form"
-
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@cn/components/ui/popover"
-
+import { PickerField } from "@@date/picker-field";
 import TimePicker from "@@date/time-picker";
+import { dateLimits } from "@@date/date-limits";
+import { calendarLocale } from "@@date/calendar-locale";
 import { CalendarIcon, TimerIcon } from "lucide-react";
 import { Tabs as BaseTabs, TabsContent, TabsList, TabsTrigger } from "@cn/components/ui/tabs";
+import { formatDateTime } from "@global/format";
 import { __ } from "@global/i18n";
 
 export default function DateTime(props?) {
+  const [open, setOpen] = useState(false);
   const { renderInput, data } = useBaseInput(props);
 
   return renderInput(field => {
@@ -32,13 +23,7 @@ export default function DateTime(props?) {
     const baseDate = isValid ? parsed : null;
     const initialHour = isValid ? format(parsed, "HH:mm") : "00:00";
 
-    const disabledDays = [];
-    if (loopar.utils.trueValue(data.disable_past_dates)) disabledDays.push({ before: new Date() });
-    if (loopar.utils.trueValue(data.disable_future_dates)) disabledDays.push({ after: new Date() });
-    const minDate = data.min_date ? parseDate(data.min_date) : null;
-    const maxDate = data.max_date ? parseDate(data.max_date) : null;
-    if (isValidDate(minDate)) disabledDays.push({ before: minDate });
-    if (isValidDate(maxDate)) disabledDays.push({ after: maxDate });
+    const limits = dateLimits(data, baseDate);
 
     // The value is a wall time ("2026-12-02 15:00:00"): what the user picked,
     // in the business's time zone — never an instant of the browser's zone.
@@ -62,56 +47,43 @@ export default function DateTime(props?) {
       field.onChange({target: { value: format(date, "yyyy-MM-dd HH:mm:ss") }});
     }
 
+    const clearHandler = () => field.onChange({ target: { value: null } });
+
     return (
-      <div className="flex flex-col">
-        <FormLabel>{data.label}</FormLabel>
-        <Popover>
-          <PopoverTrigger asChild>
-            <FormControl>
-              <Button
-                variant="field"
-                className={cn(
-                  "w-full sm:w-[240px] pl-3 text-left font-normal",
-                  !isValid && "text-muted-foreground"
-                )}
-              >
-                {isValid ? (
-                  format(baseDate, "PPP HH:mm")
-                ) : (
-                  <span>{__("Pick a date & time")}</span>
-                )}
-                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-              </Button>
-            </FormControl>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <BaseTabs className="w-[280px]" defaultValue="calendar">
-              <TabsList className="flex justify-between">
-                <TabsTrigger className="w-full" value="calendar"><CalendarIcon /></TabsTrigger>
-                <TabsTrigger className="w-full" value="time"><TimerIcon /></TabsTrigger>
-              </TabsList>
-              <TabsContent value="calendar">
-                <Calendar
-                  mode="single"
-                  selected={baseDate ?? undefined}
-                  onSelect={setDateHandler}
-                  disabled={disabledDays.length ? disabledDays : undefined}
-                  autoFocus
-                  className="w-full"
-                />
-              </TabsContent>
-              <TabsContent value="time">
-                <div className="flex flex-col flex-wrap items-start gap-2 @md:flex-row w-full">
-                <TimePicker value={initialHour} handleChange={setTimeHandler} />
-                </div>
-              </TabsContent>
-            </BaseTabs>
-          </PopoverContent>
-        </Popover>
-        <FormDescription>
-          {data.description}
-        </FormDescription>
-      </div>
+      <PickerField
+        data={data}
+        text={baseDate && formatDateTime(format(baseDate, "yyyy-MM-dd HH:mm:ss"))}
+        placeholder={__("Pick a date & time")}
+        icon={<CalendarIcon />}
+        onClear={clearHandler}
+        open={open}
+        onOpenChange={setOpen}
+      >
+        <BaseTabs className="w-[280px]" defaultValue="calendar">
+          <TabsList className="flex justify-between">
+            <TabsTrigger className="w-full" value="calendar"><CalendarIcon /></TabsTrigger>
+            <TabsTrigger className="w-full" value="time"><TimerIcon /></TabsTrigger>
+          </TabsList>
+          <TabsContent value="calendar">
+            <Calendar
+              mode="single"
+              selected={baseDate ?? undefined}
+              onSelect={setDateHandler}
+              defaultMonth={baseDate ?? undefined}
+              captionLayout="dropdown"
+              {...calendarLocale()}
+              {...limits}
+              autoFocus
+              className="w-full"
+            />
+          </TabsContent>
+          <TabsContent value="time">
+            <div className="flex flex-col flex-wrap items-start gap-2 @md:flex-row w-full">
+            <TimePicker value={initialHour} handleChange={setTimeHandler} />
+            </div>
+          </TabsContent>
+        </BaseTabs>
+      </PickerField>
     )
   })
 }

@@ -9,7 +9,7 @@ import fs from "fs";
 import { connect, describeProcess, listProcesses } from "loopar/bin/supervisor/client";
 import { silenced } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
-import { render } from "./render.ts";
+import { render } from "./screen.ts";
 import { lineState, parseLine, unstamp, readTail, readStreams, coreLogFiles } from "loopar/core/logging/tenant-log";
 
 const TAIL_BYTES = 64 * 1024;

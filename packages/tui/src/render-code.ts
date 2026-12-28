@@ -13,8 +13,7 @@ import { A, displayWidth, stripAnsi } from "./term.ts";
 import { state } from "./state.ts";
 import { serverState } from "./health.ts";
 import { codeState, taskProc, taskRunning, runningTask, buildRunning, typeErrors, changedApps, TASKS, TASK_KEYS, type TaskKey } from "./code.ts";
-import { headRows, hr, barRows, paintLog, buttonRows, U, UO } from "./render.ts";
-import { fmtDur, since, clock, cut, cut2 } from "./render-server.ts";
+import { headRows, hr, barRows, paintLog, buttonRows, fmtDur, since, clock, cut, cut2, U, UO } from "./ui.ts";
 import { coreEnv } from "loopar/core/config/core-config";
 
 const when = (at: number | null) => (at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "?");

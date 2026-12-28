@@ -26,11 +26,7 @@ export function useActiveApp(apps?) {
   return context.app;
 }
 
-/** Short name for the rail label: the app's name, humanized ("my_app" → "My app"). */
-export const appLabel = (app?) => {
-  const s = String(app.name || "").replace(/[-_]+/g, " ").trim();
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
+export { appLabel } from "./app-label";
 
 export function AppIcon({ app, className }: Record<string, any>) {
   return app.icon

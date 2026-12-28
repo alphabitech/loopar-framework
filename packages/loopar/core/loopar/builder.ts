@@ -353,7 +353,7 @@ export abstract class Builder {
 
     const joinedPath = path.join(...pathArray);
 
-    return this.utils.decamelize(joinedPath, { separator: '-' });
+    return this.utils.projectPath(this.pathRoot, joinedPath);
   }
 
   async build() {

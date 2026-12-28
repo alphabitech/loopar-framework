@@ -8,9 +8,9 @@ import { HELP, build, design, discard, history, open, remove, say, source, stop,
  * their own conversations. What takes long answers { job }, which the browser
  * follows; its outcome is in the conversation.
  *
- *   mine     { document?, type? }                      → { conversations, model, models, needs_update? }
+ *   mine     { document?, type? }                      → { conversations, model, models, agents, needs_update? }
  *   open     { name }                           → { conversation, job }
- *   say      { name?, content, model?, open?, design?, files?, retry? } → { name, job }
+ *   say      { name?, content, model?, agent?, open?, design?, files?, retry? } → { name, job }
  *   attach   multipart files                    → { files }, whose ids `say` takes
  *   stop     { name }                           → { stopped }
  *   source   { path }                           → { path, content }
