@@ -11,13 +11,14 @@
  * Request  (supervisor `send`):          { type: 'process:msg', topic: 'loopar:builder', data: { id, op, app } }
  * Reply    (process.send → subscribers): { type: 'process:msg', data: { topic: 'loopar:builder:reply', id, ok, account? | message?, error? } }
  * ops: account → who signs (no token), or null · push → pushes the app's commits
+ *      visit → the session of a few minutes with which a page of the desk is looked at, in development
  *      build-kit, build-tool, build-check, build, build-undo → a new app, or what one lacks (apps/loopar/modules/ai/build-kit.ts)
  */
 import path from 'node:path';
-import { getOrCreateTenantInstance } from '../loopar.ts';
-import { controlPlaneTenants } from '../../bin/tenant/tenant-builder.ts';
+import { getOrCreateTenantInstance, loopar } from '../loopar.ts';
+import { controlPlaneTenants, tenants } from '../../bin/tenant/tenant-builder.ts';
 import { isPrimaryCore } from '../cluster/cluster.ts';
-import { sourceLockEnabled } from '../config/core-config.ts';
+import { coreEnv, sourceLockEnabled } from '../config/core-config.ts';
 import { requestContext } from './router/request-context.ts';
 
 export const BUILDER_IPC_TOPIC = 'loopar:builder';
@@ -55,6 +56,15 @@ async function making(op: string, { site, ...data }: Record<string, any>) {
   return await requestContext.run({ tenant: { name }, req: { __authUserName__: 'Administrator', headers: {} } } as any, async () => ({ ...(await (await buildKit()).buildOp(op, data)), site: name }));
 }
 
+/** Whoever asks has the files of the site, its secret too; even so, not where people work. */
+async function visit(site: string) {
+  if (sourceLockEnabled() || coreEnv() === 'production') throw new Error('This server is in production: its desk is only seen by who signs in.');
+  const one = tenants().find((t: { name: string }) => t.name === site);
+  if (!one) throw new Error(`There is no site "${site}".`);
+  await getOrCreateTenantInstance(site);
+  return await requestContext.run({ tenant: { name: site } } as any, async () => loopar.auth.pass('Administrator'));
+}
+
 let installed = false;
 
 export function installBuilderIpc() {
@@ -69,6 +79,7 @@ export function installBuilderIpc() {
     };
     try {
       if (/^build/.test(String(op))) return reply({ ok: true, ...(await making(op, { ...data, app })) });
+      if (op === 'visit') return reply({ ok: true, ...(await visit(String(data.site || ''))) });
       if (!/^[\w .-]+$/.test(String(app || '')) || String(app).startsWith('.')) throw new Error('app is required');
       reply({ ok: true, ...(await onOwner(op, app)) });
     } catch (e) {

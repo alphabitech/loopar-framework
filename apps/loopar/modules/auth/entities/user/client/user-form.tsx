@@ -29,6 +29,23 @@ function MfaNotice({ name, enabled }: Record<string, any>) {
   );
 }
 
+/** Who left, or lost a device: where they are signed in, and signing them out. */
+function SessionsNotice({ name, status }: Record<string, any>) {
+  const [list, setList] = useState<{ mine: boolean }[] | null>(null);
+  if (!name || status === 'Invited') return null;
+  const ask = (action: string) => { loopar.call('User', action, { query: { name }, followRedirect: false }).then((r) => setList(r.sessions)).catch(() => {}); };
+  const count = list?.length ?? null;
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 m-4 text-sm">
+      <span>{count === null ? __("Where this user is signed in") : count === 0 ? __("Not signed in on any device.") : count === 1 ? __("Signed in on 1 device.") : __("Signed in on {0} devices.", [count])}</span>
+      {count === null
+        ? <Button type="button" variant="outline" size="sm" onClick={() => ask('sessions')}>{__("Look")}</Button>
+        : list.some((s) => !s.mine) && <Button type="button" variant="outline" size="sm" onClick={() => ask('closeSessions')}>{__("Sign out everywhere")}</Button>}
+    </div>
+  );
+}
+
 /**
  * An account created without a password waits for its owner to choose one
  * (the emailed invitation). From here: email it again, or copy the link to
@@ -103,6 +120,7 @@ export default function UserForm() {
     <>
       <InvitationNotice name={Document.name} email={Document?.data?.email} status={Document?.data?.account_status} />
       <MfaNotice name={Document.name} enabled={Document?.data?.mfa_enabled} />
+      <SessionsNotice name={Document?.data?.name && Document.name} status={Document?.data?.account_status} />
       <FormLayout
         slots={{
           user_roles: () => <RolePermissionManager manager="user" user={Document.name} />,

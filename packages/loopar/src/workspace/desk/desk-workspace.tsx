@@ -1,6 +1,7 @@
 import BaseWorkspace from "@workspace/base/base-workspace";
 import { SideNav } from './src/side-nav';
 import { TopNav } from "./src/top-nav";
+import { SignedInElsewhere } from "./src/signed-in-elsewhere";
 import { Assistant } from "@assistant";
 import { useWorkspace, useWorkspaceNav } from "@workspace/workspace-context";
 import { usePersist } from "@services/persist-state";
@@ -51,6 +52,7 @@ function DeskFrame({ menuData, openNav, children }: Record<string, any>) {
               openNav ? "lg:ml-sidebar-width" : "lg:ml-collapse-sidebar-width"
             }`}
           >
+              <SignedInElsewhere />
               {children}
           </div>
         </section>

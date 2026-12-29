@@ -2,13 +2,14 @@
 
 import { BaseController, loopar, Op, PermissionManager, grantActor, userWithinReach, assertUserReach } from "loopar";
 import { resetMfa } from "../../controllers/auth/mfa.ts";
+import { devices } from "../../controllers/auth/devices.ts";
 
 const ADMIN = 'Administrator';
 const ADMIN_READ_ACTIONS = new Set(['view', 'list', 'search', 'print', 'history', 'export']);
 
 export default class UserController extends BaseController {
   static freeActions=["profile"]
-  static postOnlyActions = ["resetMfa", "resendInvitation", "invitationLink", "changeName"]
+  static postOnlyActions = ["resetMfa", "closeSessions", "resendInvitation", "invitationLink", "changeName"]
   constructor(props) {
     super(props);
   }
@@ -114,6 +115,19 @@ export default class UserController extends BaseController {
     if (!this.name) loopar.throw('User is required.');
     await resetMfa(this.name);
     return this.success(`Two-factor authentication was reset for ${this.name}`);
+  }
+
+  /** User/sessions?name=<user> — where that user is signed in. Granted with `update` on User. */
+  async actionSessions() {
+    if (!this.name) loopar.throw('User is required.');
+    return this.success('ok', { sessions: devices(this.name), notify: false });
+  }
+
+  /** POST User/closeSessions?name=<user> — signs that user out of everywhere but here. Granted with `update` on User. */
+  async actionCloseSessions() {
+    if (!this.name) loopar.throw('User is required.');
+    loopar.auth.closeSignedIn(this.name);
+    return this.success(`${this.name} was signed out`, { sessions: devices(this.name) });
   }
 
   /**

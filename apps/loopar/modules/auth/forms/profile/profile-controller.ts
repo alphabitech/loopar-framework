@@ -3,6 +3,7 @@
 
 import {PageController, loopar} from 'loopar';
 import {mfaStatus, beginSetup, confirmSetup, disableMfa, regenerateRecoveryCodes} from '../../controllers/auth/mfa.ts';
+import {devices} from '../../controllers/auth/devices.ts';
 
 export default class ProfileController extends PageController {
   // `update` is a free action (any logged user, no role grant needed) —
@@ -11,9 +12,10 @@ export default class ProfileController extends PageController {
   static freeActions = [
     "view", "update", "setInfo", "updateInfo", "changePassword", "changeProtected",
     "mfaStatus", "mfaSetup", "mfaEnable", "mfaDisable", "mfaRegenerateCodes",
+    "sessions", "closeSessions",
   ]
   // State changes: POST only, so the CSRF check always applies.
-  static postOnlyActions = ["mfaSetup", "mfaEnable", "mfaDisable", "mfaRegenerateCodes"]
+  static postOnlyActions = ["mfaSetup", "mfaEnable", "mfaDisable", "mfaRegenerateCodes", "closeSessions"]
   constructor(props){
     super(props);
 
@@ -71,6 +73,20 @@ export default class ProfileController extends PageController {
     await profile.changePassword(this.body);
 
     return this.success("Completed")
+  }
+
+  /* --------------------------- where you are signed in --------------------------- */
+
+  async actionSessions() {
+    return this.success('ok', { sessions: devices(), notify: false });
+  }
+
+  /** POST Profile/closeSessions { ids? } — those of yours or, without `ids`, all but this one. */
+  async actionCloseSessions() {
+    const { ids } = this.body || {};
+    if (ids !== undefined && !Array.isArray(ids)) loopar.throw({ code: 400, message: 'Say which sessions to close.' });
+    const closed = loopar.auth.closeSignedIn(loopar.auth.user(), ids?.map(String));
+    return this.success('ok', { closed, sessions: devices(), notify: false });
   }
 
   /* ------------------------- two-factor authentication ------------------------ */

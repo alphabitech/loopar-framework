@@ -27,10 +27,14 @@ export interface About {
   /** The ports of its front door; null: only `port`. */
   edge: { http: number; https: number | null } | null;
   sites: Site[];
+  /** `check` also knows the framework itself, as the app "loopar". */
+  framework?: boolean;
 }
 
 export interface Problem { file: string; line: number; text: string }
 export interface CheckResult { name: "types" | "layers" | "tests"; ok: boolean; note: string; problems: Problem[]; output?: string }
+
+export interface CodeTypes { project: "client" | "server"; files: { path: string; content: string; hash: string }[]; modules: Record<string, string> }
 
 export interface Account { name: string; author: { name: string; email: string } }
 
@@ -50,10 +54,14 @@ export interface Ops {
   /** null: the app has none (tests). */
   check: [{ app: string; what: CheckResult["name"] }, CheckResult | null];
   "has-tests": [{ app: string }, boolean];
+  /** What an editor needs to check a file as it is being written: the sources its imports reach. `known`: the ones it has, by hash. */
+  "code-types": [{ file: string; content: string; known?: Record<string, string> }, CodeTypes];
   configure: [{ port?: number; edge?: boolean }, true];
   /** From here on, the server has to be running. */
   account: [{ app: string }, { account: Account | null }];
   push: [{ app: string }, { message: string }];
+  /** The cookies of a session of a few minutes, to look at the desk of a site: only in development. */
+  visit: [{ site: string }, { cookies: Record<string, string>; until: number }];
   /** Making apps, as the desk's assistant does: what the model is told, its tools, and building what was approved. With `app`: what that one lacks. */
   "build-kit": [{ app?: string }, Kit];
   "build-tool": [{ site: string; name: string; args: any }, unknown];

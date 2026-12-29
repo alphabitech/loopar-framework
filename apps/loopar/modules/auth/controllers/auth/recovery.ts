@@ -113,6 +113,8 @@ export async function resetPassword(rawToken, newPassword, confirmPassword) {
     must_change_password: 0,
     account_status: 'Active',
   });
+  // Who had the old one is out, wherever they were.
+  loopar.auth.closeSignedIn(user.name);
 
   return { ok: true };
 }

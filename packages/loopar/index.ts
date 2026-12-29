@@ -81,6 +81,7 @@ export { integrityMode, INTEGRITY } from "./core/global/integrity-mode.ts";
 export { LIFECYCLE, isSubmittable, lifecycleStatus, withLifecycle, submitDocument, cancelDocument, amendDocument, copyDocument, versionName, syncLifecycleStatus } from "./core/document/document-lifecycle.ts";
 export { syncForeignKeys, dropForeignKeys } from "./core/document/foreign-keys.ts";
 export { userLimit, deskUserCount, assertUserLimit, tenantUserUsage, storageUsage, tenantStorageUsage } from "./core/auth/tenant-limits.ts";
+export { deviceOf } from "./core/auth/sign-ins.ts";
 export { sanitizeInput, trustedInput, isTrustedInput, policyMapOf, currentActor, lockStructure } from "./core/auth/field-access.ts";
 export { WRITE_POLICY, writePolicyMap, filterInput } from "./core/global/field-policy.ts";
 export { isVirtualField, isComputedField, virtualFields, virtualFormulaIssue, applyVirtualFormulas } from "./core/global/formula.ts";

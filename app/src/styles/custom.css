@@ -10,6 +10,12 @@
   border-left: 1px solid rgba(136, 136, 136, 0.336);
 }
 
+/* Safari shows the white behind the page through the one of the whole page. */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  background-color: hsl(var(--background));
+}
+
 /* Handle */
 ::-webkit-scrollbar-thumb {
   background: rgba(136, 136, 136, 0.336);

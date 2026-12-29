@@ -340,6 +340,7 @@ export default function LoginForm() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('mfa') === '1') setMfaStep(true);
     // Came from a sign-in link (/auth/link) that can't be used any more.
+    if (params.get('closed')) setNotice(__("This session was closed from another device. Sign in to continue."));
     if (params.get('link')) setNotice(__("This sign-in link has expired or is no longer valid. Sign in to continue."));
   }, []);
 

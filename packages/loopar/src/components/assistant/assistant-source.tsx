@@ -2,8 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import loopar from "loopar";
 import { Modal } from "@dialog";
 import { __ } from "@global/i18n";
+import { loadCodeEditor } from "../designer/load-code-editor.ts";
 
-const CodeEditor = lazy(() => import("../designer/code-editor"));
+const CodeEditor = lazy(loadCodeEditor);
 
 /** A file the assistant names, at its line. Only to look at it. */
 export function AssistantSource({ path, line, onClose }: { path: string; line: number; onClose: () => void }) {

@@ -612,7 +612,7 @@ const restart = (name: string, config?: ProcessConfig) =>
   enqueue(name, (check) => restartNow(name, config, check), { overrides: true });
 
 /**
- * Restart without a gap when the process allows it (overlapReload): the new
+ * Restart without a gap when both processes allow it (overlapReload): the new
  * one starts beside the old one, which only drains once the new one is ready.
  * If the new one fails, or isn't ready in time, the old one keeps serving.
  * Otherwise a restart.
@@ -620,7 +620,8 @@ const restart = (name: string, config?: ProcessConfig) =>
 const reload = (name: string, config?: ProcessConfig) => enqueue(name, async (check) => {
   const m = procs.get(name);
   const next = config ?? m?.config;
-  if (!m || !next?.overlapReload || m.status !== 'online' || !alive(m.child)) return restartNow(name, config, check);
+  // The one that serves has to share its port too: a core in development doesn't, so going to production is a restart.
+  if (!m || !next?.overlapReload || !m.config.overlapReload || m.status !== 'online' || !alive(m.child)) return restartNow(name, config, check);
 
   const before = m.config;
   m.config = next;

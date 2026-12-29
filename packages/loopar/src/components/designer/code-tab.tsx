@@ -8,9 +8,10 @@ import { cn } from "@cn/lib/utils";
 import { Loader2Icon, LockIcon, RefreshCcwDotIcon, SaveIcon } from "lucide-react";
 import { __ } from "@global/i18n";
 import { dragCode, setCodeOpen } from "../assistant/code-context";
+import { loadCodeEditor } from "./load-code-editor.ts";
 
 // Monaco: loaded when the tab opens, not with the designer, and only in the browser.
-const CodeEditor = import.meta.env.SSR ? () => null : lazy(() => import("./code-editor.tsx"));
+const CodeEditor = import.meta.env.SSR ? () => null : lazy(loadCodeEditor);
 
 type CodeFile = {
   file: string;

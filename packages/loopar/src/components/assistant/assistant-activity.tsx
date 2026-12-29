@@ -4,7 +4,7 @@ import { __ } from "@global/i18n";
 import type { Activity } from "./assistant-store";
 
 /** 0:09, 1:04: always as wide, so nothing moves while it counts. */
-export const lasted = (seconds: number) => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.floor(Math.max(0, seconds)) % 60).padStart(2, "0")}`;
+const lasted = (seconds: number) => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.floor(Math.max(0, seconds)) % 60).padStart(2, "0")}`;
 
 interface Line { text: string; said?: boolean }
 
@@ -38,7 +38,8 @@ export function Working({ job }: { job?: Record<string, any> }) {
   const lines = useMemo<Line[]>(() => (log || []).filter((l) => l.level === "step" || l.level === "said")
     .map((l) => ({ text: l.message, said: l.level === "said" })), [log, count]);
   const last = lines.findLastIndex((l) => !l.said);
-  const done = useMemo(() => lines.filter((_, i) => i !== last), [lines, last]);
+  // That it reads what was asked is seen only while there is nothing else.
+  const done = useMemo(() => lines.filter((l, i) => i !== last && l.text !== __("Reading your request")), [lines, last]);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [done.length]);
   return (
     <div className="rounded-lg border border-border text-xs">
@@ -52,17 +53,21 @@ export function Working({ job }: { job?: Record<string, any> }) {
   );
 }
 
-/** The same, once answered: how long it took, and its steps for who wants them. */
+/** The same, once answered: what it looked at, and nothing when it only answered. */
 export function Worked({ activity }: { activity: Activity }) {
-  const steps = activity.steps.filter((s) => !s.said).length;
-  if (!steps) return null;
+  // The first step is always that it reads what was asked.
+  const [, ...after] = activity.steps;
+  const looked = [...new Set(after.filter((s) => !s.said && !s.aside).map((s) => s.text))];
+  if (!looked.length) return null;
+  const line = <><CheckIcon className="mt-0.5 h-3 w-3 shrink-0 text-primary/70" /><span className="min-w-0 break-words">{looked[0]}{looked.length > 1 && ` ${__("and {0} more", [looked.length - 1])}`}</span></>;
+  if (looked.length === 1 && !after.some((s) => s.said)) return <p className="flex items-start gap-1.5 pb-1.5 text-xs text-muted-foreground">{line}</p>;
   return (
     <details className="group pb-1.5 text-xs text-muted-foreground">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 hover:text-foreground">
-        <ChevronRightIcon className="h-3 w-3 transition-transform group-open:rotate-90" />
-        {steps === 1 ? __("1 step") : __("{0} steps", [steps])} · {lasted(activity.seconds)}
+      <summary className="flex w-fit max-w-full cursor-pointer list-none items-start gap-1.5 hover:text-foreground">
+        {line}
+        <ChevronRightIcon className="mt-0.5 h-3 w-3 shrink-0 transition-transform group-open:rotate-90" />
       </summary>
-      <div className="max-h-72 overflow-y-auto pr-3 pt-1.5 [scrollbar-gutter:stable]"><Lines lines={activity.steps} /></div>
+      <div className="max-h-72 overflow-y-auto pl-[18px] pr-3 pt-1.5 [scrollbar-gutter:stable]"><Lines lines={after.filter((s) => !s.aside)} /></div>
     </details>
   );
 }

@@ -26,6 +26,8 @@
  *                     stages): `view`, plus `view` on that record's entity.
  *   resendInvitation, an account's invitation (User): whoever may edit the
  *   invitationLink    user may invite it again or hand over its link.
+ *   sessions,         where a user is signed in, and signing them out (User):
+ *   closeSessions     whoever may edit the user.
  *   browse            the File Manager explorer reads its library: `list`.
  *   checkNames        which of the files about to be uploaded already exist: `upload`.
  *   newFolder,        organizing the File Manager library (virtual folders,
@@ -65,6 +67,8 @@ export const PERMISSION_ALIASES = Object.freeze({
   resendinvitation: 'update',
   invitationlink: 'update',
   changename: 'update',
+  sessions: 'update',
+  closesessions: 'update',
 });
 
 /** The action whose grant authorizes `action`. */

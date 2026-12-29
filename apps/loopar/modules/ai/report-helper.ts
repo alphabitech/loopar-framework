@@ -18,7 +18,7 @@ import { resolveColumnFormat } from "loopar/core/global/element-definition";
 import { DATA_REPORT_CHARTS, REPORT_COMPARES, REPORT_FNS, REPORT_FORMATS, REPORT_RANGES } from "loopar/core/global/report-spec";
 import type { DataReport } from "loopar/core/global/report-spec";
 import { B, N, S, asHistory, converse, cut, tool } from "./chat-loop.ts";
-import type { Tool, Usage } from "./chat-loop.ts";
+import type { StepKind, Tool, Usage } from "./chat-loop.ts";
 import { assistantActions, OPEN, openOf } from "loopar/core/document/assistant-actions";
 import type { OpenRecord } from "loopar/core/document/assistant-actions";
 import { noteOf } from "./prepared-actions.ts";
@@ -351,7 +351,7 @@ const reportsTopic = (record: OpenRecord | null): Topic<Ends> => ({
 /** Everything it can know and do here, for this person. */
 export const helpTopics = async (messages: HelpMessage[] = [], record: OpenRecord | null = null) => allTopics({ kind: "help", own: [reportsTopic(record)], actions: await assistantActions(), messages, record });
 
-export interface HelpAsked { messages: HelpMessage[]; /** Who answers (agents.ts). */ agent?: Agent | null; report?: string | null; screen?: string | null; /** The record open there: the model is told there is one, not which. */ record?: OpenRecord | null; /** Where they are, when it isn't the screen of an entity: words for the model. */ place?: string; /** The code in their editor (open-code.ts). */ code?: string; model?: string | null; signal?: AbortSignal; onStep?: (text: string, said?: boolean) => void; onUsage?: (usage: Usage) => void; quiet?: boolean }
+export interface HelpAsked { messages: HelpMessage[]; /** Who answers (agents.ts). */ agent?: Agent | null; report?: string | null; screen?: string | null; /** The record open there: the model is told there is one, not which. */ record?: OpenRecord | null; /** Where they are, when it isn't the screen of an entity: words for the model. */ place?: string; /** The code in their editor (open-code.ts). */ code?: string; model?: string | null; signal?: AbortSignal; onStep?: (text: string, kind?: StepKind) => void; onUsage?: (usage: Usage) => void; quiet?: boolean }
 
 /** One answer: words, or reports to look at. `topics`: what it needed to know. */
 export async function help({ messages, agent = null, report = null, screen = null, record = null, place = "", code = "", model = null, signal, onStep, onUsage, quiet }: HelpAsked): Promise<{ message: string; topics: string[] } & Ends> {

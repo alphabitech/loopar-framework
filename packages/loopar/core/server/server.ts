@@ -25,6 +25,7 @@ import { installHealthIpc } from "./health-ipc.ts";
 import { installTestIpc } from "../debug/test-ipc.ts";
 import { installBuilderIpc } from "./builder-ipc.ts";
 import { PermissionManager } from "../auth/PermissionManager.ts";
+import { isSignedIn } from "../auth/sign-ins.ts";
 import { broadcast, clustered, isPrimaryCore, onCluster } from "../cluster/cluster.ts";
 import type { ViteDevServer } from "vite";
 import type { Loopar } from "../loopar.ts";
@@ -435,6 +436,7 @@ export class Server extends Router {
       },
       getTokenNameFor: (siteName) => getTenantInstance(siteName)?.auth?.tokenName ?? null,
       isKnownTenant: (siteName) => !!tenantRegistry.get(siteName),
+      isSignedIn: (siteName, user) => !!user.pass || requestContext.run({ tenant: { name: siteName } } as any, () => isSignedIn(user.name, user.sid)),
       // Debugger stream: the users who may open the Debugger page.
       canJoin: (siteName, channel, userId) => {
         if (!getTenantInstance(siteName)) return false;

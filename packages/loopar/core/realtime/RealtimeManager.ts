@@ -16,6 +16,8 @@ export interface RealtimeAttachOptions extends Partial<ServerOptions> {
   getTokenNameFor?: (siteName: string) => string | null;
   /** Namespace gate: accept only namespaces of tenants this host serves. */
   isKnownTenant?: (siteName: string) => boolean;
+  /** Does that session still count (auth/sign-ins.ts)? */
+  isSignedIn?: (siteName: string, user: JwtPayload) => boolean;
   /** Permission check for restricted channels (`debug`, `doc:`): synchronous, false on doubt. */
   canJoin?: (siteName: string, channel: string, userId: string) => boolean;
 }
@@ -52,10 +54,12 @@ class _RealtimeManager {
   declare _getJwtSecretFor: RealtimeAttachOptions["getJwtSecretFor"] | null;
   declare _getTokenNameFor: RealtimeAttachOptions["getTokenNameFor"] | null;
   declare _isKnownTenant: RealtimeAttachOptions["isKnownTenant"] | null;
+  declare _isSignedIn: RealtimeAttachOptions["isSignedIn"] | null;
   declare _canJoin: RealtimeAttachOptions["canJoin"] | null;
 
   constructor() {
     onCluster('realtime:emit', ([site, channel, event, payload]) => this.#emitHere(site, channel, event, payload));
+    onCluster('realtime:close-session', ([site, id]) => this.#closeSessionHere(site, id));
     onCluster('realtime:broadcast', ([site, event, payload]) => this.#broadcastHere(site, event, payload));
     this.io = null;
     this._namespaces = new Map();
@@ -67,7 +71,8 @@ class _RealtimeManager {
   attach(engine: SocketEngine, options: RealtimeAttachOptions = {}) {
     if (this.io) return this;
 
-    const { tenantId, getJwtSecret, getJwtSecretFor, getTokenNameFor, isKnownTenant, canJoin, ...ioOptions } = options;
+    const { tenantId, getJwtSecret, getJwtSecretFor, getTokenNameFor, isKnownTenant, isSignedIn, canJoin, ...ioOptions } = options;
+    this._isSignedIn = typeof isSignedIn === "function" ? isSignedIn : null;
     this._canJoin = typeof canJoin === "function" ? canJoin : null;
     this._tenantId = tenantId || null;
     this._getJwtSecret = typeof getJwtSecret === "function" ? getJwtSecret : null;
@@ -109,6 +114,18 @@ class _RealtimeManager {
     // A tenant's namespace is created by its first socket connection: until
     // someone opens it in a browser there is nobody to tell, which is normal.
     this.namespace(siteName)?.to(channel).emit(event, payload);
+  }
+
+  /** The session was closed from another place: its open pages know, and hear nothing more. */
+  closeSession(siteName: string, id: string) {
+    this.#closeSessionHere(siteName, id);
+    broadcast('realtime:close-session', [siteName, id]);
+  }
+
+  #closeSessionHere(siteName: string, id: string) {
+    const room = this.namespace(siteName)?.in(`session:${id}`);
+    room?.emit('session:closed');
+    room?.disconnectSockets();
   }
 
   /** Is anyone in `channel` of this tenant? (lets producers skip work nobody watches) */
@@ -154,7 +171,7 @@ class _RealtimeManager {
       try {
         const verified = jwt.verify(token, secret);
         const userData = typeof verified === "object" ? verified : null;
-        if (userData && (!userData.tenant || userData.tenant === siteName || userData.tenant === authId)) {
+        if (userData && (!userData.tenant || userData.tenant === siteName || userData.tenant === authId) && (!this._isSignedIn || this._isSignedIn(siteName, userData))) {
           socket.data.userId = userData.name || null;
           socket.data.user = userData;
         }
@@ -172,6 +189,8 @@ class _RealtimeManager {
 
     if (userId) {
       socket.join(`user:${userId}`);
+      // Nobody asks to join it: it is only for being told that the session was closed.
+      if (socket.data.user?.sid) socket.join(`session:${socket.data.user.sid}`);
     }
 
     socket.on("join", (channels: string | string[]) => {

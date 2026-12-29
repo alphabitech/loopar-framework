@@ -10,6 +10,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@cn/components/ui/button";
 import { Input } from "@cn/components/ui/input";
 import { __ } from "loopar";
+import { Sessions } from "./src/sessions";
+import Emitter from "@services/emitter/emitter";
 
 const UserInfo = ({user}: Record<string, any>) => {
   // The picture as it is in the form right now: a new one shows here as soon
@@ -282,10 +284,23 @@ export default function ProfileForm() {
     return () => clearTimeout(t);
   }, []);
 
+  // From the notice of the desk: straight to where the sessions are. A tab is chosen by being focused.
+  useEffect(() => {
+    const see = () => {
+      if (!sessionStorage.getItem("see-sessions")) return;
+      sessionStorage.removeItem("see-sessions");
+      [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((tab) => tab.textContent?.trim() === __("Security"))?.focus();
+    };
+    const soon = setTimeout(see, 100);
+    Emitter.on("see-sessions", see);
+    return () => { clearTimeout(soon); Emitter.off("see-sessions", see); };
+  }, []);
+
   return (
     <FormLayout
       slots={{
         user_info: () => <UserInfo user={user} />,
+        sessions: () => <Sessions />,
         mfa: () => <MfaSettings />,
       }}
     />

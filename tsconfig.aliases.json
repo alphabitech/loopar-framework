@@ -118,6 +118,9 @@
       "@default-checkbox": [
         "./packages/loopar/src/components/base/default-checkbox.tsx"
       ],
+      "@dialog-motion": [
+        "./packages/loopar/src/components/base/dialog-motion.ts"
+      ],
       "@entity-pickers": [
         "./packages/loopar/src/components/base/entity-pickers.ts"
       ],
@@ -267,6 +270,9 @@
       ],
       "@history-flags": [
         "./packages/loopar/src/components/designer/history-flags.ts"
+      ],
+      "@load-code-editor": [
+        "./packages/loopar/src/components/designer/load-code-editor.ts"
       ],
       "@monaco": [
         "./packages/loopar/src/components/designer/monaco.ts"
@@ -828,6 +834,9 @@
       ],
       "@pricing-plan": [
         "./packages/loopar/src/components/pricing-plan.tsx"
+      ],
+      "@profile-card": [
+        "./packages/loopar/src/components/profile-card.tsx"
       ],
       "@quick-list": [
         "./packages/loopar/src/components/quick-list.tsx"

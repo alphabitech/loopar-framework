@@ -10,6 +10,7 @@
  * The browser sends words and says which plan to build; the plan is the one
  * kept here, never one that comes back from it.
  */
+import type { StepKind } from "./chat-loop.ts";
 import { randomUUID } from "node:crypto";
 import { loopar, PermissionManager, __ } from "loopar";
 import { currentJob, listJobs, publicJob, startJob, stopJob } from "loopar/core/jobs/jobs";
@@ -89,8 +90,8 @@ export interface Message {
   prepared?: Prepared;
 }
 
-/** What was done to answer: each step, at its second; `said`: words of the model on the way. */
-export interface Activity { seconds: number; steps: { t: number; text: string; said?: boolean }[] }
+/** What was done to answer: each step, at its second; `said`: words of the model on the way; `aside`: it looked at nothing. */
+export interface Activity { seconds: number; steps: { t: number; text: string; said?: boolean; aside?: boolean }[] }
 const MAX_STEPS = 200;
 
 /** How a conversation used a document: the later ones say more. */
@@ -322,7 +323,7 @@ async function answer(name: string, { screen = null, report = null, record = nul
   const since = () => Math.round((Date.now() - started) / 1000);
   const steps: Activity["steps"] = [];
   const how = () => ({ activity: { seconds: since(), steps }, ...(files.size ? { files: [...files] } : {}) });
-  const onStep = (text: string, said?: boolean) => { if (steps.length < MAX_STEPS) steps.push({ t: since(), text, ...(said ? { said } : {}) }); };
+  const onStep = (text: string, kind?: StepKind) => { if (steps.length < MAX_STEPS) steps.push({ t: since(), text, ...(kind ? { [kind]: true } : {}) }); };
   const kind: Kind = doc.kind === "help" ? "help" : "build";
   const spent = { input: 0, output: 0 };
   const agent = await agentOf(kind, doc.agent);

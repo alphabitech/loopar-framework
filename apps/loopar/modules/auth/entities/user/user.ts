@@ -106,7 +106,11 @@ export default class User extends BaseDocument {
       this.account_status = ACCOUNT_STATUS.ACTIVE;
     }
 
+    const existed = !this.__IS_NEW__;
     await super.save(options);
+
+    // With another password, or disabled, the account is out of everywhere but here.
+    if (existed && (newPassword || this.disabled)) loopar.auth.closeSignedIn(this.name);
 
     if (invite) {
       // Best effort: the account exists either way; with no outgoing email
@@ -268,5 +272,6 @@ export default class User extends BaseDocument {
       }
       await super.delete(options);
     });
+    loopar.auth.closeSignedIn(this.name);
   }
 }

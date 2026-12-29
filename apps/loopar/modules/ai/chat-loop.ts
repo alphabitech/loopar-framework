@@ -78,6 +78,8 @@ export interface Proposing<P> { name: string; step: () => string; check: (args: 
 export interface Added<P> { result: Record<string, unknown>; titles: string[]; tools: Record<string, Tool>; definitions: unknown[]; proposals: Proposing<P>[] }
 export const READ_TOPIC = "read_topic";
 
+export type StepKind = "said" | "aside";
+
 export interface Chat<P> {
   system: string;
   history: Turn[];
@@ -91,7 +93,8 @@ export interface Chat<P> {
   /** Another AI Model than the site's. */
   model?: string | null;
   signal?: AbortSignal;
-  onStep?: (text: string, said?: boolean) => void;
+  /** `said`: words of the model on the way. `aside`: it looks at nothing, and once answered it isn't told. */
+  onStep?: (text: string, kind?: StepKind) => void;
   /** What each tool gave back. */
   onResult?: (name: string, args: any, result: any) => void;
   onUsage?: (usage: Usage) => void;
@@ -117,7 +120,7 @@ export async function converse<P>({ system, history, now = "", tools: looking, d
   if (now && last.role === "user") chat[chat.length - 1] = { ...last, content: typeof last.content === "string" ? `${last.content}\n\n${now}` : [...last.content, { type: "text", text: now }] };
 
   const job = quiet ? null : currentJob();
-  const step = (text: string) => { if (!quiet) jobStep(text); onStep(text); };
+  const step = (text: string, kind?: StepKind) => { if (!quiet) jobStep(text); onStep(text, kind); };
   // What it writes is shown as it comes, a few times a second.
   let shown = 0;
   const onText = (text: string) => { if (Date.now() - shown > 250) { shown = Date.now(); job?.live(text); } };
@@ -125,7 +128,7 @@ export async function converse<P>({ system, history, now = "", tools: looking, d
   let readSoFar = 0;
   let corrected = 0;
   // While it thinks over what it read, what it looked up last stays in sight.
-  step(__("Reading your request"));
+  step(__("Reading your request"), "aside");
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     const answer = await ai.chat({ messages: chat, tools: definitions as any[], model, signal, onText, onUsage });
     const calls = (answer.tool_calls ?? []).filter((c) => c.type === "function");
@@ -138,7 +141,7 @@ export async function converse<P>({ system, history, now = "", tools: looking, d
     // As it came: some models want their own reasoning back with the results.
     chat.push(answer);
     const words = String(answer.content ?? "").trim();
-    if (words && !calls.some((c) => proposals.some((p) => p.name === c.function?.name))) { job?.log(cut(words, 600), "said"); onStep(cut(words, 600), true); }
+    if (words && !calls.some((c) => proposals.some((p) => p.name === c.function?.name))) { job?.log(cut(words, 600), "said"); onStep(cut(words, 600), "said"); }
     let done: { proposed: P } | null = null;
     for (const call of calls) {
       signal?.throwIfAborted();
@@ -148,7 +151,7 @@ export async function converse<P>({ system, history, now = "", tools: looking, d
         const args = JSON.parse(call.function?.arguments || "{}");
         const proposal = proposals.find((p) => p.name === name);
         if (proposal) {
-          step(proposal.step());
+          step(proposal.step(), "aside");
           const { proposed, problems } = await proposal.check(args);
           if (problems.length) result = { problems };
           else { done = { proposed }; result = { ok: true }; }

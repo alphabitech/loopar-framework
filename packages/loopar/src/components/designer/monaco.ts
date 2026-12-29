@@ -57,6 +57,18 @@ export function checkTypes(on: boolean) {
 }
 checkTypes(false);
 
+/** What colors each language loads apart (load-code-editor.ts waits for it). */
+export const languages = Promise.all(["typescript", "javascript"].map((name) => monaco.editor.colorize("", name, {})));
+
+/**
+ * Colors the first lines right away. Monaco leaves it for when the page is
+ * idle, which behind a busy one takes seconds of plain text.
+ */
+export function colorNow(model: monaco.editor.ITextModel, lines = 150) {
+  // Not in Monaco's public types.
+  try { (model as any).tokenization.forceTokenization(Math.min(model.getLineCount(), lines)); } catch { /* left for later, as before */ }
+}
+
 export type CodeProject = "client" | "server";
 
 /**

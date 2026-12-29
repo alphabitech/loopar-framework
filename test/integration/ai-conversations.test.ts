@@ -207,6 +207,7 @@ test("a dropped connection is asked again; an answer says how it came", () => t.
   assert.equal(last.files.length, 1);
   assert.match(last.files[0], /^apps\/.*\/probe-client\.ts$/);
   assert.deepEqual(last.activity.steps.filter((s) => s.said).map((s) => s.text), ["Miro la entidad."]);
+  assert.deepEqual(last.activity.steps.map((s) => !!s.aside), [true, false, false], "that it reads what was asked is not something it looked at");
   const file = await call("source", { path: last.files[0] });
   assert.match(file.content, /class ProbeClient/);
   await assert.rejects(async () => call("source", { path: "package.json" }), /no code file/);

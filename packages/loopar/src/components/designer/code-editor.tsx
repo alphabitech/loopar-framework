@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { CircleXIcon, TriangleAlertIcon } from "lucide-react";
 import { __ } from "@global/i18n";
-import { monaco, type CodeProject, uriOf, applyTheme, checkTypes, loadTypes, typeErrors, importsOf, type TypeIssue } from "./monaco.ts";
+import { monaco, type CodeProject, uriOf, applyTheme, checkTypes, colorNow, loadTypes, typeErrors, importsOf, type TypeIssue } from "./monaco.ts";
 
 /**
  * A source file in Monaco, for the designer's "Code" tab. Loaded when the tab
@@ -52,6 +52,7 @@ export default function CodeEditor({ document: name, file, value, revision = 0, 
     monaco.editor.getModel(uri)?.dispose();
     const model = monaco.editor.createModel(value, undefined, uri);
     model.updateOptions({ tabSize: 2, insertSpaces: true });
+    colorNow(model);
     const code = monaco.editor.create(element, {
       model,
       readOnly,

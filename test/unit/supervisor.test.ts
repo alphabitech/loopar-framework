@@ -129,6 +129,17 @@ test("a new process that dies, or is never ready, leaves the old one serving", a
   expect(children()).toEqual([first.pid!]);
 }, 20_000);
 
+test("from one that doesn't share its port to one that does, the old one stops first", async () => {
+  const first = await sup.startProcess(config()); // development
+  const second = await sup.reloadProcess("app", overlap()); // production
+  expect(second.pid).not.toBe(first.pid);
+  expect(running(first.pid)).toBe(false);
+  expect(logText("out") + logText("error")).not.toContain("the current process serves until it is ready");
+  // From there on, without a gap.
+  await sup.reloadProcess("app", overlap());
+  expect(logText("out") + logText("error")).toContain("the current process serves until it is ready");
+});
+
 test("if both die during a reload, it is started again", async () => {
   await sup.startProcess(overlap({ exit: 700 }));
   expect(await failure(sup.reloadProcess("app", overlap({ ready: -1, exit: 1500 })))).toContain("keeps trying");

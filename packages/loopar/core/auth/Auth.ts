@@ -3,27 +3,34 @@ import { loopar } from '../loopar.ts';
 import { CSRF_COOKIE_NAME, generateCsrfToken } from './csrf.ts';
 import { getRequest, getTenant } from '../server/router/request-context.ts';
 import { setLanguageCookie } from '../server/i18n.ts';
+import { closeSignIns, isSignedIn, keepSignIn, openSignIn, signIns } from './sign-ins.ts';
 import type { CookieOptions, LooparResponse, SessionUser } from '../types.ts';
 import type { JwtPayload } from 'jsonwebtoken';
 
 const getJWTSecret = () => loopar.jwtSecret;
-const REFRESH_THRESHOLD = 1800;
 /** Same lifetime as JWT login (1d); readable by JS for header + double-submit check. */
 const CSRF_COOKIE_MS = 24 * 60 * 60 * 1000;
 
 /** "Keep me signed in": a persistent cookie + a long-lived, sliding token. */
 const REMEMBER_DAYS = 30;
 const DAY_S = 24 * 60 * 60;
-const tokenTtl = (remember: boolean) => (remember ? `${REMEMBER_DAYS}d` : '1d');
+const tokenTtl = (remember: boolean) => (remember ? REMEMBER_DAYS * DAY_S : DAY_S);
 /**
  * Without `remember` the cookies have no maxAge: they die with the browser.
- * With it they persist; the token is re-issued at most once a day so an
- * active user stays signed in, and an idle one expires after REMEMBER_DAYS.
+ * The token is made again while it is used (each hour or, with `remember`,
+ * each day), so an active user stays signed in; left alone, it ends after a
+ * day, or after REMEMBER_DAYS. Then it is over: nothing brings it back.
  */
 const sessionCookieOpts = (httpOnly: boolean, remember: boolean): CookieOptions => ({
   httpOnly, path: '/', ...(remember ? { maxAge: REMEMBER_DAYS * DAY_S * 1000 } : {}),
 });
-const refreshThreshold = (remember: boolean) => (remember ? (REMEMBER_DAYS - 1) * DAY_S : REFRESH_THRESHOLD);
+const refreshThreshold = (remember: boolean) => tokenTtl(remember) - (remember ? DAY_S : 60 * 60);
+
+/** Read by the desk once, after signing in: in how many other places the user is signed in. */
+const ELSEWHERE_COOKIE = 'signed_in_elsewhere';
+
+/** What the session's token says. `sid`: its file in sign-ins.ts. `pass`: see pass(). */
+type Session = SessionUser & JwtPayload & { sid?: string; pass?: true };
 
 function setCsrfCookie(token: string | undefined) {
   if (!token) return;
@@ -84,16 +91,20 @@ export default class Auth {
       .select('name', 'email', 'password', 'disabled', 'profile_picture').first();
   }
 
-  authUser() {
+  /** The session of this request, if it still counts: signed here, not over, and not closed from another place. */
+  #session(): Session | null {
+    const token = loopar.cookie.get(this.tokenName);
+    if (!token) return null;
     try {
-      const token = loopar.cookie.get(this.tokenName);
-      if (!token) return null;
-      
-      return jwt.verify(token, getJWTSecret());
-    } catch (error) {
-      console.error(['[Auth.authUser] Error:', error.message]);
+      const it = jwt.verify(token, getJWTSecret()) as Session;
+      return it?.name && (it.pass || isSignedIn(it.name, it.sid)) ? it : null;
+    } catch {
       return null;
     }
+  }
+
+  authUser() {
+    return this.#session();
   }
 
   /**
@@ -117,6 +128,8 @@ export default class Auth {
   }
 
   async logout() {
+    const mine = this.#session();
+    if (mine?.sid) closeSignIns(mine.name, [mine.sid], { quiet: true });
     loopar.cookie.remove(this.loggedCookieName);
     return this.killSession();
   }
@@ -125,76 +138,57 @@ export default class Auth {
     const req = getRequest();
     if (req && '__authUserName__' in req) return req.__authUserName__;
 
-    const resolve = () => {
-      const token = loopar.cookie.get(this.tokenName);
-      if (!token) return null;
-      try {
-        const userData = jwt.verify(token, getJWTSecret(), { ignoreExpiration: true }) as JwtPayload;
-        return userData?.name ?? null;
-      } catch (error) {
-        return null;
-      }
-    };
-
-    const name = resolve();
+    const name = this.#session()?.name ?? null;
     if (req) req.__authUserName__ = name;
     return name;
   }
 
   async award(award = true): Promise<SessionUser | null> {
-    const token = loopar.cookie.get(this.tokenName);
-    
-    if (!token) return this.killSession();
-
     try {
-      const userData = jwt.verify(token, getJWTSecret(), { ignoreExpiration: true }) as JwtPayload & SessionUser;
+      const it = this.#session();
+      if (!it || (award && await this.disabledUser(it.name))) return this.killSession();
 
-      if (!userData) return this.killSession();
-
-      if (award && await this.disabledUser?.(userData?.name)) return this.killSession();
-
-      const now = Math.floor(Date.now() / 1000);
-      const exp = userData.exp || 0;
-
-      const remember = !!userData.remember;
-      if (exp - now < refreshThreshold(remember) || !userData.csrfToken) {
-        const payload: SessionUser = {
-          name: userData.name,
-          email: userData.email,
-          avatar: userData.avatar,
-          profile_picture: userData.profile_picture,
-          user_type: userData.user_type,
-          mfa: !!userData.mfa,
-          remember,
-          tenant: this.tenantId,
-          csrfToken: userData.csrfToken || generateCsrfToken(),
-        };
-
-        const newToken = jwt.sign(payload, getJWTSecret(), { expiresIn: tokenTtl(remember) });
-        loopar.cookie.set(this.tokenName, newToken, sessionCookieOpts(true, remember));
-        loopar.cookie.set(this.loggedCookieName, '1', sessionCookieOpts(false, remember));
-        setCsrfCookie(payload.csrfToken);
-
-        return payload;
-      }
-
+      const remember = !!it.remember;
       const session: SessionUser = {
-        name: userData.name,
-        email: userData.email,
-        avatar: userData.avatar,
-        profile_picture: userData.profile_picture,
-        user_type: userData.user_type,
-        mfa: !!userData.mfa,
-        tenant: userData.tenant || this.tenantId,
-        exp: userData.exp,
-        iat: userData.iat,
-        csrfToken: userData.csrfToken,
+        name: it.name,
+        email: it.email,
+        avatar: it.avatar,
+        profile_picture: it.profile_picture,
+        user_type: it.user_type,
+        mfa: !!it.mfa,
+        tenant: it.tenant || this.tenantId,
+        csrfToken: it.csrfToken || generateCsrfToken(),
       };
+      if (!it.pass && (it.exp - Date.now() / 1000 < refreshThreshold(remember) || !it.csrfToken)) {
+        keepSignIn(it.name, it.sid, Date.now() + tokenTtl(remember) * 1000);
+        this.#setToken({ ...session, remember }, it.sid);
+        return { ...session, remember };
+      }
       setCsrfCookie(session.csrfToken);
-      return session;
+      return { ...session, exp: it.exp, iat: it.iat };
     } catch (error) {
       return this.killSession();
     }
+  }
+
+  #setToken(payload: SessionUser, sid: string) {
+    const remember = !!payload.remember;
+    const token = jwt.sign({ ...payload, sid }, getJWTSecret(), { expiresIn: tokenTtl(remember) });
+    loopar.cookie.set(this.tokenName, token, sessionCookieOpts(true, remember));
+    loopar.cookie.set(this.loggedCookieName, '1', sessionCookieOpts(false, remember));
+    setCsrfCookie(payload.csrfToken);
+  }
+
+  /** Where a user is signed in; `mine`, the one of this request. */
+  signedIn(name = this.user()) {
+    const mine = this.#session();
+    return name ? signIns(name).map((s) => ({ ...s, mine: mine?.name === name && s.id === mine.sid })) : [];
+  }
+
+  /** Close sessions of a user: those or, without saying which, all but the one of this request. */
+  closeSignedIn(name: string, ids?: string[]) {
+    const mine = this.#session(), own = mine?.name === name ? mine.sid : null;
+    return closeSignIns(name, (ids ?? signIns(name).map((s) => s.id)).filter((id) => id !== own));
   }
 
   /**
@@ -230,16 +224,28 @@ export default class Auth {
       csrfToken: generateCsrfToken(),
     };
   
-    const token = jwt.sign(payload, getJWTSecret(), { expiresIn: tokenTtl(remember) });
-  
-    loopar.cookie.set(this.tokenName, token, sessionCookieOpts(true, remember));
-    loopar.cookie.set(this.loggedCookieName, '1', sessionCookieOpts(false, remember));
-    setCsrfCookie(payload.csrfToken);
+    // Signed in again in the same browser: the one it had is this one.
+    const had = this.#session();
+    if (had?.sid) closeSignIns(had.name, [had.sid], { quiet: true });
+    const others = signIns(user.name).length;
+    this.#setToken(payload, openSignIn(user.name, { until: Date.now() + tokenTtl(!!remember) * 1000, remember: !!remember }));
+    if (others) loopar.cookie.set(ELSEWHERE_COOKIE, String(others), { httpOnly: false, path: '/', maxAge: 5 * 60_000 });
     // The user's desk language (empty = system default) travels in its own
     // cookie, so changing it doesn't need a new session token.
     if (user && 'language' in user) setLanguageCookie(user.language);
 
     return payload;
+  }
+
+  /**
+   * The cookies of a session of a few minutes that nobody signs in for: a
+   * program of this machine that looks at a page (server/builder-ipc.ts). It
+   * ends when it says, and it is never renewed.
+   */
+  pass(name: string, minutes = 5): { cookies: Record<string, string>; until: number } {
+    const until = Date.now() + minutes * 60_000, csrfToken = generateCsrfToken();
+    const token = jwt.sign({ name, email: name, avatar: name.substring(0, 1).toUpperCase(), user_type: 'System', mfa: false, tenant: this.tenantId, csrfToken, pass: true }, getJWTSecret(), { expiresIn: minutes * 60 });
+    return { cookies: { [this.tokenName]: token, [this.loggedCookieName]: '1', [CSRF_COOKIE_NAME]: csrfToken }, until };
   }
 
   validateTenant(userData: { tenant?: string }): boolean {

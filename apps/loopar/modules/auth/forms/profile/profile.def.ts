@@ -208,6 +208,11 @@ it:Italiano`,
               ],
             },
             {
+              node: "slot_sessions",
+              element: SLOT,
+              data: { label: "Where you are signed in", name: "sessions", animation_duration: 1000 },
+            },
+            {
               node: "slot_mfa_settings",
               element: SLOT,
               data: { label: "Two-Factor Authentication", name: "mfa", animation_duration: 1000 },

@@ -82,7 +82,7 @@ export interface Card {
 /** What it is for: building in the site, or reports and help for who uses it. */
 export type Kind = "build" | "help";
 /** What was done to answer. */
-export interface Activity { seconds: number; steps: { t: number; text: string; said?: boolean }[] }
+export interface Activity { seconds: number; steps: { t: number; text: string; said?: boolean; aside?: boolean }[] }
 /** `included`: the one of the plan, which has no name here. */
 export interface Model { name: string; provider: string | null; included?: boolean }
 

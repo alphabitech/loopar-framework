@@ -6,6 +6,7 @@ import { styleText } from 'node:util';
 import {
   startProcess,
   startCoreProcess,
+  coreProcessStatus,
   ensureCoreProcess,
   restartCoreProcess,
   stopProcess,
@@ -36,7 +37,12 @@ export async function host({ force = false } = {}) {
   // config/core.json change without dropping requests). Never a hard
   // restart of a live core — see startCoreProcess.
   const ok = await ensureCoreProcess({ force }).catch((e) => refused(e));
-  if (!ok) console.warn(yellow(`⚠️  Core start/reload reported a failure — see: bun loopar logs`));
+  if (!ok) {
+    const serving = (await coreProcessStatus()) === 'online';
+    console.error(red(`\n❌ The core did not ${serving ? 'reload: the one from before keeps serving' : 'start'}. See why:  bun loopar logs\n`));
+    process.exitCode = 1;
+    return;
+  }
 
   const { edgeEnabled, edgeConfig } = await import('loopar/core/config/core-config');
   if (!edgeEnabled()) {
@@ -47,7 +53,7 @@ export async function host({ force = false } = {}) {
   }
 
   const { coreEnv } = await import('loopar/core/config/core-config');
-  if (ok && coreEnv() === 'production') {
+  if (coreEnv() === 'production') {
     const { serviceStatus } = await import('loopar/bin/supervisor/service');
     const service = await serviceStatus();
     if (service.manager && !service.installed) log(yellow('⚠️  Nothing starts Loopar again after a reboot or if its supervisor dies. Once per server: bun loopar supervisor install'));
@@ -171,7 +177,7 @@ export async function stop(name?) {
 
 /** `--force`: also when an installed app doesn't load with the new code. */
 export async function restart(...args: string[]) {
-  await restartCoreProcess({ force: args.includes('--force') }).catch((e) => refused(e));
+  if (!await restartCoreProcess({ force: args.includes('--force') }).catch((e) => refused(e))) process.exitCode = 1;
 }
 
 /** The running core was kept (process-manager's restartCoreProcess): say why and stop. */

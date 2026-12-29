@@ -21,7 +21,7 @@ import type { Agent } from "./agents.ts";
 import { part, readSource, searchCode, sharedFiles } from "loopar/core/ai/source-reader";
 import { B, N, S, asHistory, converse, cut, tool } from "./chat-loop.ts";
 import type { Attached } from "./attachments.ts";
-import type { Tool, Usage } from "./chat-loop.ts";
+import type { StepKind, Tool, Usage } from "./chat-loop.ts";
 import { CODE_GUIDE, pageGuide } from "./assistant-guide.ts";
 
 const MAX_MESSAGES = 24;
@@ -283,7 +283,7 @@ export interface Asked {
   onRead?: (document: string) => void;
   onFile?: (path: string) => void;
   /** What it does, as it does it; `said`: words of the model on the way. */
-  onStep?: (text: string, said?: boolean) => void;
+  onStep?: (text: string, kind?: StepKind) => void;
   onUsage?: (usage: Usage) => void;
 }
 

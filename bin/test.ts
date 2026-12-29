@@ -8,6 +8,7 @@
  *   bun run test erp gym            # those apps only (core: the framework)
  *   bun run test --all              # the framework and every app
  *   bun run test erp --unit         # a suite of an owner (--unit | --integration)
+ *   bun run test test/unit/geo.test.ts   # those files
  *   bun run test erp --verbose      # every log line, as it comes (one file at a time)
  *   bun run test --jobs=2           # files at the same time
  *
@@ -37,10 +38,18 @@ const suite = own.includes("--unit") ? "unit" : own.includes("--integration") ? 
 const jobsArg = Number(own.find((a) => a.startsWith("--jobs="))?.slice("--jobs=".length));
 // --verbose prints every line as it comes: one file at a time, or they would mix.
 const jobs = verbose ? 1 : jobsArg >= 1 ? Math.floor(jobsArg) : testJobs();
-const owners = own.filter((a) => !a.startsWith("--"));
 const root = process.cwd();
+const named = own.filter((a) => !a.startsWith("--"));
+const owners = named.filter((a) => !a.includes("/"));
+const paths = named.filter((a) => a.includes("/")).map((a) => a.replace(/^\.\//, ""));
 
-const known = new Set(listTestFiles(root).map((f) => f.app));
+const there = listTestFiles(root);
+const missing = paths.filter((p) => !there.some((f) => f.file === p));
+if (missing.length) {
+  console.error(`Not a test file: ${missing.join(", ")}.`);
+  process.exit(1);
+}
+const known = new Set(there.map((f) => f.app));
 const unknown = owners.filter((o) => !known.has(o));
 if (unknown.length) {
   console.error(`No tests for: ${unknown.join(", ")}. Owners with tests: ${[...known].join(", ")}.`);
@@ -50,7 +59,7 @@ if (unknown.length) {
 // No owner named: the framework's own tests. Apps are asked for by name, or --all.
 const files = all
   ? selectTestFiles(root, { suite })
-  : (owners.length ? owners : ["core"]).flatMap((app) => selectTestFiles(root, { suite, app }));
+  : [...new Set([...paths, ...(owners.length || paths.length ? owners : ["core"]).flatMap((app) => selectTestFiles(root, { suite, app }))])];
 if (!files.length) {
   console.error("No test files match.");
   process.exit(1);

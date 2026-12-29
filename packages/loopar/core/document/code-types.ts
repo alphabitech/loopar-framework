@@ -9,6 +9,10 @@
  * are too, except the packages only its insides use (SKIPPED): hundreds of
  * declarations no view gets to see.
  *
+ * An entity is used by its name (`loopar.getDocument('Invoice')`), without
+ * importing it: the models of those the file names are sent too, that is where
+ * each one says what its name is (LooparDocuments).
+ *
  * Client and server code are two projects, as for the check: the same name
  * (`loopar`) is another file in each, and so are the globals.
  */
@@ -29,10 +33,15 @@ const hashOf = (content: string) => createHash("sha1").update(content).digest("h
 
 export type CodeProject = "client" | "server";
 
+/** The project a file is of, by its path from the root (tsconfig.client.json, tsconfig.server.json). */
+export const projectOf = (file: string): CodeProject =>
+  /\.tsx$|\/client\/|^apps\/[^/]+\/elements\/|^app\/|^packages\/(loopar\/(src|services)|shadcn|radix-env|react-env|markdown)\//.test(file) ? "client" : "server";
+
 /** Declared for every file of the project (tsconfig.client.json, tsconfig.server.json). */
 const AMBIENT: Record<CodeProject, string[]> = {
   client: [
     "packages/loopar/src/client.d.ts",
+    "packages/loopar/src/generated-modules.d.ts",
     "packages/loopar/types/globals.d.ts",
     "packages/loopar/types/loose.d.ts",
   ],
@@ -73,6 +82,12 @@ const NODE_GLOBALS: TypeFile = (() => {
   return { path: "node-globals.d.ts", content, hash: hashOf(content) };
 })();
 
+/** A package written in JavaScript: what comes from it is `any`, as for the check. */
+const withoutTypes = (name: string): TypeFile => {
+  const content = `declare module ${JSON.stringify(name)};\n`;
+  return { path: `without-types/${name}.d.ts`, content, hash: hashOf(content) };
+};
+
 /** Only code is read, and only from here. */
 const ROOTS = ["apps/", "packages/", "app/", "node_modules/"];
 const EXTENSIONS = [".ts", ".tsx", ".d.ts"];
@@ -89,6 +104,8 @@ const readJSON = (file: string) => { try { return JSON.parse(fs.readFileSync(fil
 /** A path without extension, with its JavaScript one (declarations sit next to it), or a folder. */
 function sourceFile(base: string): string | null {
   if (TYPED.test(base) && isFile(base)) return base;
+  // The declarations of some packages name the source they were made from.
+  if (/\.tsx?$/.test(base) && isFile(base.replace(/\.tsx?$/, ".d.ts"))) return base.replace(/\.tsx?$/, ".d.ts");
   const js = base.match(/\.([mc]?)jsx?$/);
   if (js) {
     const stem = base.slice(0, -js[0].length);
@@ -128,6 +145,30 @@ function packageExport(exports: any, subpath: string): string | null {
 }
 
 const packageName = (name: string) => name.split("/").slice(0, name.startsWith("@") ? 2 : 1).join("/");
+
+const hasPackage = (name: string, dir: string, root: string) => {
+  for (let at = dir; ; at = path.dirname(at)) {
+    if (isFile(path.join(at, "node_modules", packageName(name), "package.json"))) return true;
+    if (at === root || at === path.dirname(at)) return false;
+  }
+};
+
+/** The models a server file uses by name: entity → where it is, the app's own first. */
+function modelsNamed(root: string, file: string, isNamed: (entity: string) => boolean) {
+  const found = new Map<string, string>();
+  const own = file.match(/^apps\/[^/]+\//)?.[0];
+  const definitions = ["apps/*/modules", "packages/loopar/apps/*/modules"]
+    .flatMap((modules) => fs.globSync(`${modules}/*/entities/*/*.def.ts`, { cwd: root }))
+    .map((f) => f.split(path.sep).join("/"));
+  for (const definition of definitions) {
+    const model = definition.replace(/\.def\.ts$/, ".ts");
+    let entity;
+    try { entity = fs.readFileSync(path.join(root, definition), "utf8").match(/^\s*["']?name["']?:\s*(["'])(.+?)\1/m)?.[2]; } catch { continue; }
+    if (!entity || !isNamed(entity) || !isFile(path.join(root, model))) continue;
+    if (!found.has(entity) || (own && model.startsWith(own))) found.set(entity, model);
+  }
+  return [...found.values()];
+}
 
 /** The declarations of a package's module, looked up from `dir` as Node does; else its @types. */
 function packageFile(name: string, dir: string, root: string): string | null {
@@ -201,7 +242,14 @@ export function codeTypes(
 
   const follow = (name: string, from: string, own: boolean) => {
     const found = resolve(name, from);
-    if (!found.file) return;
+    if (!found.file) {
+      if (!own || !found.pkg || !hasPackage(name, path.dirname(path.join(root, from)), root)) return;
+      const file = withoutTypes(name);
+      if (seen.has(file.path)) return;
+      seen.add(file.path);
+      if (known[file.path] !== file.hash) files.push(file);
+      return;
+    }
     if (found.pkg && !own && SKIPPED[project].has(found.pkg)) return;
     if (!name.startsWith(".")) modules[name] ??= found.file;
     // Code of the framework reached from an app is the framework's.
@@ -221,6 +269,10 @@ export function codeTypes(
   scan({ file, content, own: true });
   if (project === "client") for (const name of JSX_MODULES) follow(name, file, true);
   for (const ambient of AMBIENT[project]) if (isFile(path.join(root, ambient))) add(ambient, false);
+  if (project === "server") {
+    const named = (entity: string) => ["'", "\"", "`"].some((q) => content.includes(`${q}${entity}${q}`));
+    for (const model of modelsNamed(root, file, named)) add(model, true);
+  }
   for (let next = queue.shift(); next; next = queue.shift()) scan(next);
 
   if (project === "client" && known[NODE_GLOBALS.path] !== NODE_GLOBALS.hash) files.push(NODE_GLOBALS);

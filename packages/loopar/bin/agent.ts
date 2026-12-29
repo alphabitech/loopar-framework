@@ -42,6 +42,7 @@ const OPS: { [K in keyof Ops]: (a: Ops[K][0]) => Promise<Ops[K][1]> } = {
       contract: CONTRACT, version, mode: c.coreEnv() === "production" ? "production" : "development", locked: c.sourceLockEnabled(),
       port: c.corePort(), edge: edge ? { http: edge.httpPort, https: edge.https ? edge.httpsPort : null } : null,
       sites: tenants().map((t) => ({ name: t.name, domain: t.domain, url: port(tenantUrl(t.name), t.domain), on: t.status === "active", controlPlane: !!t.controlPlane })),
+      framework: true,
     };
   },
   async start() { return did(await (await manager()).startCoreProcess()); },
@@ -54,12 +55,18 @@ const OPS: { [K in keyof Ops]: (a: Ops[K][0]) => Promise<Ops[K][1]> } = {
     return c.hasTests(app) ? c.checkTests(app, stop.signal) : null;
   },
   async "has-tests"({ app }) { return (await checks()).hasTests(app); },
+  async "code-types"({ file, content, known = {} }) {
+    const { codeTypes, projectOf } = await import("../core/document/code-types.ts");
+    const project = projectOf(file);
+    return { project, ...codeTypes(process.cwd(), file, content, { known, project }) };
+  },
   async configure({ port, edge }) {
     (await core()).setCoreConfig({ ...(port ? { port } : {}), ...(edge === undefined ? {} : { edge: { enabled: edge } }) });
     return true;
   },
   account: (a) => ask("account", a, 4000),
   push: (a) => ask("push", a),
+  visit: ({ site }) => ask("visit", { site }, 15_000),
   "build-kit": (a) => ask("build-kit", a, 20_000),
   "build-tool": async (a) => (await ask("build-tool", a)).result,
   "build-check": (a) => ask("build-check", a),

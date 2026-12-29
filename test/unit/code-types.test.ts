@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { codeTypes } from "loopar/core/document/code-types";
+import { codeTypes, projectOf } from "loopar/core/document/code-types";
 
 const root = process.cwd();
 const FILE = "apps/loopar/modules/auth/entities/user/client/user-form.tsx";
@@ -65,4 +65,23 @@ test("server code is another project: `loopar` is the server's, with Node's and 
     assert.ok(sent.includes(path), path);
   }
   assert.ok(!sent.includes("node-globals.d.ts") && !sent.includes("packages/loopar/src/client.d.ts"));
+});
+
+test("the model of an entity the server names is sent, and only of those", () => {
+  const file = "apps/loopar/modules/auth/service.ts";
+  const sent = (content: string) => codeTypes(root, file, content, { project: "server" }).files.map((f) => f.path);
+  const model = "apps/loopar/modules/auth/entities/user/user.ts";
+  assert.ok(sent("export const one = () => loopar.getDocument('User');").includes(model));
+  assert.ok(!sent("// The User is asked.\nexport const one = 1;").includes(model));
+});
+
+test("a package written in JavaScript is declared; one that isn't there is not", () => {
+  const { files } = codeTypes(root, "apps/loopar/modules/auth/service.ts", "import jwt from 'jsonwebtoken';\nimport no from 'no-such-package';", { project: "server" });
+  const made = files.filter((f) => f.path.startsWith("without-types/"));
+  assert.deepEqual(made.map((f) => [f.path, f.content]), [["without-types/jsonwebtoken.d.ts", 'declare module "jsonwebtoken";\n']]);
+});
+
+test("each file is of the project that checks it", () => {
+  for (const file of ["apps/a/modules/b/entities/c/client/c-form.tsx", "apps/a/modules/b/totals-bar.tsx", "apps/a/elements/plans.ts", "packages/loopar/services/icon-manager/icon-manager.ts", "app/entry-client.tsx"]) assert.equal(projectOf(file), "client", file);
+  for (const file of ["apps/a/modules/b/service.ts", "apps/a/modules/b/entities/c/c.ts", "packages/loopar/core/loopar.ts"]) assert.equal(projectOf(file), "server", file);
 });
