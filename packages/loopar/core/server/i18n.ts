@@ -221,7 +221,7 @@ export function browserLanguage(req) {
  * the formatters use it inside `fn`.
  */
 const languageScope = new AsyncLocalStorage();
-export function withLanguage(language, fn) {
+export function withLanguage<T>(language: unknown, fn: () => T): T {
   return languageScope.run(normalizeLanguage(language) || DEFAULT_LANGUAGE, fn);
 }
 

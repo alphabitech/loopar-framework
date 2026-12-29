@@ -65,7 +65,8 @@ const AUTH_FAILURE = /\b403\b|permission to .* denied|authentication failed|coul
  * keychain can't win) and commits are authored as that account.
  */
 async function git(cwd, args, account = null) {
-  const opts: Record<string, any> = { cwd };
+  // A server has no terminal: git must fail instead of waiting for a password.
+  const opts: Record<string, any> = { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } };
   let fullArgs = args;
 
   if (account) {
@@ -540,10 +541,47 @@ export async function getDiff(name) {
   };
 }
 
+/**
+ * Status plus what the remote brings: when the branch is behind its upstream,
+ * the version in the upstream's installer.json (as of the last fetch).
+ */
 export async function statusApp(name) {
   const { cwd, isFramework } = getCwdForApp(name);
-  const status = await getStatus(cwd);
+  const status: Record<string, any> = await getStatus(cwd);
+  status.remote_version = status.upstream && status.behind > 0 ? await versionAt(name, '@{u}') : null;
+  status.fetched_at = lastFetch.get(name) || null;
   return { ...status, is_framework: isFramework };
+}
+
+/** When each app's origin was last fetched (ms): a fetch per app at most every FETCH_TTL. */
+const lastFetch = new Map<string, number>();
+const FETCH_TTL = 5 * 60 * 1000;
+const FETCH_TIMEOUT = 20 * 1000;
+
+/**
+ * Fetch origin (branches and tags), so ahead/behind and the remote version
+ * say what the remote has now. Skipped when fetched within FETCH_TTL unless
+ * `force`. Returns true when it fetched; a failure (offline, no access) is
+ * the caller's to report, the local state is left as it was.
+ */
+export async function fetchApp(name, { force = false } = {}) {
+  const { cwd } = getCwdForApp(name);
+  if (!(await hasOrigin(cwd))) return false;
+  const last = lastFetch.get(name) || 0;
+  if (!force && Date.now() - last < FETCH_TTL) return false;
+
+  const account = (await accountFor(cwd)) ?? (await serverAccount(name).catch(() => null));
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Fetching ${name} took longer than ${FETCH_TIMEOUT / 1000}s`)), FETCH_TIMEOUT);
+  });
+  try {
+    await Promise.race([git(cwd, ['fetch', '--quiet', '--tags', 'origin'], account), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+  lastFetch.set(name, Date.now());
+  return true;
 }
 
 /**

@@ -9,6 +9,7 @@ import { Card } from '@cn/components/ui/card';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@cn/components/ui/dropdown-menu';
+import { Popover, PopoverTrigger, PopoverContent } from "@cn/components/ui/popover";
 import { cn } from "@cn/lib/utils";
 
 import { titleize } from "inflection";
@@ -39,7 +40,7 @@ import {
   HistoryIcon,
   PinIcon,
   TagIcon,
-  PackageIcon, EyeIcon, EyeOffIcon
+  PackageIcon, EyeIcon, EyeOffIcon, ChevronDownIcon, CloudDownloadIcon
 } from 'lucide-react';
 import { AppDependencies } from './app-dependencies';
 import { openJobProgress, useJobEvents, isActiveJob, shouldPoll } from '@@components/job-progress';
@@ -164,6 +165,84 @@ function GitSegment({ icon: Icon, label, title, onClick, active, tone = 'blue' }
   );
 }
 
+/**
+ * The repository in one button: it does what the state asks for — commit and
+ * push local changes, pull what the remote has, push what's committed — and
+ * its menu (the chevron) offers every git action, whatever the state. The
+ * server still refuses what can't be done (push while behind, pull while dirty).
+ */
+function GitSync({ app, action, isFramework, isDirty, dirtyCount, ahead, behind, hasUpstream, canPull, canCommit, canPush }: Record<string, any>) {
+  const who = isFramework ? 'framework' : app.name;
+  const verbs = {
+    commitPush: { key: 'commitPush', icon: ArrowUpFromLineIcon, label: __("Commit and push"), tone: 'amber',
+      hint: `${dirtyCount} ${__("changed")}`, title: `${__("Commit the local changes of")} ${who} ${__("and push them")}`,
+      run: () => action(app.name, 'commit', { push: true }), allowed: canCommit && canPush },
+    commit: { key: 'commit', icon: GitCommitHorizontalIcon, label: __("Commit"), tone: 'amber',
+      hint: dirtyCount ? `${dirtyCount} ${__("changed")}` : '', title: `${__("Commit the local changes of")} ${who}`,
+      run: () => action(app.name, 'commit'), allowed: canCommit },
+    pull: { key: 'pull', icon: ArrowDownToLineIcon, label: __("Pull"), tone: 'yellow',
+      hint: behind ? `↓${behind}` : '', title: `${__("Bring what the remote has for")} ${who}`,
+      run: () => action(app.name, 'pull'), allowed: canPull },
+    push: { key: 'push', icon: ArrowUpFromLineIcon, label: __("Push"), tone: 'blue',
+      hint: ahead ? `↑${ahead}` : '', title: `${__("Send the commits of")} ${who} ${__("to the remote")}`,
+      run: () => action(app.name, 'push'), allowed: canPush },
+  };
+
+  // What the state asks for. Local changes first (a pull refuses a dirty tree);
+  // commit and push together unless the remote is ahead (the push would fail).
+  const pick = () => {
+    if (isDirty) return behind > 0 || !hasUpstream ? verbs.commit : verbs.commitPush;
+    if (behind > 0) return verbs.pull;
+    if (ahead > 0 || !hasUpstream) return verbs.push;
+    return null;
+  };
+  const due = pick();
+  const primary = (due?.allowed ? due : null) || [verbs.pull, verbs.commit, verbs.push].find((v) => v.allowed);
+  const pending = !!due && primary === due;
+
+  const toneCls = {
+    blue: 'bg-blue-500/10 text-blue-400',
+    amber: 'bg-amber-500/10 text-amber-500',
+    yellow: 'bg-yellow-500/10 text-yellow-500',
+  }[primary.tone];
+  const PrimaryIcon = primary.icon;
+  const menu = [verbs.commitPush, verbs.commit, verbs.pull, verbs.push].filter((v) => v.allowed);
+
+  return (
+    <div className={cn('inline-flex h-8 items-stretch overflow-hidden rounded-md ring-1 ring-inset ring-border', pending ? toneCls : 'text-muted-foreground')}>
+      <button type="button" onClick={primary.run} title={primary.title}
+        className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 text-xs font-medium transition-colors hover:bg-accent hover:text-foreground">
+        <PrimaryIcon className="h-3.5 w-3.5" />
+        <span className="hidden @[17rem]:inline">{pending ? primary.label : __("Synced")}</span>
+        {pending && primary.hint && <span className="font-mono text-[11px] opacity-80">{primary.hint}</span>}
+      </button>
+      {menu.length > 1 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" title={__("Git actions")} aria-label={__("Git actions")}
+              className="inline-flex items-center pl-0.5 pr-1.5 transition-colors hover:bg-accent hover:text-foreground">
+              <ChevronDownIcon className="h-3.5 w-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {menu.map((v) => {
+              const Icon = v.icon;
+              return (
+                <DropdownMenuItem key={v.key} onSelect={v.run} title={v.title}>
+                  <Icon className="mr-2 h-4 w-4" />
+                  <span className="flex-1">{v.label}</span>
+                  {v.hint && <span className="ml-3 font-mono text-[11px] text-muted-foreground">{v.hint}</span>}
+                  {v === due && <span className="ml-2 h-1.5 w-1.5 rounded-full bg-current opacity-70" title={__("Suggested")} />}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
 /** "https://github.com/owner/repo.git" → "owner/repo" */
 function shortRemote(url?) {
   if (!url) return '';
@@ -208,6 +287,9 @@ export function AppCard({ app, action, site = false, canUninstall = true }: Reco
   const branch = status?.branch || '';
   const isDirty = dirtyCount > 0;
   const tracksUpstream = hasRemote && status?.upstream !== false;
+  // The version on the remote branch (as of the last fetch), when it is ahead of this code.
+  const remoteVersion = status?.remote_version || null;
+  const remoteNewer = !!remoteVersion && compareVersion(remoteVersion, app.version) > 0;
   // The code pinned to a version (detached at an `<app>@<version>` tag).
   const source = app.source || null;
   const pinned = !!source?.pinned;
@@ -238,7 +320,7 @@ export function AppCard({ app, action, site = false, canUninstall = true }: Reco
     'none';
 
   const stateBadge = (() => {
-    if (mismatch) return { label: __('Folder mismatch'), tone: 'amber' };
+    if (mismatch) return { label: __('Folder mismatch'), tone: 'amber', detail: 'mismatch' };
     if (needsUpdate) {
       return isRollback
         ? { label: __('Rollback available'), tone: 'yellow' }
@@ -246,7 +328,11 @@ export function AppCard({ app, action, site = false, canUninstall = true }: Reco
     }
     if (pinned && canSwitchVersion) return { label: `${__('Pinned')} ${pinnedLabel}`, tone: 'violet' };
     if (isDirty) return { label: `${dirtyCount} ${__('uncommitted')}`, tone: 'amber' };
-    if (behind > 0) return { label: `${behind} ${__('behind')}`, tone: 'yellow' };
+    if (behind > 0) {
+      return remoteNewer
+        ? { label: `v${remoteVersion} ${__('on remote')}`, tone: 'yellow', title: `${__('The remote has version')} ${remoteVersion} (${behind} ${__('commits')}): ${__('Pull to bring it')}` }
+        : { label: `${behind} ${__('behind')}`, tone: 'yellow', title: __('The remote has new commits: Pull to bring them') };
+    }
     if (ahead > 0) return { label: `${ahead} ${__('unpushed')}`, tone: 'blue' };
     if (isInstalled) return { label: __('Up to date'), tone: 'green' };
     return null;
@@ -303,7 +389,27 @@ export function AppCard({ app, action, site = false, canUninstall = true }: Reco
             {app.description || <span className="italic opacity-60">{__("No description")}</span>}
           </p>
         </div>
-        {stateBadge && <Pill tone={stateBadge.tone} dot className="flex-shrink-0">{stateBadge.label}</Pill>}
+        {stateBadge && (stateBadge.detail === 'mismatch' ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" className="flex-shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50" title={__("Why?")}>
+                <Pill tone={stateBadge.tone} className="cursor-pointer hover:brightness-125">
+                  <TriangleAlertIcon className="h-3 w-3" />{stateBadge.label}
+                </Pill>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 text-xs">
+              <p className="mb-1 font-medium text-amber-500">{__("Folder mismatch")}</p>
+              <p className="break-words text-muted-foreground">
+                {__("Folder")} <code className="font-mono text-foreground">apps/{app.folder}</code> {__("must be renamed to")} <code className="font-mono text-foreground">apps/{app.name}</code> {__("to manage this app.")}
+              </p>
+            </PopoverContent>
+          </Popover>
+        ) : (
+          <span className="flex-shrink-0" title={stateBadge.title}>
+            <Pill tone={stateBadge.tone} dot>{stateBadge.label}</Pill>
+          </span>
+        ))}
       </div>
 
       {/* One line of facts: version, install state, branch, remote, sync. */}
@@ -360,14 +466,6 @@ export function AppCard({ app, action, site = false, canUninstall = true }: Reco
         )}
       </div>
 
-      {mismatch && (
-        <div className="mx-4 mb-3 flex gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-500 ring-1 ring-inset ring-amber-500/20">
-          <TriangleAlertIcon className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-          <p className="min-w-0 break-words">
-            {__("Folder")} <code className="font-mono">apps/{app.folder}</code> {__("must be renamed to")} <code className="font-mono">apps/{app.name}</code> {__("to manage this app.")}
-          </p>
-        </div>
-      )}
 
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2">
         {!!app.template_host && !mismatch && canDo('publishDemo') && (
@@ -410,17 +508,9 @@ export function AppCard({ app, action, site = false, canUninstall = true }: Reco
         )}
 
         {repoMode === 'full' && (canPull || canCommit || canPush) && (
-          <div className="inline-flex divide-x divide-border overflow-hidden rounded-md ring-1 ring-inset ring-border">
-            {canPull && <GitSegment icon={ArrowDownToLineIcon} label={__("Pull")} tone="yellow" active={behind > 0}
-              title={isFramework ? 'Pull framework from remote' : 'Pull from remote'}
-              onClick={() => action(app.name, 'pull')} />}
-            {canCommit && <GitSegment icon={GitCommitHorizontalIcon} label={__("Commit")} tone="amber" active={isDirty}
-              title={isFramework ? 'Commit framework changes' : 'Commit local changes'}
-              onClick={() => action(app.name, 'commit')} />}
-            {canPush && <GitSegment icon={ArrowUpFromLineIcon} label={__("Push")} tone="blue" active={ahead > 0}
-              title={isFramework ? 'Push framework to remote' : 'Push to remote'}
-              onClick={() => action(app.name, 'push')} />}
-          </div>
+          <GitSync app={app} action={action} isFramework={isFramework} isDirty={isDirty} dirtyCount={dirtyCount}
+            ahead={ahead} behind={behind} hasUpstream={tracksUpstream}
+            canPull={canPull} canCommit={canCommit} canPush={canPush} />
         )}
 
         {repoMode === 'local' && (canCommit || canPublish) && (
@@ -705,6 +795,8 @@ function sendAppAction(appName?, action?, optsOrSlide: boolean | Record<string, 
   };
 
   if (action === 'commit') {
+    const andPush = !!opts.push;
+    const verbTitle = andPush ? 'Commit and push' : 'Commit';
     return loopar.call('App Manager', 'diff', {
       body: { app_name: appName },
       query: { app_name: appName },
@@ -745,17 +837,17 @@ function sendAppAction(appName?, action?, optsOrSlide: boolean | Record<string, 
 
       loopar.dialog({
         type: "confirm",
-        title: `Commit ${isFramework ? 'framework' : appName}`,
+        title: `${verbTitle} ${isFramework ? 'framework' : appName}`,
         content: summary,
         size: "lg",
       },  () => {
         loopar.prompt({
-          title: `Commit ${isFramework ? 'framework' : appName}`,
+          title: `${verbTitle} ${isFramework ? 'framework' : appName}`,
           label: 'Commit message',
           placeholder: 'Describe your changes',
           initialValue: diff.suggested_message || '',
           ok: (message?) => {
-            dispatch('commit', { app_name: appName, message });
+            dispatch('commit', { app_name: appName, message, ...(andPush ? { push: 1 } : {}) });
           },
           validate: (message?) => {
             if (!message || message.trim().length === 0) {
@@ -989,7 +1081,56 @@ const actions = () => ({
   },
   // Get App only needs the repository URL: a prompt, not a form. Control plane only.
   ...(canDo('clone') ? { getApp: { label: __("Get App"), icon: DownloadIcon, onClick: () => cloneApp() } } : {}),
+  ...(canDo('pull') ? { checkRemotes: { label: __("Check remotes"), icon: CloudDownloadIcon, onClick: () => checkRemotes({ force: true }) } } : {}),
 });
+
+/**
+ * Ask each app's remote what it has (the server fetches origin, at most every
+ * few minutes unless `force`), then refresh the cards when anything changed:
+ * Pull lights up and the badge shows the remote's version.
+ */
+const REMOTE_CHECK_EVERY = 10 * 60 * 1000;
+let remoteCheckRunning = false;
+function checkRemotes({ force = false, rows = null }: Record<string, any> = {}) {
+  if (remoteCheckRunning || !canDo('pull')) return Promise.resolve();
+  remoteCheckRunning = true;
+  const before = new Map((rows || []).map((r) => [r.name, `${r.repo_status?.behind ?? ''}:${r.repo_status?.ahead ?? ''}:${r.repo_status?.remote_version ?? ''}`]));
+  return loopar.call('App Manager', 'remoteCheck', { body: { force: force ? 1 : 0 }, freeze: false, notifyError: force })
+    .then((r) => {
+      const apps = r?.apps || {};
+      const errors = Object.entries(apps).filter(([, a]: [string, any]) => a.error);
+      const changed = !rows || Object.entries(apps).some(([name, a]: [string, any]) =>
+        before.get(name) !== `${a.status?.behind ?? ''}:${a.status?.ahead ?? ''}:${a.status?.remote_version ?? ''}`);
+      if (force) {
+        const behind = Object.entries(apps).filter(([, a]: [string, any]) => a.status?.behind > 0).map(([n]) => n);
+        loopar.notify({
+          type: errors.length ? 'warning' : 'success',
+          message: [
+            behind.length ? `${__("New on the remote")}: ${behind.join(', ')}.` : __("Every app is up to date with its remote."),
+            errors.length ? `${__("Could not reach")}: ${errors.map(([n]) => n).join(', ')}.` : '',
+          ].filter(Boolean).join(' '),
+        });
+      }
+      if (changed) loopar.refresh({ freeze: false });
+    })
+    .catch(() => {})
+    .finally(() => { remoteCheckRunning = false; });
+}
+
+/** Checks the remotes when the list opens and every few minutes while it stays open. */
+function RemoteWatcher() {
+  const { ctrl } = useList();
+  const rowsRef = useRef(ctrl?.Document?.rows);
+  rowsRef.current = ctrl?.Document?.rows;
+  useEffect(() => {
+    if (!canDo('pull')) return;
+    const run = () => checkRemotes({ rows: rowsRef.current || [] });
+    const first = setTimeout(run, 1500);
+    const timer = setInterval(run, REMOTE_CHECK_EVERY);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, []);
+  return null;
+}
 
 const gridTemplate = (app?) => <AppCard app={app} action={sendAppAction} />;
 
@@ -1174,8 +1315,9 @@ function SiteHistory() {
 
 export default function AppManagerList() {
   return (
-    <ListLayout actions={actions()} gridTemplate={gridTemplate} gridMinWidth="24rem">
+    <ListLayout actions={actions()} gridTemplate={gridTemplate} gridMinWidth="20rem">
       <ControlPlaneNote />
+      <RemoteWatcher />
       <BuildPendingBanner />
       <ActiveJobs />
       <SiteHistory />

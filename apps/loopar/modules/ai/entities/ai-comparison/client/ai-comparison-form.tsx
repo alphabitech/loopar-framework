@@ -7,7 +7,7 @@ import { isActiveJob, useJob } from "@loopar/components/job-progress";
 import { Button } from "@cn/components/ui/button";
 import { cn } from "@cn/lib/utils";
 import { Link } from "@link";
-import { __ } from "@global/i18n";
+import { __, languageName } from "@global/i18n";
 
 export const config = { hasHistory: false, hasSidebar: false, hasPrint: false, canUpdate: false, titleField: "title" };
 
@@ -15,8 +15,8 @@ const ENTITY = "AI Comparison";
 interface Price { input: number; output: number; cached: number }
 interface Graded { id: string; ok: boolean; why?: string; failed?: boolean; seconds: number; input: number; output: number; cached: number; answer?: string }
 interface ModelResult { model: string; provider: string | null; price: Price | null; graded: Graded[]; stopped?: string }
-interface Comparison { state: string; job: Record<string, any> | null; results: { questions: { id: string; ask: string }[]; models: ModelResult[]; skipped?: string[] } }
-interface Options { models: { name: string; provider: string | null; id: string; price: Price | null }[]; questions: { id: string; app: string; ask: string; words: boolean }[] }
+interface Comparison { state: string; job: Record<string, any> | null; results: { language?: string; questions: { id: string; ask: string }[]; models: ModelResult[]; skipped?: string[] } }
+interface Options { language: string; languages: string[]; models: { name: string; provider: string | null; id: string; price: Price | null }[]; questions: { id: string; app: string; ask: string; words: boolean }[] }
 
 const call = (action: string, data: Record<string, any> = {}, post = false) => loopar.call(ENTITY, action, { ...(post ? { body: data } : { query: data }), freeze: false });
 const cost = (g: Pick<Graded, "input" | "output" | "cached">, p: Price) => ((g.input - g.cached) * p.input + g.cached * p.cached + g.output * p.output) / 1e6;
@@ -32,11 +32,13 @@ function Start() {
   useEffect(() => {
     call("options").then((r: Options) => { setOptions(r); setModels(new Set(r.models.map((m) => m.name))); setQuestions(new Set(r.questions.map((q) => q.id))); }).catch(() => {});
   }, []);
+  // The same questions, said in another language: what was chosen stays.
+  const speak = (language: string) => { call("options", { language }).then(setOptions).catch(() => {}); };
   if (!options) return <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2Icon className="h-4 w-4 animate-spin" /> {__("Loading…")}</p>;
 
   const run = () => {
     setStarting(true);
-    call("start", { models: [...models], questions: [...questions] }, true)
+    call("start", { models: [...models], questions: [...questions], language: options.language }, true)
       .then((r) => loopar.navigate(`/desk/${ENTITY}/update?name=${encodeURIComponent(r.name)}`))
       .catch(() => setStarting(false));
   };
@@ -60,6 +62,14 @@ function Start() {
           ))}
         </div>
       </section>
+      {options.languages.length > 1 && (
+        <label className="flex items-center gap-3 text-sm">
+          <span className="font-semibold">{__("Language")}</span>
+          <select className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={options.language} onChange={(e) => speak(e.target.value)}>
+            {options.languages.map((l) => <option key={l} value={l}>{languageName(l)}</option>)}
+          </select>
+        </label>
+      )}
       <Button type="button" disabled={starting || !models.size || !questions.size} onClick={run}><PlayIcon className="mr-2 h-4 w-4" /> {__("Compare")}</Button>
       <section className="space-y-2">
         <div className="flex items-center justify-between">
@@ -101,7 +111,7 @@ function Grades({ name }: { name: string }) {
   }, [job?.state, done]);
   if (!comparison) return <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2Icon className="h-4 w-4 animate-spin" /> {__("Loading…")}</p>;
 
-  const { questions, models, skipped = [] } = comparison.results;
+  const { language, questions, models, skipped = [] } = comparison.results;
   const sums = models.map((m) => {
     const answered = m.graded.filter((g) => !g.failed);
     const right = answered.filter((g) => g.ok).length;
@@ -119,6 +129,7 @@ function Grades({ name }: { name: string }) {
         </div>
       )}
       {!running && comparison.state === "stopped" && <p className="text-sm text-muted-foreground">{__("It was stopped: these are the answers it had.")}</p>}
+      {language && <p className="text-sm text-muted-foreground">{__("Language")}: {languageName(language)}</p>}
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50"><tr><th className={th}>{__("Model")}</th><th className={th}>{__("Right answers")}</th><th className={th}>{__("Time of each")}</th><th className={th}>{__("Tokens of each")}</th><th className={th}>{__("Cost of each")}</th><th className={th}>{__("Of 300 questions")}</th></tr></thead>

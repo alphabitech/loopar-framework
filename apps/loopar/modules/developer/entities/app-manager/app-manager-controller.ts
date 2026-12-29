@@ -3,7 +3,7 @@
 
 import { SystemController, loopar, tenant } from 'loopar';
 
-import { pullApp, pushApp, commitApp, discardApp, publishApp, statusApp, getDiff, cloneRepo, switchVersion, getCwdForApp } from './git-actions.ts';
+import { pullApp, pushApp, commitApp, discardApp, publishApp, statusApp, getDiff, cloneRepo, switchVersion, getCwdForApp, fetchApp } from './git-actions.ts';
 import { listVersions, headSource, installedSources } from 'loopar/apps/core/modules/system/forms/installer/app-source';
 import { onOwnerTenant } from 'loopar/core/auth/source-lock';
 import { enqueueBuild, enqueueInstall, setEmitter, getBuildStatus } from '../../build-service.ts';
@@ -432,9 +432,12 @@ export default class AppManagerController extends SystemController {
     });
   }
 
+  /** `push`: push right after committing (the commit and its version tag). */
   async actionCommit() {
     const app_name = this.#requireAppName();
-    const message = (this.body && this.body.message) || (this.query && this.query.message);
+    const input = { ...(this.query || {}), ...(this.body || {}) };
+    const message = input.message;
+    const push = loopar.utils.trueValue(input.push);
 
     const result = await commitApp(app_name, message);
 
@@ -442,12 +445,50 @@ export default class AppManagerController extends SystemController {
       return await this.success(result, { notify: { type: 'info', message: result.message } });
     }
 
-    return await this.success(result, {
-      notify: {
-        type: 'success',
-        message: `Committed ${app_name} (${result.files_committed} file${result.files_committed === 1 ? '' : 's'}). Push when ready.`
-      }
+    const committed = `${result.files_committed} file${result.files_committed === 1 ? '' : 's'}`;
+    if (!push) {
+      return await this.success(result, {
+        notify: { type: 'success', message: `Committed ${app_name} (${committed}). Push when ready.` }
+      });
+    }
+
+    // The commit stays even if the push fails: say so, so it isn't left behind unnoticed.
+    let pushed;
+    try {
+      pushed = await pushApp(app_name);
+    } catch (e) {
+      return await this.success({ ...result, push_error: e?.message || String(e) }, {
+        notify: { type: 'warning', message: `Committed ${app_name} (${committed}), but the push failed: ${e?.message || e}. Push it when the remote is reachable.` }
+      });
+    }
+    return await this.success({ ...result, pushed: pushed.pushed || 0 }, {
+      notify: { type: 'success', message: `Committed and pushed ${app_name} (${committed}).` }
     });
+  }
+
+  /**
+   * Ask the remotes what they have: fetch each app's origin (at most every few
+   * minutes unless `force`) and answer each app's status. `apps`: names to
+   * check (default: every app with a repository).
+   */
+  async actionRemoteCheck() {
+    const input = { ...(this.query || {}), ...(this.body || {}) };
+    const force = loopar.utils.trueValue(input.force);
+    const requested = Array.isArray(input.apps) ? input.apps : String(input.apps || '').split(',').filter(Boolean);
+    const names = (requested.length ? requested : (await AppManager.headers()).filter((a) => !a.folder_mismatch && (a.has_git || a.is_framework)).map((a) => a.name))
+      .filter((name) => { try { getCwdForApp(name); return true; } catch { return false; } });
+
+    const apps = {};
+    await Promise.all(names.map(async (name) => {
+      let fetched = false, error = null;
+      try {
+        fetched = await fetchApp(name, { force });
+      } catch (e) {
+        error = e?.message || String(e);
+      }
+      apps[name] = { fetched, error, status: await statusApp(name).catch(() => null) };
+    }));
+    return { apps };
   }
 
 

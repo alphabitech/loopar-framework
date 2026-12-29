@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { loopar } from "loopar";
+import { loopar, tenant, requestContext, PermissionManager } from "loopar";
 import { getJob } from "loopar/core/jobs/jobs";
 import { bootTestTenant } from "loopar/testing";
 
@@ -14,10 +14,11 @@ const chunk = (delta: any, usage?: any) => `data: ${JSON.stringify({ id: "x", ob
 const RIGHT = { entity: "Probe Bill", filters: { status: "Paid" }, period: { field: "bill_date", range: "this_year" }, values: [{ key: "sales", fn: "sum", field: "total" }], groups: [{ field: "client" }] };
 const propose = (report: any) => ({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "propose_reports", arguments: JSON.stringify({ summary: "Ahí está.", reports: [{ title: "R", ...report }] }) } }] });
 
-const QUESTIONS = `export default [
+const QUESTIONS = `import { __ } from "loopar";
+export default () => [
   { id: "by-client", ask: "Paid by client this year", report: ${JSON.stringify(RIGHT)} },
   { id: "donut", ask: ["Paid by client this year", "as a donut"], chart: true, report: ${JSON.stringify({ ...RIGHT, chart: "donut" })} },
-  { id: "words", ask: "How do I return it?", mentions: [["Return"], ["reason", "motivo"]] },
+  { id: "words", ask: __("How do I return it?"), mentions: [__("return"), __("reason|why")] },
   { id: "nothing", ask: "Drafts?", report: ${JSON.stringify({ ...RIGHT, filters: { status: "Draft" } })} },
   { id: "broken", ask: "x", report: { entity: "Nothing" } },
 ];\n`;
@@ -44,7 +45,7 @@ before(async () => {
         { name: "status", element: "select", options: "Draft\nPaid\nCancelled" }, { name: "returned", element: "switch" },
       ] },
     },
-    appFiles: { "ai-questions.ts": QUESTIONS },
+    appFiles: { "ai-questions.ts": QUESTIONS, "translations/es.json": JSON.stringify({ "How do I return it?": "¿Cómo lo devuelvo?", return: "devolver|devuelv", "reason|why": "motivo" }) },
   });
   await t.run(async () => {
     loopar.auth.user = () => "Administrator";
@@ -103,7 +104,7 @@ test("each model answers the same, and the grades are kept", () => t.run(async (
   assert.deepEqual(usable.map((m) => m.name).sort(), ["Bad", "Good"]);
   assert.deepEqual(questions.map((q) => q.id.split("/")[1]), ["by-client", "donut", "words", "nothing"]);
 
-  models.good = (said: string) => (/return/.test(said) ? { content: "Pulsa **Return** y escribe el motivo." } : propose(/donut/.test(said) ? { ...RIGHT, chart: "donut" } : RIGHT));
+  models.good = (said: string) => (/return/.test(said) ? { content: "Press **Return** and write the reason." } : propose(/donut/.test(said) ? { ...RIGHT, chart: "donut" } : RIGHT));
   models.bad = () => ({ content: "No sé." });
   const { state, results } = await run(["Good", "Bad"]);
   assert.equal(state, "completed");
@@ -126,3 +127,54 @@ test("a model that can't be asked isn't insisted on, and doesn't count as wrong"
   assert.match(m.stopped, /Invalid key/);
   await assert.rejects(async () => compare.start({ models: ["Keyless"] }), /at least one model/);
 }));
+
+test("the questions are asked, and their words looked for, in the language chosen", () => t.run(async () => {
+  const words = (o) => o.questions.find((q) => q.words).ask;
+  const [english, spanish, regional, other] = [await compare.options("en"), await compare.options("es"), await compare.options("es-HN"), await compare.options("fr")];
+  // Only those with questions of their own.
+  assert.deepEqual(english.languages, ["en", "es"]);
+  assert.deepEqual([words(english), words(spanish)], ["How do I return it?", "¿Cómo lo devuelvo?"]);
+  assert.deepEqual([regional.language, other.language], ["es", "en"]);
+
+  const heard: string[] = [];
+  models.good = (said: string) => { heard.push(said); return { content: "Para devolverlo, escribe el motivo." }; };
+  const ids = [spanish.questions.find((q) => q.words).id];
+  const ask = async (language: string) => {
+    const { name, job } = await compare.start({ models: ["Good"], questions: ids, language });
+    while (["queued", "running"].includes(getJob(job.id).state)) await new Promise((ok) => { setTimeout(ok, 10); });
+    return compare.show(name);
+  };
+  const [es, en] = [await ask("es"), await ask("en")];
+  assert.deepEqual(heard, ["¿Cómo lo devuelvo?", "How do I return it?"]);
+  assert.deepEqual([es, en].map((c) => [c.results.language, c.results.models[0].graded[0].ok]), [["es", true], ["en", false]]);
+  assert.match(es.title, /Good \(Español\)/);
+}));
+
+test("a word is found however its apostrophe and accents are written", () => {
+  assert.equal(compare.gradeWords(["I can't|unable to", "devolución"], "I can\u2019t. Devolucion"), null);
+  assert.equal(compare.gradeWords(["I can't|unable to"], "I'm unable to do it"), null);
+  assert.match(compare.gradeWords(["refund|reimburs"], "Done")!, /refund\./);
+});
+
+test("in a workspace run for a customer nobody sees or opens it, the Administrator included", async () => {
+  const { default: Controller } = await import("../../apps/loopar/modules/ai/entities/ai-comparison/ai-comparison-controller.ts");
+  const { default: Workspace } = await import("../../packages/loopar/core/controller/workspace-controller.ts");
+  const NAME = "AI Comparison";
+  const open = (action: string) => t.run(async () => new Controller({ document: NAME, action, method: "GET", req: {} } as any).isAuthorized({ name: "Administrator" } as any));
+  const shown = () => t.run(async () => ({
+    menu: (await Workspace.sidebarData("Administrator", new Set())).some((app) => app.modules.some((m) => m.docs.some((d) => d.name === NAME))),
+    search: Workspace.deskSearchIndex("Administrator").some((i) => i.entity === NAME),
+    denied: PermissionManager.getPermissions("Administrator").denied.includes("aicomparison:list"),
+    others: Workspace.deskSearchIndex("Administrator").some((i) => i.entity === "AI Model"),
+  }));
+  const actions = ["list", "view", "create", "update", "options", "start", "show", "stop", "job"];
+
+  assert.deepEqual(await shown(), { menu: true, search: true, denied: false, others: true });
+  for (const action of actions) assert.equal(await open(action), true, action);
+
+  await tenant.saveTenant({ name: t.name, managedBy: { name: "Acme Cloud" } });
+  assert.deepEqual(await shown(), { menu: false, search: false, denied: true, others: true });
+  for (const action of actions) await assert.rejects(open(action), /not available in this workspace/, action);
+  // The control plane, acting in it, does.
+  assert.equal(await requestContext.run({ tenant: { name: t.name }, operator: { tenant: "cp", user: "ana" } } as any, async () => PermissionManager.can(NAME, "start", "Administrator")), true);
+});

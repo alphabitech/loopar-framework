@@ -1,6 +1,6 @@
 import { loopar, PermissionManager, CREATED_BY_COLUMN } from "loopar";
 import { SCOPE, isReadOnlyWrite } from "./PermissionManager.ts";
-import { isSourceLockedAction, sourceLockedMessage } from "./source-lock.ts";
+import { isOperatorToolHidden, isSourceLockedAction, sourceLockedMessage } from "./source-lock.ts";
 import { portalIdentity, portalCondition, isPortalRecord, portalFieldOf } from "./portal-scope.ts";
 import { validateCsrfToken } from './csrf.ts';
 import { permissionActionOf } from './permission-aliases.ts';
@@ -269,6 +269,11 @@ export default class AuthController {
   }
 
   async isAuthorized(user: SessionUser) {
+    // Before what follows: opening it to edit doesn't show it read-only either.
+    if (isOperatorToolHidden(this.document)) {
+      loopar.throw({ code: 404, message: `${this.document} is not available in this workspace.` });
+    }
+
     // App source in production (entities, builders, App, Module): no one
     // changes it from the desk, the Administrator included. Opening a record
     // to edit shows it read-only; any other write is refused.

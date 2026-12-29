@@ -3,15 +3,18 @@
  * the same questions to each one, as a user would ask them in "Reports and
  * help", graded without another AI.
  *
- * The questions come with the apps: `apps/<app>/ai-questions.ts` exports a list
- * of `Question`, each with the report that answers it. An answer is right when
+ * The questions come with the apps: `apps/<app>/ai-questions.ts` exports a
+ * function that gives a list of `Question`, each with the report that answers it.
+ * Its texts go in `__()`: a comparison is in one language, chosen when it
+ * starts, and the function is called in it. An answer is right when
  * it gives the same figures over the same days, and counts the same states:
  * how it was written doesn't matter. Nothing is saved but the grades.
  */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { loopar, checkReport, reportFields, reportResult, linkTarget, optionValues, __ } from "loopar";
+import { loopar, checkReport, reportFields, reportResult, linkTarget, optionValues, availableLanguages, requestLanguage, withLanguage, DEFAULT_LANGUAGE, __ } from "loopar";
 import { findSource } from "loopar/core/source-files";
+import { baseLanguage, languageName, normalizeLanguage } from "loopar/core/global/i18n";
 import { filterKind } from "loopar/core/global/list-filters";
 import type { DataReport } from "loopar/core/global/report-spec";
 import { listJobs, publicJob, startJob, stopJob } from "loopar/core/jobs/jobs";
@@ -35,8 +38,8 @@ export interface Question {
   /** The report that answers the last thing said. `chart` counts only with `chart: true` below. */
   report?: Partial<DataReport> & Pick<DataReport, "entity">;
   chart?: boolean;
-  /** Answered with words: each group, by any of its texts. In the language of the site or as they are here. */
-  mentions?: string[][];
+  /** Answered with words: it says all of these, each by any of its texts: "refund|reimburs". One translation holds them all: each language has its own ways. */
+  mentions?: string[];
 }
 type Asked = Question & { app: string };
 
@@ -53,19 +56,19 @@ export interface Graded {
   answer?: string;
 }
 export interface ModelResult { model: string; provider: string | null; price: Price | null; graded: Graded[]; stopped?: string }
-export interface Results { questions: { id: string; app: string; ask: string }[]; models: ModelResult[]; /** Not asked: there is nothing here to answer them with. */ skipped?: string[] }
+export interface Results { /** The one they were asked in. */ language?: string; questions: { id: string; app: string; ask: string }[]; models: ModelResult[]; /** Not asked: there is nothing here to answer them with. */ skipped?: string[] }
 
 /* -------------------------------------------------------------- questions */
 
-/** Those of the installed apps whose entities this user can read. */
-export async function questions(): Promise<Asked[]> {
+/** Those of the installed apps whose entities this user can read, in a language. */
+export async function questions(language: string = requestLanguage()): Promise<Asked[]> {
   const out: Asked[] = [];
   for (const app of Object.keys(loopar.installedApps || {}).sort()) {
     const file = findSource(path.join(loopar.pathRoot, "apps", app, APP_FILE));
     if (!file) continue;
     try {
-      const { default: list } = await import(`${pathToFileURL(file).href}?t=${Date.now()}`);
-      for (const q of Array.isArray(list) ? list as Question[] : []) {
+      const { default: list } = await import(`${pathToFileURL(file).href}?t=${Date.now()}`) as { default: () => Question[] };
+      for (const q of withLanguage(language, list)) {
         const { problems, denied } = q.report ? checkReport(q.report) : { problems: [], denied: [] };
         if (problems.length) console.warn(`[ai-questions] ${app}/${q.id}: ${problems.join(" ")}`);
         if (!problems.length && !denied.length && (q.report || q.mentions?.length)) out.push({ ...q, app });
@@ -76,6 +79,21 @@ export async function questions(): Promise<Asked[]> {
 }
 const idOf = (q: Asked) => `${q.app}/${q.id}`;
 const turnsOf = (q: Question) => (Array.isArray(q.ask) ? q.ask : [q.ask]);
+const saidIn = (list: Asked[]) => list.map((q) => turnsOf(q).join(" → "));
+
+/** Those some question is translated to, and English: in another one they would be asked in English. */
+async function languages() {
+  const english = saidIn(await questions(DEFAULT_LANGUAGE)).join("\n");
+  const out = [DEFAULT_LANGUAGE];
+  for (const code of availableLanguages()) if (code !== DEFAULT_LANGUAGE && saidIn(await questions(code)).join("\n") !== english) out.push(code);
+  return out;
+}
+/** The one asked for, else the user's, if there are questions in it. */
+async function languageOf(wanted?: unknown) {
+  const all = await languages();
+  const code = normalizeLanguage(wanted) || requestLanguage();
+  return { all, language: [code, baseLanguage(code)].find((c) => c && all.includes(c)) ?? DEFAULT_LANGUAGE };
+}
 
 /* ---------------------------------------------------------------- grading */
 
@@ -186,18 +204,18 @@ async function answerable(raw: NonNullable<Question["report"]>) {
   return !r.denied && !r.issue && !!measured(r);
 }
 
-export function gradeWords(mentions: string[][], text: string): string | null {
-  const flat = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+export function gradeWords(mentions: string[], text: string): string | null {
+  const flat = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[\u2018\u2019]/g, "'");
   const said = flat(text);
-  const missing = mentions.find((any) => !any.some((m) => said.includes(flat(m)) || said.includes(flat(__(m)))));
-  return missing ? __("It doesn't mention: {0}.", [__(missing[0])]) : null;
+  const missing = mentions.map((m) => m.split("|")).find((any) => !any.some((m) => said.includes(flat(m))));
+  return missing ? __("It doesn't mention: {0}.", [missing[0]]) : null;
 }
 
 /* ----------------------------------------------------------------- asking */
 
 const seconds = (since: number) => Math.round((Date.now() - since) / 100) / 10;
 
-async function askOne(q: Asked, model: string, signal: AbortSignal): Promise<Graded> {
+async function askOne(q: Asked, model: string, language: string, signal: AbortSignal): Promise<Graded> {
   const spent = { input: 0, output: 0, cached: 0 };
   const started = Date.now();
   const waited = AbortSignal.timeout(PATIENCE);
@@ -207,7 +225,8 @@ async function askOne(q: Asked, model: string, signal: AbortSignal): Promise<Gra
     let last: Awaited<ReturnType<typeof help>> | null = null;
     for (const content of turnsOf(q)) {
       messages.push({ role: "user", content });
-      last = await help({ messages, model, quiet: true, signal: AbortSignal.any([signal, waited]), onUsage: (u) => { spent.input += u.input; spent.output += u.output; spent.cached += u.cached || 0; } });
+      // As a user of that language: the names of the screen too.
+      last = await withLanguage(language, () => help({ messages, model, quiet: true, signal: AbortSignal.any([signal, waited]), onUsage: (u) => { spent.input += u.input; spent.output += u.output; spent.cached += u.cached || 0; } }));
       messages.push({ role: "assistant", content: last.message, topics: last.topics, ...(last.proposal ? { proposal: last.proposal } : {}) });
     }
     const took = seconds(started);
@@ -242,20 +261,25 @@ const assertInstalled = async () => {
   if (!await loopar.db.hasTable(COMPARISON)) loopar.throw({ code: 409, message: __("Update the loopar app first (App Manager).") });
 };
 
-export const options = async () => (await assertInstalled(), {
-  models: await models(),
-  questions: (await questions()).map((q) => ({ id: idOf(q), app: q.app, ask: turnsOf(q).join(" → "), words: !q.report })),
-});
+export async function options(wanted?: unknown) {
+  await assertInstalled();
+  const { all, language } = await languageOf(wanted);
+  return {
+    models: await models(), language, languages: all,
+    questions: (await questions(language)).map((q) => ({ id: idOf(q), app: q.app, ask: turnsOf(q).join(" → "), words: !q.report })),
+  };
+}
 
 const runningOf = (name: string) => listJobs({ active: true }).find((j) => j.kind === "ai-comparison" && j.meta?.comparison === name) ?? null;
 const line = (m: ModelResult) => `${m.model} ${m.graded.filter((g) => g.ok).length}/${m.graded.length}`;
 
 /** Starts it: each model at once, one question after another. */
-export async function start({ models: chosen, questions: picked }: { models?: string[]; questions?: string[] }) {
+export async function start({ models: chosen, questions: picked, language: wantedLanguage }: { models?: string[]; questions?: string[]; language?: string }) {
   await assertInstalled();
   const usable = await models();
   const these = usable.filter((m) => (chosen || []).includes(m.name));
-  const all = await questions();
+  const { language } = await languageOf(wantedLanguage);
+  const all = await questions(language);
   const wanted = picked?.length ? all.filter((q) => picked.includes(idOf(q))) : all;
   // Without records, saying that there are none is as right as making the report.
   const asked: Asked[] = [];
@@ -266,11 +290,12 @@ export async function start({ models: chosen, questions: picked }: { models?: st
   if (listJobs({ active: true }).some((j) => j.kind === "ai-comparison")) return loopar.throw({ code: 409, message: __("Another comparison is running. Wait for it, or stop it.") });
 
   const results: Results = {
+    language,
     questions: asked.map((q) => ({ id: idOf(q), app: q.app, ask: turnsOf(q).join(" → ") })),
     ...(wanted.length > asked.length ? { skipped: wanted.filter((q) => !asked.includes(q)).map((q) => turnsOf(q).join(" → ")) } : {}),
     models: these.map(({ name, provider, price }) => ({ model: name, provider, price, graded: [] })),
   };
-  const doc = await loopar.newDocument(COMPARISON, { title: these.map((m) => m.name).join(" · "), owner_user: loopar.auth.user(), started_at: new Date().toISOString(), state: "running", questions: asked.length, results: JSON.stringify(results) }) as any;
+  const doc = await loopar.newDocument(COMPARISON, { title: `${these.map((m) => m.name).join(" · ")} (${languageName(language)})`, owner_user: loopar.auth.user(), started_at: new Date().toISOString(), state: "running", questions: asked.length, results: JSON.stringify(results) }) as any;
   await doc.save();
   const name = doc.name as string;
 
@@ -289,7 +314,7 @@ export async function start({ models: chosen, questions: picked }: { models?: st
       try {
         await Promise.all(results.models.map(async (m) => {
           for (const q of asked) {
-            const graded = await askOne(q, m.model, ctl.signal);
+            const graded = await askOne(q, m.model, language, ctl.signal);
             m.graded.push(graded);
             ctl.progress(++done, total, m.model);
             await save();

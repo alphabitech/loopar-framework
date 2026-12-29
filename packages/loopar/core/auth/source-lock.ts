@@ -2,6 +2,7 @@
 
 import { loopar, tenant } from "loopar";
 import { sourceLockEnabled } from "../config/core-config.ts";
+import { seesOnlyOffered } from "../document/app-visibility.ts";
 
 /**
  * Source lock.
@@ -45,7 +46,7 @@ const EXTRA_ALLOWED = {
  * are development work and stay locked everywhere.
  */
 const CONTROL_PLANE_ALLOWED = {
-  appmanager: new Set(["pull", "clone", "publishdemo", "switchversion", "libraries", "remove", "build", "buildpending", "reloadcore", "visibility"]),
+  appmanager: new Set(["pull", "clone", "publishdemo", "switchversion", "libraries", "remove", "build", "buildpending", "reloadcore", "visibility", "remotecheck"]),
 };
 
 /**
@@ -61,7 +62,7 @@ const OWNER_ONLY = {
   entity: new Set(["applycode"]),
   appmanager: new Set([
     "pull", "clone", "publishdemo", "switchversion", "versions", "libraries", "remove",
-    "build", "buildpending", "reloadcore", "commit", "push", "discard", "publish", "gitaccounts", "diff", "newmigration", "visibility",
+    "build", "buildpending", "reloadcore", "commit", "push", "discard", "publish", "gitaccounts", "diff", "newmigration", "visibility", "remotecheck",
   ]),
 };
 
@@ -71,6 +72,15 @@ const OWNER_ONLY = {
  */
 const SOURCE_ACTIONS = {
   aiconversation: new Set(["mine", "open", "say", "attach", "stop", "source", "build", "design", "discard", "undo"]),
+};
+
+/**
+ * Tools of whoever runs the server, with all they can do. A workspace run for
+ * a customer (`managedBy`) doesn't have them: nobody there sees or opens them,
+ * the Administrator included. One that runs itself does.
+ */
+const OPERATOR_TOOLS: Record<string, string[]> = {
+  aicomparison: ["list", "view", "search", "create", "update", "delete", "bulkdelete", "options", "start", "show", "stop", "job"],
 };
 
 /** Writes the client hides on locked documents (cosmetic: the server enforces). */
@@ -122,9 +132,14 @@ export function isOwnerOnlyAction(document, action) {
   return !!OWNER_ONLY[normDoc(document)]?.has(normAct(action)) && !onOwnerTenant();
 }
 
+/** Is `document` a tool of the server's owner, and this a workspace run for a customer? */
+export function isOperatorToolHidden(document) {
+  return Object.hasOwn(OPERATOR_TOOLS, normDoc(document)) && seesOnlyOffered();
+}
+
 /** Would `action` on `document` change app source while the lock is on (or is it owner-only code work here)? */
 export function isSourceLockedAction(document, action) {
-  if (isOwnerOnlyAction(document, action)) return true;
+  if (isOperatorToolHidden(document) || isOwnerOnlyAction(document, action)) return true;
   if (SOURCE_ACTIONS[normDoc(document)]?.has(normAct(action))) return sourceLockEnabled();
   if (!isSourceLocked(document)) return false;
   return !allowedWhileLocked(normDoc(document), normAct(action));
@@ -135,6 +150,7 @@ export function sourceLockedKeys() {
   // Code work, on a tenant that isn't the server owner's: lock or not.
   const ownerOnly = onOwnerTenant() ? [] : Object.entries(OWNER_ONLY)
     .flatMap(([doc, acts]) => [...acts].map((act) => `${doc}:${act}`));
+  if (seesOnlyOffered()) for (const [doc, acts] of Object.entries(OPERATOR_TOOLS)) for (const act of acts) ownerOnly.push(`${doc}:${act}`);
   if (!sourceLockEnabled()) return ownerOnly;
   const docs = new Set(SOURCE_DOCUMENTS);
   for (const ref of Object.values(loopar.getRefs?.() ?? {})) {
