@@ -1,8 +1,10 @@
 
 'use strict';
 
+import fs from 'node:fs';
+import path from 'node:path';
 import {BaseController, loopar, tenant} from 'loopar';
-import { restartCoreProcess } from 'loopar/bin/process-manager';
+import { describeProcess, restartCoreProcess } from 'loopar/bin/process-manager';
 import { coreEnv, setCoreMode } from 'loopar/core/config/core-config';
 import { distIsReady } from 'loopar/core/server/runtime-mode';
 import { getJob, canSeeJob, publicJob } from 'loopar/core/jobs/jobs';
@@ -146,7 +148,16 @@ export default class TenantManagerController extends BaseController {
     return await this.makeAction("reload");
   }
 
+  /** Is `bun loopar build watch` keeping build/staging as the code is? Without it, what is there may be old, or nothing. */
+  async #stagingIsFresh() {
+    const watcher = await describeProcess('build-watch').catch(() => null);
+    return watcher?.status === 'online'
+      && ['client', 'server'].every((part) => fs.existsSync(path.join(loopar.pathRoot, 'build/staging', part)));
+  }
+
+  /** Deploy: the watcher's build when it runs (fast), a full one otherwise. */
   async actionActivate() {
+    if (!await this.#stagingIsFresh()) return await this.actionBuild();
     const res = enqueueActivate({
       cwd: loopar.pathRoot,
       initiator: loopar.tenantId,

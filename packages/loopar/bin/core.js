@@ -6,6 +6,7 @@
  * Every tenant domain is served by its edge (:80/:443, core/edge).
  */
 import "./check-runtime.js";
+import "./bun-path.ts";
 import { coreEnvVars } from "../core/config/core-config.ts";
 
 // process.env follows config/core.json (each value already falls back to the

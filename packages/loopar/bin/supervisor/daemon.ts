@@ -8,6 +8,7 @@
  * This process holds every site up, so it must outlive what goes wrong around
  * it: a full disk, a client that stops reading, two commands at once.
  */
+import '../bun-path.ts';
 import fs from 'node:fs';
 import net from 'node:net';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';

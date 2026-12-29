@@ -476,10 +476,9 @@ function IssueList({ message, issues = [], lines = [] }: Record<string, any>) {
   );
 }
 
-// One deploy control. Primary click deploys the watcher's latest build (from
-// build/staging — fast). The dropdown offers the same, plus a full rebuild +
-// deploy (compressed, from scratch). Both are self-contained deploys — neither
-// is a step that needs the other.
+// One deploy control. Primary click deploys the code on the server: the
+// watcher's build (build/staging — fast) while it runs, a full one otherwise
+// (the controller decides). The dropdown always rebuilds everything.
 const DeployButton = () => {
   const [build, setBuild] = useState<Record<string, any>>({ state: 'idle' });
   const notifiedRef = useRef(new Set<any>());
@@ -564,10 +563,10 @@ const DeployButton = () => {
     });
   };
 
-  const deployStaging = () => {
+  const deploy = () => {
     if (isRunning) return;
     loopar.confirm(
-      "Deploy the latest build (from staging) and reload production tenants?",
+      "Deploy the code on this server and reload production tenants?",
       () => post('activate', 'activate')
     );
   };
@@ -587,10 +586,10 @@ const DeployButton = () => {
     <div className="flex items-center">
       <Button
         variant={variant}
-        onClick={deployStaging}
+        onClick={deploy}
         disabled={isRunning}
         className="rounded-r-none"
-        title={__("Deploy the latest watcher build (from staging) and reload tenants")}
+        title={__("Deploy the code on this server and reload tenants")}
       >
         <RocketIcon className={`mr-2 ${isRunning ? "animate-pulse" : ""}`} />
         {label}
@@ -607,9 +606,6 @@ const DeployButton = () => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuItem onClick={deployStaging}>
-            <RocketIcon className="mr-2 h-4 w-4" /> {__("Deploy (from staging — fast)")}
-          </DropdownMenuItem>
           <DropdownMenuItem onClick={fullRebuild}>
             <Hammer className="mr-2 h-4 w-4" /> {__("Full rebuild & deploy")}
           </DropdownMenuItem>

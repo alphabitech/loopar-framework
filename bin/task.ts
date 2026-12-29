@@ -10,6 +10,7 @@
  * console), and its exit code says how it ended. Stopping it (SIGINT/SIGTERM)
  * stops the whole command: it runs in its own process group.
  */
+import '../packages/loopar/bin/bun-path.ts';
 import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2);
