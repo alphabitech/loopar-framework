@@ -13,7 +13,7 @@ const DEFAULTS = {
   full_width: false,
 };
 
-const MIN_HEIGHT = { half: "min-h-[50vh]", screen: "min-h-[calc(100vh-var(--spacing-web-header-height,0px))]" };
+const MIN_HEIGHT = { half: "min-h-[50vh]", screen: "min-h-web-screen" };
 const CONTENT_ALIGN = { center: "justify-center", end: "justify-end" };
 const VIDEO_OVERLAY = { light: "bg-black/20", medium: "bg-black/40", strong: "bg-black/60" };
 // Background video: a direct file (.mp4/.webm). Streaming platforms belong in video_embed.

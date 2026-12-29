@@ -1,0 +1,78 @@
+/*
+ * Entrance and exit of a dialog (dialog-motion.ts sets the class and the
+ * variables). Two kinds of dialog share it:
+ *  - native <dialog>: transitions, from @starting-style when it opens and with
+ *    `allow-discrete` when it closes (it stays displayed until they end);
+ *  - Radix dialog (data-state): keyframes, whose end Radix waits for to unmount.
+ * `transform`, not `translate`: the dialog may be centered with the latter.
+ */
+.lp-dialog {
+  --lpd-in: perspective(60rem) translate(var(--lpd-in-x, 0px), var(--lpd-in-y, 0px)) scale(var(--lpd-in-s, 1)) rotateX(var(--lpd-in-rx, 0deg));
+  --lpd-out: perspective(60rem) translate(var(--lpd-out-x, 0px), var(--lpd-out-y, 0px)) scale(var(--lpd-out-s, 1)) rotateX(var(--lpd-out-rx, 0deg));
+}
+
+dialog.lp-dialog,
+dialog.lp-dialog::backdrop {
+  opacity: 0;
+  transition-property: opacity, transform, overlay, display;
+  transition-duration: var(--lpd-dur, 300ms);
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.lp-dialog {
+  transform: var(--lpd-out);
+}
+
+dialog.lp-dialog[open],
+dialog.lp-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+dialog.lp-dialog[open] {
+  transform: none;
+}
+
+@starting-style {
+  dialog.lp-dialog[open],
+  dialog.lp-dialog[open]::backdrop {
+    opacity: 0;
+  }
+
+  dialog.lp-dialog[open] {
+    transform: var(--lpd-in);
+  }
+}
+
+.lp-dialog[data-state="open"] {
+  animation: lp-dialog-in var(--lpd-dur, 300ms) ease-out;
+}
+
+.lp-dialog[data-state="closed"] {
+  animation: lp-dialog-out var(--lpd-dur, 300ms) ease-out both;
+}
+
+@keyframes lp-dialog-in {
+  from {
+    opacity: 0;
+    transform: var(--lpd-in);
+  }
+}
+
+@keyframes lp-dialog-out {
+  to {
+    opacity: 0;
+    transform: var(--lpd-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.lp-dialog,
+  dialog.lp-dialog::backdrop {
+    transition: none;
+  }
+
+  .lp-dialog[data-state] {
+    animation: none;
+  }
+}

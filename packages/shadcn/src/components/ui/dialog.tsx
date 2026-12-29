@@ -10,10 +10,20 @@ const DialogTrigger = DialogPrimitive.Trigger
 const DialogPortal = DialogPrimitive.Portal
 const DialogClose = DialogPrimitive.Close
 
+/** How long a closing dialog stays mounted for its exit (the content's `duration-200`). */
+const DIALOG_EXIT_MS = 200
+
+// While it goes out the dialog is still there: a second click or Enter on its button must not run the action again.
+const ignoreWhenClosed = (event: React.SyntheticEvent<HTMLElement>) => {
+  if (event.currentTarget.dataset.state !== "closed") return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 const DialogOverlay = ({ className, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>) => (
   <DialogPrimitive.Overlay
     className={cn(
-      "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-50 bg-black/80 data-[state=closed]:pointer-events-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -21,12 +31,19 @@ const DialogOverlay = ({ className, ...props }: React.ComponentPropsWithoutRef<t
 )
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
-const DialogContent = ({ className, children, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) => (
+type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+  /** Props of the overlay behind it. */
+  overlay?: React.ComponentPropsWithoutRef<typeof DialogOverlay>
+}
+
+const DialogContent = ({ className, children, overlay, ...props }: DialogContentProps) => (
   <DialogPortal>
-    <DialogOverlay />
+    <DialogOverlay {...overlay} />
     <DialogPrimitive.Content
+      onClickCapture={ignoreWhenClosed}
+      onKeyDownCapture={ignoreWhenClosed}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
+        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg",
         className
       )}
       {...props}
@@ -89,6 +106,7 @@ const DialogDescription = ({ className, ...props }: React.ComponentPropsWithoutR
 DialogDescription.displayName = DialogPrimitive.Description.displayName
 
 export {
+  DIALOG_EXIT_MS,
   Dialog,
   DialogPortal,
   DialogOverlay,

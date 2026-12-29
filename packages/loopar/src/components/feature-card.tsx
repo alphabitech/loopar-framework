@@ -312,7 +312,8 @@ FeatureCard.metaFields = () => {
             { value: "h-48", label: "Medium" },
             { value: "h-64", label: "Large" },
             { value: "h-80", label: "XLarge" },
-            { value: "h-96", label: "Full" }
+            { value: "h-96", label: "Full" },
+            { value: "aspect-video", label: "Photo (16:9)" }
           ],
           default_value: "h-64"
         }

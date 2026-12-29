@@ -23,10 +23,12 @@
  * with its chunk, after the SSR HTML has painted — the print sheet showed as
  * plain text for a moment.
  */
+@import "../../../packages/shadcn/src/motion.css";
 @import "../../../packages/loopar/src/document/print/print.css";
 @import "../../../packages/loopar/src/document/chrome/toolbar.css";
 @import "../../../packages/loopar/src/components/input/read-field.css";
 @import "../../../packages/loopar/src/components/meta/src/reveal.css";
+@import "../../../packages/loopar/src/components/base/dialog-motion.css";
 
 @variant dark (&:where(.dark, .dark *));
 
@@ -106,6 +108,16 @@
   --animate-fade-in-up: fade-in-up 1s ease-in-out;
   --animate-flip-up: flip-up 1s ease-in-out forwards;
   --animate-flip-down: flip-down 1s ease-in-out forwards;
+}
+
+/*
+ * `web-screen`: the part of the screen a site page can fill, under the fixed
+ * header (navigation + announcement bar). `inline` because the bar's height is
+ * set on the web workspace, not on :root: the utilities must carry the formula
+ * and resolve it where they are used.
+ */
+@theme inline {
+  --spacing-web-screen: calc(100svh - var(--spacing-web-header-height) - var(--web-announcement-height, 0px));
 }
 
 @layer base {

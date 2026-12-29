@@ -5,6 +5,7 @@ import { useDesigner } from "@context/designer-context";
 import { DynamicIcon } from "@icon";
 import { VARIANTS } from "./base/ComponentDefaults";
 import { rootProps } from "./base/root-props.ts";
+import { dialogMotion, dialogMotionFields } from "./base/dialog-motion";
 import { cn } from "@cn/lib/utils";
 
 const WIDTH = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" };
@@ -17,6 +18,7 @@ const WIDTH = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "s
 export default function Modal(props?) {
   const { designerMode } = useDesigner();
   const data: Record<string, any> = props.data || {};
+  const motion = dialogMotion(data);
   const trigger = (
     <Button type="button" variant={VARIANTS[data.trigger_variant] || VARIANTS.default}>
       {data.trigger_icon && <DynamicIcon icon={{ value: data.trigger_icon }} className="size-4" />}
@@ -41,7 +43,7 @@ export default function Modal(props?) {
     <div {...rootProps(props)}>
       <Dialog>
         <DialogTrigger asChild>{trigger}</DialogTrigger>
-        <DialogContent className={cn("max-h-[90vh] overflow-y-auto", WIDTH[data.width] || WIDTH.md)}>
+        <DialogContent overlay={motion.overlay} style={motion.dialog.style} className={cn("max-h-[90vh] overflow-y-auto", WIDTH[data.width] || WIDTH.md, motion.dialog.className)}>
           {(data.title || data.description) && (
             <DialogHeader>
               {data.title && <DialogTitle>{data.title}</DialogTitle>}
@@ -70,4 +72,5 @@ Modal.metaFields = () => [
       },
     },
   },
+  dialogMotionFields(),
 ];

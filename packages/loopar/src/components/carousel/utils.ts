@@ -1,7 +1,7 @@
 export function makeContainerStyle(data?) {
   const style: Record<string, any> = {};
   if (data.full_height) {
-    style.minHeight = "calc(100vh - var(--spacing-web-header-height)";
+    style.minHeight = "calc(100svh - var(--spacing-web-header-height) - var(--web-announcement-height, 0px))";
   } else {
     const pct = parseFloat(data.aspect_ratio) || 56.25;
     style.aspectRatio = `${100 / pct}`;

@@ -3,6 +3,7 @@ import BaseDialog, {Prompt} from "@dialog";
 import { Notify as Toasts, notify } from "./notify";
 import { useWorkspace, WorkspaceProviderContext } from "@workspace/workspace-context";
 import loopar from "loopar";
+import { DIALOG_EXIT_MS } from "@cn/components/ui/dialog";
 import Emitter from '@services/emitter/emitter';
 import { Loader2Icon } from "lucide-react";
 import { __ } from "@global/i18n";
@@ -71,6 +72,7 @@ const Loading = () => {
 export function DialogContextProvider() {
   const [dialogs, setDialogs] = useState<Record<string, any>>({});
   const dialogsRef = useRef<Record<string, any>>({});
+  const instances = useRef(0);
   const { theme } = useWorkspace();
 
   const handleSetDialogs = (dialogs?) => {
@@ -78,6 +80,9 @@ export function DialogContextProvider() {
   }
 
   const setDialog = (dialog?) => {
+    // Opened again under the same id, it is a new dialog (its fields start over), even if the last one is still going out.
+    const current = dialogsRef.current[dialog.id];
+    dialog.instance = current?.open ? current.instance : ++instances.current;
     dialogsRef.current[dialog.id] = dialog;
     handleSetDialogs({ ...dialogsRef.current });
   }
@@ -104,7 +109,17 @@ export function DialogContextProvider() {
 
   const setDialogOpen = (id?, open?) => {
     const current = dialogsRef.current[id];
-    current && (current.open = open);
+    if (current) {
+      // Closing, it stays mounted until its exit animation ends.
+      if (current.open && !open) {
+        current.closing = true;
+        setTimeout(() => {
+          current.closing = false;
+          handleSetDialogs({ ...dialogsRef.current });
+        }, DIALOG_EXIT_MS);
+      }
+      current.open = open;
+    }
 
     handleSetDialogs({ ...dialogsRef.current });
   }
@@ -131,11 +146,11 @@ export function DialogContextProvider() {
 
   return (
     <>
-      {Object.values(dialogs).filter(d => d.open).map((dialog, index) => {
+      {Object.values(dialogs).filter(d => d.open || d.closing).map(({ instance, closing, ...dialog }: Record<string, any>) => {
         return dialog.type === "prompt" ? (
-          <Prompt {...dialog} key={dialog.id} open={dialog.open} size={dialog.size || "sm"}/>
+          <Prompt {...dialog} key={instance} open={dialog.open} size={dialog.size || "sm"}/>
         ) : (
-          <BaseDialog {...dialog} key={dialog.id} open={dialog.open} />
+          <BaseDialog {...dialog} key={instance} open={dialog.open} />
         );
       })}
     </>

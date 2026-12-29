@@ -1,5 +1,6 @@
 import { fileManage, loopar } from 'loopar';
 import {Op} from 'db-env';
+import { readAppHeader } from 'loopar/apps/core/modules/system/forms/installer/template';
 
 function queueKey(constructor, name) {
   return `${constructor}:${name}`;
@@ -62,6 +63,7 @@ class InstallerBuilder {
   declare Queues: Record<string, any>;
   declare PostInstallerQueue: Record<string, any>;
   declare postInstaller: InstallerBuilder;
+  declare requiredApps?: Set<string>;
 
   /**
    * @param {string} app
@@ -241,6 +243,36 @@ class InstallerBuilder {
     };
   }
 
+  /** Apps sure to be installed with this one: itself, loopar and what it `requires`, directly or through others. */
+  async loadRequiredApps() {
+    if (this.requiredApps) return this.requiredApps;
+
+    const apps = new Set([this.app, 'loopar']);
+    const add = (requires) => {
+      for (const app of parseRequires(requires)) {
+        if (apps.has(app)) continue;
+        apps.add(app);
+        add(readAppHeader(app)?.requires);
+      }
+    };
+    // Its own list from the record: installer.json is what is being written.
+    add(await loopar.db.getValue('App', 'requires', this.app, { ifNotFound: null }));
+    return (this.requiredApps = apps);
+  }
+
+  /**
+   * A link to a page (a menu item's) of an app this one doesn't require is
+   * optional: its route answers only where that app is installed. Written as
+   * a document it would refuse the install everywhere else.
+   */
+  async isOptionalPage(relatedEntity, name) {
+    if (relatedEntity.__NAME__ !== 'Page Builder') return false;
+
+    const owner = loopar.getRef(name)?.__APP__;
+    if (!owner) return false;
+    return ![...await this.loadRequiredApps()].some(app => loopar.utils.compare(app, owner));
+  }
+
   async getRequires(entity, doc) {
     const reqs = [];
 
@@ -302,6 +334,8 @@ class InstallerBuilder {
     }
 
     const rawValues = await relatedDoc.rawValues();
+    if (await this.isOptionalPage(relatedEntity, rawValues.name)) return null;
+
     await this.queue(relatedEntity, rawValues);
     return queueKey(relatedEntity.__NAME__, rawValues.name);
   }

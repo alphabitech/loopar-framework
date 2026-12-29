@@ -1,0 +1,73 @@
+/*
+ * The enter / exit utilities the shadcn components are written with
+ * (`data-[state=open]:animate-in fade-in-0 zoom-in-95 slide-in-from-top-2`…).
+ * They are not part of Tailwind: without this file those classes do nothing
+ * and every dialog and menu pops in and out at once.
+ * `transform`, not `translate`/`scale`: a dialog is centered with `translate`.
+ */
+@property --motion-in-opacity { syntax: "*"; inherits: false; }
+@property --motion-in-scale { syntax: "*"; inherits: false; }
+@property --motion-in-x { syntax: "*"; inherits: false; }
+@property --motion-in-y { syntax: "*"; inherits: false; }
+@property --motion-out-opacity { syntax: "*"; inherits: false; }
+@property --motion-out-scale { syntax: "*"; inherits: false; }
+
+@keyframes motion-in {
+  from {
+    opacity: var(--motion-in-opacity, 1);
+    transform: translate(var(--motion-in-x, 0px), var(--motion-in-y, 0px)) scale(var(--motion-in-scale, 1));
+  }
+}
+
+@keyframes motion-out {
+  to {
+    opacity: var(--motion-out-opacity, 1);
+    transform: scale(var(--motion-out-scale, 1));
+  }
+}
+
+@utility animate-in {
+  animation: motion-in var(--tw-duration, 150ms) ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility animate-out {
+  animation: motion-out var(--tw-duration, 150ms) ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility fade-in-* {
+  --motion-in-opacity: calc(--value(integer) / 100);
+}
+
+@utility fade-out-* {
+  --motion-out-opacity: calc(--value(integer) / 100);
+}
+
+@utility zoom-in-* {
+  --motion-in-scale: calc(--value(integer) / 100);
+}
+
+@utility zoom-out-* {
+  --motion-out-scale: calc(--value(integer) / 100);
+}
+
+@utility slide-in-from-top-* {
+  --motion-in-y: calc(var(--spacing) * --value(integer) * -1);
+}
+
+@utility slide-in-from-bottom-* {
+  --motion-in-y: calc(var(--spacing) * --value(integer));
+}
+
+@utility slide-in-from-left-* {
+  --motion-in-x: calc(var(--spacing) * --value(integer) * -1);
+}
+
+@utility slide-in-from-right-* {
+  --motion-in-x: calc(var(--spacing) * --value(integer));
+}

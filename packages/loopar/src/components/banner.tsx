@@ -174,7 +174,9 @@ function Banner() {
     <div className={cn(
       props.className.split("transition-all")[0],
       "p-0 relative",
-      data.full_height && !designerMode && "h-[calc(100vh-var(--spacing-web-header-height))] max-h-[calc(100vh-var(--spacing-web-header-height))]",
+      // A minimum, so content taller than the screen makes the banner grow
+      // instead of spilling out; the grid stretches the content to fill it.
+      loopar.utils.trueValue(data.full_height) && !designerMode && "grid grid-cols-1 min-h-web-screen",
       hasJoined && cn(
         "transition-all ease-in-out",
         isPrevSlide ? "duration-700" : "duration-500",
@@ -268,7 +270,7 @@ MetaBanner.metaFields =()=>{
         element: SWITCH,
         data: {
           description:
-            "If enabled the slider will have the height of the screen.",
+            "At least the height of the screen, minus the site's header.",
         },
       },
       text_background: {

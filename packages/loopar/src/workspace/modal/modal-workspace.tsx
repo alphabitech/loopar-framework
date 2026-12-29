@@ -1,10 +1,11 @@
 import BaseWorkspace from "@workspace/base/base-workspace";
 import { useWorkspace } from "@workspace/workspace-context";
 import { Modal } from "@dialog";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import loopar from "loopar";
 import { AppWindowIcon, ExternalLinkIcon, Loader2Icon, Maximize2Icon } from "lucide-react";
 import { Button } from "@cn/components/ui/button";
+import { DIALOG_EXIT_MS } from "@cn/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@cn/components/ui/dropdown-menu";
@@ -40,7 +41,14 @@ export function ModalWorkspace(props?){
   // the caller names it: the record's own name is the title of its header below.
   const title = props.title ?? (DOCUMENT_WORKSPACES.has(workspace) && activePage ? __(activePage) : undefined);
 
-  const close = onModalClose ?? (() => setOpen(false));
+  // The opener removes the modal in its onClose: told once the exit animation has played.
+  const exit = useRef(null);
+  useEffect(() => () => clearTimeout(exit.current), []);
+  const close = () => {
+    if (!open) return;
+    setOpen(false);
+    if (onModalClose) exit.current = setTimeout(onModalClose, DIALOG_EXIT_MS);
+  };
 
   return (
     <BaseWorkspace menuData={menuData}>

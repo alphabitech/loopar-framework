@@ -23,7 +23,7 @@ const ROW_HEIGHT = {
   25: "min-h-[25vh]",
   50: "min-h-[50vh]",
   75: "min-h-[75vh]",
-  100: "min-h-screen",
+  100: "min-h-web-screen",
 };
 
 // Deterministic key (row key + index) so normalizing the same stored row always

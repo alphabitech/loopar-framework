@@ -67,6 +67,7 @@ declare global {
   const PARTICLES_SETTINGS: "particles_settings";
   const PASSWORD: "password";
   const PRICING_PLAN: "pricing_plan";
+  const PROFILE_CARD: "profile_card";
   const QUICK_LIST: "quick_list";
   const RADIO_GROUP: "radio_group";
   const RANGE: "range";

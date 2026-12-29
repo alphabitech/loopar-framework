@@ -95,7 +95,7 @@ const Layout = (({ ...props }: Record<string, any>) => {
           <div
             className={` relative row-start-1 grid ${childMenu.length > 0 ? 'grid-cols-subgrid lg:col-start-2' : 'col-span-12'}`}
           >
-            <div className="grid grid-cols-1 min-h-[calc(100vh-var(--spacing-web-header-height))] print:min-h-0">
+            <div className="grid grid-cols-1 min-h-web-screen print:min-h-0">
               {props.children}
             </div>
           </div>

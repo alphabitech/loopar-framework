@@ -418,6 +418,8 @@ export const CORE_ELEMENTS = {
   ],
   components: [
     { element: "feature_card", icon: "BadgeCheck", content: { title: "line", text: "text" } },
+    // A person of the team; the biography opens in a dialog.
+    { element: "profile_card", icon: "CircleUserRound", content: { title: "line", subtitle: "line", text: "text" } },
     { element: "banner", icon: "GalleryHorizontalEnd", droppable:true, backgroundLayer: true, designerClasses: "h-full w-full p-3 py-6" },
     { element: 'review', icon: "Star", content: { title: "line", description: "text", message: "text" } },
     { element: "contact_form", icon: "Contact", content: { success_message: "text", button_text: "line", reset_button_text: "line" } },

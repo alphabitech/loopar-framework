@@ -17,7 +17,7 @@ export default function AccordionItem(props?) {
 
   return (
     <details
-      className={cn("group px-4 [&_summary::-webkit-details-marker]:hidden", props.className)}
+      className={cn("group px-4 [&_summary::-webkit-details-marker]:hidden", props.className, "space-y-0")}
       style={props.style}
       {...(group && !designing ? { name: group } : {})}
       {...(designing || isOn(data.open) ? { open: true } : {})}
