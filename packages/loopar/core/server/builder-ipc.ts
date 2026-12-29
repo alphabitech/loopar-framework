@@ -1,5 +1,5 @@
 /**
- * What the Loopar Builder (a project of its own) asks the running core, through
+ * What Loopar Studio (a project of its own) asks the running core, through
  * bin/agent.ts: which Git account an app's repository uses and to push with
  * it, and to make apps. The accounts and their tokens are in the owner's
  * tenant; the token never leaves the core.

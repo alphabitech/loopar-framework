@@ -8,7 +8,7 @@ import type definition from './git-account.def.ts';
  * A personal git-hosting credential. Each account belongs to the user who
  * created it (`__created_by__`) and is only ever visible to / used for that
  * user — see GitAccountController and resolveGitAccount(). The one exception:
- * whoever has the server's terminal (the builder), which could read it anyway.
+ * whoever has the server's terminal (Loopar Studio), which could read it anyway.
  */
 export default interface GitAccount extends FieldsOf<typeof definition> {}
 declare global { interface LooparDocuments extends Record<(typeof definition)["name"], GitAccount> {} }

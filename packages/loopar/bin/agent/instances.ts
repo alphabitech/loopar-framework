@@ -1,5 +1,5 @@
 /**
- * The Loopars of this machine, for the Loopar Builder: each one says it is here when
+ * The Loopars of this machine, for Loopar Studio: each one says it is here when
  * its supervisor starts. Only where it is, in ~/.loopar/instances.json; what
  * it has is asked to it (contract.ts).
  */

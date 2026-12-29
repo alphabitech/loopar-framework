@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * This Loopar, for the Loopar Builder (a project of its own that works on the
+ * This Loopar, for Loopar Studio (a project of its own that works on the
  * apps of any of them): one op per run (agent/contract.ts). Each one
  * loads only what it needs: with the server down, or an app that breaks it,
  * the rest still answers.

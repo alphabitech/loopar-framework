@@ -1,5 +1,5 @@
 /**
- * What this Loopar and the Loopar Builder say to each other. The Builder is a
+ * What this Loopar and Loopar Studio say to each other. Studio is a
  * project of its own: one program for every Loopar of the machine, each with its own
  * version: it never loads their code, only asks through here.
  *
@@ -8,7 +8,7 @@
  * Besides, straight from the project's folder: the supervisor's socket
  * (`ping`, `stats`), its logs and the source files.
  *
- * It only grows, and the Builder has a copy. Adding an op or a field changes nothing; what an older
+ * It only grows, and Studio has a copy. Adding an op or a field changes nothing; what an older
  * Builder counts on isn't renamed nor taken away without raising CONTRACT.
  */
 export const CONTRACT = 1;

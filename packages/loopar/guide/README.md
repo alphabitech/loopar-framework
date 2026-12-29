@@ -1,6 +1,6 @@
 # How an app of this Loopar is made
 
-For whoever writes one: a person, an editor's agent, the Loopar Builder. One
+For whoever writes one: a person, an editor's agent, Loopar Studio. One
 topic per file, each with a line of when to read it. It is of this version of
 Loopar: it comes with it, and changes with it.
 

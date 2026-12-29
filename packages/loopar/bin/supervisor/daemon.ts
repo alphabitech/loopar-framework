@@ -811,7 +811,7 @@ server.on('error', (e) => {
 server.listen(SOCKET_PATH, async () => {
   listening = true;
   try { fs.writeFileSync(PID_PATH, String(process.pid)); } catch { /* informative only */ }
-  try { noteInstance(process.cwd()); } catch { /* the Builder can be told by hand */ }
+  try { noteInstance(process.cwd()); } catch { /* Studio can be told by hand */ }
   await swept;
   if (AS_SERVICE && !shuttingDown) await resurrect();
 });

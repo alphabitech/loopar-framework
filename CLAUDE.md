@@ -55,7 +55,7 @@ by convention, `loopar.api`).
 
 `packages/loopar/guide/`, one topic per file: read the one of what you are
 about to write (model, routes, definition, client, permissions…). It is also
-what the Loopar Builder reads, from each Loopar of its own version, so:
+what Loopar Studio reads, from each Loopar of its own version, so:
 
 - A change in how apps are written (a hook, a base action, a field setting, a
   convention) changes its topic in the same commit. Only what the code doesn't
@@ -64,7 +64,7 @@ what the Loopar Builder reads, from each Loopar of its own version, so:
   installs, runs and type-checks. What it claims without an example gets a line there.
 - An app may have its own `apps/<app>/guide/`, for the apps built on it.
 
-## The Loopar Builder
+## Loopar Studio
 
 A project of its own, one program for every Loopar of a machine, each of its
 own version. It asks this one through `packages/loopar/bin/agent.ts`, and its

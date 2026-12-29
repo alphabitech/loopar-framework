@@ -460,7 +460,7 @@ export class Server extends Router {
     installHealthIpc(() => this.httpServer);
     // …and runs tests for its Tests tab, the same runs the desk's Debugger shows.
     installTestIpc();
-    // …and answers the Loopar Builder (bin/agent.ts): an app's Git account, its push, a new app.
+    // …and answers Loopar Studio (bin/agent.ts): an app's Git account, its push, a new app.
     installBuilderIpc();
 
     // PORT was checked in initialize(): a number.

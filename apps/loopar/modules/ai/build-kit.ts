@@ -1,5 +1,5 @@
 /**
- * Building from outside the desk: the Loopar Builder makes a new app, or
+ * Building from outside the desk: Loopar Studio makes a new app, or
  * what one that exists lacks (entities, modules, pages), with its own model, and everything that model needs to know of this
  * version of Loopar comes from here: what it is told, the tools it looks
  * with, the check of its plan and the building. The same as the desk's
