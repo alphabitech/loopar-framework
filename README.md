@@ -10,15 +10,36 @@
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) **1.5+** — the only requirement: it installs, runs and tests Loopar, brings its SQLite, and serves HTTP/HTTPS. Node, Yarn, npm, PM2 and a reverse proxy (Caddy, nginx) are not used.
+- macOS or Linux (on Windows, inside WSL), with **git** and **curl**.
 
-> No Bun yet?
->
-> ```shell
-> curl -fsSL https://bun.sh/install | bash
-> ```
+[Bun](https://bun.sh) is all that Loopar runs on: it installs, runs and tests it, brings its SQLite, and serves HTTP/HTTPS. The installer brings it. Node, Yarn, npm, PM2 and a reverse proxy (Caddy, nginx) are not used.
 
 ## Install
+
+```shell
+curl -fsSL https://loopar.build/install | sh -s project-name
+```
+
+It puts the `loopar` command in `~/.loopar`, brings Loopar into that folder with the Bun it needs, and starts it. Then, `loopar` shows it, with the others of the machine, and `Enter` opens its own terminal.
+
+### The `loopar` command
+
+One for all the Loopars of a machine, so it is a [project of its own](https://github.com/alphabitech/loopar-studio). Each runs with the version of Bun it is made for (`packageManager` in its `package.json`): bringing one up to date never changes another.
+
+| | |
+| --- | --- |
+| `loopar` | All of them, in a screen: how they are, their log, and what can be done |
+| `loopar install [folder]` | Another one on this machine (`--port`, `--no-start`) |
+| `loopar start`, `stop`, `restart`, `logs`, `open [name]` | Its server and its site, by its name or from its folder |
+| `loopar repair [name]` | Why it doesn't work, and putting it right |
+| `loopar update [name]` | A backup, the new code and its Bun, and the server on them. If something fails, all goes back |
+| `loopar boot [name]` | It starts with the machine |
+| `loopar backup`, `build`, `tenant`… | Inside a Loopar, its own commands (`loopar help`): the same as `bun loopar …`, with its Bun, that is `loopar bun …` |
+| `loopar studio` | Loopar Studio, a window to make and change apps with an AI assistant. **Experimental**, and not needed: it is only installed if you ask for it |
+
+### By hand
+
+With Bun 1.5+ of your own:
 
 ```shell
 git clone https://github.com/alphabitech/loopar-framework.git project-name

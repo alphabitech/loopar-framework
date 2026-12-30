@@ -6,6 +6,7 @@ import { Link } from "@link"
 import { Droppable } from "./droppable/droppable";
 import { cn } from "@cn/lib/utils";
 import { __ } from "@global/i18n";
+import { hasMenuLabel } from "./menu-content-utils.ts";
 
 const Section = forwardRef(({ element }: Record<string, any>, ref: any) => {
   return (
@@ -25,7 +26,7 @@ const Section = forwardRef(({ element }: Record<string, any>, ref: any) => {
   );
 });
 
-const SubMenus = ({ sectionRef, isVisible, activeSubSection }: Record<string, any>) => {
+const SubMenus = ({ sectionRef, isVisible, activeSubSection, className = "" }: Record<string, any>) => {
   const [subMenus, setSubMenus] = useState([]);
 
   useEffect(() => {
@@ -68,7 +69,7 @@ const SubMenus = ({ sectionRef, isVisible, activeSubSection }: Record<string, an
     <div 
       className={`flex flex-col gap-1 overflow-hidden transition-all duration-400 ease-in-out ${
         isVisible ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
-      }`}
+      } ${className}`}
     >
       {subMenus.map((menu, index) => (
         <Link
@@ -94,6 +95,7 @@ const SubMenus = ({ sectionRef, isVisible, activeSubSection }: Record<string, an
 
 const MenuItem = ({ element, sectionRef, visible = false, index, activeSection, activeSubSection }: Record<string, any>) => {
   const [isVisible, setIsVisible] = useState(visible);
+  const hasLabel = hasMenuLabel(element.data.label);
   const sectionId = element.data.label || element.data.id || element.node
   const isSectionActive = activeSection === sectionId;
 
@@ -106,6 +108,17 @@ const MenuItem = ({ element, sectionRef, visible = false, index, activeSection, 
 
     return () => clearTimeout(timer);
   }, [index]);
+
+  const subMenus = (
+    <SubMenus
+      sectionRef={sectionRef}
+      isVisible={isVisible}
+      activeSubSection={isSectionActive ? activeSubSection : null}
+      className={!hasLabel ? "pl-4" : ""}
+    />
+  );
+
+  if (!hasLabel) return subMenus;
 
   return (
     <div 
@@ -122,13 +135,7 @@ const MenuItem = ({ element, sectionRef, visible = false, index, activeSection, 
       >
         {element.data.label}
       </Link>
-      <div className="pl-4">
-        <SubMenus 
-          sectionRef={sectionRef} 
-          isVisible={isVisible} 
-          activeSubSection={isSectionActive ? activeSubSection : null}
-        />
-      </div>
+      <div className="pl-4">{subMenus}</div>
     </div>
   );
 };

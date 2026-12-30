@@ -1,6 +1,7 @@
 import BaseInput, { useBaseInput } from "@base-input";
 import {FormLabel, invalidClass} from "./input/index.ts";
 import { Input as FormInput } from "@cn/components/ui/input";
+import { cn } from "@cn/lib/utils";
 import loopar from "loopar";
 import {inputType, COLUMN_FORMATS} from '@global/element-definition'
 import {
@@ -46,17 +47,20 @@ export default function Input(props?) {
     return (
       <>
         <FormLabel {...props} field={field} />
-        <FormControl>
-          <FormInput
-            {...inputAttributes(props)}
-            {..._props}
-            {...(data.max_length ? { maxLength: parseInt(data.max_length, 10) || undefined } : {})}
-            placeholder={data.placeholder || data.label}
-            {...inputProps}
-            {..._type}
-            className={isInvalid ? invalidClass.border : ""}
-          />
-        </FormControl>
+        <div className="relative w-full">
+          <FormControl>
+            <FormInput
+              {...inputAttributes(props)}
+              {..._props}
+              {...(data.max_length ? { maxLength: parseInt(data.max_length, 10) || undefined } : {})}
+              placeholder={data.placeholder || data.label}
+              {...inputProps}
+              {..._type}
+              className={cn(isInvalid ? invalidClass.border : "", props.endAdornment && "pr-10")}
+            />
+          </FormControl>
+          {props.endAdornment}
+        </div>
         {(data.description) && <FormDescription>
           {data.description}
         </FormDescription>}

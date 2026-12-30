@@ -1,6 +1,6 @@
 import { workingSlow, spinFrame, workingSecs, allowedWhileWorking } from "./working.ts";
 import { treeRows } from "./tests.ts";
-import { A, LOG, pad, link, onlyColors, stripAnsi, displayWidth, clipLine, PRIMARY_BG } from "./term.ts";
+import { A, LOG, pad, link, onlyColors, stripAnsi, displayWidth, clipLine, PRIMARY_BG, BACK } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { barRows, buttonRows, commonModal, cut, cut2, drawModal, headRows, hr, infoRows, nameColor, padCells, paintLog, pill, U, UO } from "./ui.ts";
 import { graphCells, HERE, ROOT } from "./backup-tree.ts";
@@ -143,12 +143,12 @@ function railRows(height) {
     rows[y + 1] = ` ${A.dim}${workingSecs(wk)}s${A.reset}`;
   }
 
-  // Quit at the bottom.
+  // Quit at the bottom; or back, to who opened it.
   const n = tall ? 3 : 1;
   const qy = Math.max(y + 1, height - n - 1);
   if (qy + n <= height) {
     const pressed = state.pressed === "quit";
-    block(qy, `${U}Q${UO}uit`, { bg: pressed ? "7" : "100", fg: "97", action: "quit", center: true });
+    block(qy, BACK ? cut(`‹ ${BACK}`, w - 1) : `${U}Q${UO}uit`, { bg: pressed ? "7" : "100", fg: "97", action: "quit", center: true });
     // Always on screen: the status line's hints give way to messages.
     if (qy - 1 >= y) {
       rows[qy - 1] = ` ${A.bold}?${A.reset}${A.dim} all keys${A.reset}`;

@@ -3,13 +3,14 @@
  * a key: a new button gets its line here too.
  */
 import { state } from "./state.ts";
+import { BACK } from "./term.ts";
 
 type Keys = [key: string, what: string][];
 
 const GENERAL: Keys = [
   ["Tab ⇧Tab", "next / previous section"],
   ["F5", "read everything again"],
-  ["q", "quit (Ctrl+C: always)"],
+  ["q", BACK ? `back to ${BACK}` : "quit (Ctrl+C: always)"],
 ];
 
 const SECTIONS: Record<string, { title: string; keys: Keys }> = {

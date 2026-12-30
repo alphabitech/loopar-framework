@@ -90,6 +90,9 @@ const openTenant = (row?) => {
     success: (res?) => {
       const url = res?.url || `${tenantBaseUrl(row)}/desk`;
       if (win) { win.opener = null; win.location.href = url; }
+      // Inside another page (Loopar Studio shows the desk in its window) a site of
+      // another address can't be shown: its window opens it, once it is known.
+      else if (window.top !== window) window.open(url, '_blank', 'noopener');
       else window.location.href = url;
     },
     error: (message?) => {

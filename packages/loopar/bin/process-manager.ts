@@ -61,6 +61,8 @@ export function coreConfig(): ProcessConfig {
   return {
     name: CORE_PROCESS_NAME,
     script: 'packages/loopar/bin/core.js',
+    // The Bun of who starts it: a supervisor from before an update may run on another.
+    interpreter: process.execPath,
     cwd: projectPath,
     // Online only once the core listens and has warmed the active tenants
     // (process.send('ready') in core/server/warm-boot.ts); listenTimeout caps

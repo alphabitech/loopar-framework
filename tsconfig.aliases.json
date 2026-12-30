@@ -793,6 +793,9 @@
       "@markdown": [
         "./packages/loopar/src/components/markdown.tsx"
       ],
+      "@menu-content-utils": [
+        "./packages/loopar/src/components/menu-content-utils.ts"
+      ],
       "@menu-content": [
         "./packages/loopar/src/components/menu-content.tsx"
       ],

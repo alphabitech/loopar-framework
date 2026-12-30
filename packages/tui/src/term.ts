@@ -140,11 +140,18 @@ export function enterScreen() {
   process.stdout.write(A.altOn + A.cursorOff + A.mouseOn + A.pasteOn);
 }
 
+/** Who opened this and takes the screen back when it ends (the `loopar` command, with the Loopars of the machine); "" when it was typed. */
+export const BACK = process.env.LOOPAR_BACK || "";
+let given = false;
+
 export function exitScreen() {
+  if (given) return;
   process.stdout.write(A.pasteOff + A.mouseOff + A.cursorOn + A.altOff);
 }
 
 export function quit(code = 0) {
+  // Its screen follows this one: the shell isn't seen in between.
+  if (BACK && !code) { process.stdout.write(A.pasteOff + A.mouseOff); given = true; }
   exitScreen();
   process.exit(code);
 }

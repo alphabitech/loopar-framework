@@ -15,6 +15,7 @@
  * Like pm2 monit: the numbers on top, the logs below. `z` lets the pane
  * fill the tab. One column of numbers on narrow terminals.
  */
+import path from "path";
 import { A, displayWidth, stripAnsi } from "./term.ts";
 import { state, NO_SUPERVISOR } from "./state.ts";
 import { serverState, bootSummary, HISTORY } from "./health.ts";
@@ -245,7 +246,8 @@ export function renderServer(lines: string[], width: number, height: number) {
     : pill(" ✖ core down · press c ", "red");
   let port = "";
   try { port = `:${corePort()}`; } catch { /* no core config */ }
-  const info = ` ${coreChip} ${A.bold}${port}${A.reset}`;
+  // Which one it is: a machine may have several.
+  const info = ` ${A.bold}${cut(path.basename(process.cwd()).toUpperCase(), 24)}${A.reset}  ${coreChip} ${A.bold}${port}${A.reset}`;
   // The mode, under the core's state (the CODE section switches it).
   let prod = false;
   try { prod = coreEnv() === "production"; } catch { /* no core config */ }
@@ -259,9 +261,10 @@ export function renderServer(lines: string[], width: number, height: number) {
   const alertLine = alerts.length
     ? ` ${alerts.some((x) => x.level === "error") ? A.red : A.yellow}⚠ ${cut(alerts.map((x) => x.text).join(" · "), Math.max(20, width - 70))}${A.reset}`
     : s?.stats ? ` ${A.dim}✓ no alerts${A.reset}` : "";
+  const said = tall ? [info, modeLine, alertLine] : [`${info} ${A.dim}·${A.reset}${modeLine}`];
   lines.push(...headRows({
-    left: tall ? [info, modeLine, alertLine] : [`${info} ${A.dim}·${A.reset}${modeLine}`],
-    leftW: Math.max(displayWidth(stripAnsi(info)), displayWidth(stripAnsi(modeLine)), displayWidth(stripAnsi(alertLine))), x0: 1, y0: lines.length + 1, width: width - 1, tall,
+    left: said,
+    leftW: Math.max(...said.map((l) => displayWidth(stripAnsi(l)))), x0: 1, y0: lines.length + 1, width: width - 1, tall,
     buttons: [
       { label: ` ↻ ${U}R${UO}estart `, color: "primary", action: "restart" },
       // Asks for attention only when production runs without it.

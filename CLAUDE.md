@@ -64,6 +64,22 @@ what Loopar Studio reads, from each Loopar of its own version, so:
   installs, runs and type-checks. What it claims without an example gets a line there.
 - An app may have its own `apps/<app>/guide/`, for the apps built on it.
 
+## The `loopar` command
+
+One for all the Loopars of a machine, each of its version, so it isn't here: it
+is a project of its own (`loopar-studio`, with Loopar Studio as its plugin).
+It knows a Loopar only from outside, so this keeps working as it does, and
+only grows: the commands `serve`, `stop`, `restart`, `logs`, `verify`, `build`,
+`backup create --all --local`, `supervisor install | uninstall` and `start`
+(`bin/cli`); the supervisor's socket (`stats`, `delete`), `supervisor.pid` and
+the names of the logs; `listReleases` and `activateRelease`
+(`bin/releases.ts`); and in the files, `packageManager`, `config/core.json` and
+`sites/*/config.json`.
+
+Its screen looks like this terminal (`packages/tui`) and opens it with
+`LOOPAR_BACK`, the name of where leaving goes back to: what changes in the look
+of one changes in the other.
+
 ## Loopar Studio
 
 A project of its own, one program for every Loopar of a machine, each of its
