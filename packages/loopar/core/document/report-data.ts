@@ -9,6 +9,7 @@
  */
 import { Op } from 'db-env';
 import { loopar } from '../loopar.ts';
+import { businessToday } from '../global/date-utils.ts';
 import { fileManage } from '../file-manage.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { resolveColumnFormat } from '../global/element-definition.ts';
@@ -35,8 +36,6 @@ interface Field { element: string; data: Record<string, any> }
 interface Source { alias: string; entity: string; ref: any; link: string | null; from: Source | null }
 interface Column { path: string; sql: string; field: Field; kind: string; source: Source }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const on = (v: unknown) => loopar.utils.trueValue(v);
 
 /** The fields of an entity a report may use, by name. */
@@ -400,7 +399,7 @@ export async function reportResult(raw: unknown, user: string | null = loopar.au
   if (denied.length) return { denied };
   if (problems.length) return { issue: problems.slice(0, 5).join("\n") };
 
-  const { now, before } = periodDays(report.period, localToday());
+  const { now, before } = periodDays(report.period, businessToday());
   const current = await read(plan, now, user);
   const past = before ? await read(plan, before, user) : null;
 

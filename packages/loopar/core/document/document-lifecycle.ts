@@ -81,15 +81,13 @@ export function lockedFieldNames(entity, status) {
 // Columns the framework writes on its own (timestamps, version, position).
 const FRAMEWORK = new Set(['id', 'name', 'parent_document', 'parent_id', CHILD_POSITION_COLUMN, ...AUDIT_COLUMN_SET]);
 
-const pad = (n) => String(n).padStart(2, '0');
 function comparable(v) {
   if (v === null || v === undefined || v === '') return '';
   if (v === true) return '1';
   if (v === false) return '0';
-  if (v instanceof Date) {
-    if (Number.isNaN(v.getTime())) return '';
-    const midnight = !v.getHours() && !v.getMinutes() && !v.getSeconds() && !v.getMilliseconds();
-    return midnight ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}` : `t${v.getTime()}`;
+  // An instant is compared as it is stored: the business's wall time.
+  if (v instanceof Date || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/i.test(v))) {
+    v = loopar.dateUtils.getDateTime(v, 'DB') ?? '';
   }
   if (typeof v === 'object') return JSON.stringify(v);
   const s = String(v).trim();

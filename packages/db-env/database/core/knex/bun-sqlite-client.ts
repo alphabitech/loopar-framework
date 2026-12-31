@@ -12,6 +12,7 @@ import { Database } from 'bun:sqlite';
 import type { Knex } from 'knex';
 import Client_BetterSQLite3 from 'knex/lib/dialects/better-sqlite3/index.js';
 import './safe-schema.ts';
+import { isAuditInstant, sqliteInstant } from './audit-instants.ts';
 
 class BunSQLite extends Client_BetterSQLite3 {
   declare connectionSettings: { filename: string; options?: { readonly?: boolean } };
@@ -47,7 +48,10 @@ class BunSQLite extends Client_BetterSQLite3 {
 
     // A statement that returns rows (select, pragma, … returning).
     if (statement.columnNames.length > 0) {
-      obj.response = statement.all(...bindings);
+      const rows = statement.all(...bindings) as Record<string, unknown>[];
+      const instants = statement.columnNames.filter(isAuditInstant);
+      if (instants.length) for (const row of rows) for (const name of instants) row[name] = sqliteInstant(row[name]);
+      obj.response = rows;
       return obj;
     }
 

@@ -25,6 +25,7 @@ import Core from "./core.ts";
 import { requireDriver, serverConnectionOptions } from "./server-connection.ts";
 import { BunSQLiteClient } from "./bun-sqlite-client.ts";
 import { BunPostgresClient } from "./bun-postgres-client.ts";
+import { isAuditInstant } from "./audit-instants.ts";
 
 
 /** IANA zone of this process (TZ or the system's), or null when unusable in SQL. */
@@ -92,6 +93,8 @@ export default class Connector extends Core {
     const dbConfig   = this.dbConfig;
     const connection = dbConfig.connection || {};
 
+    /** Minutes MySQL's clock is ahead of UTC, once connected. */
+    let serverOffset: number | null = null;
     try {
       this.knex = knex({
         client: "mysql2",
@@ -103,12 +106,27 @@ export default class Connector extends Core {
           database: database || dbConfig.database,
           // mysql2 accepts named placeholders if we ever need them
           namedPlaceholders: true,
+          // Dates as the text that is stored, like SQLite and Postgres: a
+          // date_time is a wall time of the business (see bun-postgres-client).
+          typeCast: (field, next) => {
+            if (!["DATE", "DATETIME", "TIMESTAMP"].includes(field.type)) return next();
+            // An instant, written by MySQL's clock and given in its zone: only
+            // when that isn't this process's does the driver read another hour.
+            if (isAuditInstant(field.name)) {
+              if (serverOffset === null || serverOffset === -new Date().getTimezoneOffset()) return next();
+              const own = field.string();
+              return own === null ? null : new Date(Date.parse(`${own.slice(0, 19).replace(" ", "T")}Z`) - serverOffset * 60_000);
+            }
+            const text = field.string();
+            return text === null ? null : field.type === "DATE" ? text : text.slice(0, 19);
+          },
         },
         pool: { min: 0, max: 5, acquireTimeoutMillis: 30_000, idleTimeoutMillis: 10_000 },
         ...dbConfig.options,
       });
 
-      await this.knex.raw("SELECT 1");
+      const [[clock]] = await this.knex.raw("SELECT ROUND(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) / 60) AS offset_minutes");
+      serverOffset = Number(clock.offset_minutes);
     } catch (e) {
       if (!database) {
         await this.connectMySQL("information_schema");
@@ -147,11 +165,12 @@ export default class Connector extends Core {
         },
         pool: {
           min: 0, max: 5, acquireTimeoutMillis: 30_000, idleTimeoutMillis: 10_000,
-          // date_time values are written as this process's local wall time
+          // date_time values are wall times of the business, written as text
           // ('YYYY-MM-DD HH:mm:ss', see dynamic-field) into timestamptz
-          // columns, which read that text in the SESSION's time zone. A
-          // server set to another zone (UTC in most containers) shifted
-          // every stored time by the offset. The session follows Node.
+          // columns, which read that text in the SESSION's time zone. The
+          // session follows this process, and so does the client that turns
+          // them back into the same text: whatever the zone, what is read is
+          // what was written.
           afterCreate: (conn, done) => {
             const zone = processTimeZone();
             if (!zone) return done(null, conn);

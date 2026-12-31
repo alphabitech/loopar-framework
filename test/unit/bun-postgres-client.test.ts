@@ -27,8 +27,8 @@ describe.skipIf(!pg)("Bun.SQL under Knex (Postgres)", () => {
     expect(rows[0]).toMatchObject({ flag: false, qty: 7, meta: { a: 1 }, raw: [1, 2], note: '{"x":1}', tags: ["a", 'q"x', null] });
     expect(Number(rows[0].price)).toBe(0.75);
     expect(new Date(rows[0].seen_at).getTime()).toBe(when.getTime());
-    // A zone-less date reads as that day here, as pg did (not UTC midnight).
-    expect([rows[0].day.getFullYear(), rows[0].day.getMonth() + 1, rows[0].day.getDate()]).toEqual([2026, 12, 11]);
+    // A day is a day: text, as SQLite gives it, whatever the zone.
+    expect(rows[0].day).toBe("2026-12-11");
     expect(rows[1]).toMatchObject({ flag: false, qty: 3, meta: { c: 2 }, raw: "s", note: "plain", tags: [], seen_at: null });
   });
 

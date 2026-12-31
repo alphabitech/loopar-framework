@@ -2,11 +2,10 @@
 
 import { translateRecord } from '../server/i18n.ts';
 import { loopar } from '../loopar.ts';
+import { businessToday } from './date-utils.ts';
 
 /** Cookie holding the announcement a visitor closed (its name). */
 export const ANNOUNCEMENT_DISMISSED_COOKIE = 'loopar_announcement_closed';
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /**
  * The announcement a website shows now: published, for this app, within its
@@ -15,7 +14,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  */
 export async function activeAnnouncement(app) {
   if (!app || !loopar.getRef('Announcement')) return null;
-  const now = today();
+  const now = businessToday();
   try {
     const row = await loopar.db.qx()('Announcement')
       .select(['name', 'headline', 'message', 'link_label', 'link_url', 'variant', 'dismissible',

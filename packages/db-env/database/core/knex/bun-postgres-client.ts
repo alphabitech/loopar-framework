@@ -22,6 +22,7 @@ import { SQL } from 'bun';
 import type { Knex } from 'knex';
 import Client_PG from 'knex/lib/dialects/postgres/index.js';
 import './safe-schema.ts';
+import { isAuditInstant } from './audit-instants.ts';
 
 type Settings = {
   host?: string; port?: number; user?: string; password?: string; database?: string;
@@ -40,26 +41,34 @@ function toParam(value: unknown): unknown {
   return value;
 }
 
-// Column types (OIDs) that carry no zone: Bun.SQL reads them as UTC, pg as
-// local wall time. `date` 2026-12-11 must stay Dec 11 in America/New_York.
+// Column types (OIDs) that carry no zone. A `date` is a day, not an instant:
+// it is given as 'YYYY-MM-DD', as SQLite does, so it is the same day in every
+// zone and compares as text.
 const DATE_OID = 1082;
 const TIMESTAMP_OID = 1114;
+const TIMESTAMPTZ_OID = 1184;
 
-/** pg's reading of a zone-less value: the same wall-clock fields, in local time. */
-const asLocal = (d: Date) => new Date(
-  d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(),
-  d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds(),
-);
+/*
+ * A date_time is a wall time of the business ("2026-12-02 15:00:00"), whatever
+ * zone the server is in: it is given back as the text that was stored, as
+ * SQLite does. Postgres keeps it in a timestamptz, read in the session's zone
+ * (this process's: see connector.ts), so the text is the instant in that zone.
+ * As a Date it was another hour wherever server and Company differ — and each
+ * save moved it again. The audit columns are instants (now()): they stay Dates.
+ */
+const wallText = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
 
-function localizeZonelessDates(result: any, rows: Record<string, unknown>[]) {
-  const names = (result.columns || [])
-    .filter((c: { type: number }) => c.type === DATE_OID || c.type === TIMESTAMP_OID)
-    .map((c: { name: string }) => c.name);
-  if (!names.length) return;
+function plainDates(result: any, rows: Record<string, unknown>[]) {
+  const columns = (result.columns || []).filter((c: { type: number; name: string }) => [DATE_OID, TIMESTAMP_OID, TIMESTAMPTZ_OID].includes(c.type) && !isAuditInstant(c.name));
+  if (!columns.length) return;
   for (const row of rows) {
-    for (const name of names) {
+    for (const { name, type } of columns) {
       const v = row[name];
-      if (v instanceof Date && !Number.isNaN(v.getTime())) row[name] = asLocal(v);
+      if (v instanceof Date && !Number.isNaN(v.getTime())) row[name] = type === DATE_OID ? v.toISOString().slice(0, 10)
+        : type === TIMESTAMP_OID ? v.toISOString().slice(0, 19).replace('T', ' ') : wallText(v);
     }
   }
 }
@@ -157,7 +166,7 @@ class BunPostgres extends Client_PG {
       throw new Error('The transaction was rolled back, not committed: one of its statements had failed');
     }
     const rows = Array.from(result) as Record<string, unknown>[];
-    localizeZonelessDates(result, rows);
+    plainDates(result, rows);
     obj.response = { rows, rowCount: result.count ?? rows.length, command: result.command };
     return obj;
   }
@@ -167,7 +176,7 @@ class BunPostgres extends Client_PG {
     try {
       const result: any = await run(connection, obj);
       const rows = Array.from(result) as Record<string, unknown>[];
-      localizeZonelessDates(result, rows);
+      plainDates(result, rows);
       for (const row of rows) stream.write(row);
       stream.end();
     } catch (err) {

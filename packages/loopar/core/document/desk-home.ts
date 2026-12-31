@@ -14,6 +14,7 @@
  *  - activity_feed: what the rest of the team changed lately.
  */
 import { loopar } from '../loopar.ts';
+import { businessInstant } from '../global/date-utils.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { getCompany } from '../global/company.ts';
 import { debugCollector } from '../debug/collector.ts';
@@ -365,7 +366,7 @@ export async function activityFeed(data: { limit?: number | string } = {}, user 
         entity: ref.__NAME__,
         name: ev.document_name,
         title: titles[ref.__NAME__]?.[ev.document_name] || ev.document_name,
-        at: ev.event_at,
+        at: businessInstant(ev.event_at)?.toISOString() ?? null,
         single: !!ref.is_single,
         live: live && ev.action !== 'Deleted',
       };

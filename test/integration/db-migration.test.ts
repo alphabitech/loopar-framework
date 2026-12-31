@@ -139,7 +139,7 @@ test("the job moves the tenant and it boots on Postgres", { skip }, async () => 
     assert.equal(await loopar.db.getValue("User", "name", "Administrator"), "Administrator");
     const notes = await loopar.db.knex("Legacy Notes").orderBy("id");
     assert.equal(notes[0].qty, null);
-    assert.ok(notes[0].seen_at instanceof Date);
+    assert.match(String(notes[0].seen_at), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, "a date, given as text in every engine");
     assert.equal(notes[1].qty, 5);
     assert.equal(Number(notes[0].seen_ts), 1793119200038, "an epoch-ms integer widens the column to BIGINT");
     assert.equal((await loopar.db.knex("Role").first("legacy_flag")).legacy_flag, "kept");

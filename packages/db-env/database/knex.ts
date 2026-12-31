@@ -21,6 +21,8 @@ export class KnexORM extends Connector {
   /** Set by setPage(); makePagination() falls back to defaults. */
   declare pagination: Pagination | undefined;
   executionTimeInsertedIds = {};
+  /** PostgreSQL: the sequence behind each table's `id`, once it is known to be past every row (null: it has none). */
+  #idSequences = new Map<string, string | null>();
 
   static _bus = new EventEmitter();
   static _pipeline = new Map();
@@ -165,7 +167,7 @@ export class KnexORM extends Connector {
     const STRING_LITERAL_MAP = { null: null, undefined: null, true: true, false: false };
     return Object.entries(data).reduce((acc, [key, value]) => {
       if (value === undefined) { acc[key] = null; return acc; }
-      if (value !== null && typeof value === "object") { acc[key] = JSON.stringify(value); return acc; }
+      if (value !== null && typeof value === "object" && !(value instanceof Date)) { acc[key] = JSON.stringify(value); return acc; }
       if (typeof value === "string" && Object.prototype.hasOwnProperty.call(STRING_LITERAL_MAP, value)) {
         acc[key] = STRING_LITERAL_MAP[value];
         return acc;
@@ -309,7 +311,9 @@ export class KnexORM extends Connector {
       const currentId = parseInt(data.id) || 0;
       data.id = currentId && currentId >= nextId ? currentId : nextId;
 
-      await this.qx()(document).insert(data);
+      await this.#insertWithId(document, data);
+      // An id ahead of the sequence: the next ones follow it.
+      if (data.id > nextId) this.#idSequences.delete(document);
     }
 
     this.#emitAfter("afterCreate", { document, doc: data });
@@ -320,11 +324,77 @@ export class KnexORM extends Connector {
     return result?.max || 0;
   }
 
+  /**
+   * The id of the next record. Several processes write in one site (the cores
+   * of config/core.json, a reload that overlaps, a script), so on PostgreSQL
+   * the database gives it: no two of them get the same, and none waits for
+   * another's transaction. Elsewhere it is the highest one plus one, and
+   * #insertWithId() deals with the one another process took first.
+   */
   async nextId(document) {
+    const sequence = this.isPostgresLike ? await this.#idSequence(document) : null;
+    if (sequence) {
+      const [row] = this.unwrapRawRows(await this.qx().raw("select nextval(?::regclass) as id", [sequence]));
+      return Number(row.id);
+    }
     const maxId   = await this.maxId(document);
     const tracked = this.executionTimeInsertedIds[document] || 0;
     this.executionTimeInsertedIds[document] = Math.max(maxId, tracked) + 1;
     return this.executionTimeInsertedIds[document];
+  }
+
+  /**
+   * The sequence of a table's `id`. Rows written with an id of their own (an
+   * import, a restored backup, older versions of the framework) leave it
+   * behind: it is moved past them the first time a process uses it.
+   */
+  async #idSequence(document): Promise<string | null> {
+    const known = this.#idSequences.get(document);
+    if (known !== undefined) return known;
+    const table = this.escapeId(document);
+    // Only when `id` is the key: that is what #insertWithId() leans on.
+    const [row] = this.unwrapRawRows(await this.qx().raw(
+      `select pg_get_serial_sequence(?, 'id') as name where exists (
+         select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+         where i.indrelid = ?::regclass and i.indisunique and i.indnatts = 1 and i.indpred is null and a.attname = 'id')`, [table, table]));
+    const sequence = row?.name ?? null;
+    if (sequence) {
+      await this.qx().raw(
+        `select setval(?::regclass, m.top) from (select max(id) as top from ${table}) m where m.top >= (select last_value from ${sequence})`, [sequence]);
+    }
+    this.#idSequences.set(document, sequence);
+    return sequence;
+  }
+
+  /**
+   * Inserts a row with the id it was given or, when somebody took it first,
+   * with another one. On PostgreSQL the conflict must not be an error: it
+   * would end the open transaction.
+   */
+  async #insertWithId(document, data) {
+    if (this.isPostgresLike && this.#idSequences.get(document)) {
+      for (let tries = 0; tries < 20; tries++) {
+        const written = await this.qx()(document).insert(data).onConflict("id").ignore().returning("id");
+        if (written.length) return;
+        this.#idSequences.delete(document);
+        data.id = await this.nextId(document);
+      }
+    }
+    try {
+      await this.qx()(document).insert(data);
+    } catch (e) {
+      if (!this.#isTakenId(document, e)) throw e;
+      delete data.id; // the database numbers it
+      const [id] = await this.qx()(document).insert(data);
+      data.id = Number(id);
+    }
+  }
+
+  /** The error of an id that is already in the table (SQLite, MySQL), not of any other unique column. */
+  #isTakenId(document, error) {
+    const message = String(error?.message || "");
+    return (this.isSQLiteLike && message.includes(`UNIQUE constraint failed: ${document}.id`))
+      || (this.isMySQLLike && error?.code === "ER_DUP_ENTRY" && /for key '(?:[^']*\.)?PRIMARY'/.test(message));
   }
 
   async setValue(...args) {

@@ -13,7 +13,7 @@ function slugify(input = '') {
     .slice(0, 120);
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => loopar.dateUtils.getDateTime(new Date(), 'DB').slice(0, 10);
 
 /**
  * A legal text a website publishes (Privacy Notice, Terms of Use…), written

@@ -1,4 +1,5 @@
 import { loopar } from '../loopar.ts';
+import { businessClock } from '../global/date-utils.ts';
 
 /**
  * Naming series: sequential, human-readable document names (CLI-0001).
@@ -39,7 +40,7 @@ export function namingSeriesError(pattern) {
   return null;
 }
 
-function resolve(pattern, date = new Date()) {
+function resolve(pattern, date = businessClock()) {
   let prefix = "", suffix = "", width = 0;
   for (const part of String(pattern).split(".")) {
     if (/^#+$/.test(part)) { width = part.length; continue; }

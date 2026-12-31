@@ -1,5 +1,5 @@
 import { format as Format, setHours, setMinutes, setSeconds } from 'date-fns';
-import { instantToWall } from './wall-time.ts';
+import { instantToWall, wallToInstant } from './wall-time.ts';
 import { regional } from './format.ts';
 
 // 'YYYY-MM-DD' (optionally with a time, no zone): `new Date()` reads a bare
@@ -100,7 +100,31 @@ const getTime = (date: any = new Date(), format?: string) => {
   return time;
 }
 
+// ---- the business's clock ---------------------------------------------------
+// "Now", "today" and any schedule are the business's (the Company's time zone),
+// never the server's: a server in UTC is already on tomorrow at 7 PM in New York.
+
+/** An instant (now) as the wall time a date_time field stores: "YYYY-MM-DD HH:mm:ss". */
+const businessNow = (date: Date = new Date()) => instantToWall(date, regional().timeZone);
+
+/** The business's day: "YYYY-MM-DD". */
+const businessToday = (date: Date = new Date()) => businessNow(date).slice(0, 10);
+
+/**
+ * A Date whose own fields (getHours, getDate…) are the business's: to work out
+ * calendar steps. It is not an instant; back to one with businessInstant().
+ */
+const businessClock = (date: Date = new Date(), timeZone = regional().timeZone) => parseDate(instantToWall(date, timeZone));
+
+/** A stored date_time (or a businessClock() Date) → the instant it stands for, or null. */
+const businessInstant = (value: any, timeZone = regional().timeZone) =>
+  wallToInstant(value instanceof Date ? Format(value, "yyyy-MM-dd HH:mm:ss") : value, timeZone);
+
 export {
+  businessNow,
+  businessToday,
+  businessClock,
+  businessInstant,
   parseDate,
   isValidDate,
   getDate,

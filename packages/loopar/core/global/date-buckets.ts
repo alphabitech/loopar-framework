@@ -1,5 +1,7 @@
 'use strict';
 
+import { businessToday } from './date-utils.ts';
+
 /**
  * Time buckets of a day (`YYYY-MM-DD`), shared by dashboards and list reports
  * (server and client). Bucketing is done in code, not in SQL: date functions
@@ -20,11 +22,12 @@ const utc = (day) => new Date(`${day}T00:00:00Z`);
 
 export const isoDay = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 
-/** 'YYYY-MM-DD' of a stored date/datetime (string or Date), or null. */
+/** 'YYYY-MM-DD' of a stored date/datetime, or null. An instant (a Date, "…Z": when a record was created) counts on the business's day. */
 export function dayOf(value) {
   if (value == null || value === "") return null;
-  if (value instanceof Date) return isNaN(value.getTime()) ? null : isoDay(value);
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : businessToday(value);
   const s = String(value);
+  if (/T.*Z$/.test(s)) return dayOf(new Date(s));
   return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null;
 }
 

@@ -241,7 +241,8 @@ export function convertValue(value: unknown, col: Pick<TargetColumn, 'name' | 't
     if (/^-?\d{10,}$/.test(str)) return fromEpoch(Number(str));
     if (/^0000-00-00/.test(str)) return null;   // MySQL's "zero date": no date
     if (!/^\d{4}-\d{2}-\d{2}/.test(str) || Number.isNaN(Date.parse(str.replace(' ', 'T')))) return invalid('not a date');
-    return t === 'date' ? str.slice(0, 10) : str;
+    // An ISO with its zone: MySQL refuses it as text.
+    return t === 'date' ? str.slice(0, 10) : /T.*(Z|[+-]\d{2}:?\d{2})$/i.test(str) ? new Date(str) : str;
   }
   if (TIME_TYPES.test(t)) {
     return /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(str) ? str : invalid('not a time');

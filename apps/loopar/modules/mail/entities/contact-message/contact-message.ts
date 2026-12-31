@@ -225,7 +225,8 @@ export default class ContactMessage extends BaseDocument {
   async checkRateLimit(maxRequests = 5, windowMinutes = 15) {
     if (!this.ip_address) return;
 
-    const windowStart = new Date(Date.now() - windowMinutes * 60 * 1000).toISOString();
+    // As submitted_at is stored: the business's wall time.
+    const windowStart = loopar.dateUtils.getDateTime(new Date(Date.now() - windowMinutes * 60 * 1000), 'DB');
 
     const result = await loopar.db.rawQuery(
       `SELECT COUNT(*) as count FROM ${loopar.db.tableName('Contact Message')}

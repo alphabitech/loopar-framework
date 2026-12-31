@@ -1,6 +1,7 @@
 'use strict';
 
 import { loopar } from '../loopar.ts';
+import { businessClock } from '../global/date-utils.ts';
 import { LIST_CONTROL_PARAMS } from './list-state.ts';
 import { REPORT_PARAMS, parseReportSpec } from '../global/list-report.ts';
 import { parseSort } from '../global/list-settings.ts';
@@ -159,7 +160,7 @@ export function emailRecipients(text) {
   return out;
 }
 
-/** Whether a view on `schedule`, last sent on `lastDay`, is due at `now` (server-local time). */
+/** Whether a view on `schedule`, last sent on `lastDay`, is due at `now` (a businessClock() time). */
 export function scheduledEmailDue(schedule, lastDay, now = new Date()) {
   if (!['daily', 'weekly', 'monthly'].includes(schedule)) return false;
   if (now.getHours() < SEND_FROM_HOUR || lastDay === localDay(now)) return false;
@@ -246,7 +247,8 @@ export async function savedViewTable(view) {
  * table in the body and the whole of it attached as CSV. A view whose owner
  * no longer may export the list is skipped. → summary for the job log.
  */
-export async function sendScheduledViews(now = new Date()) {
+export async function sendScheduledViews(at = new Date()) {
+  const now = businessClock(at);
   if (!installed()) return 'Saved views are not installed';
 
   let rows;

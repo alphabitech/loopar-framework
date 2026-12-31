@@ -112,7 +112,7 @@ export default class PageViewController extends BaseController {
         is_internal: 0,
         scroll_depth: 0,
         active_ms: 0,
-        visit_date: new Date().toISOString().split("T")[0],
+        visit_date: loopar.dateUtils.getDateTime(new Date(), "DB").slice(0, 10),
         created_at: new Date().toISOString(),
       });
     } catch (error) {

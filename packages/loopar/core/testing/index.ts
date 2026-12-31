@@ -163,14 +163,19 @@ export function writeTestApp(root: string, name: string, entities: Record<string
 }
 
 /**
- * The test tenant's database: SQLite, or PostgreSQL to run a suite against it —
+ * The test tenant's database: SQLite, or PostgreSQL / MySQL to run a suite against it —
  *   LOOPAR_TEST_DIALECT=postgres LOOPAR_TEST_PG='{"host":…,"port":…,"user":…,"password":…}'
+ *   LOOPAR_TEST_DIALECT=mysql LOOPAR_TEST_MYSQL='{…}'
  * (one database per test file, `db_<tenant>`, created by the installer).
  */
 function testDbConfig(name: string) {
   if (process.env.LOOPAR_TEST_DIALECT === "postgres") {
     if (!process.env.LOOPAR_TEST_PG) throw new Error("[test] LOOPAR_TEST_DIALECT=postgres needs LOOPAR_TEST_PG (connection JSON)");
     return { dialect: "postgres", connection: JSON.parse(process.env.LOOPAR_TEST_PG), database: `db_${name}`.toLowerCase() };
+  }
+  if (process.env.LOOPAR_TEST_DIALECT === "mysql") {
+    if (!process.env.LOOPAR_TEST_MYSQL) throw new Error("[test] LOOPAR_TEST_DIALECT=mysql needs LOOPAR_TEST_MYSQL (connection JSON)");
+    return { dialect: "mysql", connection: JSON.parse(process.env.LOOPAR_TEST_MYSQL), database: `db_${name}`.toLowerCase() };
   }
   return { dialect: "sqlite", connection: {}, database: `db_${name}` };
 }

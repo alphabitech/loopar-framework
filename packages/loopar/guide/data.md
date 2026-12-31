@@ -44,4 +44,7 @@ await loopar.deleteDocument('Guard Post', name);
 - `loopar.db` sees every record: it knows nothing of who is asking. In an action that answers a list, see permissions.
 - Never one query per row: read the names first, then all the others with one `getAll` and a map.
 - Values never go inside an SQL text: `query().where()`, or `rawQuery(sql, [values])`. It has to run on SQLite, MySQL and PostgreSQL.
-- Dates are stored as wall time of the company, `YYYY-MM-DD` or `YYYY-MM-DD HH:mm:ss`.
+- Dates are stored as wall time of the company, `YYYY-MM-DD` or `YYYY-MM-DD HH:mm:ss`, and read as that text in every engine: never the server's zone, never UTC.
+  - Now and today, as stored: `loopar.dateUtils.getDateTime(new Date(), 'DB')`, and its first 10 characters. Not `toISOString()` nor `getHours()`: the server is usually in UTC.
+  - To compare with an instant or send it out: `wallToInstant(value, currentTimeZone())`; back: `instantToWall(date, currentTimeZone())` (both from `loopar`).
+  - Only `__created_at__`, `__updated_at__` and `__deleted_at__` are instants: `new Date(value)`.

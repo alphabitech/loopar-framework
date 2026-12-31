@@ -13,6 +13,7 @@
  * This file serves the data of their elements, whichever they belong to.
  */
 import { loopar } from '../loopar.ts';
+import { businessClock } from '../global/date-utils.ts';
 import { fileManage } from '../file-manage.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { isAuditableEntity, CREATED_BY_COLUMN } from '../global/audit.ts';
@@ -70,11 +71,11 @@ export function appDashboardStructure(name) {
 const pad = (n) => String(n).padStart(2, "0");
 const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-/** "@today", "@month_start", "@year_start" (local dates), each with an optional "+N" / "-N" days. */
+/** "@today", "@month_start", "@year_start" (the business's dates), each with an optional "+N" / "-N" days. */
 const DATE_TOKEN = /@(today|month_start|year_start)([+-]\d+)?/g;
 
 function dateToken(_, base, shift) {
-  const now = new Date();
+  const now = businessClock();
   const d = base === "today" ? now : new Date(now.getFullYear(), base === "month_start" ? now.getMonth() : 0, 1);
   if (shift) d.setDate(d.getDate() + parseInt(shift, 10));
   return isoDay(d);

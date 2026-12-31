@@ -35,6 +35,7 @@ import type { Knex } from "knex";
 import type { DbConfig, EntityMeta, HttpError, Row, TxState } from "../../types.ts";
 import { orphanManager } from "./orphan-manager.ts";
 import { wireQueryProbes } from "./query-probes.ts";
+import { isAuditInstant } from "./audit-instants.ts";
 
 /** Default (precision, scale) of the fixed-precision formats — those of COLUMN_FORMATS' `sql`. */
 const DECIMAL_DEFAULTS = { decimal: [10, 2], currency: [18, 4], percent: [7, 4] };
@@ -172,7 +173,24 @@ function isNumericColumnType(rawType) {
 
 function coerceValueForColumn(value, colMeta) {
   if (value === "" && isNumericColumnType(colMeta?.type)) return null;
+  if (/datetime|timestamp/i.test(String(colMeta?.type || "")) && isInstant(value)) return instantForColumn(value, colMeta);
   return value;
+}
+
+/** A moment that says its zone: a Date, or an ISO text ("…Z", "…-05:00"). */
+const isInstant = (value) => value instanceof Date
+  || (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/i.test(value));
+
+/**
+ * What a datetime column keeps of an instant: the business's wall time, like
+ * every date_time field, however the row is written. The audit columns keep
+ * the instant itself (SQLite has no type for it: UTC text, as its own clock writes).
+ */
+function instantForColumn(value, colMeta) {
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return value;
+  if (!isAuditInstant(colMeta.name)) return loopar.dateUtils.getDateTime(date, "DB");
+  return /postgres|cockroach|redshift|mysql|mariadb/i.test(loopar.getDbConfig()?.dialect || "") ? date : date.toISOString().slice(0, 19).replace("T", " ");
 }
 
 /** Number families SQLite stores alike (REAL): Knex creates them all as FLOAT. */

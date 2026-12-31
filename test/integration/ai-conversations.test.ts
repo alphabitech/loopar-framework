@@ -147,11 +147,15 @@ test("an error is an answer; the message can be answered again", () => t.run(asy
 }));
 
 test("one request at a time in a conversation", () => t.run(async () => {
-  answers = [{ content: "uno" }];
+  // It answers when it is told to: the job is still at work below.
+  let answer!: () => void;
+  const asked = new Promise<void>((ok) => { answers = [{ wait: (res: http.ServerResponse) => { answer = () => res.end(streamed({ content: "uno" })); ok(); } }]; });
   const { name, job } = await call("say", { content: "a" }, { wait: false });
+  await asked;
   assert.equal((await call("open", { name })).job.id, job.id);
   await assert.rejects(async () => call("say", { name, content: "b" }), /still working/);
   await assert.rejects(async () => call("remove", { name }), /still working/);
+  answer();
   while (["queued", "running"].includes(getJob(job.id).state)) await new Promise((ok) => { setTimeout(ok, 15); });
 }));
 

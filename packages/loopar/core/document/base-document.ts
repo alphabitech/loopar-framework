@@ -6,6 +6,7 @@ import CoreDocument from './core-document.ts';
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
 import { Op } from 'db-env';
+import { businessInstant, businessNow } from '../global/date-utils.ts';
 import { multipleValues } from '../global/element-definition.ts';
 import { CREATED_BY_COLUMN } from '../global/audit.ts';
 import { requestOwnerFilter } from '../auth/record-scope.ts';
@@ -37,15 +38,13 @@ const REPORT_MAX_ROWS = 1000;
 /** Records one export carries. */
 export const EXPORT_MAX_ROWS = 50000;
 
-const pad2 = (n) => String(n).padStart(2, "0");
 /** A stored value as text for a file: dates as `YYYY-MM-DD[ HH:mm:ss]`. */
 function plainValue(value) {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) {
-    if (isNaN(value.getTime())) return "";
-    const day = `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
-    const time = `${pad2(value.getHours())}:${pad2(value.getMinutes())}:${pad2(value.getSeconds())}`;
-    return time === "00:00:00" ? day : `${day} ${time}`;
+  // When a record was created or changed: an instant, on the business's clock.
+  if (value instanceof Date || (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value))) {
+    const date = new Date(value);
+    return isNaN(date.getTime()) ? "" : businessNow(date);
   }
   return typeof value === "object" ? JSON.stringify(value) : value;
 }
@@ -69,8 +68,16 @@ function combineSConditions(...conditions) {
 }
 
 
+/** What the user filters a record's own dates by (the business's clock) → as the database keeps them. */
+function auditMoment(value) {
+  const at = typeof value === "string" && value ? businessInstant(value) : null;
+  if (!at) return value;
+  return loopar.db.isSQLiteLike ? at.toISOString().slice(0, 19).replace("T", " ") : at;
+}
+
 /** Condition of a filter with an operator (global/list-filters.ts), for the query builder. */
 export function operatorCondition({ field, op, value }, kind) {
+  if (field in SYSTEM_DATE_FIELDS) value = Array.isArray(value) ? value.map(auditMoment) : auditMoment(value);
   const textual = kind === "text" || kind === "choice";
   // SQL leaves NULL out of every negative comparison: "is not X" includes the empty ones.
   const orEmpty = (condition) => ({ [Op.or]: [condition, { [field]: null }] });

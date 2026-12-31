@@ -10,6 +10,7 @@
  * buckets are the ones list reports use (global/date-buckets.ts).
  */
 import { loopar } from '../loopar.ts';
+import { businessToday } from '../global/date-utils.ts';
 import { fileManage } from '../file-manage.ts';
 import { scopedQuery } from './dashboard.ts';
 import { isoDay, dayOf, bucketOf, nextBucket } from '../global/date-buckets.ts';
@@ -19,9 +20,7 @@ const GRAINS = ["day", "week", "month", "year"];
 const MAX_ROWS = 100000;
 const MAX_BUCKETS = 400;
 
-const pad = (n) => String(n).padStart(2, "0");
 /** Today in the server's local time zone (the UTC date runs ahead in the evening in the Americas). */
-const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 const utc = (day) => new Date(`${day}T00:00:00Z`);
 
@@ -83,7 +82,7 @@ export async function chartData(chart, user = loopar.auth.user()) {
   if (byTime) {
     const grain = GRAINS.includes(chart.time_grain) ? chart.time_grain : "day";
     const span = parseInt(chart.timespan, 10) || 0;
-    const today = localToday();
+    const today = businessToday();
     let from = null;
     if (span > 0) {
       const d = utc(today);

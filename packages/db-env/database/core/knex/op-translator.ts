@@ -72,6 +72,8 @@ function applyFieldClause(qb, field, value) {
   }
 }
 
+const isPostgres = (qb) => /postgres|cockroach|redshift/i.test(qb?.client?.dialect || '');
+
 function applyOperator(qb, field, desc, operand) {
   switch (desc) {
     // Comparison
@@ -84,8 +86,9 @@ function applyOperator(qb, field, desc, operand) {
     case 'lte': qb.where(field, '<=', operand); return;
 
     // Pattern matching
-    case 'like': qb.where(field, 'like', operand); return;
-    case 'notLike': qb.where(field, 'not like', operand); return;
+    // PostgreSQL's LIKE tells capitals apart; SQLite's and MySQL's don't.
+    case 'like': qb.where(field, isPostgres(qb) ? 'ilike' : 'like', operand); return;
+    case 'notLike': qb.where(field, isPostgres(qb) ? 'not ilike' : 'not like', operand); return;
     case 'iLike': qb.where(field, 'ilike', operand); return;
     case 'notILike': qb.where(field, 'not ilike', operand); return;
 

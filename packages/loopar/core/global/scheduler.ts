@@ -7,6 +7,7 @@ import { tenantRegistry } from '../server/tenant-registry.ts';
 import { requestContext } from '../server/router/request-context.ts';
 import { loopar, getTenantInstance } from '../loopar.ts';
 import { loadRegional } from '../server/i18n.ts';
+import { businessClock, businessInstant, businessNow } from './date-utils.ts';
 import { isPrimaryCore } from '../cluster/cluster.ts';
 
 /**
@@ -27,7 +28,7 @@ import { isPrimaryCore } from '../cluster/cluster.ts';
  * first tick after the tenant's next request. State lives in
  * the core entity `Scheduled Job` (one row per tenant job: enabled, last and
  * next run, result), where an admin can disable a job or run it now.
- * Times are server-local. Single-process by design (instances:1): a cluster
+ * Times are the business's (the Company's time zone): "daily at 05:00" is 5 AM there. Single-process by design (instances:1): a cluster
  * would need a DB lock per job before `#run`.
  */
 
@@ -37,11 +38,8 @@ const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 const pad = (n) => String(n).padStart(2, '0');
 const dbTime = (d) => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : null;
-const parseDbTime = (v) => {
-  if (!v) return null;
-  const d = new Date(String(v).replace(' ', 'T'));
-  return isNaN(d.getTime()) ? null : d;
-};
+/** The next run after now, as stored: worked out on the business's clock. */
+const nextRunTime = (schedule) => dbTime(nextRun(schedule, businessClock()));
 
 /** `{ every, at, on }` → readable text, e.g. "weekly on mon at 05:00". */
 export function describeSchedule(s: Record<string, any> = {}) {
@@ -148,13 +146,13 @@ class Scheduler {
     if (!row) {
       await loopar.db.insertRow(ENTITY, {
         name: job.key, app: job.app, job: job.name, label: job.label || job.name, schedule,
-        enabled: 1, next_run_at: dbTime(nextRun(job.schedule)),
+        enabled: 1, next_run_at: nextRunTime(job.schedule),
       });
       row = await loopar.db.getDoc(ENTITY, job.key, ['name', 'enabled', 'next_run_at', 'schedule']);
     } else if (row.schedule !== schedule) {
       // The app changed the schedule: recompute the next run.
-      await loopar.db.updateRow(ENTITY, job.key, { schedule, next_run_at: dbTime(nextRun(job.schedule)) });
-      row = { ...row, schedule, next_run_at: dbTime(nextRun(job.schedule)) };
+      await loopar.db.updateRow(ENTITY, job.key, { schedule, next_run_at: nextRunTime(job.schedule) });
+      row = { ...row, schedule, next_run_at: nextRunTime(job.schedule) };
     }
     return row;
   }
@@ -164,7 +162,7 @@ class Scheduler {
     for (const job of await this.#jobs()) {
       const row = await this.#state(job);
       if (![1, '1', true].includes(row.enabled)) continue;
-      const due = parseDbTime(row.next_run_at);
+      const due = businessInstant(row.next_run_at);
       if (due && due > now) continue;
       await this.#run(job);
     }
@@ -175,7 +173,7 @@ class Scheduler {
     if (this.#running.has(lock)) return { status: 'Running' };
     this.#running.add(lock);
     const started = new Date();
-    await loopar.db.updateRow(ENTITY, job.key, { last_status: 'Running', last_run_at: dbTime(started) });
+    await loopar.db.updateRow(ENTITY, job.key, { last_status: 'Running', last_run_at: businessNow(started) });
 
     let status = 'Success', result = '';
     try {
@@ -193,7 +191,7 @@ class Scheduler {
       last_status: status,
       last_result: String(result).slice(0, 2000),
       last_duration_ms: Date.now() - started.getTime(),
-      next_run_at: dbTime(nextRun(job.schedule, new Date())),
+      next_run_at: nextRunTime(job.schedule),
     });
     return { status, result };
   }

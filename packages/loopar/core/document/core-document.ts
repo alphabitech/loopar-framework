@@ -628,9 +628,7 @@ export default class CoreDocument {
         await this.#childRows(entity, parentId).whereIn("name", removed).delete();
       }
 
-      let nextId = null;
       for (const { name, data, original } of writes) {
-        if (!name) data.id = nextId = (nextId == null ? await loopar.db.nextId(entity) : nextId + 1);
         // Existing rows carry their stored values: the child entity's
         // protected/system fields are checked on save like any record's.
         const document = await documentManage.newDocument(entity, data, name || undefined, false, null, undefined, original ? { ...original } : null);

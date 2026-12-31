@@ -86,6 +86,14 @@ A project of its own, one program for every Loopar of a machine, each of its
 own version. It asks this one through `packages/loopar/bin/agent.ts`, and its
 contract (`bin/agent/contract.ts`) only grows. The guide it reads as files. Nothing here depends on it.
 
+## Dates: one rule, three engines
+
+A `date_time` is the Company's wall time, kept and read as text (`guide/data.md`).
+The server's zone never counts. What touches it is run on SQLite, PostgreSQL and
+MySQL, each with the server and the Company in different zones:
+`test/integration/business-clock.test.ts` has the combinations and how to run it.
+A fix that is tried on one engine, or with both in the same zone, proves nothing.
+
 ## Source files: TypeScript
 
 All the code is TypeScript (`.ts` / `.tsx`): the framework, the root `bin/`

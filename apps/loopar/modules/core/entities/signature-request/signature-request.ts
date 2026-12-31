@@ -1,7 +1,7 @@
 'use strict';
 
 import crypto from 'crypto';
-import { BaseDocument, loopar, getRequest, snapshotHTML, __ } from 'loopar';
+import { BaseDocument, loopar, getRequest, snapshotHTML, currentTimeZone, wallToInstant, __ } from 'loopar';
 import { siteDefaultLanguage, withLanguage } from 'loopar/core/server/i18n';
 import type definition from './signature-request.def.ts';
 
@@ -11,11 +11,10 @@ const DEFAULT_DAYS = 30;
 
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 const nowISO = () => new Date().toISOString();
-/** DB date_time ('YYYY-MM-DD HH:mm:ss', server time) or ISO → ISO (UTC), for the browser to localize. */
+/** A stored date_time (the Company's wall time) or an ISO → ISO (UTC), for the browser to localize. */
 const toISO = (v) => {
   if (!v) return null;
-  const d = new Date(String(v).includes('T') ? v : String(v).replace(' ', 'T'));
-  return isNaN(d.getTime()) ? null : d.toISOString();
+  return wallToInstant(v, currentTimeZone())?.toISOString() ?? null;
 };
 /**
  * What the signer is asked for. Both keep the same evidence; the wording is

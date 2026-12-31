@@ -25,7 +25,7 @@ function countMinutes(markdown = '') {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return loopar.dateUtils.getDateTime(new Date(), 'DB').slice(0, 10);
 }
 
 export default interface Post extends FieldsOf<typeof definition> {}

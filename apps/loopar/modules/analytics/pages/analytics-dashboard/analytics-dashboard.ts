@@ -8,9 +8,7 @@ const ENTITY = 'Page View';
 const WORKSPACE = 'web';
 
 function getFromDate(days = 30) {
-  return new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .split('T')[0];
+  return loopar.dateUtils.getDateTime(new Date(Date.now() - days * 24 * 60 * 60 * 1000), 'DB').slice(0, 10);
 }
 
 function hourExpr(dialect) {

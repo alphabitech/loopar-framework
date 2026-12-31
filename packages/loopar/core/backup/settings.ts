@@ -41,7 +41,10 @@ export const SETTINGS_DEFAULTS = Object.freeze({
 export const SECRET_FIELDS = new Set(['passphrase', 's3_secret_key', 'sftp_password', 'webdav_password', 'gdrive_client_secret', 'gdrive_refresh_token']);
 
 /** A tenant's Backup Settings, typed (normalizeSettings). */
-export type BackupSettings = { -readonly [K in keyof typeof SETTINGS_DEFAULTS]: (typeof SETTINGS_DEFAULTS)[K] extends number ? number : string };
+export type BackupSettings = { -readonly [K in keyof typeof SETTINGS_DEFAULTS]: (typeof SETTINGS_DEFAULTS)[K] extends number ? number : string } & {
+  /** The Company's, for lastSlot() outside its tenant (readSettingsBare). */
+  time_zone?: string | null;
+};
 
 function tenantKey(root: string, tenant: string) {
   const master = process.env.LOOPAR_SECRET_KEY;
@@ -81,7 +84,8 @@ export async function readSettingsBare(root: string, tenant: string): Promise<Ba
         raw[field] = value;
       }
     }
-    return normalizeSettings(raw);
+    const zone = await knex('Document Single Values').where({ document: 'Company', field: 'time_zone' }).first('value').catch(() => null);
+    return { ...normalizeSettings(raw), time_zone: zone?.value || null };
   } catch {
     return normalizeSettings({});
   } finally {
