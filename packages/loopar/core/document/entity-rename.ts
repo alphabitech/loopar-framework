@@ -211,6 +211,11 @@ export async function applyRenameToDatabase({ type, from, to, name_reused = fals
     report.table = true;
   }
 
+  // A single's values: its row of Single is named after it.
+  if (await hasTable("Single") && !(await q()("Single").where({ name: to }).first("id"))) {
+    await q()("Single").where({ name: from }).update({ name: to });
+  }
+
   // 3. Columns that store entity names.
   const bump = (k, n) => { if (n) report.references[k] = (report.references[k] || 0) + n; };
   for (const { table, columns } of await referenceTables()) {

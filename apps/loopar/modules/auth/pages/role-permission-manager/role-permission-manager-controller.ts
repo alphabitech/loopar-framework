@@ -784,7 +784,7 @@ export default class RolePermissionManagerController extends PageController {
 
     const modules = {};
     for (const ref of Object.values(loopar.getRefs() ?? {})) {
-      if (ref.is_child) continue;
+      if (ref.is_child || ref.is_storage) continue;
       const m = PermissionManager.modulesOf(ref.__NAME__);
       if (m.length) modules[ref.__NAME__] = m;
     }

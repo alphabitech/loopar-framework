@@ -112,8 +112,13 @@ export function structureHash(structure: unknown): string {
   return createHash("sha1").update(stable(parseStructure(structure))).digest("hex");
 }
 
+/** Hashes of whole definitions start with it: the ones from before covered the structure alone. */
+export const DEFINITION_HASH_PREFIX = "def:";
+
+/** Everything the file says: the structure and the entity's settings. */
 function definitionHash(data: Record<string, any>): string {
-  return structureHash(data.doc_structure);
+  const settings = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "id" && k !== "doc_structure" && !k.startsWith("__")));
+  return DEFINITION_HASH_PREFIX + structureHash([settings, parseStructure(data.doc_structure)]);
 }
 
 // ---------------------------------------------------------------- writing

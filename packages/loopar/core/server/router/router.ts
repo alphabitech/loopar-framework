@@ -167,7 +167,8 @@ export default class Router extends Middleware {
     // Child entities (form_table rows) have no controller: they are read and
     // written only through their parent document. Refuse any direct route,
     // Administrator included, before trying to resolve a controller file.
-    if (ref.is_child) {
+    // A storage entity neither: what it keeps is asked to its owner.
+    if (ref.is_child || ref.is_storage) {
       loopar.throw({
         code: 404,
         message: `Document ${ref.__NAME__} not found.`

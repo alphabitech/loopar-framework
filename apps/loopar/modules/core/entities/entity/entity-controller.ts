@@ -42,6 +42,7 @@ export default class EntityController extends BaseController {
         ...row,
         is_single: ref?.is_single || 0,
         is_child: ref?.is_child || 0,
+        is_storage: ref?.is_storage || 0,
         type: ref?.__ENTITY__ || "Entity",
       };
     });

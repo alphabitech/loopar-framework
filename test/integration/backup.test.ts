@@ -31,7 +31,7 @@ after(async () => {
   await t?.teardown();
 });
 
-const settingValue = (field?) => loopar.db.knex("Document Single Values").where({ document: "Backup Settings", field }).first();
+const settingValue = async (field?) => ({ value: (await loopar.db.singleValues("Backup Settings"))?.[field] });
 
 test("Backup Settings is installed; secrets are stored encrypted and read back outside the core", async () => {
   await t.run(async () => {

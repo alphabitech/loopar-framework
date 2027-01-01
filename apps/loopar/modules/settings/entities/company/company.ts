@@ -1,6 +1,6 @@
 'use strict';
 
-import { BaseDocument, loopar, invalidateRegional } from 'loopar';
+import { BaseDocument, loopar, invalidateRegional, loadRegional } from 'loopar';
 import { usesCompanyBrand } from '../system-settings/theme-css.ts';
 import type definition from './company.def.ts';
 
@@ -29,6 +29,7 @@ export default class Company extends BaseDocument {
   async save(options?) {
     await super.save(options);
     invalidateRegional();
+    await loadRegional();
     await Company.refreshBrandThemes();
   }
 

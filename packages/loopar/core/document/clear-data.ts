@@ -50,7 +50,6 @@ import { multipleValues } from '../global/element-definition.ts';
 
 export const DATA_KINDS = ['config', 'master', 'transaction'];
 
-const SINGLE_VALUES = 'Document Single Values';
 const NAMING_SERIES = 'Naming Series';
 // apps/<app>/clear-data.ts or .js
 const APP_FILE = 'clear-data';
@@ -115,12 +114,8 @@ export function clearPlan({ masters = false } = {}) {
   return { masters, entities, children, unlink, attached };
 }
 
-/** Rows of a kept link that hold a value. */
+/** Rows of a kept link (of an entity with a table) that hold a value. */
 function linkedRows(db, link) {
-  if (link.single) {
-    return db.qx()(SINGLE_VALUES).where({ document: link.entity, field: link.field })
-      .whereNotNull('value').whereNot('value', '');
-  }
   let qb = db.qx()(link.entity).whereNotNull(link.field).whereNot(link.field, '');
   if (link.skipParents) qb = qb.where((w) => w.whereNotIn('parent_document', link.skipParents).orWhereNull('parent_document'));
   // Only some rows: the master records that stay, or their child rows.
@@ -161,9 +156,9 @@ async function keptLinks(db, plan, kept) {
 
 /** The values a kept link holds (names of the target), from every row. */
 async function linkedValues(db, link) {
-  const column = link.single ? 'value' : link.field;
-  const rows = await linkedRows(db, link).select(column);
-  return rows.flatMap((r) => values(r[column], link.multiple));
+  if (link.single) return values((await db.singleValues(link.entity))?.[link.field], link.multiple);
+  const rows = await linkedRows(db, link).select(link.field);
+  return rows.flatMap((r) => values(r[link.field], link.multiple));
 }
 
 /**
@@ -275,15 +270,26 @@ async function withKeysRelaxed(db, tables, fn) {
  * or — when some target records stay — only those values).
  */
 async function unlinkField(db, link, stay) {
-  const column = link.single ? 'value' : link.field;
+  const column = link.field;
+  // What a value becomes; undefined when everything it points to stays.
+  const unlinked = (value) => {
+    const before = values(value, link.multiple);
+    const after = before.filter((v) => stay?.has(v));
+    if (after.length === before.length) return undefined;
+    return after.length ? (link.multiple ? JSON.stringify(after) : after[0]) : null;
+  };
+  if (link.single) {
+    const next = unlinked((await db.singleValues(link.entity))?.[column]);
+    if (next === undefined) return 0;
+    await db.writeSingle(link.entity, { [column]: next }, { quiet: true });
+    return 1;
+  }
   if (!stay?.size) return await linkedRows(db, link).update({ [column]: null });
   let changed = 0;
   for (const row of await linkedRows(db, link).select('id', column)) {
-    const before = values(row[column], link.multiple);
-    const after = before.filter((v) => stay.has(v));
-    if (after.length === before.length) continue;
-    const next = after.length ? (link.multiple ? JSON.stringify(after) : after[0]) : null;
-    await db.qx()(link.single ? SINGLE_VALUES : link.entity).where({ id: row.id }).update({ [column]: next });
+    const next = unlinked(row[column]);
+    if (next === undefined) continue;
+    await db.qx()(link.entity).where({ id: row.id }).update({ [column]: next });
     changed++;
   }
   return changed;
@@ -353,7 +359,7 @@ export async function clearData({ masters = false, onStep = () => {} }: { master
     ...plan.entities,
     ...plan.children.map((c) => c.entity),
     ...plan.attached,
-    ...plan.unlink.map((l) => (l.single ? SINGLE_VALUES : l.entity)),
+    ...plan.unlink.filter((l) => !l.single).map((l) => l.entity),
   ]);
 
   await db.withTransaction(() => withKeysRelaxed(db, tables, async () => {

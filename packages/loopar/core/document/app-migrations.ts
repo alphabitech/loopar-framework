@@ -159,6 +159,9 @@ export async function baselineMigrations(app) {
  */
 function helpers(db, aliases) {
   const columns = async (entity) => new Set((await db.getTableDescription(entity)).map((c) => String(c.name)));
+  // A single has no table: its fields are the keys of its record.
+  const isSingle = (entity) => !!loopar.getRef(entity)?.is_single;
+  const filled = (v) => v !== null && v !== undefined && v !== '';
 
   const api = {
     /**
@@ -168,6 +171,12 @@ function helpers(db, aliases) {
      * that never had the old one has nothing to move.
      */
     async copyColumn(entity, from, to) {
+      if (isSingle(entity)) {
+        const values = await db.singleValues(entity) || {};
+        if (!filled(values[from]) || filled(values[to])) return 0;
+        await db.writeSingle(entity, { [to]: values[from] }, { quiet: true });
+        return 1;
+      }
       const have = await columns(entity);
       const source = have.has(from) ? from : aliases.get(`${entity}.${from}`);
       if (!source || !have.has(source)) return 0;
@@ -187,6 +196,11 @@ function helpers(db, aliases) {
      */
     async renameColumn(entity, from, to) {
       const copied = await api.copyColumn(entity, from, to);
+      if (isSingle(entity)) {
+        const declared = (loopar.getRef(entity).__FIELDS__ || []).includes(from);
+        if (!declared && from in (await db.singleValues(entity) || {})) await db.writeSingle(entity, {}, { remove: [from], quiet: true });
+        return copied;
+      }
       const have = await columns(entity);
       const source = have.has(from) ? from : aliases.get(`${entity}.${from}`);
       if (!source || !have.has(source) || !have.has(to)) return copied;
@@ -209,12 +223,18 @@ function helpers(db, aliases) {
 
     /** Replace a stored value of a field (a renamed select option, a status…). */
     async renameValue(entity, field, from, to) {
+      if (isSingle(entity)) {
+        if (String((await db.singleValues(entity))?.[field] ?? '') !== String(from)) return 0;
+        await db.writeSingle(entity, { [field]: to }, { quiet: true });
+        return 1;
+      }
       if (!(await columns(entity)).has(field)) return 0;
       return await db.qx()(entity).where(field, from).update({ [field]: to });
     },
 
     /** Does the table of `entity` have this column on this tenant? */
     async hasColumn(entity, column) {
+      if (isSingle(entity)) return column in (await db.singleValues(entity) || {});
       return (await columns(entity)).has(column);
     },
   };

@@ -106,6 +106,16 @@ transaction:Transaction`,
                       data: { animation_duration: 1000, label: "Is Virtual", name: "is_virtual" },
                     },
                     {
+                      node: "isstorage01",
+                      element: SWITCH,
+                      data: {
+                        animation_duration: 1000,
+                        label: "Is Storage",
+                        name: "is_storage",
+                        description: "Only a table: no form, list, print nor permissions, and nobody opens its records. Other entities, or the app's code, keep their data in it.",
+                      },
+                    },
+                    {
                       node: "readonly01",
                       element: SWITCH,
                       data: {

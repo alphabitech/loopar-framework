@@ -11,6 +11,7 @@ import { elementsDict } from '../global/element-definition.ts';
 import { guardConstructorInput, trustedInput } from '../auth/field-access.ts';
 import type { DocumentEntity } from '../types.ts';
 import { syncDefinition } from './definition-sync.ts';
+import { storageMessage } from '../global/audit.ts';
 
 class DocumentManage {
   constructor(props) {
@@ -20,6 +21,7 @@ class DocumentManage {
   /** A record as a document; `ifNotFound`: 'throw' (default), 'new' (a new document), or the value to return. */
   async getDocument(document: string, name?: string | null, data: Record<string, any> | null = null, {ifNotFound = 'throw', parse=false, requestContext=null}: { ifNotFound?: unknown; parse?: boolean; requestContext?: object | null } = {}) {
     const ENTITY = await this.#GET_ENTITY(document, requestContext);
+    await this.#syncRecordDefinition(ENTITY, name);
     // Without a name a record can't be found: looking it up would return the
     // first row (opened as a new record, then saved as a duplicate).
     const missingName = !ENTITY.is_single && (name === undefined || name === null || name === '');
@@ -52,6 +54,20 @@ class DocumentManage {
 
       return ifNotFound;
     }
+  }
+
+  /**
+   * A record that is itself a definition (an entity, a page… opened in its
+   * designer): what its file says now is applied before it is read. The
+   * designer would show an older structure, and saving it would write it
+   * over the file.
+   */
+  async #syncRecordDefinition(ENTITY: DocumentEntity, name?: string | null) {
+    if (!name || !ENTITY.__REF__?.is_builder) return;
+    const ref = loopar.getRef(name);
+    if (!ref?.__ROOT__ || ref.__ENTITY__ !== ENTITY.name) return;
+    const definition = fileManage.getConfigFile(ref.__NAME__, ref.__ROOT__);
+    if (definition?.__DEF_HASH__) await syncDefinition(definition);
   }
 
   async newDocument(document: string, data: Record<string, any> | null = {}, name?: string | null, parse = false, preParsedEntity: DocumentEntity | null = null, ifNotFound?: unknown, original: Record<string, any> | null = null) {
@@ -91,6 +107,9 @@ class DocumentManage {
 
     let ref = loopar.getRef(document);
     if (!ref) return throwError();
+
+    // Its rows aren't documents: no model, no hooks, nobody's to open.
+    if (ref.is_storage) loopar.throw({ code: 400, message: storageMessage(ref.__NAME__) });
 
     const entityName = ref.__ENTITY__;
 

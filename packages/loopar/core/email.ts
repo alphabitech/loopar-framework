@@ -711,8 +711,7 @@ export class EmailService {
   }
 
   async cleanOldEmails(daysOld = 30) {
-    // __created_at__ is stored by the database clock as "YYYY-MM-DD HH:MM:SS".
-    const cutoffDate = new Date(Date.now() - daysOld * 24 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+    const cutoffDate = new Date(Date.now() - daysOld * 24 * 60 * 60 * 1000);
 
     const oldEmails = await loopar.db.getAll('Email Queue', ['name'], {
       __created_at__: { [Op.lte]: cutoffDate },

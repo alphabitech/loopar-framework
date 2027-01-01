@@ -6,7 +6,7 @@ import CoreDocument from './core-document.ts';
 import { loopar } from '../loopar.ts';
 import { fileManage } from '../file-manage.ts';
 import { Op } from 'db-env';
-import { businessInstant, businessNow } from '../global/date-utils.ts';
+import { businessNow } from '../global/date-utils.ts';
 import { multipleValues } from '../global/element-definition.ts';
 import { CREATED_BY_COLUMN } from '../global/audit.ts';
 import { requestOwnerFilter } from '../auth/record-scope.ts';
@@ -68,16 +68,8 @@ function combineSConditions(...conditions) {
 }
 
 
-/** What the user filters a record's own dates by (the business's clock) → as the database keeps them. */
-function auditMoment(value) {
-  const at = typeof value === "string" && value ? businessInstant(value) : null;
-  if (!at) return value;
-  return loopar.db.isSQLiteLike ? at.toISOString().slice(0, 19).replace("T", " ") : at;
-}
-
 /** Condition of a filter with an operator (global/list-filters.ts), for the query builder. */
 export function operatorCondition({ field, op, value }, kind) {
-  if (field in SYSTEM_DATE_FIELDS) value = Array.isArray(value) ? value.map(auditMoment) : auditMoment(value);
   const textual = kind === "text" || kind === "choice";
   // SQL leaves NULL out of every negative comparison: "is not X" includes the empty ones.
   const orEmpty = (condition) => ({ [Op.or]: [condition, { [field]: null }] });

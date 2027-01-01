@@ -187,7 +187,7 @@ async function buildMenus(plan: Plan) {
 const recordsOf = async (name: string) => {
   const ref = loopar.getRef(name) as any;
   if (!ref) return 0;
-  if (Number(ref.is_single)) return Number(await loopar.db.count("Document Single Values", { document: name })) || 0;
+  if (Number(ref.is_single)) return await loopar.db.count(name, {});
   if (!await loopar.db.hasTable(name)) return 0;
   const row = await loopar.db.qx()(name).count({ n: "*" }).first();
   return Number(row?.n) || 0;

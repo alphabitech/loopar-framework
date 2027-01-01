@@ -84,6 +84,8 @@ export interface EntityRef {
   is_builder: Flag;
   is_child: Flag;
   is_virtual: Flag;
+  /** Only a table: no controller, no form, no grants. Its records are another entity's, or code's, to read and write. */
+  is_storage: Flag;
   is_static: Flag;
   read_only: Flag;
   /** What its records are, for Clear data. */

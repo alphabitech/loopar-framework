@@ -23,7 +23,7 @@ const APP_HOME_PAGE = 'App Home';
  * App Manager…) they are desk pages.
  */
 export function deskKind(ref, websiteApps: Set<string> = new Set()) {
-  if (!ref?.__NAME__ || ref.__NAME__ === APP_HOME_PAGE || ref.is_child || NON_DESK_BUILDERS.has(ref.__ENTITY__) || ref.__TYPE__ === 'Controller') return null;
+  if (!ref?.__NAME__ || ref.__NAME__ === APP_HOME_PAGE || ref.is_child || ref.is_storage || NON_DESK_BUILDERS.has(ref.__ENTITY__) || ref.__TYPE__ === 'Controller') return null;
   if (ref.__ENTITY__ === 'Page Builder') return websiteApps.has(String(ref.__APP__).toLowerCase()) ? null : 'page';
   if (ref.__ENTITY__ === 'Dashboard Builder' || DESK_VIEW_TYPES.has(ref.__TYPE__)) return 'page';
   return ref.is_single ? 'single' : 'list';

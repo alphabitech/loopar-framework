@@ -14,12 +14,11 @@
  *  - activity_feed: what the rest of the team changed lately.
  */
 import { loopar } from '../loopar.ts';
-import { businessInstant } from '../global/date-utils.ts';
+import { businessInstant, businessToday } from '../global/date-utils.ts';
 import { PermissionManager, SCOPE } from '../auth/PermissionManager.ts';
 import { getCompany } from '../global/company.ts';
 import { debugCollector } from '../debug/collector.ts';
 
-const SINGLE_VALUES = 'Document Single Values';
 const HISTORY_TABLE = 'Document History';
 
 const truthy = (v) => loopar.utils.trueValue(v);
@@ -35,9 +34,8 @@ async function attempt(fn) {
 }
 
 async function singleValues(document, fields) {
-  const rows = await loopar.db.qx()(SINGLE_VALUES).select('field', 'value')
-    .where({ document }).whereIn('field', fields);
-  return Object.fromEntries(rows.map(({ field, value }) => [field, value]));
+  const values = await loopar.db.singleValues(document) || {};
+  return Object.fromEntries(fields.filter((field) => field in values).map((field) => [field, values[field]]));
 }
 
 /** Administrators of the system: the Administrator and whoever can edit System Settings. */
@@ -236,7 +234,6 @@ export async function deskGreeting(user = loopar.auth.user()) {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const isoDay = (date) => date.toISOString().slice(0, 10);
 
 /**
  * → { items: [{ key, label, value, kind, hint, tone, to }] }. `kind`:
@@ -266,7 +263,7 @@ export async function systemStats(user = loopar.auth.user()) {
     attempt(async () => {
       const ref = loopar.getRef('Page View');
       if (!ref || !PermissionManager.can(ref.__NAME__, 'list', user)) return undefined;
-      const from = isoDay(new Date(Date.now() - 6 * DAY_MS));
+      const from = businessToday(new Date(Date.now() - 6 * DAY_MS));
       const row = await loopar.db.qx()(ref.__NAME__)
         .where('workspace', 'web').andWhere('visit_date', '>=', from)
         .andWhere(q => q.whereNot('is_internal', 1).orWhereNull('is_internal'))

@@ -9,7 +9,6 @@ import { billingAccount, accountOf } from "../../apps/loopar/modules/stripe/stri
  * 7.5.15: the two Stripe singles (loopar's `Stripe`, control's `Stripe
  * Account`) become Stripe Account records, one per mode.
  */
-const SINGLES = "Document Single Values";
 const LIVE = "sk_live_" + "a".repeat(24);
 const TEST = "sk_test_" + "b".repeat(24);
 const OLD_TEST = "sk_test_" + "c".repeat(24);
@@ -20,7 +19,7 @@ before(async () => {
   await t.run(async () => {
     const q = () => loopar.db.qx();
     const put = async (document?, field?, value?) =>
-      await q()(SINGLES).insert({ name: `${document}-${field}`, document, field, value });
+      await loopar.db.writeSingle(document, { [field]: value }, { quiet: true });
 
     await put("Stripe Account", "name", "Cloud billing");
     await put("Stripe Account", "mode", "live");
@@ -64,7 +63,7 @@ test("its test key becomes the test account (not billing)", async () => {
 test("the old values and the Stripe single are gone; the stripe module hangs from Integrations", async () => {
   await t.run(async () => {
     const q = () => loopar.db.qx();
-    assert.equal((await q()(SINGLES).whereIn("document", ["Stripe Account", "Stripe"])).length, 0);
+    assert.equal((await q()("Single").whereIn("name", ["Stripe Account", "Stripe"])).length, 0);
     assert.equal((await q()("Entity").where({ name: "Stripe" })).length, 0);
 
     const [module] = await q()("Module").where({ name: "stripe" });

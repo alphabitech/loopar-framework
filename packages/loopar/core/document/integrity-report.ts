@@ -18,7 +18,6 @@ import { loopar } from '../loopar.ts';
 import { multipleValues } from '../global/element-definition.ts';
 import { linkIndex } from './referential-integrity.ts';
 
-const SINGLE_VALUES = 'Document Single Values';
 const SAMPLE = 10;
 
 const isAudited = (entity) => !!loopar.getRef(entity)?.is_audited;
@@ -122,9 +121,7 @@ async function tableIssues(db, source, link, report) {
 }
 
 async function singleIssues(db, single, link, report) {
-  if (!(await tableOk(db, SINGLE_VALUES))) return;
-  const row = await db.qx()(SINGLE_VALUES).where({ document: single, field: link.field }).first('value');
-  const value = row?.value;
+  const value = (await db.singleValues(single))?.[link.field];
   if (value === '') report.empty.push({ entity: single, field: link.field, count: 1, single: true });
   const names = link.multiple ? multipleValues(value) : (value ? [String(value)] : []);
   if (!names.length) return;

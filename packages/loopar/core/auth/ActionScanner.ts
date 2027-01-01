@@ -56,7 +56,7 @@ export class ActionScanner {
     const refs = loopar.getRefs() ?? {};
 
     await Promise.all(
-      Object.entries(refs).map(async ([name, ref]) => {
+      Object.values(refs).filter((ref) => !ref.is_storage).map(async (ref) => {
         const actions = await ActionScanner.getActions(ref.__NAME__, ref.__ROOT__, publicOnly);
         if (actions.length > 0) {
           for (const action of actions) {

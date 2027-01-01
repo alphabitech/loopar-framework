@@ -51,8 +51,8 @@ function destinationOf(row?, type?) {
 
 /** The links of a document and its icon, whatever builder made it. */
 export function documentLinks(row, type) {
-  // Child entities are edited only inside their parent's form: they open their definition.
-  const isChild = isTrue(row.is_child);
+  // Child entities are edited only inside their parent's form, and storage ones nowhere: they open their definition.
+  const isChild = isTrue(row.is_child) || isTrue(row.is_storage);
   const isSingle = isTrue(row.is_single);
   // A dashboard created in this site: a record, not a document of the app.
   const isRecord = type === "Dashboard";
@@ -104,6 +104,7 @@ function CardTemplate({ row }: Record<string, any>) {
   const chips = [
     isTrue(row.is_single) && type === "Entity" && "Single",
     isTrue(row.is_child) && "Child",
+    isTrue(row.is_storage) && "Storage",
     isTrue(row.is_static) && "Static",
     isTrue(row.is_virtual) && "Virtual",
   ].filter(Boolean);

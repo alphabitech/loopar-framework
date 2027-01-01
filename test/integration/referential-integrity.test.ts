@@ -98,7 +98,7 @@ test("renameRecord: the row keeps its id and every connection follows the new na
     assert.equal(await loopar.db.getValue("AI Model", "ai_provider", "RM1"), "R2");
 
     await renameRecord("AI Model", "RM1", "RM2");
-    const single = await loopar.db.qx()("Document Single Values").where({ document: "AI", field: "ai_model" }).first("value");
+    const single = { value: await loopar.db.getValue("AI", "ai_model") };
     assert.equal(single.value, "RM2");
     await rejects(() => loopar.db.deleteRow("AI Model", "RM2"), /connected to:.*AI/s);
   });

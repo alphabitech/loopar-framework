@@ -66,6 +66,8 @@ export default defineEntity({
 
 **A child entity** (`is_child: 1`) holds the rows of a FORM_TABLE. It has `parent_id` and `parent_document`, no controller and no form, and is read and written with its parent.
 
+**A storage entity** (`is_storage: 1`) is only a table: no controller, form, list, grants nor links to it, and `loopar.db` refuses it by its name. Others keep their data in it, behind functions of their own that use `loopar.db.query('Its Name')`; what is asked is them, never the table. `Single`, where every `is_single` entity is kept, is one.
+
 ```ts file=shift-round/shift-round.def.ts
 export default defineEntity({
   name: "Shift Round",

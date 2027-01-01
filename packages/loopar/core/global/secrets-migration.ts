@@ -40,17 +40,11 @@ export async function migratePlaintextSecrets(loopar) {
     if (!fields.length) continue;
 
     if (entity.is_single) {
-      const tbl = 'Document Single Values';
-      if (!await hasTable(tbl)) continue;
-      const rows = await qx(tbl)
-        .select('name', 'value')
-        .where({ document: entity.name })
-        .whereIn('field', fields);
-      for (const row of rows) {
-        if (!row.value || isEncryptedSecret(row.value)) continue;
-        await qx(tbl).where({ name: row.name }).update({ value: loopar.encryptSecret(String(row.value)) });
-        migrated++;
-      }
+      const values = await loopar.db.singleValues(entity.name) || {};
+      const plain = fields.filter((field) => values[field] && !isEncryptedSecret(values[field]));
+      if (!plain.length) continue;
+      await loopar.db.writeSingle(entity.name, Object.fromEntries(plain.map((field) => [field, loopar.encryptSecret(String(values[field]))])), { quiet: true });
+      migrated += plain.length;
       continue;
     }
 

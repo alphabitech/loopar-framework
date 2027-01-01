@@ -149,7 +149,7 @@ test("the job takes a pre-clear backup first and reports what it removed", async
   await t.run(async () => {
     await (await loopar.newDocument("Probe Customer", { customer_name: "Late Co" })).save();
     await q()("Probe Setting").del();
-    await q()("Document Single Values").where({ document: "Probe Setting" }).del();
+    await q()("Single").where({ name: "Probe Setting" }).del();
   });
   const before = await t.run(() => count("Probe Customer"));
   startClearJob({ tenant: t.name, masters: true });

@@ -75,7 +75,7 @@ test("written and read back, a definition is what was written (doc_structure as 
   assert.equal(typeof data.doc_structure, "string");
   assert.deepEqual(JSON.parse(data.doc_structure), JSON.parse(sample.doc_structure));
   assert.deepEqual({ ...data, doc_structure: null }, { ...sample, doc_structure: null });
-  assert.equal(__DEF_HASH__, structureHash(sample.doc_structure));
+  assert.match(__DEF_HASH__, /^def:[0-9a-f]{40}$/);
 });
 
 test("an edited file is read again (no module cache)", () => {
@@ -118,4 +118,21 @@ test("the structure hash ignores key order", () => {
     structureHash([{ element: "input", data: { name: "a", label: "A" } }]),
     structureHash(JSON.stringify([{ data: { label: "A", name: "a" }, element: "input" }])),
   );
+});
+
+test("the hash of a definition covers its settings, not only its structure", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "def-hash-"));
+  try {
+    const hashOf = (name, definition) => {
+      writeDefinition(path.join(dir, name), definition);
+      return readDefinition(path.join(dir, name)).__DEF_HASH__;
+    };
+    const base = { name: "Probe Hash", read_only: 0, doc_structure: [{ element: "input", data: { name: "a", label: "A" } }] };
+    const hash = hashOf("a", base);
+    assert.equal(hashOf("b", { doc_structure: base.doc_structure, read_only: 0, name: "Probe Hash" }), hash, "the order says nothing");
+    assert.notEqual(hashOf("c", { ...base, read_only: 1 }), hash);
+    assert.notEqual(hashOf("d", { ...base, doc_structure: [] }), hash);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

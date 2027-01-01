@@ -34,7 +34,6 @@ import { multipleValues } from "../global/element-definition.ts";
 import { violation } from "../global/integrity-mode.ts";
 
 const SKIP_SOURCES = new Set(["document history"]);
-const SINGLE_VALUES = "Document Single Values";
 const MAX_LISTED = 20;
 
 const bypass = new AsyncLocalStorage();
@@ -190,9 +189,8 @@ export async function connectedDocuments(db, document, name, { limit = MAX_LISTE
     const left = limit - found.length;
 
     if (src.single) {
-      let qb = db.qx()(SINGLE_VALUES).where({ document: src.entity, field: src.field });
-      qb = whereValue(qb, "value", name, src.multiple);
-      if (await qb.first("name")) found.push({ entity: src.entity, name: src.entity });
+      const values = await db.singleValues(src.entity);
+      if (valuesOf(values?.[src.field], src.multiple).includes(String(name))) found.push({ entity: src.entity, name: src.entity });
       continue;
     }
 

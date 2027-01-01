@@ -49,7 +49,8 @@ function goToTarget(Document?) {
   if (Document.isNew || !data.name) return null;
   if (["Entity", "Builder"].includes(Entity.name)) {
     // Child entities have no route of their own: rows live inside the parent form.
-    if (data.is_child === 1 || data.is_child === true) return null;
+    // Nor storage ones: their rows are other entities' data.
+    if ([data.is_child, data.is_storage].some((flag) => flag === 1 || flag === true)) return null;
     return `/desk/${data.name}/${data.is_single ? "update" : "list"}`;
   }
   if (["Page Builder", "View Builder", "Print Format Builder", "Dashboard Builder"].includes(Entity.name)) return `/desk/${data.name}/view`;

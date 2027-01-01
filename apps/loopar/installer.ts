@@ -318,10 +318,7 @@ export default class Installer extends CoreInstaller {
     try {
       if (!loopar.getRef("Company")) return;
 
-      const old = Object.fromEntries(
-        (await q()("Document Single Values").select("field", "value").where({ document: "System Settings" }).whereIn("field", SETTINGS_FIELDS))
-          .map((r) => [r.field, r.value])
-      );
+      const old = await loopar.db.singleValues("System Settings") || {};
 
       let letterhead = null;
       const letterheadColumns = [];
@@ -360,7 +357,9 @@ export default class Installer extends CoreInstaller {
       if (letterheadColumns.length) {
         await schema().alterTable("Letterhead", (t) => { for (const c of letterheadColumns) t.dropColumn(c); });
       }
-      await q()("Document Single Values").where({ document: "System Settings" }).whereIn("field", SETTINGS_FIELDS).delete();
+      if (SETTINGS_FIELDS.some((field) => field in old)) {
+        await loopar.db.writeSingle("System Settings", {}, { remove: SETTINGS_FIELDS, quiet: true });
+      }
     } catch (e) {
       console.error("[Installer] Company migration failed:", e.message);
     }
@@ -442,17 +441,15 @@ export default class Installer extends CoreInstaller {
    * tenant is past 7.5.15.
    */
   async #migrateStripeAccounts() {
-    const SINGLES = "Document Single Values";
     const ACCOUNT = "Stripe Account";
     const q = () => loopar.db.qx();
 
     try {
-      if (!(await q().schema.hasTable(ACCOUNT)) || !(await q().schema.hasTable(SINGLES))) return;
+      if (!(await q().schema.hasTable(ACCOUNT))) return;
 
       const valuesOf = async (document) => {
-        const rows = await q()(SINGLES).select("field", "value").where({ document });
         const out: Record<string, any> = {};
-        for (const { field, value } of rows) {
+        for (const [field, value] of Object.entries(await loopar.db.singleValues(document) || {})) {
           let plain = value;
           if (plain && loopar.isEncryptedSecret(plain)) {
             try { plain = loopar.decryptSecret(plain); } catch { plain = ""; }
@@ -490,7 +487,7 @@ export default class Installer extends CoreInstaller {
       }
       if (failed) return; // keep the old values: the next update retries
 
-      await q()(SINGLES).whereIn("document", [ACCOUNT, "Stripe"]).delete();
+      await q()("Single").whereIn("name", [ACCOUNT, "Stripe"]).delete();
 
       const meta = (await q()("Entity").select("id", "name")).filter(e => e.name === "Stripe");
       if (meta.length) {
@@ -548,10 +545,10 @@ export default class Installer extends CoreInstaller {
    */
   async #migrateSystemLanguage() {
     try {
-      const single = () => loopar.db.qx()("Document Single Values").where({ document: "System Settings" }).whereIn("field", ["language", "languaje"]);
-      const rows = await single().clone().select("field", "value");
-      if (!rows.length) return;
-      const value = normalizeLanguage((rows.find((r) => r.field === "language") || rows[0]).value) || "en";
+      const FIELDS = ["language", "languaje"];
+      const stored = await loopar.db.singleValues("System Settings") || {};
+      if (!FIELDS.some((field) => field in stored)) return;
+      const value = normalizeLanguage(stored.language ?? stored.languaje) || "en";
 
       const blank = (q) => q.whereNull("language").orWhere("language", "");
       if (await loopar.db.qx().schema.hasColumn("User", "language")) {
@@ -560,7 +557,7 @@ export default class Installer extends CoreInstaller {
       if (await loopar.db.qx().schema.hasColumn("App", "default_language")) {
         await loopar.db.qx()("App").where((q) => q.whereNull("default_language").orWhere("default_language", "")).update({ default_language: value });
       }
-      await single().clone().del();
+      await loopar.db.writeSingle("System Settings", {}, { remove: FIELDS, quiet: true });
       console.log(`[Installer] System Settings language (${value}) moved to users and websites`);
     } catch (e) {
       console.error("[Installer] Language migration failed:", e.message);

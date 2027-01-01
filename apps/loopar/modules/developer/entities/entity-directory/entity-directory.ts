@@ -55,7 +55,7 @@ export default class EntityDirectory extends BaseDocument {
       .filter((ref) => {
         if (mode === 'all') return true;
         if (mode === 'child') return !!ref.is_child;
-        return !ref.is_single && !ref.is_child;
+        return !ref.is_single && !ref.is_child && !ref.is_storage;
       })
       .map((ref) => ({
         name: ref.__NAME__,

@@ -346,8 +346,15 @@ export function currentTimeZone() {
   return regionalFor().timeZone || serverTimeZone();
 }
 
-/** Forget the cached Company settings (after the Company is saved), in every core. */
-export const invalidateRegional = clusterwide('i18n:regional', () => { regionalCache.clear(); });
+/** Loads the Company's zone when this process never has (the ORM asks before it translates a date). */
+export const businessZoneReady = () => (regionalCache.has(getTenant()?.name ?? loopar.tenantId ?? "") ? undefined : loadRegional());
+
+/**
+ * The Company was saved: read its settings again, in every core. The known
+ * ones are kept until then: with none, code that doesn't load them first would
+ * fall back to the server's zone.
+ */
+export const invalidateRegional = clusterwide('i18n:regional', () => { for (const entry of regionalCache.values()) entry.at = 0; });
 
 /** { locale, currency, timeZone, dateFormat } for `language` (sync; uses the cache). */
 export function regionalFor(language = requestLanguage()) {

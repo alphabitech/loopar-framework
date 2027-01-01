@@ -77,9 +77,7 @@ export function uploadProblem(file, policy) {
 export async function systemPolicy() {
   const enforcePasswords = passwordRulesEnabled();
   try {
-    const rows = await loopar.db.qx()('Document Single Values').select('field', 'value')
-      .where({ document: 'System Settings' }).whereIn('field', FIELDS);
-    return { ...normalizePolicy(Object.fromEntries(rows.map(({ field, value }) => [field, value]))), enforcePasswords };
+    return { ...normalizePolicy(await loopar.db.singleValues('System Settings') || {}), enforcePasswords };
   } catch {
     return { ...normalizePolicy(), enforcePasswords };
   }

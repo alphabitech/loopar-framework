@@ -52,6 +52,13 @@ export interface UpdateRowOptions {
   expectedVersion?: number | null;
 }
 
+export interface WriteSingleOptions extends UpdateRowOptions {
+  /** Fields whose stored value is removed. */
+  remove?: string[];
+  /** Without the before/after events. */
+  quiet?: boolean;
+}
+
 export interface DeleteRowOptions {
   force?: boolean;
 }

@@ -2,7 +2,7 @@
 
 /**
  * Backup Settings of a tenant read WITHOUT the framework (CLI, TUI): the
- * single's rows in `Document Single Values`, its password fields decrypted
+ * single's values in its row of `Single`, its password fields decrypted
  * with the tenant key — the same derivation Loopar uses (LOOPAR_SECRET_KEY
  * salted by tenant, else sites/<tenant>/config.json → secretKey).
  *
@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { deriveSecretKey, decryptSecret, isEncryptedSecret } from '../global/secrets.ts';
+import { jsonObject } from '../global/json-values.ts';
 import { openKnex, siteDir } from './database.ts';
 
 export const SETTINGS_DOCUMENT = 'Backup Settings';
@@ -54,7 +55,7 @@ function tenantKey(root: string, tenant: string) {
   return deriveSecretKey(cfg.secretKey);
 }
 
-/** Normalize raw values (strings from the EAV table or a document) into typed settings. */
+/** Normalize raw values (stored ones or a document's) into typed settings. */
 export function normalizeSettings(raw: Record<string, any> = {}): BackupSettings {
   const s: BackupSettings = { ...SETTINGS_DEFAULTS };
   for (const k of Object.keys(SETTINGS_DEFAULTS)) {
@@ -72,11 +73,11 @@ export async function readSettingsBare(root: string, tenant: string): Promise<Ba
   let knex;
   try {
     knex = openKnex(root, tenant, { readonly: true });
-    const rows = await knex('Document Single Values').select('field', 'value').where({ document: SETTINGS_DOCUMENT });
+    const valuesOf = async (single: string) => jsonObject((await knex('Single').where({ name: single }).first('data'))?.data);
     const raw: Record<string, unknown> = {};
 
     let key = null;
-    for (const { field, value } of rows) {
+    for (const [field, value] of Object.entries(await valuesOf(SETTINGS_DOCUMENT))) {
       if (SECRET_FIELDS.has(field) && isEncryptedSecret(value)) {
         key ??= tenantKey(root, tenant);
         try { raw[field] = decryptSecret(value, key); } catch { raw[field] = ''; }
@@ -84,8 +85,7 @@ export async function readSettingsBare(root: string, tenant: string): Promise<Ba
         raw[field] = value;
       }
     }
-    const zone = await knex('Document Single Values').where({ document: 'Company', field: 'time_zone' }).first('value').catch(() => null);
-    return { ...normalizeSettings(raw), time_zone: zone?.value || null };
+    return { ...normalizeSettings(raw), time_zone: (await valuesOf('Company')).time_zone || null };
   } catch {
     return normalizeSettings({});
   } finally {

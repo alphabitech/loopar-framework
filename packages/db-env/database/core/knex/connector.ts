@@ -20,12 +20,14 @@
 
 import { loopar, fileManage } from "loopar";
 import knex from "knex";
+import MySQL2Client from "knex/lib/dialects/mysql2/index.js";
 import "./safe-schema.ts";
 import Core from "./core.ts";
 import { requireDriver, serverConnectionOptions } from "./server-connection.ts";
 import { BunSQLiteClient } from "./bun-sqlite-client.ts";
 import { BunPostgresClient } from "./bun-postgres-client.ts";
 import { isAuditInstant } from "./audit-instants.ts";
+import { onBusinessClock } from "./business-clock.ts";
 
 
 /** IANA zone of this process (TZ or the system's), or null when unusable in SQL. */
@@ -54,7 +56,7 @@ export default class Connector extends Core {
       );
 
       this.knex = knex({
-        client: BunSQLiteClient,
+        client: onBusinessClock(BunSQLiteClient),
         connection: { filename: dbPath },
         useNullAsDefault: true,
         pool: {
@@ -97,7 +99,7 @@ export default class Connector extends Core {
     let serverOffset: number | null = null;
     try {
       this.knex = knex({
-        client: "mysql2",
+        client: onBusinessClock(MySQL2Client),
         connection: {
           host: connection.host || dbConfig.host || "localhost",
           port: connection.port || dbConfig.port || 3306,
@@ -127,6 +129,7 @@ export default class Connector extends Core {
 
       const [[clock]] = await this.knex.raw("SELECT ROUND(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) / 60) AS offset_minutes");
       serverOffset = Number(clock.offset_minutes);
+      (this.knex.client as any).config.serverOffset = serverOffset;
     } catch (e) {
       if (!database) {
         await this.connectMySQL("information_schema");
@@ -153,7 +156,7 @@ export default class Connector extends Core {
 
     try {
       this.knex = knex({
-        client: BunPostgresClient,
+        client: onBusinessClock(BunPostgresClient),
         connection: {
           host: connection.host || dbConfig.host || "localhost",
           port: connection.port || dbConfig.port || 5432,
@@ -393,8 +396,8 @@ export default class Connector extends Core {
     for (const entity of entities) {
       const ref = loopar.getRef(entity.name);
 
-      // Skip is_single only — those use the EAV table (Document Single
-      // Values) and have no per-field columns to probe. Builders (Entity,
+      // Skip is_single only — their values are their row of
+      // Single: they have no per-field columns to probe. Builders (Entity,
       // Builder) DO have physical tables with their declared columns;
       // skipping them was the bug that let drift in Entity's own schema
       // (e.g. a new `is_virtual` field) slip past testFramework, so

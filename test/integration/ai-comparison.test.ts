@@ -56,7 +56,8 @@ before(async () => {
     await (await loopar.newDocument("AI Provider", { name: "No key", api_key: "x" })).save();
     await loopar.db.qx()("AI Provider").where({ name: "No key" }).update({ api_key: "" });
     await (await loopar.newDocument("AI Model", { name: "Keyless", ai_provider: "No key" })).save();
-    const day = new Date().toISOString().slice(0, 10);
+    // Not UTC: on the evening of a December 31 it is already next year there.
+    const day = loopar.dateUtils.getDateTime(new Date(), "DB").slice(0, 10);
     // By chance, what was cancelled this year doesn't show: only the filter tells.
     for (const [client, bill_date, total, status] of [["Ana", day, 100, "Paid"], ["Leo", day, 50, "Paid"], ["Ana", "2020-05-05", 70, "Cancelled"], ["Ana", "2020-05-06", 30, "Paid"]]) await (await loopar.newDocument("Probe Bill", { name: `${client} ${bill_date}`, client, bill_date, total, status })).save();
   });

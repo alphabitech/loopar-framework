@@ -1,6 +1,7 @@
 'use strict';
 
-import {KnexORM, addQueryProbe} from 'db-env';
+import {KnexORM, addQueryProbe, setBusinessClock} from 'db-env';
+import { instantToWall, wallToInstant } from './global/wall-time.ts';
 import { debugCollector } from './debug/collector.ts';
 import { installTenantLogPrefix, onTenantLog } from './server/tenant-log-prefix.ts';
 import { debuggerRowsOf } from './logging/debugger-logs.ts';
@@ -153,12 +154,21 @@ export class Loopar extends Document {
     console.log(`......Initializing Loopar....... [${this.id}]` );
     // Schema notices go to the running job's log or the console bar (jobs.ts).
     KnexORM.notice = (await import('./jobs/jobs.ts')).schemaNotice;
+    // The ORM translates every date with the Company's zone (db-env business-clock.ts).
+    const { businessZoneReady, currentTimeZone, loadRegional } = await import('./server/i18n.ts');
+    setBusinessClock({
+      toWall: (instant) => instantToWall(instant, currentTimeZone()),
+      toInstant: (wall) => wallToInstant(wall, currentTimeZone()),
+      ready: businessZoneReady,
+    });
     
     await this.buildGlobalEnvironment();
     await this.loadConfig();
     await cacheManager.initialize(this);
     await this.db.initialize();
     await this.build();
+    // Known from the start: a script or a job that never loads it writes in it too.
+    if (this.__installed__) await loadRegional();
     try {
       await migratePlaintextSecrets(this);
     } catch (error) {

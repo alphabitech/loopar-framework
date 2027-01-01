@@ -707,8 +707,11 @@ export default class CoreDocument {
       if (seriesPending) this.name = seriesName ?? await nextSeriesName(this.__ENTITY__.name, this.__ENTITY__.naming_series);
       await this.#hashSecrets();
 
-      if (this.__IS_NEW__ || this.__ENTITY__.is_single) {
-        await loopar.db.insertRow(this.__ENTITY__.name, this.stringifyValues(true), this.__ENTITY__.is_single);
+      if (this.__ENTITY__.is_single) {
+        await loopar.db.writeSingle(this.__ENTITY__.name, this.stringifyValues(true), { expectedVersion: this.#expectedVersion(args) });
+        this.__DOCUMENT_NAME__ = this.name;
+      } else if (this.__IS_NEW__) {
+        await loopar.db.insertRow(this.__ENTITY__.name, this.stringifyValues(true));
         this.__DOCUMENT_NAME__ = this.name;
       } else {
         const data = this.valuesToSetDataBase(true);
@@ -748,12 +751,12 @@ export default class CoreDocument {
   /**
    * The `__version__` this document was read from — the stored one, or the
    * one the form that sent the data was loaded with. Null = no check: new
-   * records, singles, installs, tables without the column, and
+   * records, installs, tables without the column, and
    * `save({ overwrite: true })` for code that knowingly writes over whatever
    * is stored.
    */
   #expectedVersion(args: SaveOptions = {}) {
-    if (args.overwrite || loopar.installing || this.__IS_NEW__ || this.__ENTITY__.is_single) return null;
+    if (args.overwrite || loopar.installing || this.#hasNoRow) return null;
     const version = this.__DATA__?.[VERSION_COLUMN];
     return version === undefined || version === null || version === '' ? null : version;
   }
@@ -764,15 +767,20 @@ export default class CoreDocument {
    * (loopar.db.setValue…), or its next save() is rejected as stale.
    */
   async syncVersion() {
-    if (loopar.installing || this.__ENTITY__.is_single || !this.__DOCUMENT_NAME__) return;
+    if (loopar.installing || (!this.__ENTITY__.is_single && !this.__DOCUMENT_NAME__)) return;
     const version = await loopar.db.rowVersion(this.__ENTITY__.name, this.__DOCUMENT_NAME__);
     if (version !== null) this.__DATA__[VERSION_COLUMN] = version;
+  }
+
+  /** A new record. A single has one record and is opened without a name, so it always reads as new. */
+  get #hasNoRow() {
+    return this.__IS_NEW__ && !this.__ENTITY__.is_single;
   }
 
   /** `{ __version__ }` for the client: a form sends it back with its save. */
   versionStamp() {
     const version = this.__DATA__?.[VERSION_COLUMN];
-    return version === undefined || version === null || this.__IS_NEW__ ? {} : { [VERSION_COLUMN]: Number(version) };
+    return version === undefined || version === null || this.#hasNoRow ? {} : { [VERSION_COLUMN]: Number(version) };
   }
 
   /**

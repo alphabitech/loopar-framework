@@ -28,7 +28,6 @@ import { existingForeignKeys, dropForeignKey, createForeignKey, supportsForeignK
 import { multipleValues } from '../global/element-definition.ts';
 import { recordHistory, ACTIONS } from './document-history.ts';
 
-const SINGLE_VALUES = 'Document Single Values';
 const key = (name) => loopar.utils.toEntityKey(name);
 const lower = (s) => String(s ?? '').toLowerCase();
 
@@ -57,6 +56,16 @@ async function repoint(db, table, column, from, to, { multiple = false, where = 
     changed++;
   }
   return changed;
+}
+
+/** The same for a field of a single entity. */
+async function repointSingle(db, { entity, field, multiple }, from, to) {
+  const value = (await db.singleValues(entity))?.[field];
+  const names = multiple ? multipleValues(value) : [String(value ?? '')];
+  if (!names.includes(from)) return 0;
+  const next = [...new Set(names.map((v) => (v === from ? to : v)))];
+  await db.writeSingle(entity, { [field]: multiple ? JSON.stringify(next) : to }, { quiet: true });
+  return 1;
 }
 
 /** Runs `fn` with the database keys that point to `entity`.name out of the way. */
@@ -109,9 +118,7 @@ export async function renameRecord(entity, from, to, { extra = null } = {}) {
 
       for (const src of linkIndex().incoming.get(key(entity)) || []) {
         if (src.single) {
-          bump(`${src.entity}.${src.field}`, await repoint(db, SINGLE_VALUES, 'value', from, to, {
-            multiple: src.multiple, where: { document: src.entity, field: src.field },
-          }));
+          bump(`${src.entity}.${src.field}`, await repointSingle(db, src, from, to));
           continue;
         }
         bump(`${src.entity}.${src.field}`, await repoint(db, src.entity, src.field, from, to, { multiple: src.multiple }));

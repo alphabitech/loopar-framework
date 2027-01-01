@@ -1,0 +1,47 @@
+// The entity's definition, written by the Loopar designer.
+export default defineEntity({
+  name: "Single",
+  module: "core",
+  default_list_view: "List",
+  is_single: 0,
+  is_static: 0,
+  is_virtual: 0,
+  include_in_installer: 0,
+  is_child: 0,
+  is_builder: 0,
+  is_storage: 1,
+  enable_history: 0,
+  enable_comments: 0,
+  require_login_to_comment: 0,
+  __builder__: "",
+  doc_structure: [
+    {
+      node: "sgl_name",
+      element: INPUT,
+      data: {
+        label: "Name",
+        name: "name",
+        description: "The single entity these values belong to.",
+        required: 1,
+        unique: 1,
+        in_list_view: 1,
+        searchable: 1,
+      },
+    },
+    {
+      node: "sgl_data",
+      element: TEXTAREA,
+      data: {
+        label: "Data",
+        name: "data",
+        format: "jsonb",
+        description: "Every value of the entity, as JSON.",
+        rows: 16,
+      },
+    },
+  ],
+  search_fields: "",
+  title_fields: "",
+  resources: [],
+  __ENTITY__: "Entity",
+});

@@ -169,7 +169,10 @@ import {
   isAuditableEntity,
   addAuditColumns,
   addPrimaryKey,
+  storageMessage,
 } from './core/global/audit.ts';
+
+export { encodeValue, decodeValue, encodeValues, decodeValues, jsonObject } from './core/global/json-values.ts';
 
 export {
   loopar,
@@ -292,6 +295,7 @@ export {
   isAuditableEntity,
   addAuditColumns,
   addPrimaryKey,
+  storageMessage,
   getRequest,
   // Debugger (core/debug): collector, status snapshot, test runs.
   debugCollector,

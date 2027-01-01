@@ -1,7 +1,7 @@
 {
   "App": {
     "name": "loopar",
-    "version": "8.8.0"
+    "version": "8.10.1"
   },
   "documents": {
     "Entity:Module": {
@@ -21,7 +21,7 @@
     "App:loopar": {
       "name": "loopar",
       "description": "Loopar",
-      "version": "8.8.0",
+      "version": "8.10.1",
       "autor": "Administrator",
       "icon": "SiInfinityfree",
       "is_template": 0,
@@ -49,16 +49,17 @@
       "menu_items": [],
       "menu_actions": []
     },
-    "Module:analytics": {
-      "name": "analytics",
-      "description": "Analytics",
+    "Module:settings": {
+      "name": "settings",
+      "description": "Settings",
       "app_name": "loopar",
       "app_description": "Loopar",
-      "icon": "ChartNetwork",
-      "in_sidebar": 1
+      "parent_module": "core",
+      "icon": "Settings2",
+      "in_sidebar": 0
     },
-    "Entity:Page View": {
-      "__root__": "/apps/loopar/modules/analytics/entities/page-view"
+    "Entity:System Settings": {
+      "__root__": "/apps/loopar/modules/settings/entities/system-settings"
     },
     "Entity:Resources": {
       "__root__": "/apps/loopar/modules/core/entities/resources"
@@ -132,16 +133,16 @@
     "Controller Builder:Tenant Manage": {
       "__root__": "/apps/loopar/modules/developer/controllers/tenant-manage"
     },
-    "Module:mail": {
-      "name": "mail",
-      "description": "Mail",
-      "app_name": "loopar",
-      "app_description": "Loopar",
-      "icon": "Mail",
-      "in_sidebar": 1
-    },
     "Builder:Page Builder": {
       "__root__": "/apps/loopar/modules/developer/builders/page-builder"
+    },
+    "Module:analytics": {
+      "name": "analytics",
+      "description": "Analytics",
+      "app_name": "loopar",
+      "app_description": "Loopar",
+      "icon": "ChartNetwork",
+      "in_sidebar": 1
     },
     "Page Builder:Analytics Dashboard": {
       "__root__": "/apps/loopar/modules/analytics/pages/analytics-dashboard"
@@ -195,6 +196,14 @@
     "Builder:Contact Form Builder": {
       "__root__": "/apps/loopar/modules/developer/builders/contact-form-builder"
     },
+    "Module:mail": {
+      "name": "mail",
+      "description": "Mail",
+      "app_name": "loopar",
+      "app_description": "Loopar",
+      "icon": "Mail",
+      "in_sidebar": 1
+    },
     "Contact Form Builder:Contact Form": {
       "__root__": "/apps/loopar/modules/mail/contact-forms/contact-form"
     },
@@ -216,34 +225,14 @@
     "Entity:Menu": {
       "__root__": "/apps/loopar/modules/developer/entities/menu"
     },
-    "Module:Integrations": {
-      "name": "Integrations",
-      "description": "Integrations",
-      "app_name": "loopar",
-      "app_description": "Loopar",
-      "icon": "Component",
-      "in_sidebar": 1
-    },
     "Entity:Connected Document": {
       "__root__": "/apps/loopar/modules/core/entities/connected-document"
     },
     "Entity:User": {
       "__root__": "/apps/loopar/modules/auth/entities/user"
     },
-    "Entity:Document Single Values": {
-      "__root__": "/apps/loopar/modules/core/entities/document-single-values"
-    },
-    "Module:settings": {
-      "name": "settings",
-      "description": "Settings",
-      "app_name": "loopar",
-      "app_description": "Loopar",
-      "parent_module": "core",
-      "icon": "Settings2",
-      "in_sidebar": 0
-    },
-    "Entity:System Settings": {
-      "__root__": "/apps/loopar/modules/settings/entities/system-settings"
+    "Entity:Single": {
+      "__root__": "/apps/loopar/modules/core/entities/single"
     },
     "Entity:Menu Button": {
       "__root__": "/apps/loopar/modules/developer/entities/menu-button"
@@ -288,6 +277,9 @@
     },
     "Entity:Contact Message": {
       "__root__": "/apps/loopar/modules/mail/entities/contact-message"
+    },
+    "Entity:Page View": {
+      "__root__": "/apps/loopar/modules/analytics/entities/page-view"
     },
     "Entity:Role": {
       "__root__": "/apps/loopar/modules/auth/entities/role"
@@ -334,6 +326,29 @@
         }
       ]
     },
+    "Role:Report User": {
+      "name": "Report User",
+      "app": "loopar",
+      "is_system_role": 1,
+      "disabled": 0,
+      "description": "Sees the reports and makes their own. The figures are always of what each person may see: this role gives no access to data.",
+      "includes": []
+    },
+    "Role:Assistant User": {
+      "name": "Assistant User",
+      "app": "loopar",
+      "is_system_role": 1,
+      "disabled": 0,
+      "description": "Asks the AI assistant for reports, dashboards and help. It never sees or changes the code, and each question has a cost: see the limit in AI.",
+      "includes": [
+        {
+          "__position__": 0,
+          "parent_document": "Role",
+          "name": "F9h6fbTgZ4OAt3G",
+          "role": "Report User"
+        }
+      ]
+    },
     "Entity:Permission": {
       "__root__": "/apps/loopar/modules/auth/entities/permission"
     },
@@ -355,11 +370,16 @@
     "Entity:Service": {
       "__root__": "/apps/loopar/modules/web/entities/service"
     },
+    "Module:Integrations": {
+      "name": "Integrations",
+      "description": "Integrations",
+      "app_name": "loopar",
+      "app_description": "Loopar",
+      "icon": "Component",
+      "in_sidebar": 1
+    },
     "Entity:Cloudinary": {
       "__root__": "/apps/loopar/modules/integrations/entities/cloudinary"
-    },
-    "Entity:S3 Storage": {
-      "__root__": "/apps/loopar/modules/integrations/entities/s3-storage"
     },
     "Entity:Project Category": {
       "__root__": "/apps/loopar/modules/web/entities/project-category"
@@ -400,27 +420,6 @@
     "Entity:AI": {
       "__root__": "/apps/loopar/modules/ai/entities/ai"
     },
-    "Entity:AI Conversation Document": {
-      "__root__": "/apps/loopar/modules/ai/entities/ai-conversation-document"
-    },
-    "Entity:AI Allowance": {
-      "__root__": "/apps/loopar/modules/ai/entities/ai-allowance"
-    },
-    "Entity:AI Agent": {
-      "__root__": "/apps/loopar/modules/ai/entities/ai-agent"
-    },
-    "Entity:AI Topic": {
-      "__root__": "/apps/loopar/modules/ai/entities/ai-topic"
-    },
-    "Entity:AI Comparison": {
-      "__root__": "/apps/loopar/modules/ai/entities/ai-comparison"
-    },
-    "Entity:AI Usage": {
-      "__root__": "/apps/loopar/modules/ai/entities/ai-usage"
-    },
-    "Entity:AI Conversation": {
-      "__root__": "/apps/loopar/modules/ai/entities/ai-conversation"
-    },
     "Entity:Letterhead": {
       "__root__": "/apps/loopar/modules/core/entities/letterhead"
     },
@@ -450,9 +449,6 @@
     },
     "Entity:User Directory": {
       "__root__": "/apps/loopar/modules/auth/entities/user-directory"
-    },
-    "Entity:Data Report": {
-      "__root__": "/apps/loopar/modules/core/entities/data-report"
     },
     "Entity:Dashboard Chart": {
       "__root__": "/apps/loopar/modules/core/entities/dashboard-chart"
@@ -514,6 +510,33 @@
     },
     "Entity:Calendar Share": {
       "__root__": "/apps/loopar/modules/calendar/entities/calendar-share"
+    },
+    "Entity:S3 Storage": {
+      "__root__": "/apps/loopar/modules/integrations/entities/s3-storage"
+    },
+    "Entity:AI Conversation Document": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-conversation-document"
+    },
+    "Entity:AI Conversation": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-conversation"
+    },
+    "Entity:AI Usage": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-usage"
+    },
+    "Entity:Data Report": {
+      "__root__": "/apps/loopar/modules/core/entities/data-report"
+    },
+    "Entity:AI Comparison": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-comparison"
+    },
+    "Entity:AI Allowance": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-allowance"
+    },
+    "Entity:AI Agent": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-agent"
+    },
+    "Entity:AI Topic": {
+      "__root__": "/apps/loopar/modules/ai/entities/ai-topic"
     }
   },
   "postInstaller": {
@@ -528,8 +551,7 @@
     "Entity:Menu": "link",
     "Entity:Connected Document": "link",
     "Entity:User": "link",
-    "Entity:Document Single Values": "link",
-    "Entity:System Settings": "link",
+    "Entity:Single": "link",
     "Entity:Menu Button": "link",
     "Entity:File": "link",
     "Entity:File Manager": "link",
@@ -542,6 +564,7 @@
     "Entity:Email Template": "link",
     "Entity:Email Queue": "link",
     "Entity:Contact Message": "link",
+    "Entity:Page View": "link",
     "Entity:Role": "link",
     "Entity:Role Include": "link",
     "Role:System Manager": "link",
@@ -549,6 +572,8 @@
     "Role:Web User": "link",
     "Entity:Module": "link",
     "Role:User Manager": "link",
+    "Role:Report User": "link",
+    "Role:Assistant User": "link",
     "Entity:Permission": "link",
     "Entity:User Role": "link",
     "Entity:Review": "link",
@@ -557,7 +582,6 @@
     "Entity:Portfolio Project": "link",
     "Entity:Service": "link",
     "Entity:Cloudinary": "link",
-    "Entity:S3 Storage": "link",
     "Entity:Project Category": "link",
     "Entity:Service Category": "link",
     "Entity:Stripe Account": "link",
@@ -567,11 +591,6 @@
     "Entity:Turnstile": "link",
     "Entity:Altcha": "link",
     "Entity:Form Submission": "link",
-    "Entity:AI Allowance": "link",
-    "Entity:AI Agent": "link",
-    "Entity:AI Topic": "link",
-    "Entity:AI Comparison": "link",
-    "Entity:AI Usage": "link",
     "Entity:AI": "link",
     "Entity:Letterhead": "link",
     "Entity:Post": "link",
@@ -583,7 +602,6 @@
     "Entity:Scheduled Job": "link",
     "Entity:Signature Request": "link",
     "Entity:User Directory": "link",
-    "Entity:Data Report": "link",
     "Entity:Dashboard Chart": "link",
     "Entity:Dashboard": "link",
     "Entity:Legal Notice": "link",
@@ -602,6 +620,15 @@
     "Entity:Maps": "link",
     "Entity:App Manager": "link",
     "Entity:Calendar Share": "link",
-    "Entity:Page View": "link"
+    "Entity:S3 Storage": "link",
+    "Entity:AI Conversation Document": "link",
+    "Entity:AI Conversation": "link",
+    "Entity:AI Usage": "link",
+    "Entity:Data Report": "link",
+    "Entity:AI Comparison": "link",
+    "Entity:AI Allowance": "link",
+    "Entity:AI Agent": "link",
+    "Entity:AI Topic": "link",
+    "Entity:System Settings": "link"
   }
 }

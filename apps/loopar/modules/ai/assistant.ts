@@ -38,6 +38,7 @@ const summaryOf = (ref: any) => ({
   ...(ref.__ENTITY__ && ref.__ENTITY__ !== "Entity" ? { made_with: ref.__ENTITY__ } : {}),
   ...(Number(ref.is_child) ? { is_child: true } : {}),
   ...(Number(ref.is_single) ? { is_single: true } : {}),
+  ...(Number(ref.is_storage) ? { is_storage: true } : {}),
 });
 
 function readEntity(name: string, open: OpenDesign | null = null) {

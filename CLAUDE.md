@@ -89,7 +89,9 @@ contract (`bin/agent/contract.ts`) only grows. The guide it reads as files. Noth
 ## Dates: one rule, three engines
 
 A `date_time` is the Company's wall time, kept and read as text (`guide/data.md`).
-The server's zone never counts. What touches it is run on SQLite, PostgreSQL and
+The server's zone never counts. The ORM translates, for every statement and every
+engine, in one place: `packages/db-env/database/core/knex/business-clock.ts`. Fix
+it there, not in the model or the controller that showed it. What touches it is run on SQLite, PostgreSQL and
 MySQL, each with the server and the Company in different zones:
 `test/integration/business-clock.test.ts` has the combinations and how to run it.
 A fix that is tried on one engine, or with both in the same zone, proves nothing.

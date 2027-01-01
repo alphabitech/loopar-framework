@@ -94,7 +94,6 @@ export const CREATED_BY_LENGTH = 140;
 export const AUDIT_COLUMN_SET = new Set(AUDIT_COLUMN_NAMES);
 
 const EXCLUDED_AUDIT_TABLES = new Set([
-  "Document Single Values",
   "Document History",
   // Page View — web analytics events.
   "Page View",
@@ -107,6 +106,10 @@ export function isAuditableEntity(e) {
   if (e.is_audited === false) return false;
   return true;
 }
+
+/** Why an entity that only stores (`is_storage`) is asked nothing by its name. */
+export const storageMessage = (name: string) =>
+  `${name} only stores: read and write the entity its values belong to (loopar.db.getValue("System Settings", …)), or query its table.`;
 
 export function addPrimaryKey(table) {
   table.increments("id");

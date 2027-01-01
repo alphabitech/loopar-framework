@@ -29,7 +29,7 @@ test("two processes save at the same time and no record is lost", { timeout: 120
   let out = "";
   child.stdout.on("data", (d) => { out += d; });
   const ended = once(child, "exit");
-  while (!/^ready$/m.test(out)) await new Promise((r) => setTimeout(r, 50));
+  while (!/^ready$/m.test(out) && child.exitCode === null && child.signalCode === null) await new Promise((r) => setTimeout(r, 50));
   child.stdin.write("go\n");
 
   await t.run(async () => {

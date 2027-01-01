@@ -97,7 +97,7 @@ test("an update moves an old letterhead identity into an empty Company", async (
     // State of a tenant before 7.4.3: identity columns on Letterhead, logo/country in System Settings.
     await q().schema.alterTable("Letterhead", (tb) => { tb.string("company_name"); tb.string("phone"); });
     await q()("Letterhead").where({ name: "Main" }).update({ company_name: "Old Name Inc", phone: "555-0100" });
-    await q()("Document Single Values").insert({ name: "System Settings-country", document: "System Settings", field: "country", value: "Honduras" });
+    await loopar.db.writeSingle("System Settings", { country: "Honduras" }, { quiet: true });
 
     const c = await company();
     c.phone = ""; c.country = "";
@@ -111,7 +111,7 @@ test("an update moves an old letterhead identity into an empty Company", async (
     assert.equal(got.phone, "555-0100");
     assert.equal(got.country, "HN");
     assert.equal(await q().schema.hasColumn("Letterhead", "company_name"), false, "old columns dropped");
-    const left = await q()("Document Single Values").where({ document: "System Settings", field: "country" });
+    const left = Object.keys(await loopar.db.singleValues("System Settings")).filter((field) => field === "country");
     assert.equal(left.length, 0);
   });
 });

@@ -18,9 +18,10 @@ import { calendarFields } from "../global/calendar.ts";
 import { treeFields } from "../global/tree.ts";
 import { writePolicyMap } from "../global/field-policy.ts";
 import { deskHomes, listAppDashboards } from "../document/dashboard.ts";
-import { isAuditableEntity, AUDIT_COLUMN_NAMES, orderChildRows } from "../global/audit.ts";
+import { isAuditableEntity, AUDIT_COLUMN_NAMES, VERSION_COLUMN, orderChildRows } from "../global/audit.ts";
 import { migrateChildPositions } from "../global/child-position-migration.ts";
 import { migrateElementsInDatabase } from "../global/element-migration.ts";
+import { migrateSingles } from "../document/singles-migration.ts";
 import { loadAppElements } from "../global/app-elements.ts";
 import {PermissionManager} from "../auth/PermissionManager.ts"
 
@@ -136,7 +137,7 @@ export abstract class Builder {
     let types = {};
     const docs = this.getEntities();
   
-    const getEntityFields = (fields, { auditable = false } = {}) => {
+    const getEntityFields = (fields, { auditable = false, single = false } = {}) => {
       const getFields = fields => fields.reduce((acc, field) =>
         acc.concat(field, ...getFields(field.elements || [])), []);
 
@@ -148,6 +149,8 @@ export abstract class Builder {
 
       const out = ["id", ...declared];
       if (auditable) out.push(...AUDIT_COLUMN_NAMES);
+      // A single keeps the version of its row (its form is checked against it).
+      else if (single) out.push(VERSION_COLUMN);
 
       return [...new Set(out)];
     }
@@ -192,6 +195,7 @@ export abstract class Builder {
           ...([CONNECTION, FORM_TABLE].includes(field.element) && firstLine ? { options: firstLine } : {}),
           ...(this.utils.trueValue(data.multiple) ? { multiple: 1 } : {}),
           ...(data.parent ? { parent: data.parent } : {}),
+          ...(data.secret ? { secret: data.secret } : {}),
           ...(this.utils.trueValue(data.required) ? { required: 1 } : {}),
           // Submittable entities: may still change once the record is submitted.
           ...(this.utils.trueValue(data.allow_on_submit) ? { allow_on_submit: 1 } : {}),
@@ -251,6 +255,7 @@ export abstract class Builder {
         is_builder: isBuilder,
         is_child: isChild,
         is_virtual: isVirtual,
+        is_storage: this.utils.trueToBinary(doc.is_storage),
         // Records written only by the app's own flows (webhooks, jobs,
         // actions): the desk never creates or edits them by hand.
         read_only: this.utils.trueToBinary(doc.read_only),
@@ -277,7 +282,7 @@ export abstract class Builder {
         require_login_to_comment: this.utils.trueToBinary(doc.require_login_to_comment),
         __MODULE__: doc.__MODULE__,
         __TYPE__: doc.type,
-        __FIELDS__: getEntityFields(fields, { auditable }),
+        __FIELDS__: getEntityFields(fields, { auditable, single: !!isSingle }),
         __FIELD_META__: getFieldMeta(fields),
         __FORM_TABLE_FIELDS__: getFormTableFields(fields),
         __TRANSLATABLE__: getTranslatableFields(fields),
@@ -447,6 +452,9 @@ export abstract class Builder {
 
     this.DBServerInitialized = await this.db.testServer();
     this.DBInitialized = (this.DBServerInitialized && await this.db.testDatabase());
+    // Before the schema is checked and the first setting is read. A failure
+    // stops the boot: without its settings the tenant would run on defaults.
+    if (this.DBInitialized) await migrateSingles(this);
     // Installed = the framework schema is complete AND the Administrator
     // exists. An install that broke after creating the tables but before the
     // Administrator left a tenant that booted as installed with nobody able

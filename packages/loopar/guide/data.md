@@ -38,13 +38,15 @@ await loopar.deleteDocument('Guard Post', name);
 | `setValue(entity, field, value, name or filter)` | writes one field, without `beforeSave` |
 | `query(entity)` | Knex on that table: sums, joins, groups. It also brings the deleted ones: add `.whereNull('__deleted_at__')` |
 
+- A single entity (`is_single`) has one record and no name to give: `getValue('Guard Settings', 'phone')`, `setValue('Guard Settings', 'phone', value)`, `getDocument('Guard Settings')`. It has no table: its values are one row of `Single`, as JSON (`data`), each with its type. All of them as stored: `db.singleValues(entity)`, null when it was never saved. In SQL: `query('Single').where({ name: 'Guard Settings' }).whereJsonPath('data', '$.port', '>=', 500)`.
 - `db.getList` is one page of 10: to read all, `getAll`.
 - A filter is `{ field: value }`, a list means any of them (`{ status: ['Open', 'Closed'] }`), and `Op` has the rest: `ne gt gte lt lte between in notIn like or and`. `{ [Op.or]: [{ a: 1 }, { b: 2 }] }`.
 - A CONNECTION holds the `name` of the other record, not its `id`. Child rows hold the parent's `id` in `parent_id`, and its entity in `parent_document`: filter by both.
 - `loopar.db` sees every record: it knows nothing of who is asking. In an action that answers a list, see permissions.
 - Never one query per row: read the names first, then all the others with one `getAll` and a map.
 - Values never go inside an SQL text: `query().where()`, or `rawQuery(sql, [values])`. It has to run on SQLite, MySQL and PostgreSQL.
-- Dates are stored as wall time of the company, `YYYY-MM-DD` or `YYYY-MM-DD HH:mm:ss`, and read as that text in every engine: never the server's zone, never UTC.
-  - Now and today, as stored: `loopar.dateUtils.getDateTime(new Date(), 'DB')`, and its first 10 characters. Not `toISOString()` nor `getHours()`: the server is usually in UTC.
-  - To compare with an instant or send it out: `wallToInstant(value, currentTimeZone())`; back: `instantToWall(date, currentTimeZone())` (both from `loopar`).
-  - Only `__created_at__`, `__updated_at__` and `__deleted_at__` are instants: `new Date(value)`.
+- Dates are the Company's: a date_time is kept and read as its wall time (`YYYY-MM-DD HH:mm:ss`), a date as `YYYY-MM-DD`, in every engine. Never the server's zone, never UTC.
+  - The ORM translates, whoever asks (a model, `loopar.db`, `qx()`, raw SQL). Give it the moment itself, to write or to filter: `{ sent_at: new Date() }`, `.where('sent_at', '>', new Date(Date.now() - DAY))`. Raw SQL takes a Date, not an ISO.
+  - It can't mend a text already wrong: today is `loopar.dateUtils.getDateTime(new Date(), 'DB').slice(0, 10)`, not `toISOString().slice(0, 10)`, which in the evening is tomorrow. Nor `getHours()`: the server is usually in UTC.
+  - To compute with one or send it out: `wallToInstant(value, currentTimeZone())` → Date; back: `instantToWall(date, currentTimeZone())` (both from `loopar`).
+  - `__created_at__`, `__updated_at__` and `__deleted_at__` are instants: `new Date(value)`.

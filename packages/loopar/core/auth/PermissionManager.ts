@@ -64,6 +64,9 @@ export function isReadOnlyWrite(document, action) {
   return !!loopar.getRef?.(document)?.read_only;
 }
 
+/** A storage entity has no door: nobody is granted anything on it. */
+const isStorage = (document) => !!loopar.getRef?.(document)?.is_storage;
+
 class PermissionManagerClass {
   // tenant -> Map(username -> Map(permKey -> scope))
   #storesByTenant = new Map<string, Map<string, Map<string, string>>>();
@@ -264,7 +267,7 @@ class PermissionManagerClass {
    */
   scope(document: string, action: string, username?: string | null, { includePublic = true } = {}): string | null {
     username = username ?? loopar.auth.user() ?? 'Guest';
-    if (isReadOnlyWrite(document, action)) return null;
+    if (isStorage(document) || isReadOnlyWrite(document, action)) return null;
     // App source in production: refused for everyone (see source-lock.js).
     if (isSourceLockedAction(document, action)) return null;
     if (username === 'Administrator') return SCOPE.ALL;
@@ -393,7 +396,7 @@ class PermissionManagerClass {
     const wildDoc = doc === '*' || lower.startsWith('app:') || lower.startsWith('module:');
 
     if (!wildDoc && act !== '*') {
-      if (isReadOnlyWrite(doc, act) || isSourceLockedAction(doc, act)) return true;
+      if (isStorage(doc) || isReadOnlyWrite(doc, act) || isSourceLockedAction(doc, act)) return true;
       return enough(this.scope(doc, act, username, { includePublic: false }));
     }
 
@@ -582,7 +585,7 @@ class PermissionManagerClass {
 
   /** Documents a grant key reaches: one entity, a whole module or a whole app. */
   #documentsOfKey(docKey) {
-    const refs = Object.values(loopar.getRefs() ?? {}).filter(r => !r.is_child);
+    const refs = Object.values(loopar.getRefs() ?? {}).filter(r => !r.is_child && !r.is_storage);
     const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s_-]/g, '');
     if (docKey.startsWith('app:')) {
       const app = docKey.slice(4);
@@ -593,7 +596,7 @@ class PermissionManagerClass {
       return refs.filter(r => this.modulesOf(r.__NAME__).some(m => norm(m) === module)).map(r => r.__NAME__);
     }
     const ref = loopar.getRef(docKey);
-    return ref && !ref.is_child ? [ref.__NAME__] : [];
+    return ref && !ref.is_child && !ref.is_storage ? [ref.__NAME__] : [];
   }
 
   static LINK_SOURCE_ACTIONS = new Set(['*', 'view', 'list', 'create', 'update']);

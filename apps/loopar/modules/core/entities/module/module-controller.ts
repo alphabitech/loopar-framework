@@ -76,10 +76,11 @@ export default class ModuleController extends BaseController {
           module,
           is_single: ref.is_single || 0,
           is_child: ref.is_child || 0,
+          is_storage: ref.is_storage || 0,
           is_virtual: ref.is_virtual || 0,
           type,
           // Card subtitle; child rows only make sense inside their parent.
-          __records__: ref.is_child ? null : await countRecords(ref),
+          __records__: ref.is_child || ref.is_storage ? null : await countRecords(ref),
           __section__: inSubmodule ? `module:${module}` : section,
           __order__: order.indexOf(section),
         });
